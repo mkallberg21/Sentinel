@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi"]
+members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi", "crates/sentinel-beacon-svc"]
 
 [workspace.package]
 version = "0.1.0"

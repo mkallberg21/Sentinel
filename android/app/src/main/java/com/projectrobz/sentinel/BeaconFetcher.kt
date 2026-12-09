@@ -1,0 +1,45 @@
+package com.projectrobz.sentinel
+
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+
+/**
+ * Fetches each enrolled institution's contact beacon every minute (S5).
+ *
+ * The design fetches through an oblivious relay so the institution never learns which
+ * customer checked. The relay is not built yet: this development build fetches directly,
+ * which exposes the phone's IP address to the institution. Do not ship this to customers
+ * before the relay is in place (docs/ANDROID.md).
+ */
+object BeaconFetcher {
+    private val pool = Executors.newSingleThreadScheduledExecutor()
+    @Volatile var lastResult: String = "not fetched yet"
+        private set
+
+    fun start(app: SentinelApp) {
+        pool.scheduleWithFixedDelay({ fetchAll(app) }, 0, 60, TimeUnit.SECONDS)
+    }
+
+    private fun fetchAll(app: SentinelApp) {
+        val urls = JSONObject(app.engine.beaconUrls())
+        var ok = 0
+        var failed = 0
+        for (id in urls.keys()) {
+            if (id !in app.enrolled) continue
+            try {
+                val c = URL(urls.getString(id)).openConnection() as HttpURLConnection
+                c.connectTimeout = 5000
+                c.readTimeout = 5000
+                val body = c.inputStream.bufferedReader().use { it.readText() }
+                app.engine.addBeacon(body)
+                ok++
+            } catch (e: Exception) {
+                failed++
+            }
+        }
+        lastResult = "beacons: $ok updated, $failed failed"
+    }
+}

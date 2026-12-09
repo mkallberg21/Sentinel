@@ -5,6 +5,8 @@
          the default SMS app; see docs/ANDROID.md. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Contact beacon downloads (S5). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".SentinelApp"
@@ -16,10 +18,18 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Enrollment link from an institution: sentinel://enroll?v=1&i=...&k=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sentinel" android:host="enroll" />
             </intent-filter>
         </activity>
 

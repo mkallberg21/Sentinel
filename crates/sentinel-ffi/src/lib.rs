@@ -112,6 +112,28 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).enroll(&institution, b).map_err(refused)
     }
 
+    /// Enroll from the link an institution shows (QR code or deep link). Returns the
+    /// institution id. The secret goes straight into the engine; the app should then
+    /// store the link in the platform key store for restarts (milestone 3).
+    pub fn enroll_from_uri(&self, uri: String) -> Result<String, SentinelError> {
+        let (inst, secret) =
+            sentinel_core::beacon::parse_enrollment_uri(&uri).ok_or_else(|| bad("not a Sentinel enrollment link"))?;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).enroll(&inst, secret).map_err(refused)?;
+        Ok(inst)
+    }
+
+    /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
+    pub fn beacon_urls(&self) -> String {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let m: serde_json::Map<String, serde_json::Value> = s
+            .registry()
+            .institutions()
+            .iter()
+            .filter_map(|i| i.beacon_url.as_ref().map(|u| (i.id.clone(), serde_json::Value::String(u.clone()))))
+            .collect();
+        serde_json::Value::Object(m).to_string()
+    }
+
     pub fn add_beacon(&self, beacon_json: String) -> Result<(), SentinelError> {
         let b = serde_json::from_str(&beacon_json).map_err(bad)?;
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).add_beacon(&b).map_err(refused)
@@ -187,6 +209,10 @@ mod tests {
         assert!(matches!(e.set_mode("loud".into()), Err(SentinelError::BadInput { .. })));
         assert!(matches!(e.enroll("nobody".into(), "00".repeat(32)), Err(SentinelError::Refused { .. })));
         assert!(e.institutions().contains("Harbor Financial"));
+        let uri = sentinel_core::beacon::enrollment_uri("harbor-financial", &[9u8; 32]);
+        assert_eq!(e.enroll_from_uri(uri).unwrap(), "harbor-financial");
+        assert!(e.enroll_from_uri("sentinel://enroll?v=2&i=x&k=00".into()).is_err());
+        assert!(e.beacon_urls().contains("harbor-financial"));
         let checks: Vec<serde_json::Value> = serde_json::from_str(&demo_checks()).unwrap();
         assert!(checks.iter().all(|c| c["pass"] == true));
         assert!(erasure_status().contains("measurement"));

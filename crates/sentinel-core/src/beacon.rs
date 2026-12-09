@@ -174,6 +174,29 @@ impl Beacon {
     }
 }
 
+/// The link an institution shows (QR code or deep link) so the customer's app can enroll:
+/// `sentinel://enroll?v=1&i=<institution>&k=<pairwise secret, 64 hex>`.
+pub fn enrollment_uri(institution: &str, secret: &[u8; 32]) -> String {
+    format!("sentinel://enroll?v=1&i={institution}&k={}", hex::encode(secret))
+}
+
+/// Parse an enrollment link on the device: (institution, secret). Strict: version 1 only.
+pub fn parse_enrollment_uri(u: &str) -> Option<(String, [u8; 32])> {
+    let q = u.trim().strip_prefix("sentinel://enroll?")?;
+    let (mut v, mut i, mut k) = (None, None, None);
+    for part in q.split('&') {
+        let (a, b) = part.split_once('=')?;
+        match a {
+            "v" => v = Some(b),
+            "i" => i = Some(b.to_string()),
+            "k" => k = hex::decode(b).ok().and_then(|x| <[u8; 32]>::try_from(x).ok()),
+            _ => {}
+        }
+    }
+    (v == Some("1")).then_some(())?;
+    Some((i?, k?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

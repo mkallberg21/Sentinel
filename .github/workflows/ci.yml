@@ -58,9 +58,7 @@ jobs:
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
       - name: Build the engine for Android and generate Kotlin bindings
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
-        run: bash scripts/build-android.sh release
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash scripts/build-android.sh release
       - name: Build the app
         working-directory: android
         run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon

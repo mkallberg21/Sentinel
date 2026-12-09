@@ -14,6 +14,8 @@ class SentinelApp : Application() {
     lateinit var engine: SentinelEngine
         private set
     val history = mutableStateListOf<LogEntry>()
+    /** Institutions this device has enrolled with (ids only). */
+    val enrolled = mutableStateListOf<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -21,6 +23,16 @@ class SentinelApp : Application() {
         // signed production registry is fetched and pinned in milestone 2.
         engine = SentinelEngine.sample("balanced", nowSecs())
         Notifier.createChannel(this)
+        BeaconFetcher.start(this)
+    }
+
+    /** Enroll from an institution's link; returns the institution id or null. */
+    fun enroll(uri: String): String? = try {
+        val id = engine.enrollFromUri(uri)
+        if (id !in enrolled) enrolled.add(id)
+        id
+    } catch (e: Exception) {
+        null
     }
 
     fun record(channel: String, v: Verdict) {

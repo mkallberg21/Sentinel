@@ -2,6 +2,8 @@ package com.projectrobz.sentinel
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.Intent
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,8 +41,23 @@ class MainActivity : ComponentActivity() {
     private val screeningRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
+    private fun handleEnrollment(intent: Intent?) {
+        val uri = intent?.data?.toString() ?: return
+        if (!uri.startsWith("sentinel://enroll")) return
+        val id = SentinelApp.get(this).enroll(uri)
+        val msg = if (id != null) "Enrolled with $id: Sentinel can now confirm their calls and texts" else "That enrollment link was not accepted"
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        intent.data = null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleEnrollment(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleEnrollment(intent)
         val app = SentinelApp.get(this)
         setContent {
             MaterialTheme {
@@ -81,6 +98,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
                 Text("Processor: ${status.getString("arch")}")
                 val r = JSONObject(app.engine.receipts())
                 Text("Erasure receipts: ${r.getInt("verified")} of ${r.getInt("kept")} verified")
+                Text("Enrolled with: ${if (app.enrolled.isEmpty()) "none" else app.enrolled.joinToString()}")
+                Text(BeaconFetcher.lastResult, style = MaterialTheme.typography.bodySmall)
                 Text("Sample registry (fictional institutions)", style = MaterialTheme.typography.bodySmall)
             }
         }

@@ -25,6 +25,8 @@ CI builds the APK (artifact `sentinel-debug-apk`) and runs the on-device tests o
 | Text warnings | `SMS_RECEIVED` receiver; notification on quarantine or warn | Cannot hide a text unless Sentinel is the default SMS app. **Google Play allows `RECEIVE_SMS` only for the default SMS app or an approved exception**, so this receiver is for development and sideloaded pilots; the Play build needs the default SMS role (milestone 2) |
 | Share-to-check | `ACTION_SEND` for text and links from any app | Shared links are checked as "about to open"; there is no automatic link interception yet (local VPN is milestone 2) |
 | Check on the home screen | Paste a message or a link | |
+| Enrollment | Opens `sentinel://enroll?v=1&i=...&k=...` links (QR code or deep link from the institution) and stores the pairwise secret in the engine | Kept in memory only: lost on restart until it is stored in the Android Keystore (milestone 3) |
+| Contact beacon | Every minute, downloads the beacon of each enrolled institution and verifies it against the registry | **Fetched directly, not through the oblivious relay**, so the institution sees the phone's IP address. Development only |
 | Worked example on the device | "Run the worked example" runs all checks through the bindings | |
 | History | Headline per item, held in memory only | No numbers, text or links are kept; nothing is backed up (`allowBackup=false`, data-extraction rules exclude everything) |
 

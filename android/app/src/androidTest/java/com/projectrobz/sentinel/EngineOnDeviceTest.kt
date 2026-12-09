@@ -37,4 +37,12 @@ class EngineOnDeviceTest {
         assertEquals("Harbor Financial", v.institution)
         assertTrue(v.erased)
     }
+
+    @Test
+    fun enrollmentLinksAreStrict() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        assertEquals("harbor-financial", e.enrollFromUri("sentinel://enroll?v=1&i=harbor-financial&k=" + "ab".repeat(32)))
+        val bad = try { e.enrollFromUri("sentinel://enroll?v=1&i=nobody&k=" + "ab".repeat(32)); false } catch (x: Exception) { true }
+        assertTrue("unknown institution refused", bad)
+    }
 }

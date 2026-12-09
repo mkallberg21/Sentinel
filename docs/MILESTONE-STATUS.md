@@ -5,15 +5,15 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 30% | 0 of 4 |
-| 2 | Shared core, Android and desktop | 15% | 0 of 6 |
-| 3 | Contact beacon and institution toolkit | 25% | 0 of 4 |
+| 2 | Shared core, Android and desktop | 30% | 0 of 6 |
+| 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
 | 4 | iOS app | 0% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 15% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 13% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 19% of milestones 1 to 5.
 
-Last updated after commit `0c79832` (first CI run green on Linux, Windows and Apple Silicon).
+Last updated with the Android app, bindings and beacon service.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -30,10 +30,10 @@ Last updated after commit `0c79832` (first CI run green on Linux, Windows and Ap
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Shared core S1 to S4, S6 to S8 | 80 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 29 checks). Missing: on-device claim model (word lists only), parsing DKIM and STIR results from real platform data |
-| Bindings (UniFFI) for Kotlin, Swift and desktop | 0 | |
-| Android app | 0 | |
+| Bindings (UniFFI) for Kotlin, Swift and desktop | 60 | `crates/sentinel-ffi`: engine, enrollment, beacons, worked example; Kotlin bindings generated and used by the Android app, with on-device tests in CI (x86_64 emulator). Swift and desktop bindings not generated yet |
+| Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, Keystore storage, run on a real phone |
 | Desktop app (Tauri), mail client, browser extension | 0 | |
-| Share-to-check | 20 | `sentinel check` runs one message through the engine; no share sheet in any app |
+| Share-to-check | 50 | Android share sheet for text and links, plus `sentinel check`; iOS and desktop not built |
 | Starter registry of real US institutions | 10 | Format, signing and rollback protection built; sample data is fictional |
 | Scam test library with miss and false-alarm rates | 15 | Worked example and control cases only |
 | Google Play submission | 0 | |
@@ -42,11 +42,11 @@ Last updated after commit `0c79832` (first CI run green on Linux, Windows and Ap
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Beacon publisher | 60 | `BeaconPublisher` records contacts and signs per-minute filters; not yet a running service |
-| Enrollment (pairing device and institution) | 10 | Engine stores the pairwise secret; no pairing flow |
-| Institution toolkit and API, Sender Pass issuer | 10 | `SenderPass::issue` and `BeaconPublisher` exist as library calls only |
+| Beacon publisher | 80 | `crates/sentinel-beacon-svc`: HTTP service, per-minute signed beacon, tested end to end with the device engine. Missing: hosting, HSM key |
+| Enrollment (pairing device and institution) | 60 | Service issues `sentinel://enroll` links; Android app opens them and enrolls. Missing: QR scanner, Keystore persistence, unenroll |
+| Institution toolkit and API, Sender Pass issuer | 50 | HTTP API for enroll, contacts and passes with bearer authentication (docs/BEACON-SERVICE.md). Missing: client libraries for dialer and mail platforms, per-system keys, rate limits, audit log |
 | Privacy relay | 0 | |
-| App changes (automatic check at ring time, Verify caller) | 30 | Engine runs the beacon check for unproven claims; no UI |
+| App changes (automatic check at ring time, Verify caller) | 50 | Android checks the beacon automatically during call screening and refreshes beacons every minute. Missing: Verify caller button, desktop and iOS |
 | Revocation honored offline | 80 | Registry revocation refuses revoked keys for passes and beacons; serial rollback refused |
 | Pilot institution security package | 0 | |
 
