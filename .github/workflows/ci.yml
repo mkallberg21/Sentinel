@@ -52,6 +52,13 @@ jobs:
           echo "simulator $SIM"
           xcodebuild test -scheme SentinelKit -destination "id=$SIM" 2>&1 | tee xcodebuild.log | grep -E "Test Case|SENTINEL|error|TEST (SUCCEEDED|FAILED)"
           grep -q "TEST SUCCEEDED" xcodebuild.log
+      - name: Build the iOS app and message filter extension (Simulator, unsigned)
+        working-directory: apple/App
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project Sentinel.xcodeproj -scheme Sentinel -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error|warning: .*Sentinel|BUILD (SUCCEEDED|FAILED)"
+          grep -q "BUILD SUCCEEDED" build.log
 
   android:
     runs-on: ubuntu-latest

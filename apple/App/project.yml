@@ -1,0 +1,50 @@
+name: Sentinel
+options:
+  bundleIdPrefix: com.projectrobz
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  SentinelKit:
+    path: ..
+targets:
+  Sentinel:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: SentinelKit
+      - target: SentinelMessageFilter
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Sentinel
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.projectrobz.sentinel.enroll
+            CFBundleURLSchemes: [sentinel]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  SentinelMessageFilter:
+    type: app-extension
+    platform: iOS
+    sources: [MessageFilter]
+    dependencies:
+      - package: SentinelKit
+      - sdk: IdentityLookup.framework
+    info:
+      path: MessageFilter/Info.plist
+      properties:
+        CFBundleDisplayName: Sentinel Filter
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.identitylookup.message-filter
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessageFilterExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.messagefilter
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"

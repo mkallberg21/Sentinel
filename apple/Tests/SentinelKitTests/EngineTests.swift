@@ -29,6 +29,14 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(v.erased)
     }
 
+    func testMessageFilterCategories() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        XCTAssertEqual(Sentinel.filterCategory(engine: e, sender: "+1 555 0199", body: "Harbor Financial: unusual activity, call 555-0100"), .junk)
+        XCTAssertEqual(Sentinel.filterCategory(engine: e, sender: "42742", body: "Harbor Financial: your code is 482913"), .transaction)
+        XCTAssertEqual(Sentinel.filterCategory(engine: e, sender: "+1 555 0211", body: "See you at lunch"), .none)
+        XCTAssertEqual(Sentinel.filterCategory(engine: nil, sender: "x", body: "y"), .none)
+    }
+
     func testEnrollmentLinksAreStrict() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let k = String(repeating: "ab", count: 32)

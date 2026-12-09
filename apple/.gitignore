@@ -3,3 +3,8 @@ SentinelFFI.xcframework/
 Sources/SentinelKit/sentinel_ffi.swift
 .build/
 .swiftpm/
+App/Sentinel.xcodeproj/
+App/Sources/Info.plist
+App/MessageFilter/Info.plist
+App/*.log
+*.log

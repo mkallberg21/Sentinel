@@ -37,4 +37,38 @@ public enum Sentinel {
             erased = ((receipt?["report"] as? [String: Any])?["verified"] as? Bool) ?? false
         }
     }
+
+    /// One line for the user. Never quotes the message.
+    public static func headline(_ v: Verdict) -> String {
+        let who = v.institution ?? "who it claims to be"
+        var h: String
+        switch v.decision {
+        case "deliver-verified": h = "Verified: \(v.institution ?? "sender")"
+        case "deliver", "allow": h = "No problems found"
+        case "warn": h = v.institution != nil ? "Caution: this claims to be \(who) and is not proven" : "Caution: risky pattern"
+        case "quarantine", "hold": h = "Blocked: this is not \(who)"
+        case "block": h = "Call blocked: not \(who)"
+        case "silence": h = "Silenced"
+        default: h = v.decision
+        }
+        if let p = v.safePhone { h += ". Contact them at \(p)" }
+        return h
+    }
+
+    /// How the iOS Messages filter files a text from an unknown sender.
+    public enum FilterCategory { case junk, transaction, none }
+
+    /// Junk for impersonation (and a held item), transaction for a proven sender, none
+    /// otherwise. iOS has no "warning" category for filtered texts, so an unproven claim
+    /// is left in the normal inbox; the in-app check explains it.
+    public static func filterCategory(engine: SentinelEngine?, sender: String, body: String) -> FilterCategory {
+        guard let e = engine,
+              let out = try? e.receive(itemJson: message(channel: "sms", from: sender, body: body), now: now()),
+              let v = try? Verdict(json: out) else { return .none }
+        switch v.decision {
+        case "quarantine", "block", "hold": return .junk
+        case "deliver-verified": return .transaction
+        default: return .none
+        }
+    }
 }
