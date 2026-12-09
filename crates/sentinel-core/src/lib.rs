@@ -21,6 +21,7 @@ pub mod demo;
 pub mod engine;
 pub mod eval;
 pub mod item;
+pub mod model;
 pub mod origin;
 pub mod stage;
 

@@ -271,6 +271,35 @@ pub fn run() -> Vec<Check> {
         (o.decision, o.receipt.report.verified),
     );
 
+    // the on-device model: a scam with no institution claim and none of the word-list
+    // stages is still flagged; a plain personal text is not
+    let o = s
+        .receive(
+            json(&comm(
+                Channel::Sms,
+                "+1 555 0177",
+                "Hey its me, got a new phone. Can u send money for a bill, pay u back friday",
+            )),
+            t + 75,
+        )
+        .unwrap();
+    check(
+        &mut out,
+        "C8",
+        "model flags a scam the word list misses: warned",
+        // only the Ask stage: the word-list scam pattern alone would have delivered it
+        (true, vec![Stage::Ask], Decision::Warn),
+        (o.model_flag, o.stages.clone(), o.decision),
+    );
+    let o = s.receive(json(&comm(Channel::Sms, "+1 555 0178", "Practice moved to 6, bring water")), t + 76).unwrap();
+    check(
+        &mut out,
+        "C9",
+        "control: plain personal text delivered",
+        (false, Decision::Deliver),
+        (o.model_flag, o.decision),
+    );
+
     s.mode = Mode::Fortress;
     let o = s.receive(json(&comm(Channel::Call, "+1 555 0122", "")), t + 80).unwrap();
     check(&mut out, "C7", "Fortress: unknown caller silenced", Decision::Silence, o.decision);

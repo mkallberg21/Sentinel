@@ -10,6 +10,6 @@ What it does today:
 
 Build: `cd desktop && cargo build --release` (Windows needs WebView2, present on Windows 10 and 11; Linux needs `libwebkit2gtk-4.1-dev`). Installers: `npx @tauri-apps/cli@2 build` (NSIS `.exe` on Windows, `.dmg` and `.app` on macOS, `.deb` and AppImage on Linux). CI builds all of them and runs `sentinel-desktop --self-test` on each OS; the installers are attached to each CI run as artifacts.
 
-Verified locally on Windows 11: release build, `--self-test` (29 of 29 worked example checks, three verdict checks, `VirtualLock ok`), and the window renders with live status from the engine.
+Verified locally on Windows 11: release build, `--self-test` (all worked example checks, three verdict checks, `VirtualLock ok`), and the window renders with live status from the engine.
 
 Not built yet (milestone 2): mail client (IMAP/OAuth), browser extension, system notifications, start at login, signed registry download, code signing and notarization of installers.

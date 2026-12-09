@@ -1,0 +1,201 @@
+{
+ "weights_sha256": "c0054f28f547e4a0b4183ce813253662758e91181fd4ea80e6dac92a6d1a15ca",
+ "vectors": [
+  {
+   "text": "Harbor Financial: unusual activity, call 555-0100 now!",
+   "tokens": [
+    "harbor",
+    "financial",
+    "unusual",
+    "activity",
+    "call",
+    "__phone__",
+    "now"
+   ],
+   "features": [
+    4441,
+    4775,
+    13881,
+    15985,
+    17730,
+    18998,
+    21699,
+    22299,
+    25293,
+    26798,
+    30208,
+    30508,
+    30600
+   ],
+   "score": 1.6772923469543457
+  },
+  {
+   "text": "See you at lunch",
+   "tokens": [
+    "see",
+    "you",
+    "at",
+    "lunch"
+   ],
+   "features": [
+    1932,
+    2473,
+    4201,
+    5886,
+    23515,
+    29009,
+    30243
+   ],
+   "score": -3.784113794565201
+  },
+  {
+   "text": "Pay the $2.99 fee at https://usps-redeliver.example/a?id=1",
+   "tokens": [
+    "pay",
+    "the",
+    "__money__",
+    "fee",
+    "at",
+    "__link__"
+   ],
+   "features": [
+    3493,
+    9379,
+    10630,
+    11448,
+    15062,
+    19894,
+    23515,
+    24284,
+    27210,
+    27376,
+    29476
+   ],
+   "score": 4.2962422370910645
+  },
+  {
+   "text": "Your code is 482913. Do not share it.",
+   "tokens": [
+    "your",
+    "code",
+    "is",
+    "__num__",
+    "do",
+    "not",
+    "share",
+    "it"
+   ],
+   "features": [
+    1581,
+    4140,
+    5005,
+    5226,
+    5803,
+    6681,
+    11861,
+    15091,
+    16355,
+    17076,
+    17106,
+    19909,
+    26395,
+    28929,
+    32435
+   ],
+   "score": -5.1965107917785645
+  },
+  {
+   "text": "Email me at a.b@mail.example or visit www.site.example",
+   "tokens": [
+    "email",
+    "me",
+    "at",
+    "__email__",
+    "or",
+    "visit",
+    "__link__"
+   ],
+   "features": [
+    594,
+    8975,
+    10680,
+    10736,
+    11587,
+    16132,
+    19306,
+    19972,
+    22775,
+    23515,
+    26845,
+    27088,
+    27210
+   ],
+   "score": 0.13721656799316406
+  },
+  {
+   "text": "  (Weird)  punctuation...  \"quoted\" e.g. U.S. 10:30 1-800-555-0142 B12 \u00e9t\u00e9 caf\u00e9",
+   "tokens": [
+    "weird",
+    "punctuation",
+    "quoted",
+    "eg",
+    "us",
+    "__num__",
+    "__phone__",
+    "b12",
+    "t",
+    "caf"
+   ],
+   "features": [
+    431,
+    1529,
+    3542,
+    5226,
+    8486,
+    9519,
+    10462,
+    10911,
+    12466,
+    13594,
+    14826,
+    18199,
+    18854,
+    18998,
+    20847,
+    23645,
+    25842,
+    26332,
+    27313
+   ],
+   "score": -2.5100018978118896
+  },
+  {
+   "text": "ALL CAPS MESSAGE WITH $1,200.00 AND 4421",
+   "tokens": [
+    "all",
+    "caps",
+    "message",
+    "with",
+    "__money__",
+    "and",
+    "__num__"
+   ],
+   "features": [
+    5226,
+    5661,
+    16316,
+    18615,
+    18925,
+    19815,
+    19894,
+    20038,
+    20373,
+    22202,
+    28465,
+    30214,
+    32687
+   ],
+   "score": 0.3749356269836426
+  }
+ ]
+}

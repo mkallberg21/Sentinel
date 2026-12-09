@@ -5,15 +5,15 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 30% | 0 of 4 |
-| 2 | Shared core, Android and desktop | 35% | 0 of 6 |
+| 2 | Shared core, Android and desktop | 45% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
-| 4 | iOS app | 5% | 0 of 4 |
+| 4 | iOS app | 20% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 15% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 22% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 28% of milestones 1 to 5.
 
-Last updated with the Swift package, the scam test library and the held-out results.
+Last updated with the desktop app, the iOS extensions and the on-device scam model.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -29,13 +29,13 @@ Last updated with the Swift package, the scam test library and the held-out resu
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Shared core S1 to S4, S6 to S8 | 80 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 29 checks). Missing: on-device claim model (word lists only), parsing DKIM and STIR results from real platform data |
-| Bindings (UniFFI) for Kotlin, Swift and desktop | 75 | `crates/sentinel-ffi`: Kotlin bindings used by the Android app; Swift bindings and XCFramework in `apple/` (SentinelKit), tested in CI on macOS and in the iOS Simulator. Desktop app binding not done |
+| Shared core S1 to S4, S6 to S8 | 85 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 31 checks), including the on-device scam model (docs/MODEL.md). Missing: parsing DKIM and STIR results from real platform data |
+| Bindings (UniFFI) for Kotlin, Swift and desktop | 85 | `crates/sentinel-ffi`: Kotlin bindings used by the Android app; Swift bindings and XCFramework in `apple/` (SentinelKit), tested in CI on macOS and in the iOS Simulator; the desktop app uses the same surface as a Rust library |
 | Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, Keystore storage, run on a real phone |
-| Desktop app (Tauri), mail client, browser extension | 0 | |
-| Share-to-check | 50 | Android share sheet for text and links, plus `sentinel check`; iOS and desktop not built |
+| Desktop app (Tauri), mail client, browser extension | 25 | `desktop/` (docs/DESKTOP.md): Tauri 2 app for Windows, macOS and Linux with message and link checks, Link Guard (clipboard), protection status, enrollment. Runs on Windows 11 here (window renders, `--self-test` passes, `VirtualLock ok`); CI builds installers and self-tests on all three. Missing: mail client, browser extension, notifications, code signing |
+| Share-to-check | 65 | Android share sheet; paste-to-check in the iOS and desktop apps; `sentinel check`. Missing: iOS share extension |
 | Starter registry of real US institutions | 10 | Format, signing and rollback protection built; sample data is fictional |
-| Scam test library with miss and false-alarm rates | 50 | 62-case library (34 scams, 28 legitimate) used for tuning: 100% caught, 0% false alarms, asserted in CI as a regression floor. **24-case held-out set, never tuned on: 46% of scams caught (6 of 13), 9% false alarms (1 of 11).** The word-list detector does not generalize; the on-device model is the next accuracy step. All cases are synthetic |
+| Scam test library with miss and false-alarm rates | 70 | Tuning library (62 cases) asserted in CI as a regression floor. With the on-device model: **held-out set 1: 92% caught (12 of 13), 9% false alarms; held-out set 2 (40 cases, written before the model existed): 90% caught (18 of 20), 10% false alarms (2 of 20)**; cross-validation with whole message families held out: 66% caught at 2.4% false alarms. Word list alone was 46% and 45%. All synthetic, same author as the training templates (docs/MODEL.md); real rates need pilot data |
 | Google Play submission | 0 | |
 
 ## Milestone 3: Contact beacon and institution toolkit
@@ -52,7 +52,15 @@ Last updated with the Swift package, the scam test library and the held-out resu
 
 ## Milestone 4: iOS app
 
-Items are still 0 or close to it; the groundwork is the Swift package `apple/` (SentinelKit), which runs the engine on iOS (Simulator, in CI). Not built: text filter extension, call directory extension, Safari extension and link protection, mail client, Verify caller, App Store submission.
+| Item | Score | Evidence or what is missing |
+|---|---|---|
+| Engine on iOS (SentinelKit Swift package) | 70 | XCFramework for iOS, Simulator and macOS; Swift tests pass on macOS and in the iOS Simulator in CI. Not yet on a phone |
+| Messages filter extension (texts from unknown senders) | 45 | `apple/App/MessageFilter`: impersonation to Junk, proven senders to Transactions; category logic tested in the Simulator; app and extension build in CI (unsigned). Not run on a phone; no signing or App Group yet |
+| Call Directory extension (caller labels) | 40 | `apple/App/CallDirectory`: labels registry numbers "Name? Check in Sentinel", never "verified", sorted as iOS requires (tested). Not run on a phone; blocking list not built |
+| Link protection (Safari extension, encrypted DNS) | 0 | |
+| Mail client | 0 | |
+| Verify caller | 0 | |
+| App Store submission | 0 | Needs an Apple developer account |
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice
 

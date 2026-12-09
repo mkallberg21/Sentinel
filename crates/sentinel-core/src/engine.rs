@@ -59,6 +59,8 @@ pub struct Analysis {
     pub beacon: Option<BeaconResult>,
     pub delta: Option<Delta>,
     pub stages: u8,
+    /// On-device model score (log-odds of a scam) for items with text.
+    pub model_score: Option<f32>,
     pub tokens: Tokens,
     /// Institutions whose token appears in this item's tokens, for the safe route.
     pub owned_target: bool,
@@ -98,6 +100,9 @@ pub struct Outcome {
     pub safe_route: Option<SafeRoute>,
     /// Send the family guardian a tier-only alert (no content, numbers or names).
     pub guardian_alert: bool,
+    /// The on-device model rated the text a likely scam.
+    #[serde(default)]
+    pub model_flag: bool,
     pub receipt: SignedReceipt,
 }
 
@@ -275,6 +280,7 @@ impl Sentinel {
                 },
                 safe_route: None,
                 guardian_alert: false,
+                model_flag: false,
                 receipt,
             });
         };
@@ -285,7 +291,7 @@ impl Sentinel {
         let view = self.chain.view(now, &a.tokens, channel, a.stages, delta.tier);
         self.chain.record(now, a.tokens.clone(), channel, a.stages, delta.tier);
 
-        let decision = decide(self.mode, channel, delta.tier, view.risk, a.stages);
+        let decision = decide(self.mode, channel, delta.tier, view.risk, a.stages, a.model_score);
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let safe_route = match delta.tier {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
@@ -303,6 +309,7 @@ impl Sentinel {
             beacon: a.beacon,
             stages: stage::from_bits(a.stages),
             guardian_alert: view.risk == Risk::High && view.stages.contains(&Stage::Ask),
+            model_flag: a.model_score.is_some_and(crate::model::likely_scam),
             chain: view,
             safe_route,
             receipt,
@@ -372,7 +379,7 @@ fn scam_pattern(stages: u8) -> bool {
     has(Stage::Ask) && (has(Stage::Pressure) || has(Stage::Pretext))
 }
 
-fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8) -> Decision {
+fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8, model_score: Option<f32>) -> Decision {
     let call = matches!(channel, Channel::Call | Channel::Voip);
     let d = match (mode, tier) {
         (_, Tier::Proven) => Decision::DeliverVerified,
@@ -383,7 +390,8 @@ fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8) -> D
         (Mode::Balanced, Tier::Unproven) => Decision::Warn,
         (Mode::Balanced, Tier::NoClaim) => Decision::Deliver,
     };
-    if d == Decision::Deliver && (risk >= Risk::High || scam_pattern(stages)) {
+    let model_flag = model_score.is_some_and(crate::model::likely_scam);
+    if d == Decision::Deliver && (risk >= Risk::High || scam_pattern(stages) || model_flag) {
         Decision::Warn
     } else {
         d
@@ -439,12 +447,17 @@ fn analyze(
             beacon: None,
             delta: None,
             stages: 0,
+            model_score: None,
             tokens: Tokens::default(),
             owned_target: false,
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
     let stage_bits = stage::stages(&c);
+    let model_score = match c.channel {
+        Channel::Call | Channel::Voip => None,
+        _ => Some(crate::model::score(&c.text())),
+    };
     let (mut proofs, nonce, pass_refusal) = origin::proven_identity(reg, &c, &enrolled, now, seen);
     // a mention is dropped only when nothing about the item speaks for the institution
     let carries_proof = c.evidence.sender_pass.is_some() || !proofs.is_empty();
@@ -477,6 +490,7 @@ fn analyze(
         readable: true,
         channel: Some(c.channel),
         stages: stage_bits,
+        model_score,
         claim,
         proofs,
         pass_nonce: nonce.map(|n| (sentinel_trust::pass::epoch_of(now), n)),
@@ -542,6 +556,7 @@ fn analyze_action(
         beacon: None,
         delta: Some(delta),
         stages,
+        model_score: None,
         tokens,
         owned_target,
     };
