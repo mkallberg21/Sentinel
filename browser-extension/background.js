@@ -12,6 +12,7 @@ let port = null;
 
 function connect() {
   if (port) return port;
+  if (!api.runtime.connectNative) return null; // Safari: one message at a time instead
   try {
     port = api.runtime.connectNative(HOST_NAME);
   } catch (e) {
@@ -27,6 +28,13 @@ function connect() {
 }
 
 function ask(url) {
+  if (!api.runtime.connectNative) {
+    // Safari (iOS and macOS): the containing app's extension handler answers each message
+    return Promise.race([
+      api.runtime.sendNativeMessage(HOST_NAME, { id: 0, type: "check-link", url }).catch((e) => ({ error: String(e) })),
+      new Promise((r) => setTimeout(() => r({ error: "timeout" }), 3000)),
+    ]);
+  }
   return new Promise((resolve) => {
     const p = connect();
     if (!p) return resolve({ error: "not installed" });

@@ -46,6 +46,19 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(entries.contains { $0.1.lowercased().contains("verified") })
     }
 
+    func testLinkVerdictForSafari() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let bad = Sentinel.linkVerdict(engine: e, url: "https://harbor-secure-login.example/verify")
+        XCTAssertTrue(["danger", "caution"].contains(bad["level"] as? String ?? ""), "\(bad)")
+        XCTAssertEqual(bad["institution"] as? String, "Harbor Financial")
+        XCTAssertEqual(bad["erased"] as? Bool, true)
+        XCTAssertFalse((bad["headline"] as? String ?? "").contains("harbor-secure-login"))
+        let ok = Sentinel.linkVerdict(engine: e, url: "https://www.harborfinancial.example/login")
+        XCTAssertNotEqual(ok["level"] as? String, "danger")
+        XCTAssertEqual(Sentinel.linkVerdict(engine: e, url: "file:///etc/hosts")["level"] as? String, "ok")
+        XCTAssertNotNil(Sentinel.linkVerdict(engine: nil, url: "https://a.example")["error"])
+    }
+
     func testEnrollmentLinksAreStrict() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let k = String(repeating: "ab", count: 32)

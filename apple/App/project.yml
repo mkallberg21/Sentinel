@@ -15,6 +15,7 @@ targets:
       - package: SentinelKit
       - target: SentinelMessageFilter
       - target: SentinelCallDirectory
+      - target: SentinelSafariExtension
     info:
       path: Sources/Info.plist
       properties:
@@ -66,6 +67,42 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.calldirectory
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  SentinelSafariExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SafariExtension
+      # the same Link Guard extension as Chrome, Edge and Firefox, copied flat
+      - path: ../../browser-extension/manifest.json
+        buildPhase: resources
+      - path: ../../browser-extension/background.js
+        buildPhase: resources
+      - path: ../../browser-extension/policy.js
+        buildPhase: resources
+      - path: ../../browser-extension/warning.html
+        buildPhase: resources
+      - path: ../../browser-extension/warning.js
+        buildPhase: resources
+      - path: ../../browser-extension/warning.css
+        buildPhase: resources
+      - path: ../../browser-extension/icons
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: SentinelKit
+    info:
+      path: SafariExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Sentinel Link Guard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.safari
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"

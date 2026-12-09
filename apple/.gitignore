@@ -9,3 +9,4 @@ App/MessageFilter/Info.plist
 App/*.log
 *.log
 App/CallDirectory/Info.plist
+App/SafariExtension/Info.plist

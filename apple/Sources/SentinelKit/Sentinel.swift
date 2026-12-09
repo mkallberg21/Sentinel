@@ -55,6 +55,28 @@ public enum Sentinel {
         return h
     }
 
+    /// Link Guard verdict for the Safari extension, in the same shape the desktop app gives
+    /// the browser extension: level (danger, caution, ok, verified), headline, institution,
+    /// erased. Never includes the address.
+    public static func linkVerdict(engine: SentinelEngine?, url: String) -> [String: Any] {
+        guard url.hasPrefix("http://") || url.hasPrefix("https://"), url.utf8.count <= 8192 else {
+            return ["level": "ok", "headline": "Not a web link", "erased": true]
+        }
+        guard let e = engine,
+              let out = try? e.checkAction(actionJson: action(kind: "open-link", target: url), now: now()),
+              let v = try? Verdict(json: out) else { return ["error": "engine unavailable"] }
+        let level: String
+        switch v.decision {
+        case "deliver-verified": level = "verified"
+        case "deliver", "allow": level = "ok"
+        case "warn", "silence": level = "caution"
+        default: level = "danger"
+        }
+        var r: [String: Any] = ["level": level, "headline": headline(v), "erased": v.erased]
+        if let i = v.institution { r["institution"] = i }
+        return r
+    }
+
     /// Labels for the iOS Call Directory, ascending by number (as iOS requires).
     public static func callDirectoryEntries(engine: SentinelEngine?) -> [(Int64, String)] {
         guard let e = engine,

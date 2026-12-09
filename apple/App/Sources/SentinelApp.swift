@@ -75,6 +75,7 @@ struct ContentView: View {
                 Section("Turn on protection") {
                     Text("Texts: Settings > Apps > Messages > Unknown and Spam > Sentinel Filter")
                     Text("Calls: Settings > Apps > Phone > Call Blocking and Identification > Sentinel Caller ID")
+                    Text("Links in Safari: Settings > Apps > Safari > Extensions > Sentinel Link Guard, allow on all websites")
                 }
                 Section("Check a message or link") {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)
