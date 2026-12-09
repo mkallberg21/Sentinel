@@ -112,7 +112,9 @@ fn main() {
             for fault in [Fault::SkipZero, Fault::PartialZero] {
                 g.clear_poison();
                 g.inject(fault);
-                match g.inspect(b"Harbor Financial: call 555-0100".to_vec(), |b| vec![b[0]; 100_000].len() as u64) {
+                match g.inspect(b"Harbor Financial: call 555-0100".to_vec(), |b| {
+                    std::hint::black_box(vec![b[0]; 100_000]).len() as u64
+                }) {
                     Err(GateError::NotVerified(r)) => {
                         println!("PASS {fault:?}: refused, {} residue bytes found by read-back", r.residue_bytes)
                     }

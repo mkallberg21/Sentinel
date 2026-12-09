@@ -28,7 +28,9 @@ jobs:
       - name: Tests
         run: cargo test --workspace --no-fail-fast
       - name: Tests with fault injection
-        run: cargo test -p sentinel-erasure --features fault-injection
+        run: |
+          cargo test -p sentinel-erasure --features fault-injection
+          cargo test -p sentinel-erasure --features fault-injection --release
       - name: Worked example (exits non-zero on any failed check)
         run: cargo run --release -p sentinel-cli -- demo
       - name: Injected erasure faults are refused
