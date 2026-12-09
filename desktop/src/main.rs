@@ -1,0 +1,234 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+//! Sentinel for Windows, macOS and Linux.
+//!
+//! The window is a static page (`ui/`) talking to the commands below. Everything is
+//! checked locally through the same engine and JSON surface the phone apps use; nothing
+//! leaves the computer. Optional Link Guard watches the clipboard for links and checks
+//! each new one; it reports a verdict, never the copied text.
+
+use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{Emitter, Manager, State};
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+struct App {
+    engine: Arc<SentinelEngine>,
+    enrolled: Mutex<Vec<String>>,
+    guard: Arc<AtomicBool>,
+}
+
+/// One line for the user. Never quotes the message.
+pub fn headline(o: &Value) -> String {
+    let inst = o["institution"].as_str();
+    let who = inst.unwrap_or("who it claims to be");
+    let d = o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("hold");
+    let mut h = match d {
+        "deliver-verified" => format!("Verified: {}", inst.unwrap_or("sender")),
+        "deliver" | "allow" => "No problems found".to_string(),
+        "warn" if inst.is_some() => format!("Caution: this claims to be {who} and is not proven"),
+        "warn" => "Caution: risky pattern".to_string(),
+        "quarantine" | "hold" => format!("Blocked: this is not {who}"),
+        "block" => format!("Call blocked: not {who}"),
+        "silence" => "Silenced".to_string(),
+        other => other.to_string(),
+    };
+    if let Some(p) = o["safe_route"]["phone"].as_str() {
+        h.push_str(&format!(". Contact them at {p}"));
+    }
+    h
+}
+
+fn looks_like_link(t: &str) -> bool {
+    let t = t.trim();
+    !t.contains(char::is_whitespace)
+        && t.len() < 2048
+        && (t.starts_with("http://") || t.starts_with("https://") || t.starts_with("www."))
+}
+
+/// Check pasted text: a lone link is checked as "about to open", anything else as a
+/// message. The text is consumed here and not kept.
+fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
+    let out = if looks_like_link(&text) {
+        engine.check_action(json!({"kind": "open-link", "target": text.trim()}).to_string(), now())
+    } else {
+        engine.receive(json!({"channel": "sms", "from": "", "body": text}).to_string(), now())
+    }
+    .map_err(|e| e.to_string())?;
+    let o: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
+    let erased = o["receipt"]["report"]["verified"].as_bool().unwrap_or(false);
+    let level = match o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("") {
+        "deliver-verified" => "verified",
+        "deliver" | "allow" => "ok",
+        "warn" | "silence" => "caution",
+        _ => "danger",
+    };
+    Ok(json!({"headline": headline(&o), "level": level, "erased": erased}))
+}
+
+#[tauri::command]
+fn status(app: State<App>) -> Value {
+    let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
+    let receipts: Value = serde_json::from_str(&app.engine.receipts()).unwrap_or(Value::Null);
+    json!({
+        "locked": s["lock"]["locked_in_ram"],
+        "lock_detail": s["lock"]["detail"],
+        "arch": s["arch"],
+        "measurement": s["measurement"],
+        "receipts": receipts,
+        "enrolled": *app.enrolled.lock().unwrap(),
+        "guard": app.guard.load(Ordering::Relaxed),
+        "institutions": serde_json::from_str::<Value>(&app.engine.institutions()).unwrap_or(Value::Null),
+    })
+}
+
+#[tauri::command]
+fn check(app: State<App>, text: String) -> Result<Value, String> {
+    check_text(&app.engine, text)
+}
+
+#[tauri::command]
+fn run_demo() -> Value {
+    let a: Vec<Value> = serde_json::from_str(&demo_checks()).unwrap_or_default();
+    let passed = a.iter().filter(|c| c["pass"] == true).count();
+    json!({"passed": passed, "total": a.len()})
+}
+
+#[tauri::command]
+fn enroll(app: State<App>, uri: String) -> Result<String, String> {
+    let id = app.engine.enroll_from_uri(uri).map_err(|e| e.to_string())?;
+    let mut v = app.enrolled.lock().unwrap();
+    if !v.contains(&id) {
+        v.push(id.clone());
+    }
+    Ok(id)
+}
+
+#[tauri::command]
+fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
+    app.engine.set_mode(mode).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_guard(app: State<App>, on: bool) {
+    app.guard.store(on, Ordering::Relaxed);
+}
+
+/// Link Guard: poll the clipboard; when a new link appears, check it and tell the window.
+fn spawn_guard(handle: tauri::AppHandle, engine: Arc<SentinelEngine>, on: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let mut cb = match arboard::Clipboard::new() {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+        let mut last: Option<[u8; 32]> = None;
+        loop {
+            std::thread::sleep(Duration::from_millis(1200));
+            if !on.load(Ordering::Relaxed) {
+                continue;
+            }
+            let Ok(t) = cb.get_text() else { continue };
+            if !looks_like_link(&t) {
+                continue;
+            }
+            // remember only a fingerprint of the last link, not the link
+            let fp = fingerprint(&t);
+            if last == Some(fp) {
+                continue;
+            }
+            last = Some(fp);
+            if let Ok(v) = check_text(&engine, t) {
+                let _ = handle.emit("link-guard", v);
+            }
+        }
+    });
+}
+
+fn fingerprint(t: &str) -> [u8; 32] {
+    // FNV-style spread over 32 bytes; only for "is this the same link as last time"
+    let mut out = [0u8; 32];
+    let mut h: u64 = 0xcbf29ce484222325;
+    for (i, b) in t.bytes().enumerate() {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+        out[i % 32] ^= (h >> 24) as u8;
+    }
+    out
+}
+
+/// `--self-test`: run the engine checks headless and exit non-zero on any failure. Used
+/// by CI on each desktop platform to prove the built app's engine works there.
+fn self_test() -> i32 {
+    let mut bad = 0;
+    let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+    let demo = run_demo();
+    println!("worked example: {} of {} checks passed", demo["passed"], demo["total"]);
+    if demo["passed"] != demo["total"] {
+        bad += 1;
+    }
+    let cases = [
+        ("Harbor Financial: unusual activity, call 555-0100", "danger"),
+        ("https://harbor-secure-login.example/verify", "danger"),
+        ("See you at lunch", "ok"),
+    ];
+    for (t, want) in cases {
+        match check_text(&engine, t.to_string()) {
+            Ok(v) if v["level"] == want && v["erased"] == true => println!("PASS {want}: {}", v["headline"]),
+            other => {
+                bad += 1;
+                println!("FAIL want {want}: {other:?}")
+            }
+        }
+    }
+    let s: Value = serde_json::from_str(&erasure_status()).unwrap();
+    println!("erasure: arch {} locked {} ({})", s["arch"], s["lock"]["locked_in_ram"], s["lock"]["detail"]);
+    if bad == 0 {
+        println!("self-test passed");
+    }
+    bad
+}
+
+fn main() {
+    if std::env::args().any(|a| a == "--self-test") {
+        std::process::exit(self_test());
+    }
+    let engine = Arc::new(SentinelEngine::sample("balanced".into(), now()).expect("engine"));
+    let guard = Arc::new(AtomicBool::new(false));
+    tauri::Builder::default()
+        .manage(App { engine: engine.clone(), enrolled: Mutex::new(vec![]), guard: guard.clone() })
+        .invoke_handler(tauri::generate_handler![status, check, run_demo, enroll, set_mode, set_guard])
+        .setup(move |app| {
+            spawn_guard(app.handle().clone(), engine, guard);
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.set_title("Sentinel");
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("run the app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn headline_never_quotes_content() {
+        let e = SentinelEngine::sample("balanced".into(), now()).unwrap();
+        let secret = "Harbor Financial: your code 991827 call 555-0100 now";
+        let v = check_text(&e, secret.into()).unwrap();
+        assert!(!v["headline"].as_str().unwrap().contains("991827"));
+        assert_eq!(v["level"], "danger");
+    }
+
+    #[test]
+    fn link_detection() {
+        assert!(looks_like_link("https://x.example/a"));
+        assert!(!looks_like_link("see https://x.example"));
+        assert!(!looks_like_link("hello"));
+    }
+}

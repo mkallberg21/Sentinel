@@ -24,6 +24,8 @@ fn scam_library_rates() {
     assert!(r.false_alarm_rate <= 0.05, "false alarms rose to {} ({:?})", r.false_alarm_rate, r.false_alarm_ids);
     let h = sentinel_core::eval::run(sentinel_core::eval::HOLDOUT);
     eprintln!("holdout: {}", serde_json::to_string(&h).unwrap());
+    let h2 = sentinel_core::eval::run(sentinel_core::eval::HOLDOUT2);
+    eprintln!("holdout2: {}", serde_json::to_string(&h2).unwrap());
 }
 
 #[test]

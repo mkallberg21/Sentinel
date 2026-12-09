@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 pub const LIBRARY: &str = include_str!("../testdata/scam-library.jsonl");
 /// Never used for tuning; its rates are the honest estimate.
 pub const HOLDOUT: &str = include_str!("../testdata/scam-library-holdout.jsonl");
+/// Second held-out set, written before the model's training corpus; never trained on.
+pub const HOLDOUT2: &str = include_str!("../testdata/scam-library-holdout2.jsonl");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Case {

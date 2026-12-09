@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sentinel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="" width="36" height="36">
+  <div>
+    <h1>Sentinel</h1>
+    <p class="sub">Checks messages and links against who they claim to be. Everything is checked on this computer and erased from memory before you see the result.</p>
+  </div>
+</header>
+
+<section class="card" id="status-card">
+  <h2>Protection</h2>
+  <p id="lock">Checking protected memory...</p>
+  <p id="receipts" class="muted"></p>
+  <label class="row"><input type="checkbox" id="guard"> Link Guard: check every link I copy</label>
+  <label class="row">Mode
+    <select id="mode">
+      <option value="balanced">Balanced</option>
+      <option value="fortress">Fortress</option>
+    </select>
+  </label>
+</section>
+
+<div id="guard-banner" class="banner hidden"></div>
+
+<section class="card">
+  <h2>Check a message or link</h2>
+  <textarea id="text" rows="5" placeholder="Paste a text, an email or a link"></textarea>
+  <div class="row"><button id="check" disabled>Check</button></div>
+  <div id="result" class="result hidden"></div>
+</section>
+
+<section class="card">
+  <h2>Enroll with an institution</h2>
+  <p class="muted">Paste the enrollment link your bank or card issuer shows you. Their calls can then be proven to this device.</p>
+  <div class="row"><input id="uri" placeholder="sentinel://enroll?..."><button id="enroll">Enroll</button></div>
+  <p id="enrolled" class="muted"></p>
+</section>
+
+<section class="card">
+  <h2>Institutions in the registry</h2>
+  <ul id="institutions"></ul>
+  <p class="muted">Sample registry (fictional institutions).</p>
+</section>
+
+<section class="card">
+  <h2>Self check</h2>
+  <div class="row"><button id="demo">Run the worked example</button><span id="demo-out"></span></div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
