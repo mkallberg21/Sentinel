@@ -25,3 +25,19 @@ fn scam_library_rates() {
     let h = sentinel_core::eval::run(sentinel_core::eval::HOLDOUT);
     eprintln!("holdout: {}", serde_json::to_string(&h).unwrap());
 }
+
+#[test]
+fn inspection_memory_high_water() {
+    // how much locked memory one inspection really uses (sizes the phone arena)
+    let now = sentinel_core::demo::T0;
+    let f = sentinel_core::demo::fixture(now);
+    let mut s = sentinel_core::Sentinel::new(f.root.public(), &f.registry, now, sentinel_core::Mode::Balanced).unwrap();
+    let mut max = 0u64;
+    for line in sentinel_core::eval::LIBRARY.lines().chain(sentinel_core::eval::HOLDOUT.lines()) {
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        let o = s.receive(serde_json::to_vec(&v["item"]).unwrap(), now).unwrap();
+        max = max.max(o.receipt.report.high_water);
+    }
+    eprintln!("max inspection high water: {max} bytes");
+    assert!(max < 4 << 20);
+}

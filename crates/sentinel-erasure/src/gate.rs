@@ -191,6 +191,9 @@ fn install_panic_hook() {
 }
 
 pub const DEFAULT_ARENA_BYTES: usize = 4 << 20;
+/// Fits under Android's 64 KB locked-memory limit together with the 4 KB key store.
+/// One inspection of the scam library uses at most about 6 KB.
+pub const SMALL_ARENA_BYTES: usize = 56 << 10;
 const STACK_SCRUB_BYTES: usize = 128 * 1024;
 
 impl Gate {
@@ -206,7 +209,20 @@ impl Gate {
     /// One gate per process (the arena is process-wide). Created on first use.
     pub fn shared() -> &'static Gate {
         static G: OnceLock<Gate> = OnceLock::new();
-        G.get_or_init(|| Gate::create(DEFAULT_ARENA_BYTES).expect("create the intake arena"))
+        G.get_or_init(|| Gate::create_fitted(DEFAULT_ARENA_BYTES, SMALL_ARENA_BYTES).expect("create the intake arena"))
+    }
+
+    /// Create the preferred arena; if the OS will not lock it in RAM (Android limits an
+    /// app to 64 KB of locked memory), create the smaller one instead, which it will. An
+    /// item larger than the small arena overflows and is held, never inspected in
+    /// unlocked memory.
+    pub fn create_fitted(preferred: usize, fallback: usize) -> Result<Self, String> {
+        let g = Gate::create(preferred)?;
+        if g.lock_status().locked_in_ram || fallback >= preferred {
+            return Ok(g);
+        }
+        drop(g);
+        Gate::create(fallback)
     }
 
     pub fn lock_status(&self) -> LockStatus {

@@ -19,7 +19,7 @@ const SLOT: usize = 32;
 
 impl KeyStore {
     pub fn create(slots: usize) -> Result<Self, String> {
-        let len = (slots * SLOT).next_multiple_of(1 << 16);
+        let len = (slots * SLOT).next_multiple_of(crate::arena::MAP_GRANULE);
         let (base, lock) = os::map_locked(len)?;
         Ok(Self { base, len, used: vec![false; slots], lock, platform: cpu::detect() })
     }

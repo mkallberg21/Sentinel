@@ -21,6 +21,12 @@ use std::sync::Mutex;
 
 const NCLASS: usize = 40;
 
+/// Mapping granularity: Windows reserves address space in 64 KB units; elsewhere a page.
+#[cfg(windows)]
+pub(crate) const MAP_GRANULE: usize = 1 << 16;
+#[cfg(not(windows))]
+pub(crate) const MAP_GRANULE: usize = 4096;
+
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static LEN: AtomicUsize = AtomicUsize::new(0);
 static BUMP: AtomicUsize = AtomicUsize::new(0);
@@ -179,7 +185,7 @@ pub struct AllocStats {
 impl Arena {
     /// Map, lock and register the arena. Fails if another arena is live.
     pub fn create(len: usize) -> Result<Self, String> {
-        let len = len.next_multiple_of(1 << 16);
+        let len = len.next_multiple_of(MAP_GRANULE);
         if BASE.load(Ordering::Acquire) != 0 {
             return Err("another domain arena is live".into());
         }
