@@ -1,0 +1,34 @@
+package com.projectrobz.sentinel
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+
+object Notifier {
+    private const val CHANNEL = "sentinel-alerts"
+    private var next = 1
+
+    fun createChannel(ctx: Context) {
+        val ch = NotificationChannel(CHANNEL, "Scam alerts", NotificationManager.IMPORTANCE_HIGH)
+        ch.description = "Warnings about calls, texts and links that impersonate a financial institution"
+        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+    }
+
+    /** The notification never quotes the message: headline, reason and safe route only. */
+    fun show(ctx: Context, v: Verdict) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle(v.headline)
+            .setContentText(v.detail)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(v.detail))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
+}

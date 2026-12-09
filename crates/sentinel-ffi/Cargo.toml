@@ -1,0 +1,28 @@
+[package]
+name = "sentinel-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The engine for Kotlin (Android), Swift (iOS, macOS) and the desktop app, through UniFFI"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+name = "sentinel_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[features]
+cli = ["uniffi/cli"]
+
+[dependencies]
+sentinel-core.workspace = true
+sentinel-erasure.workspace = true
+sentinel-trust.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+uniffi = "0.33"
