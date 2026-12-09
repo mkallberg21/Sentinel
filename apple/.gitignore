@@ -1,0 +1,5 @@
+generated/
+SentinelFFI.xcframework/
+Sources/SentinelKit/sentinel_ffi.swift
+.build/
+.swiftpm/

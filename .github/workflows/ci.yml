@@ -36,16 +36,22 @@ jobs:
       - name: Injected erasure faults are refused
         run: cargo run --release -p sentinel-cli --features fault-injection -- faults
 
-  mobile-targets:
+  apple:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add targets
-        run: rustup target add aarch64-apple-ios aarch64-linux-android
-      - name: Check the core for iOS and Android
+      - name: Build the engine for macOS, iOS and the Simulator; Swift bindings; XCFramework
+        run: bash scripts/build-apple.sh
+      - name: Swift tests on macOS (Apple Silicon)
+        working-directory: apple
+        run: swift test
+      - name: Swift tests in the iOS Simulator
+        working-directory: apple
         run: |
-          cargo check -p sentinel-core --target aarch64-apple-ios
-          cargo check -p sentinel-core --target aarch64-linux-android
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "simulator $SIM"
+          xcodebuild test -scheme SentinelKit -destination "id=$SIM" 2>&1 | tee xcodebuild.log | grep -E "Test Case|SENTINEL|error|TEST (SUCCEEDED|FAILED)"
+          grep -q "TEST SUCCEEDED" xcodebuild.log
 
   android:
     runs-on: ubuntu-latest
@@ -71,7 +77,7 @@ jobs:
       - name: Free disk space for the emulator
         run: |
           rm -rf target
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY" || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules || true
           df -h /
       - name: Enable KVM
         run: |

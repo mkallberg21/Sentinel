@@ -1,0 +1,38 @@
+import XCTest
+@testable import SentinelKit
+
+/// Runs the Rust engine through the Swift bindings: on macOS with `swift test`, and in the
+/// iOS Simulator with `xcodebuild test`.
+final class EngineTests: XCTestCase {
+    func testWorkedExamplePasses() throws {
+        let checks = try JSONSerialization.jsonObject(with: Data(demoChecks().utf8)) as! [[String: Any]]
+        let failed = checks.filter { ($0["pass"] as? Bool) != true }
+        XCTAssertTrue(failed.isEmpty, "failed: \(failed.map { $0["what"] ?? "" })")
+        XCTAssertGreaterThanOrEqual(checks.count, 29)
+    }
+
+    func testErasureStatus() throws {
+        let s = try JSONSerialization.jsonObject(with: Data(erasureStatus().utf8)) as! [String: Any]
+        print("SENTINEL erasure status: \(erasureStatus())")
+        XCTAssertEqual((s["measurement"] as? String)?.count, 64)
+        XCTAssertEqual(s["arch"] as? String, "aarch64")
+    }
+
+    func testImpersonatingTextIsQuarantined() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let out = try e.receive(
+            itemJson: Sentinel.message(channel: "sms", from: "+1 555 0199", body: "Harbor Financial: unusual activity, call 555-0100"),
+            now: Sentinel.now())
+        let v = try Sentinel.Verdict(json: out)
+        XCTAssertEqual(v.decision, "quarantine")
+        XCTAssertEqual(v.institution, "Harbor Financial")
+        XCTAssertTrue(v.erased)
+    }
+
+    func testEnrollmentLinksAreStrict() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let k = String(repeating: "ab", count: 32)
+        XCTAssertEqual(try e.enrollFromUri(uri: "sentinel://enroll?v=1&i=harbor-financial&k=\(k)"), "harbor-financial")
+        XCTAssertThrowsError(try e.enrollFromUri(uri: "sentinel://enroll?v=1&i=nobody&k=\(k)"))
+    }
+}
