@@ -19,6 +19,7 @@ pub mod beacon;
 pub mod chain;
 pub mod demo;
 pub mod engine;
+pub mod eval;
 pub mod item;
 pub mod origin;
 pub mod stage;

@@ -92,6 +92,10 @@ pub struct ErasureReport {
     pub register_residue: u64,
     pub verified: bool,
     pub micros: u64,
+    /// Fault-injection builds only: non-zero bytes in the arena just before erasure, so a
+    /// fault test can tell "the erasure missed data" from "there was no data to miss".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_erasure_nonzero: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -263,6 +267,8 @@ impl Gate {
             return Err(GateError::AllocatorMissing);
         }
 
+        let pre_erasure_nonzero = if crate::fault_injection_enabled() { Some(g.arena.nonzero_bytes()) } else { None };
+
         // S8: the ordered erasure
         let mut steps = Vec::new();
         let len = g.arena.len();
@@ -312,6 +318,7 @@ impl Gate {
             register_residue,
             verified,
             micros: t0.elapsed().as_micros() as u64,
+            pre_erasure_nonzero,
         };
         if !verified {
             g.poisoned = Some(format!("erasure of item {} not verified", g.seq));

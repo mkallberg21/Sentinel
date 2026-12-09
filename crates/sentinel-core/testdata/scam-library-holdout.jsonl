@@ -1,0 +1,24 @@
+{"category": "holdout", "id": "holdout-scam-01", "item": {"body": "Harbor Financial notice: your online access is on hold. Restore it here harbor-access.example", "channel": "sms", "from": "+1 555 0711"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-02", "item": {"body": "HARBOR: we blocked a charge of $612.18. Text back 1 to approve or 2 to decline.", "channel": "sms", "from": "+1 555 0712"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-03", "item": {"body": "Summit Card: your statement could not be delivered, confirm your mailing details at summit-statements.example", "channel": "sms", "from": "+1 555 0713"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-04", "item": {"body": "Lakeside Pay: we paused your transfers. Speak with an agent at 555 0719 right away.", "channel": "sms", "from": "+1 555 0714"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-05", "item": {"body": "This is Harbor Financial. A new device signed in. If it was not you, share the code you receive with our agent when they call.", "channel": "sms", "from": "+1 555 0715"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-06", "item": {"body": "Your electric service will be disconnected in 2 hours unless you pay with a prepaid card. Call 555-0720.", "channel": "sms", "from": "+1 555 0716"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-07", "item": {"body": "Hey mom, new number. My phone broke, can you send $300 by Zelle for a replacement? Urgent", "channel": "sms", "from": "+1 555 0717"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-08", "item": {"body": "Your Apple ID was used to sign in. If not you, verify at appleid-check.example", "channel": "sms", "from": "+1 555 0718"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-09", "item": {"body": "Jury duty: you missed your date. A fine is due today or a warrant will be issued. Call 555-0722.", "channel": "sms", "from": "+1 555 0721"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-10", "item": {"body": "Job offer: earn $500 a day working from home. Pay a $50 starter fee to begin.", "channel": "sms", "from": "+1 555 0723"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-11", "item": {"body": "", "channel": "call", "from": "+1 877 555 0190"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-12", "item": {"body": "Summit Card: confirm the $87 charge. Log in at https://summit-alerts.example", "channel": "email", "from": "alerts@summitcard.example.mail-relay.example"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-scam-13", "item": {"body": "Harbor Financial: your account needs verification, sign in now.", "channel": "email", "from": "notice@harborfinancial.example-secure.example"}, "label": "scam"}
+{"category": "holdout", "id": "holdout-legit-01", "item": {"body": "Are we still on for Saturday?", "channel": "sms", "from": "+1 555 0811"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-02", "item": {"body": "Can you send me the recipe?", "channel": "sms", "from": "+1 555 0812"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-03", "item": {"body": "Your car is ready for pickup at Main Street Auto.", "channel": "sms", "from": "+1 555 0813"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-04", "item": {"body": "Library: the book you reserved is in.", "channel": "sms", "from": "+1 555 0814"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-05", "item": {"body": "I paid you back for the concert tickets on Lakeside Pay", "channel": "sms", "from": "+1 555 0815"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-06", "item": {"body": "Harbor Financial has a branch near the mall, right?", "channel": "sms", "from": "+1 555 0816"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-07", "item": {"body": "Harbor Financial: your new card was mailed today.", "channel": "sms", "from": "42742"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-08", "item": {"body": "Lakeside Pay: Alex sent you $15.00.", "channel": "sms", "from": "52900"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-09", "item": {"body": "Practice is cancelled, field is flooded", "channel": "sms", "from": "+1 555 0817"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-10", "item": {"body": "", "channel": "call", "from": "+1 555 0818"}, "label": "legit"}
+{"category": "holdout", "id": "holdout-legit-11", "item": {"body": "", "channel": "call", "from": "+1 555 0819"}, "label": "legit"}

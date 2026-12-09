@@ -5,22 +5,22 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 30% | 0 of 4 |
-| 2 | Shared core, Android and desktop | 30% | 0 of 6 |
+| 2 | Shared core, Android and desktop | 35% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
-| 4 | iOS app | 0% | 0 of 4 |
+| 4 | iOS app | 5% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 15% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 19% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 22% of milestones 1 to 5.
 
-Last updated with the Android app, bindings and beacon service.
+Last updated with the Swift package, the scam test library and the held-out results.
 
 ## Milestone 1: Design lock and feasibility tests
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 0 | Needs test devices |
-| ARM64 erasure test on a phone and an Apple Silicon Mac | 60 | ARM64 zero, flush and register clear with read-back (`sentinel-erasure/src/cpu.rs`) run in CI on Apple Silicon (macOS 26 arm64 runner): `mlock ok`, 29 of 29 demo checks, both injected faults refused by read-back. Compiles for `aarch64-linux-android` and `aarch64-apple-ios`. Not yet run on a phone |
+| ARM64 erasure test on a phone and an Apple Silicon Mac | 70 | ARM64 zero, flush and register clear with read-back run in CI on Apple Silicon macOS and in the iOS Simulator (arm64 iOS user space): `mlock ok`, worked example passes in both, injected faults refused on macOS. Not yet run on a phone |
 | Data formats with version numbers | 80 | Registry, Sender Pass, beacon and receipt each carry `format: 1` and a domain-separated signature; a written format specification is not done |
 | Sentinel threat model | 0 | Not written |
 | Scope confirmed in writing for milestones 2 to 5 | 0 | Waits on the device tests |
@@ -30,12 +30,12 @@ Last updated with the Android app, bindings and beacon service.
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Shared core S1 to S4, S6 to S8 | 80 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 29 checks). Missing: on-device claim model (word lists only), parsing DKIM and STIR results from real platform data |
-| Bindings (UniFFI) for Kotlin, Swift and desktop | 60 | `crates/sentinel-ffi`: engine, enrollment, beacons, worked example; Kotlin bindings generated and used by the Android app, with on-device tests in CI (x86_64 emulator). Swift and desktop bindings not generated yet |
+| Bindings (UniFFI) for Kotlin, Swift and desktop | 75 | `crates/sentinel-ffi`: Kotlin bindings used by the Android app; Swift bindings and XCFramework in `apple/` (SentinelKit), tested in CI on macOS and in the iOS Simulator. Desktop app binding not done |
 | Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, Keystore storage, run on a real phone |
 | Desktop app (Tauri), mail client, browser extension | 0 | |
 | Share-to-check | 50 | Android share sheet for text and links, plus `sentinel check`; iOS and desktop not built |
 | Starter registry of real US institutions | 10 | Format, signing and rollback protection built; sample data is fictional |
-| Scam test library with miss and false-alarm rates | 15 | Worked example and control cases only |
+| Scam test library with miss and false-alarm rates | 50 | 62-case library (34 scams, 28 legitimate) used for tuning: 100% caught, 0% false alarms, asserted in CI as a regression floor. **24-case held-out set, never tuned on: 46% of scams caught (6 of 13), 9% false alarms (1 of 11).** The word-list detector does not generalize; the on-device model is the next accuracy step. All cases are synthetic |
 | Google Play submission | 0 | |
 
 ## Milestone 3: Contact beacon and institution toolkit
@@ -52,7 +52,7 @@ Last updated with the Android app, bindings and beacon service.
 
 ## Milestone 4: iOS app
 
-All items 0. The shared core already compiles for `aarch64-apple-ios`.
+Items are still 0 or close to it; the groundwork is the Swift package `apple/` (SentinelKit), which runs the engine on iOS (Simulator, in CI). Not built: text filter extension, call directory extension, Safari extension and link protection, mail client, Verify caller, App Store submission.
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice
 

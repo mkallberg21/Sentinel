@@ -81,6 +81,7 @@ pub enum ProofKind {
     ContactBeacon,
     DkimAligned,
     StirA,
+    RegisteredShortCode,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -122,6 +123,18 @@ pub fn proven_identity(
                 if a.id == b.id {
                     proofs.push(Proof { institution: a.id.clone(), kind: ProofKind::DkimAligned });
                 }
+            }
+        }
+    }
+    // US short codes are provisioned by the carriers for one sender and cannot be
+    // spoofed like long numbers; a text from a short code the registry lists for the
+    // institution counts as proof of origin. (Weaker than a pass; ranked last.)
+    if c.channel == crate::item::Channel::Sms {
+        let digits: String = c.from.chars().filter(|x| x.is_ascii_digit()).collect();
+        let shape_ok = (5..=6).contains(&digits.len()) && c.from.chars().all(|x| x.is_ascii_digit() || x == ' ');
+        if shape_ok {
+            if let Some(i) = reg.institutions().iter().find(|i| i.short_codes.contains(&digits)) {
+                proofs.push(Proof { institution: i.id.clone(), kind: ProofKind::RegisteredShortCode });
             }
         }
     }

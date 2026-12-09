@@ -285,7 +285,7 @@ impl Sentinel {
         let view = self.chain.view(now, &a.tokens, channel, a.stages, delta.tier);
         self.chain.record(now, a.tokens.clone(), channel, a.stages, delta.tier);
 
-        let decision = decide(self.mode, channel, delta.tier, view.risk);
+        let decision = decide(self.mode, channel, delta.tier, view.risk, a.stages);
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let safe_route = match delta.tier {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
@@ -365,7 +365,14 @@ impl Sentinel {
     }
 }
 
-fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk) -> Decision {
+/// A single item with no claim still earns a warning when it carries the scam pattern on
+/// its own: an ask (payment, gift card, code, login) together with pressure or a pretext.
+fn scam_pattern(stages: u8) -> bool {
+    let has = |s: Stage| stages & s.bit() != 0;
+    has(Stage::Ask) && (has(Stage::Pressure) || has(Stage::Pretext))
+}
+
+fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8) -> Decision {
     let call = matches!(channel, Channel::Call | Channel::Voip);
     let d = match (mode, tier) {
         (_, Tier::Proven) => Decision::DeliverVerified,
@@ -376,11 +383,20 @@ fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk) -> Decision {
         (Mode::Balanced, Tier::Unproven) => Decision::Warn,
         (Mode::Balanced, Tier::NoClaim) => Decision::Deliver,
     };
-    if d == Decision::Deliver && risk >= Risk::High {
+    if d == Decision::Deliver && (risk >= Risk::High || scam_pattern(stages)) {
         Decision::Warn
     } else {
         d
     }
+}
+
+/// A name in the text alone, with nothing to act on (no link, no number to call, no
+/// pretext, pressure or ask), is a mention ("I'm at Harbor Financial"), not a claim to be
+/// the institution.
+fn is_mention(cl: &Claim, c: &Communication, stages: u8) -> bool {
+    let only_name = cl.basis.iter().all(|b| *b == ClaimBasis::NameInText);
+    let actionable = [Stage::Pretext, Stage::Pressure, Stage::Ask].iter().any(|s| stages & s.bit() != 0);
+    only_name && !actionable && link_hosts(&c.body).is_empty() && phone_numbers(&c.body).is_empty()
 }
 
 fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String)> {
@@ -428,8 +444,11 @@ fn analyze(
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
-    let claim = origin::asserted_identity(reg, &c);
+    let stage_bits = stage::stages(&c);
     let (mut proofs, nonce, pass_refusal) = origin::proven_identity(reg, &c, &enrolled, now, seen);
+    // a mention is dropped only when nothing about the item speaks for the institution
+    let carries_proof = c.evidence.sender_pass.is_some() || !proofs.is_empty();
+    let claim = origin::asserted_identity(reg, &c).filter(|cl| carries_proof || !is_mention(cl, &c, stage_bits));
 
     // S5: ask the claimed institution, out of band, when the claim is not proven
     let mut beacon = None;
@@ -457,7 +476,7 @@ fn analyze(
     Analysis {
         readable: true,
         channel: Some(c.channel),
-        stages: stage::stages(&c),
+        stages: stage_bits,
         claim,
         proofs,
         pass_nonce: nonce.map(|n| (sentinel_trust::pass::epoch_of(now), n)),

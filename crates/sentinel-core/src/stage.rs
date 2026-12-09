@@ -52,6 +52,12 @@ const PRETEXT: &[&str] = &[
     "tax",
     "overdue",
     "invoice",
+    "suspended",
+    "locked",
+    "unpaid",
+    "balance due",
+    "infected",
+    "virus",
 ];
 const CONTACT: &[&str] = &["reply", "call us", "call", "text back", "call back", "callback", "contact us"];
 const PRESSURE: &[&str] = &[
@@ -69,6 +75,8 @@ const PRESSURE: &[&str] = &[
     "arrest",
     "or your account will be",
     "today only",
+    "avoid fees",
+    "to avoid",
 ];
 const ASK: &[&str] = &[
     "gift card",
@@ -100,6 +108,7 @@ const ASK: &[&str] = &[
     "payment",
     "open the link",
     "click the link",
+    "install",
 ];
 
 fn any(ws: &[String], list: &[&str]) -> bool {

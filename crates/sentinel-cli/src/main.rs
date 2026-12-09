@@ -116,6 +116,16 @@ fn main() {
                     Err(GateError::NotVerified(r)) => {
                         println!("PASS {fault:?}: refused, {} residue bytes found by read-back", r.residue_bytes)
                     }
+                    Ok(st) => {
+                        bad += 1;
+                        println!(
+                            "FAIL {fault:?}: settled; non-zero bytes before erasure {:?}, after {}; high water {}; {}",
+                            st.report.pre_erasure_nonzero,
+                            st.report.residue_bytes,
+                            st.report.high_water,
+                            st.report.steps[0].detail
+                        )
+                    }
                     other => {
                         bad += 1;
                         println!("FAIL {fault:?}: {other:?}")
