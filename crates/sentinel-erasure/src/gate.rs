@@ -51,6 +51,19 @@ pub enum Fault {
     PartialZero,
 }
 
+/// Fault-injection probe: fills 100,000 bytes of arena memory with the item's first byte
+/// using volatile writes, which the compiler may not remove (an optimized build dropped a
+/// plain `vec![x; n]` and the fault went undetected for the wrong reason).
+#[cfg(feature = "fault-injection")]
+pub fn probe(item: &[u8]) -> u64 {
+    let mut v = vec![0u8; 100_000];
+    for x in v.iter_mut() {
+        unsafe { std::ptr::write_volatile(x, item[0]) };
+    }
+    std::hint::black_box(&v);
+    v.len() as u64
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Step {
     pub step: u16,

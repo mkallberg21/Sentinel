@@ -54,7 +54,7 @@ fn gate_end_to_end() {
     #[cfg(feature = "fault-injection")]
     for fault in [sentinel_erasure::Fault::SkipZero, sentinel_erasure::Fault::PartialZero] {
         gate.inject(fault);
-        let e = gate.inspect(secret.clone(), |b| std::hint::black_box(vec![b[0]; 100_000]).len() as u64).unwrap_err();
+        let e = gate.inspect(secret.clone(), sentinel_erasure::gate::probe).unwrap_err();
         match e {
             GateError::NotVerified(r) => assert!(r.residue_bytes > 0 && r.fault_injection_build, "{fault:?}"),
             other => panic!("{fault:?}: expected NotVerified, got {other:?}"),
