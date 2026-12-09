@@ -6,6 +6,8 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod native_host;
+
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,7 +70,7 @@ fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
         "warn" | "silence" => "caution",
         _ => "danger",
     };
-    Ok(json!({"headline": headline(&o), "level": level, "erased": erased}))
+    Ok(json!({"headline": headline(&o), "level": level, "erased": erased, "institution": o["institution"]}))
 }
 
 #[tauri::command]
@@ -112,6 +114,16 @@ fn enroll(app: State<App>, uri: String) -> Result<String, String> {
 #[tauri::command]
 fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
     app.engine.set_mode(mode).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn browser_protection() -> Value {
+    json!({"installed": native_host::installed()})
+}
+
+#[tauri::command]
+fn install_browser_protection() -> Result<Vec<String>, String> {
+    native_host::install()
 }
 
 #[tauri::command]
@@ -193,14 +205,40 @@ fn self_test() -> i32 {
 }
 
 fn main() {
-    if std::env::args().any(|a| a == "--self-test") {
+    let args: Vec<String> = std::env::args().collect();
+    if native_host::launched_by_browser(&args) {
+        let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+        std::process::exit(native_host::serve(&|url| check_text(&engine, url)));
+    }
+    if args.iter().any(|a| a == "--self-test") {
         std::process::exit(self_test());
+    }
+    if args.iter().any(|a| a == "--install-browser-host") {
+        match native_host::install() {
+            Ok(b) => {
+                println!("registered for: {}", b.join(", "));
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
     }
     let engine = Arc::new(SentinelEngine::sample("balanced".into(), now()).expect("engine"));
     let guard = Arc::new(AtomicBool::new(false));
     tauri::Builder::default()
         .manage(App { engine: engine.clone(), enrolled: Mutex::new(vec![]), guard: guard.clone() })
-        .invoke_handler(tauri::generate_handler![status, check, run_demo, enroll, set_mode, set_guard])
+        .invoke_handler(tauri::generate_handler![
+            status,
+            check,
+            run_demo,
+            enroll,
+            set_mode,
+            set_guard,
+            browser_protection,
+            install_browser_protection
+        ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine, guard);
             if let Some(w) = app.get_webview_window("main") {

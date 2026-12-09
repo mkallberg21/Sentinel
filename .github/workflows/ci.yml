@@ -64,6 +64,16 @@ jobs:
           bin=target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
           code=0; "$bin" --self-test > self-test.txt 2>&1 || code=$?
           cat self-test.txt; exit $code
+      - name: Browser extension unit tests
+        working-directory: browser-extension
+        run: node --test test/*.test.mjs
+      - name: Browser end to end (Chromium + Link Guard extension + this app as native host)
+        working-directory: browser-extension/e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          bin=../../desktop/target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
+          node run.mjs "$bin"
       - uses: actions/upload-artifact@v4
         with:
           name: sentinel-desktop-${{ runner.os }}

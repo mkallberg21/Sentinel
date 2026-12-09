@@ -47,5 +47,14 @@ $("demo").addEventListener("click", async () => {
   const r = await invoke("run_demo");
   $("demo-out").textContent = `${r.passed} of ${r.total} checks passed on this computer`;
 });
+async function browserStatus() {
+  const b = await invoke("browser_protection");
+  $("browser-out").textContent = b.installed ? "Connected. Install the Sentinel Link Guard extension in your browser." : "Not connected yet.";
+}
+$("browser").addEventListener("click", async () => {
+  try { const done = await invoke("install_browser_protection"); $("browser-out").textContent = "Connected for " + done.join(", ") + ". Install the Sentinel Link Guard extension in your browser."; }
+  catch (e) { $("browser-out").textContent = "Could not connect: " + e; }
+});
+browserStatus();
 listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); });
 refresh();
