@@ -1,0 +1,19 @@
+[package]
+name = "sentinel-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The verified-origin process: claim, proof, delta, contact beacon, chain, interlock, settle"
+
+[features]
+fault-injection = ["sentinel-erasure/fault-injection"]
+
+[dependencies]
+sentinel-trust.workspace = true
+sentinel-erasure.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+rand.workspace = true
+zeroize.workspace = true

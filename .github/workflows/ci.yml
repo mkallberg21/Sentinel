@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup show active-toolchain
+      - name: Raise the locked-memory limit (Linux)
+        if: runner.os == 'Linux'
+        run: ulimit -l || true
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --no-fail-fast
+      - name: Tests with fault injection
+        run: cargo test -p sentinel-erasure --features fault-injection
+      - name: Worked example (exits non-zero on any failed check)
+        run: cargo run --release -p sentinel-cli -- demo
+      - name: Injected erasure faults are refused
+        run: cargo run --release -p sentinel-cli --features fault-injection -- faults
+
+  mobile-targets:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add targets
+        run: rustup target add aarch64-apple-ios aarch64-linux-android
+      - name: Check the core for iOS and Android
+        run: |
+          cargo check -p sentinel-core --target aarch64-apple-ios
+          cargo check -p sentinel-core --target aarch64-linux-android

@@ -1,0 +1,289 @@
+//! Sample registry and the worked example from the solution design, as runnable checks.
+//! Used by the test suite and by `sentinel demo`. All institutions, numbers and domains
+//! here are fictional (`.example` domains, 555 numbers).
+
+use crate::beacon::BeaconPublisher;
+use crate::chain::WINDOW_SECS;
+use crate::engine::{Action, ActionKind, Decision, Intervention, Mode, Sentinel};
+use crate::item::{Channel, Communication, Evidence};
+use crate::origin::{Contradiction, ProofKind, Tier};
+use crate::stage::Stage;
+use sentinel_trust::hybrid::HybridKeyPair;
+use sentinel_trust::pass::{RecipientBinding, SenderPass};
+use sentinel_trust::registry::{Institution, InstitutionKind, RegistryBody, SafeRoute, SignedRegistry};
+use sentinel_trust::sig::KeyPair;
+use serde::Serialize;
+
+pub struct Fixture {
+    pub root: HybridKeyPair,
+    pub harbor_key: KeyPair,
+    pub registry: SignedRegistry,
+}
+
+pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
+    vec![
+        Institution {
+            id: "harbor-financial".into(),
+            name: "Harbor Financial".into(),
+            aliases: vec!["Harbor".into(), "HFCU".into()],
+            kind: InstitutionKind::CreditUnion,
+            numbers: vec!["+1 800 555 0142".into()],
+            short_codes: vec!["42742".into()],
+            domains: vec!["harborfinancial.example".into()],
+            safe_route: SafeRoute { phone: "+1 800 555 0142".into(), url: "https://harborfinancial.example".into() },
+            keys: vec![harbor_key.public.clone()],
+            beacon_url: Some("https://beacon.harborfinancial.example/v1".into()),
+        },
+        Institution {
+            id: "summit-card".into(),
+            name: "Summit Card Services".into(),
+            aliases: vec!["Summit Card".into()],
+            kind: InstitutionKind::CardIssuer,
+            numbers: vec!["+1 888 555 0177".into()],
+            short_codes: vec![],
+            domains: vec!["summitcard.example".into()],
+            safe_route: SafeRoute { phone: "+1 888 555 0177".into(), url: "https://summitcard.example".into() },
+            keys: vec![KeyPair::generate().public],
+            beacon_url: None,
+        },
+        Institution {
+            id: "lakeside-pay".into(),
+            name: "Lakeside Pay".into(),
+            aliases: vec![],
+            kind: InstitutionKind::PaymentApp,
+            numbers: vec![],
+            short_codes: vec!["52900".into()],
+            domains: vec!["lakesidepay.example".into()],
+            safe_route: SafeRoute { phone: "+1 877 555 0190".into(), url: "https://lakesidepay.example".into() },
+            keys: vec![KeyPair::generate().public],
+            beacon_url: None,
+        },
+    ]
+}
+
+pub fn fixture(now: u64) -> Fixture {
+    let root = HybridKeyPair::generate();
+    let harbor_key = KeyPair::generate();
+    let body = RegistryBody {
+        format: sentinel_trust::registry::FORMAT,
+        serial: 1,
+        issued_at: now.saturating_sub(86_400),
+        expires_at: now + 30 * 86_400,
+        institutions: institutions(&harbor_key),
+        revoked: vec![],
+    };
+    let registry = SignedRegistry::sign(&root, body);
+    Fixture { root, harbor_key, registry }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Check {
+    pub id: String,
+    pub what: String,
+    pub expected: String,
+    pub actual: String,
+    pub pass: bool,
+}
+
+fn check(out: &mut Vec<Check>, id: &str, what: &str, expected: impl std::fmt::Debug, actual: impl std::fmt::Debug) {
+    let (e, a) = (format!("{expected:?}"), format!("{actual:?}"));
+    out.push(Check { id: id.into(), what: what.into(), pass: e == a, expected: e, actual: a });
+}
+
+fn json(c: &Communication) -> Vec<u8> {
+    serde_json::to_vec(c).unwrap()
+}
+
+fn comm(channel: Channel, from: &str, body: &str) -> Communication {
+    Communication {
+        channel,
+        from: from.into(),
+        to: "+1 555 0123".into(),
+        display_name: String::new(),
+        subject: String::new(),
+        body: body.into(),
+        evidence: Evidence::default(),
+    }
+}
+
+/// 2:00 pm on a fixed day, inside one chain window.
+pub const T0: u64 = 20_000 * WINDOW_SECS + 14 * 60;
+
+/// Run the worked example and the control cases. Every check must pass.
+pub fn run() -> Vec<Check> {
+    let mut out = Vec::new();
+    let f = fixture(T0);
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let my_secret = [0x5a; 32];
+    s.enroll("harbor-financial", my_secret).unwrap();
+    let mut harbor = BeaconPublisher::new(
+        "harbor-financial",
+        KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+    );
+
+    // 2:02 pm, text from a long code
+    let t = T0 + 2 * 60;
+    let o = s
+        .receive(
+            json(&comm(Channel::Sms, "+1 555 0199", "Harbor Financial: unusual activity, reply YES or call 555-0100.")),
+            t,
+        )
+        .expect("settle");
+    check(&mut out, "W1", "2:02 text claims Harbor Financial", Some("Harbor Financial"), o.institution.as_deref());
+    check(&mut out, "W1", "2:02 text: claim contradicted", Tier::Contradicted, o.tier);
+    check(
+        &mut out,
+        "W1",
+        "2:02 text: why",
+        vec![Contradiction::SenderNumberNotTheirs, Contradiction::CallbackNotTheirs],
+        o.contradictions.clone(),
+    );
+    check(&mut out, "W1", "2:02 text: stages", vec![Stage::Pretext, Stage::Contact], o.stages.clone());
+    check(&mut out, "W1", "2:02 text: not delivered", Decision::Quarantine, o.decision);
+    check(
+        &mut out,
+        "W1",
+        "2:02 text: safe route offered",
+        Some("+1 800 555 0142"),
+        o.safe_route.as_ref().map(|r| r.phone.as_str()),
+    );
+    check(
+        &mut out,
+        "W1",
+        "2:02 text: erasure verified before settling",
+        true,
+        o.receipt.report.verified && o.receipt.verify(),
+    );
+
+    // Harbor's beacon: other customers contacted, not this one
+    for i in 0..500u32 {
+        let mut k = [0u8; 32];
+        k[..4].copy_from_slice(&i.to_be_bytes());
+        harbor.record(&k, Channel::Call, "+18005550142", T0 + 8 * 60);
+    }
+    let t = T0 + 9 * 60;
+    s.add_beacon(&harbor.publish(t)).expect("beacon signed by a listed key");
+
+    // 2:09 pm, a call that shows Harbor's real number (spoofed)
+    let o = s.receive(json(&comm(Channel::Call, "+1 800 555 0142", "")), t).unwrap();
+    check(&mut out, "W2", "2:09 call claims Harbor by its number", Some("Harbor Financial"), o.institution.as_deref());
+    check(
+        &mut out,
+        "W2",
+        "2:09 call: beacon says Harbor did not call",
+        Some(crate::beacon::BeaconResult::NotConfirmed),
+        o.beacon,
+    );
+    check(&mut out, "W2", "2:09 call: contradicted", Tier::Contradicted, o.tier);
+    check(&mut out, "W2", "2:09 call: rings with a warning (Balanced)", Decision::Warn, o.decision);
+    check(&mut out, "W2", "2:09 call: linked to the 2:02 text", (2usize, 2usize), (o.chain.events, o.chain.channels));
+
+    // 2:14 pm, the caller asks the user to open a link
+    let t = T0 + 14 * 60;
+    let a = s
+        .check_action(
+            &Action { kind: ActionKind::OpenLink, target: "https://harbor-secure-login.example/verify".into() },
+            t,
+        )
+        .unwrap();
+    check(&mut out, "W3", "2:14 link: chain reached the ask stage", true, a.chain.stages.contains(&Stage::Ask));
+    check(&mut out, "W3", "2:14 link: held", Intervention::Hold, a.intervention);
+    check(
+        &mut out,
+        "W3",
+        "2:14 link: verified Harbor number offered",
+        Some("+1 800 555 0142"),
+        a.safe_route.as_ref().map(|r| r.phone.as_str()),
+    );
+    check(&mut out, "W3", "2:14 link: guardian alert (tier only)", true, a.guardian_alert);
+
+    // controls: genuine contact must not be blocked
+    let t = T0 + 20 * 60;
+    harbor.record(&my_secret, Channel::Call, "+18005550142", t);
+    s.add_beacon(&harbor.publish(t)).unwrap();
+    let o = s.receive(json(&comm(Channel::Call, "+18005550142", "")), t + 10).unwrap();
+    check(&mut out, "C1", "real Harbor call: beacon confirms", Some(crate::beacon::BeaconResult::Confirmed), o.beacon);
+    check(&mut out, "C1", "real Harbor call: verified", Decision::DeliverVerified, o.decision);
+
+    let mut email = comm(
+        Channel::Email,
+        "alerts@harborfinancial.example",
+        "Your statement is ready https://click.mailtrack.example/abc",
+    );
+    email.subject = "Harbor Financial statement".into();
+    email.evidence.dkim_domain = Some("harborfinancial.example".into());
+    email.evidence.dmarc_pass = true;
+    let o = s.receive(json(&email), t + 20).unwrap();
+    check(
+        &mut out,
+        "C2",
+        "real Harbor email (DKIM aligned): verified",
+        (Tier::Proven, Decision::DeliverVerified),
+        (o.tier, o.decision),
+    );
+    check(
+        &mut out,
+        "C2",
+        "tracking link kept as a caution, not a contradiction",
+        vec![Contradiction::LinkNotTheirs],
+        o.cautions.clone(),
+    );
+
+    let mut passed =
+        comm(Channel::Email, "notices@harbor-mail.example", "Harbor Financial: your new card has shipped.");
+    passed.to = "pat@example.com".into();
+    passed.evidence.sender_pass =
+        Some(SenderPass::issue(&f.harbor_key, "harbor-financial", &RecipientBinding::Enrolled(&my_secret), "email", t));
+    let o = s.receive(json(&passed), t + 30).unwrap();
+    check(
+        &mut out,
+        "C3",
+        "Sender Pass: proven",
+        (Tier::Proven, vec![ProofKind::SenderPass]),
+        (o.tier, o.proofs.clone()),
+    );
+    let o = s.receive(json(&passed), t + 40).unwrap();
+    check(
+        &mut out,
+        "C3",
+        "same pass replayed: refused",
+        (Some(sentinel_trust::Reason::Replayed), Decision::Quarantine),
+        (o.pass_refusal, o.decision),
+    );
+
+    let o = s.receive(json(&comm(Channel::Sms, "+1 555 0111", "See you at lunch")), t + 50).unwrap();
+    check(&mut out, "C4", "ordinary text: delivered", (Tier::NoClaim, Decision::Deliver), (o.tier, o.decision));
+
+    let a = s
+        .check_action(
+            &Action { kind: ActionKind::OpenLink, target: "https://harborfinancial.example/login".into() },
+            t + 60,
+        )
+        .unwrap();
+    check(&mut out, "C5", "opening Harbor's real site: allowed", Intervention::Allow, a.intervention);
+
+    let o = s.receive(b"{not json".to_vec(), t + 70).unwrap();
+    check(
+        &mut out,
+        "C6",
+        "unreadable item: held, still erased",
+        (Decision::Hold, true),
+        (o.decision, o.receipt.report.verified),
+    );
+
+    s.mode = Mode::Fortress;
+    let o = s.receive(json(&comm(Channel::Call, "+1 555 0122", "")), t + 80).unwrap();
+    check(&mut out, "C7", "Fortress: unknown caller silenced", Decision::Silence, o.decision);
+    s.mode = Mode::Balanced;
+
+    // 3:09 pm and later: the window key is destroyed and nothing links any more
+    let later = T0 + 2 * WINDOW_SECS + 60;
+    let o = s.receive(json(&comm(Channel::Sms, "+1 555 0199", "Harbor Financial: call 555-0100")), later).unwrap();
+    check(&mut out, "W4", "after two windows: earlier events unlinkable", 1usize, o.chain.events);
+    let (ok, failed) = s.shreds();
+    check(&mut out, "W4", "epoch keys destroyed and read back as zero", (true, 0u64), (ok >= 1, failed));
+
+    let all_verified = s.receipts().all(|r| r.verify() && r.report.verified && r.report.residue_bytes == 0);
+    check(&mut out, "S8", "every receipt signed and verified, zero residue", true, all_verified);
+    out
+}

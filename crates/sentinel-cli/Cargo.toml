@@ -1,0 +1,22 @@
+[package]
+name = "sentinel-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "sentinel: run the worked example, check a message, publish a sample beacon"
+
+[[bin]]
+name = "sentinel"
+path = "src/main.rs"
+
+[features]
+fault-injection = ["sentinel-core/fault-injection", "sentinel-erasure/fault-injection"]
+
+[dependencies]
+sentinel-core.workspace = true
+sentinel-erasure.workspace = true
+sentinel-trust.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true

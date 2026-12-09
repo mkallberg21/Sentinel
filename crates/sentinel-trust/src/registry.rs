@@ -1,0 +1,243 @@
+//! The signed institution registry (steps S2, S3 and S7).
+//!
+//! Each entry lists what a financial institution really uses to reach its customers:
+//! phone numbers, short codes, email domains, the keys that sign its Sender Passes and
+//! contact beacons, and the safe route Sentinel offers in place of a number or link a
+//! scammer supplied. The registry is signed with the hybrid registry root, carries a
+//! serial number that only moves forward (a device refuses an older registry) and an
+//! expiry, and lists revoked key identifiers so a phone that has been offline still
+//! refuses a revoked key once it syncs.
+
+use crate::hybrid::{self, HybridKeyPair, HybridPublic, HybridSig};
+use crate::sig::PublicKey;
+use crate::Reason;
+use serde::{Deserialize, Serialize};
+
+pub const FORMAT: u32 = 1;
+const KIND: &str = "registry";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InstitutionKind {
+    Bank,
+    CreditUnion,
+    CardIssuer,
+    Brokerage,
+    Insurer,
+    PaymentApp,
+}
+
+/// Where Sentinel sends the user instead of the number or link in a suspicious message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SafeRoute {
+    pub phone: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Institution {
+    /// Stable identifier, lower-case slug.
+    pub id: String,
+    pub name: String,
+    /// Other names customers and scammers use ("Harbor", "HFCU").
+    pub aliases: Vec<String>,
+    pub kind: InstitutionKind,
+    /// E.164 numbers the institution calls and texts from.
+    pub numbers: Vec<String>,
+    pub short_codes: Vec<String>,
+    /// Email and web domains. A subdomain of a listed domain matches.
+    pub domains: Vec<String>,
+    pub safe_route: SafeRoute,
+    /// Keys that sign this institution's Sender Passes and contact beacons.
+    pub keys: Vec<PublicKey>,
+    /// Where the institution publishes its contact beacon, if it takes part.
+    pub beacon_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegistryBody {
+    pub format: u32,
+    pub serial: u64,
+    pub issued_at: u64,
+    pub expires_at: u64,
+    pub institutions: Vec<Institution>,
+    /// Revoked key identifiers, sorted and unique.
+    pub revoked: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignedRegistry {
+    pub body: RegistryBody,
+    pub sig: HybridSig,
+}
+
+impl SignedRegistry {
+    pub fn sign(root: &HybridKeyPair, mut body: RegistryBody) -> Self {
+        body.revoked.sort();
+        body.revoked.dedup();
+        let sig = root.sign(KIND, &crate::canon(&body));
+        Self { body, sig }
+    }
+
+    /// Verify against the pinned root. `last_serial` is the highest serial this device has
+    /// accepted; a lower one is a rollback and is refused.
+    pub fn verify(&self, root: &HybridPublic, now: u64, last_serial: Option<u64>) -> Result<Registry, Reason> {
+        let b = &self.body;
+        if b.format != FORMAT {
+            return Err(Reason::Malformed);
+        }
+        if !hybrid::verify(root, KIND, &crate::canon(b), &self.sig) {
+            return Err(Reason::BadSignature);
+        }
+        if now < b.issued_at {
+            return Err(Reason::NotYetValid);
+        }
+        if now >= b.expires_at {
+            return Err(Reason::Expired);
+        }
+        if last_serial.is_some_and(|s| b.serial < s) {
+            return Err(Reason::Stale);
+        }
+        let sorted = b.revoked.windows(2).all(|w| w[0] < w[1]);
+        let mut ids: Vec<&str> = b.institutions.iter().map(|i| i.id.as_str()).collect();
+        ids.sort();
+        let unique = ids.windows(2).all(|w| w[0] != w[1]);
+        if !sorted || !unique {
+            return Err(Reason::Malformed);
+        }
+        Ok(Registry { body: b.clone() })
+    }
+}
+
+/// A verified registry. Only [`SignedRegistry::verify`] makes one.
+#[derive(Clone, Debug)]
+pub struct Registry {
+    body: RegistryBody,
+}
+
+/// Digits only, with a US country code added to ten-digit numbers.
+pub fn normalize_number(n: &str) -> String {
+    let d: String = n.chars().filter(|c| c.is_ascii_digit()).collect();
+    if d.len() == 10 {
+        format!("1{d}")
+    } else {
+        d
+    }
+}
+
+/// Lower-case host with any `www.` removed.
+pub fn normalize_domain(d: &str) -> String {
+    let d = d.trim().trim_end_matches('.').to_ascii_lowercase();
+    d.strip_prefix("www.").map(str::to_string).unwrap_or(d)
+}
+
+fn domain_matches(host: &str, listed: &str) -> bool {
+    let (h, l) = (normalize_domain(host), normalize_domain(listed));
+    h == l || h.ends_with(&format!(".{l}"))
+}
+
+impl Registry {
+    pub fn serial(&self) -> u64 {
+        self.body.serial
+    }
+    pub fn institutions(&self) -> &[Institution] {
+        &self.body.institutions
+    }
+    pub fn get(&self, id: &str) -> Option<&Institution> {
+        self.body.institutions.iter().find(|i| i.id == id)
+    }
+    pub fn is_revoked(&self, key_id: &str) -> bool {
+        self.body.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
+    }
+    /// The institution's key with this identifier, if listed and not revoked.
+    pub fn active_key(&self, institution: &str, key_id: &str) -> Result<&PublicKey, Reason> {
+        let inst = self.get(institution).ok_or(Reason::UnknownInstitution)?;
+        let k = inst.keys.iter().find(|k| k.id == key_id).ok_or(Reason::UnknownSigner)?;
+        if self.is_revoked(key_id) {
+            return Err(Reason::RevokedKey);
+        }
+        Ok(k)
+    }
+    pub fn by_number(&self, number: &str) -> Option<&Institution> {
+        let n = normalize_number(number);
+        if n.is_empty() {
+            return None;
+        }
+        self.body.institutions.iter().find(|i| {
+            i.numbers.iter().any(|x| normalize_number(x) == n) || i.short_codes.iter().any(|x| normalize_number(x) == n)
+        })
+    }
+    pub fn by_domain(&self, host: &str) -> Option<&Institution> {
+        self.body.institutions.iter().find(|i| i.domains.iter().any(|d| domain_matches(host, d)))
+    }
+    pub fn owns_number(&self, institution: &str, number: &str) -> bool {
+        self.by_number(number).is_some_and(|i| i.id == institution)
+    }
+    pub fn owns_domain(&self, institution: &str, host: &str) -> bool {
+        self.get(institution).is_some_and(|i| i.domains.iter().any(|d| domain_matches(host, d)))
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::sig::KeyPair;
+
+    pub fn sample(key: &KeyPair, serial: u64) -> RegistryBody {
+        RegistryBody {
+            format: FORMAT,
+            serial,
+            issued_at: 1_000,
+            expires_at: 1_000_000,
+            institutions: vec![Institution {
+                id: "harbor-financial".into(),
+                name: "Harbor Financial".into(),
+                aliases: vec!["Harbor".into()],
+                kind: InstitutionKind::CreditUnion,
+                numbers: vec!["+1 800 555 0142".into()],
+                short_codes: vec!["42742".into()],
+                domains: vec!["harborfinancial.example".into()],
+                safe_route: SafeRoute { phone: "+18005550142".into(), url: "https://harborfinancial.example".into() },
+                keys: vec![key.public.clone()],
+                beacon_url: None,
+            }],
+            revoked: vec![],
+        }
+    }
+
+    #[test]
+    fn verify_checks_signature_time_rollback_and_revocation() {
+        let root = HybridKeyPair::generate();
+        let k = KeyPair::generate();
+        let s = SignedRegistry::sign(&root, sample(&k, 5));
+        let r = s.verify(&root.public(), 2_000, Some(5)).unwrap();
+        assert!(r.active_key("harbor-financial", &k.public.id).is_ok());
+        assert_eq!(s.verify(&root.public(), 2_000, Some(6)).unwrap_err(), Reason::Stale);
+        assert_eq!(s.verify(&root.public(), 500, None).unwrap_err(), Reason::NotYetValid);
+        assert_eq!(s.verify(&root.public(), 1_000_000, None).unwrap_err(), Reason::Expired);
+        assert_eq!(s.verify(&HybridKeyPair::generate().public(), 2_000, None).unwrap_err(), Reason::BadSignature);
+        let mut tampered = s.clone();
+        tampered.body.institutions[0].numbers.push("+15550000000".into());
+        assert_eq!(tampered.verify(&root.public(), 2_000, None).unwrap_err(), Reason::BadSignature);
+
+        let mut body = sample(&k, 6);
+        body.revoked.push(k.public.id.clone());
+        let r = SignedRegistry::sign(&root, body).verify(&root.public(), 2_000, Some(5)).unwrap();
+        assert_eq!(r.active_key("harbor-financial", &k.public.id).unwrap_err(), Reason::RevokedKey);
+        assert_eq!(r.active_key("nobody", &k.public.id).unwrap_err(), Reason::UnknownInstitution);
+    }
+
+    #[test]
+    fn lookups_normalize() {
+        let root = HybridKeyPair::generate();
+        let r =
+            SignedRegistry::sign(&root, sample(&KeyPair::generate(), 1)).verify(&root.public(), 2_000, None).unwrap();
+        assert_eq!(r.by_number("(800) 555-0142").unwrap().id, "harbor-financial");
+        assert_eq!(r.by_number("42742").unwrap().id, "harbor-financial");
+        assert!(r.by_number("+1 555 0100").is_none());
+        assert!(r.by_domain("alerts.harborfinancial.example").is_some());
+        assert!(r.by_domain("WWW.HarborFinancial.example").is_some());
+        assert!(r.by_domain("harborfinancial.example.evil.test").is_none());
+        assert!(r.by_domain("evilharborfinancial.example").is_none());
+    }
+}

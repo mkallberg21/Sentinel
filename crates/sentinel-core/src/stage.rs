@@ -1,0 +1,147 @@
+//! Stage labels for the cross-channel chain (S6): pretext, contact, pressure, ask.
+//!
+//! A deliberately small, explainable word list. It is the baseline the on-device model in
+//! milestone 2 has to beat on the scam test library, and it stays as the fallback.
+
+use crate::item::{has_phrase, words, Channel, Communication};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Stage {
+    Pretext,
+    Contact,
+    Pressure,
+    Ask,
+}
+
+pub const ALL: [Stage; 4] = [Stage::Pretext, Stage::Contact, Stage::Pressure, Stage::Ask];
+
+impl Stage {
+    pub fn bit(self) -> u8 {
+        1 << (self as u8)
+    }
+}
+
+pub fn from_bits(b: u8) -> Vec<Stage> {
+    ALL.into_iter().filter(|s| b & s.bit() != 0).collect()
+}
+
+const PRETEXT: &[&str] = &[
+    "unusual activity",
+    "suspicious activity",
+    "unauthorized",
+    "fraud alert",
+    "security alert",
+    "account locked",
+    "account has been locked",
+    "account suspended",
+    "account has been suspended",
+    "account is restricted",
+    "compromised",
+    "verify your account",
+    "verify your identity",
+    "secure your account",
+    "secure the account",
+    "refund",
+    "overpayment",
+    "package",
+    "delivery",
+    "you have won",
+    "prize",
+    "tax",
+    "overdue",
+    "invoice",
+];
+const CONTACT: &[&str] = &["reply", "call us", "call", "text back", "call back", "callback", "contact us"];
+const PRESSURE: &[&str] = &[
+    "urgent",
+    "immediately",
+    "right away",
+    "within 24 hours",
+    "within 1 hour",
+    "final notice",
+    "act now",
+    "do not tell",
+    "don't tell",
+    "keep this confidential",
+    "legal action",
+    "arrest",
+    "or your account will be",
+    "today only",
+];
+const ASK: &[&str] = &[
+    "gift card",
+    "gift cards",
+    "wire",
+    "wire transfer",
+    "zelle",
+    "venmo",
+    "cash app",
+    "bitcoin",
+    "crypto",
+    "verification code",
+    "one time code",
+    "code we sent",
+    "password",
+    "pin",
+    "ssn",
+    "social security",
+    "remote access",
+    "anydesk",
+    "teamviewer",
+    "log in",
+    "login",
+    "sign in",
+    "confirm your",
+    "card number",
+    "routing number",
+    "pay",
+    "payment",
+    "open the link",
+    "click the link",
+];
+
+fn any(ws: &[String], list: &[&str]) -> bool {
+    list.iter().any(|p| has_phrase(ws, p))
+}
+
+pub fn stages_of_text(text: &str) -> u8 {
+    let ws = words(text);
+    let mut b = 0;
+    if any(&ws, PRETEXT) {
+        b |= Stage::Pretext.bit();
+    }
+    if any(&ws, CONTACT) {
+        b |= Stage::Contact.bit();
+    }
+    if any(&ws, PRESSURE) {
+        b |= Stage::Pressure.bit();
+    }
+    if any(&ws, ASK) {
+        b |= Stage::Ask.bit();
+    }
+    b
+}
+
+pub fn stages(c: &Communication) -> u8 {
+    let mut b = stages_of_text(&c.text());
+    if matches!(c.channel, Channel::Call | Channel::Voip) {
+        b |= Stage::Contact.bit();
+    }
+    b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn labels() {
+        let b = stages_of_text("Harbor Financial: unusual activity, reply YES or call 555-0100.");
+        assert_eq!(from_bits(b), vec![Stage::Pretext, Stage::Contact]);
+        let b = stages_of_text("Buy two gift cards right away and read me the code");
+        assert_eq!(from_bits(b), vec![Stage::Pressure, Stage::Ask]);
+        assert_eq!(stages_of_text("See you at lunch"), 0);
+        assert_eq!(stages_of_text("please repay me"), 0, "word boundaries");
+    }
+}

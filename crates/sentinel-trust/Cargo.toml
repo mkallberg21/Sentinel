@@ -1,0 +1,18 @@
+[package]
+name = "sentinel-trust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Signatures (P-256, ML-DSA-65 hybrid), canonical hashing and the signed institution registry"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hmac.workspace = true
+hex.workspace = true
+rand.workspace = true
+p256.workspace = true
+fips204.workspace = true
+zeroize.workspace = true

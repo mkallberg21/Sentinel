@@ -1,0 +1,530 @@
+//! The engine: runs S1 to S8 for each incoming item and each risky user action.
+//!
+//! Every item goes through [`sentinel_erasure::Gate::inspect`]: parsing, claim, proof,
+//! beacon check, stage labels and chain tokens all run inside the locked arena. What
+//! leaves is an [`Analysis`] of labels and keyed tokens, never the content. The chain is
+//! updated and the decision made only after the gate has verified the erasure, so no
+//! ring or notification can happen first.
+
+use crate::beacon::{Beacon, BeaconResult, SignedBeacon};
+use crate::chain::{Chain, ChainView, EntityKind, Risk, Tokens};
+use crate::item::{link_hosts, phone_numbers, Channel, Communication};
+use crate::origin::{self, Claim, ClaimBasis, Contradiction, Delta, Proof, ProofKind, Tier};
+use crate::stage::{self, Stage};
+use sentinel_erasure::{ErasureReport, Export, Gate, GateError};
+use sentinel_trust::hybrid::HybridPublic;
+use sentinel_trust::registry::{Registry, SafeRoute, SignedRegistry};
+use sentinel_trust::sig::{self, KeyPair, PublicKey};
+use sentinel_trust::Reason;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet, VecDeque};
+use zeroize::Zeroizing;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    /// Drop confirmed impersonation, warn on unproven claims, deliver the rest.
+    Balanced,
+    /// Only proven senders ring or notify; everything else goes to a quiet list.
+    Fortress,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Decision {
+    /// Deliver with a verified badge.
+    DeliverVerified,
+    Deliver,
+    /// Deliver with a warning label and the safe route.
+    Warn,
+    /// Deliver to a quiet list without ringing or notifying.
+    Silence,
+    /// Do not deliver; keep in Sentinel's review list.
+    Quarantine,
+    /// Reject the call.
+    Block,
+    /// The item could not be read or settled; it is held, not delivered.
+    Hold,
+}
+
+/// What leaves the gate for one item. Labels and keyed tokens only.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Analysis {
+    pub readable: bool,
+    pub channel: Option<Channel>,
+    pub claim: Option<Claim>,
+    pub proofs: Vec<Proof>,
+    pub pass_nonce: Option<(u64, String)>,
+    pub pass_refusal: Option<Reason>,
+    pub beacon: Option<BeaconResult>,
+    pub delta: Option<Delta>,
+    pub stages: u8,
+    pub tokens: Tokens,
+    /// Institutions whose token appears in this item's tokens, for the safe route.
+    pub owned_target: bool,
+}
+// Every field is plain data or a String/Vec of plain data.
+unsafe impl Export for Analysis {}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SignedReceipt {
+    pub report: ErasureReport,
+    pub device_key: PublicKey,
+    pub sig: String,
+}
+
+impl SignedReceipt {
+    fn message(r: &ErasureReport) -> String {
+        format!("sentinel-erasure-receipt/v1|{}", sentinel_trust::canon(r))
+    }
+    pub fn verify(&self) -> bool {
+        sig::verify(&self.device_key, Self::message(&self.report), &self.sig)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Outcome {
+    pub decision: Decision,
+    pub tier: Tier,
+    pub institution: Option<String>,
+    pub claim_basis: Vec<ClaimBasis>,
+    pub proofs: Vec<ProofKind>,
+    pub contradictions: Vec<Contradiction>,
+    pub cautions: Vec<Contradiction>,
+    pub pass_refusal: Option<Reason>,
+    pub beacon: Option<BeaconResult>,
+    pub stages: Vec<Stage>,
+    pub chain: ChainView,
+    pub safe_route: Option<SafeRoute>,
+    /// Send the family guardian a tier-only alert (no content, numbers or names).
+    pub guardian_alert: bool,
+    pub receipt: SignedReceipt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActionKind {
+    OpenLink,
+    CallNumber,
+    Payment,
+    ShareCode,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Action {
+    pub kind: ActionKind,
+    /// The URL, number or payee the user is about to use.
+    pub target: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Intervention {
+    Allow,
+    Warn,
+    Hold,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionOutcome {
+    pub intervention: Intervention,
+    pub tier: Tier,
+    pub chain: ChainView,
+    /// The institution the chain or the target claims, and where to go instead.
+    pub institution: Option<String>,
+    pub safe_route: Option<SafeRoute>,
+    pub guardian_alert: bool,
+    pub receipt: SignedReceipt,
+}
+
+#[derive(Debug)]
+pub enum EngineError {
+    Gate(GateError),
+    Registry(Reason),
+}
+impl std::fmt::Display for EngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Gate(e) => write!(f, "{e}"),
+            Self::Registry(r) => write!(f, "registry refused: {r}"),
+        }
+    }
+}
+impl std::error::Error for EngineError {}
+impl From<GateError> for EngineError {
+    fn from(e: GateError) -> Self {
+        Self::Gate(e)
+    }
+}
+
+pub struct Sentinel {
+    root: HybridPublic,
+    registry: Registry,
+    gate: &'static Gate,
+    chain: Chain,
+    enrollments: HashMap<String, Zeroizing<[u8; 32]>>,
+    beacons: HashMap<String, Beacon>,
+    pass_seen: HashMap<String, u64>,
+    device_key: KeyPair,
+    receipts: VecDeque<SignedReceipt>,
+    pub mode: Mode,
+}
+
+const RECEIPTS_KEPT: usize = 1000;
+
+impl Sentinel {
+    /// `root` is the pinned registry root. The device receipt key is created here; the
+    /// platform layer stores it in the OS key store.
+    pub fn new(root: HybridPublic, registry: &SignedRegistry, now: u64, mode: Mode) -> Result<Self, EngineError> {
+        let reg = registry.verify(&root, now, None).map_err(EngineError::Registry)?;
+        Ok(Self {
+            root,
+            registry: reg,
+            gate: Gate::shared(),
+            chain: Chain::new().map_err(|e| EngineError::Gate(GateError::Poisoned(e)))?,
+            enrollments: HashMap::new(),
+            beacons: HashMap::new(),
+            pass_seen: HashMap::new(),
+            device_key: KeyPair::generate(),
+            receipts: VecDeque::new(),
+            mode,
+        })
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+    pub fn device_key(&self) -> &PublicKey {
+        &self.device_key.public
+    }
+    pub fn receipts(&self) -> impl Iterator<Item = &SignedReceipt> {
+        self.receipts.iter()
+    }
+    pub fn chain_len(&self) -> usize {
+        self.chain.len()
+    }
+    pub fn shreds(&self) -> (u64, u64) {
+        (self.chain.shred_ok, self.chain.shred_failed)
+    }
+
+    /// Replace the registry with a newer signed one (rollback refused).
+    pub fn update_registry(&mut self, s: &SignedRegistry, now: u64) -> Result<(), Reason> {
+        self.registry = s.verify(&self.root, now, Some(self.registry.serial()))?;
+        Ok(())
+    }
+
+    /// Store the pairwise secret set up when the user enrolled with an institution.
+    pub fn enroll(&mut self, institution: &str, secret: [u8; 32]) -> Result<(), Reason> {
+        self.registry.get(institution).ok_or(Reason::UnknownInstitution)?;
+        self.enrollments.insert(institution.into(), Zeroizing::new(secret));
+        Ok(())
+    }
+
+    /// A beacon fetched through the relay. Refused unless signed by a listed key.
+    pub fn add_beacon(&mut self, b: &SignedBeacon) -> Result<(), Reason> {
+        let v = b.verify(&self.registry)?;
+        self.beacons.insert(v.institution.clone(), v);
+        Ok(())
+    }
+
+    fn sign_receipt(&mut self, report: ErasureReport) -> SignedReceipt {
+        let sig = self.device_key.sign(SignedReceipt::message(&report));
+        let r = SignedReceipt { report, device_key: self.device_key.public.clone(), sig };
+        if self.receipts.len() == RECEIPTS_KEPT {
+            self.receipts.pop_front();
+        }
+        self.receipts.push_back(r.clone());
+        r
+    }
+
+    /// S1 to S8 for one incoming item. `raw` is the item as JSON ([`Communication`]); the
+    /// caller's buffer is zeroized.
+    pub fn receive(&mut self, raw: Vec<u8>, now: u64) -> Result<Outcome, EngineError> {
+        self.chain.rotate(now);
+        let pass_epoch = sentinel_trust::pass::epoch_of(now);
+        self.pass_seen.retain(|_, e| *e + 1 >= pass_epoch);
+
+        let registry = &self.registry;
+        let chain = &self.chain;
+        let enrollments = &self.enrollments;
+        let beacons = &self.beacons;
+        let seen: HashSet<String> = self.pass_seen.keys().cloned().collect();
+        let settled =
+            self.gate.inspect(raw, |bytes| analyze(bytes, registry, chain, enrollments, beacons, &seen, now))?;
+        let a = settled.value;
+        let receipt = self.sign_receipt(settled.report);
+
+        let Some(channel) = a.channel.filter(|_| a.readable) else {
+            return Ok(Outcome {
+                decision: Decision::Hold,
+                tier: Tier::NoClaim,
+                institution: None,
+                claim_basis: vec![],
+                proofs: vec![],
+                contradictions: vec![],
+                cautions: vec![],
+                pass_refusal: None,
+                beacon: None,
+                stages: vec![],
+                chain: ChainView {
+                    events: 0,
+                    channels: 0,
+                    stages: vec![],
+                    worst_tier: Tier::NoClaim,
+                    risk: Risk::None,
+                },
+                safe_route: None,
+                guardian_alert: false,
+                receipt,
+            });
+        };
+        if let Some((e, n)) = &a.pass_nonce {
+            self.pass_seen.insert(n.clone(), *e);
+        }
+        let delta = a.delta.clone().unwrap_or(Delta { tier: Tier::NoClaim, contradictions: vec![], cautions: vec![] });
+        let view = self.chain.view(now, &a.tokens, channel, a.stages, delta.tier);
+        self.chain.record(now, a.tokens.clone(), channel, a.stages, delta.tier);
+
+        let decision = decide(self.mode, channel, delta.tier, view.risk);
+        let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
+        let safe_route = match delta.tier {
+            Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
+            _ => None,
+        };
+        Ok(Outcome {
+            decision,
+            tier: delta.tier,
+            institution: inst.map(|i| i.name.clone()),
+            claim_basis: a.claim.as_ref().map(|c| c.basis.clone()).unwrap_or_default(),
+            proofs: a.proofs.iter().map(|p| p.kind).collect(),
+            contradictions: delta.contradictions,
+            cautions: delta.cautions,
+            pass_refusal: a.pass_refusal,
+            beacon: a.beacon,
+            stages: stage::from_bits(a.stages),
+            guardian_alert: view.risk == Risk::High && view.stages.contains(&Stage::Ask),
+            chain: view,
+            safe_route,
+            receipt,
+        })
+    }
+
+    /// S7: a risky action the user is about to take (open a link, call a number, pay,
+    /// share a code).
+    pub fn check_action(&mut self, action: &Action, now: u64) -> Result<ActionOutcome, EngineError> {
+        self.chain.rotate(now);
+        let raw = serde_json::to_vec(action).expect("serializable");
+        let registry = &self.registry;
+        let chain = &self.chain;
+        let kind = action.kind;
+        let settled = self.gate.inspect(raw, |bytes| analyze_action(bytes, kind, registry, chain, now))?;
+        let (a, inst_tokens) = settled.value;
+        let receipt = self.sign_receipt(settled.report);
+        let channel = match kind {
+            ActionKind::CallNumber => Channel::Call,
+            _ => Channel::Link,
+        };
+        let tier = a.delta.as_ref().map(|d| d.tier).unwrap_or(Tier::NoClaim);
+        let view = self.chain.view(now, &a.tokens, channel, a.stages, tier);
+
+        // the institution: claimed by the target itself, else found in the linked chain
+        let mut inst_id = a.claim.as_ref().map(|c| c.institution.clone());
+        if inst_id.is_none() {
+            inst_id = self.chain_institution(now, &a.tokens, &inst_tokens);
+        }
+        let intervention = if a.owned_target {
+            Intervention::Allow
+        } else {
+            match view.risk {
+                Risk::High => Intervention::Hold,
+                Risk::Medium => Intervention::Warn,
+                _ if tier == Tier::Contradicted => Intervention::Warn,
+                _ => Intervention::Allow,
+            }
+        };
+        self.chain.record(now, a.tokens.clone(), channel, a.stages, tier);
+        let inst = inst_id.as_deref().and_then(|i| self.registry.get(i));
+        Ok(ActionOutcome {
+            intervention,
+            tier,
+            guardian_alert: intervention == Intervention::Hold,
+            chain: view,
+            institution: inst.map(|i| i.name.clone()),
+            safe_route: if intervention == Intervention::Allow { None } else { inst.map(|i| i.safe_route.clone()) },
+            receipt,
+        })
+    }
+
+    /// Which registry institution's token appears in the events linked to these tokens.
+    fn chain_institution(&self, now: u64, tokens: &Tokens, inst_tokens: &[(String, Tokens)]) -> Option<String> {
+        let linked = self.chain.linked_tokens(now, tokens);
+        inst_tokens
+            .iter()
+            .find(|(_, t)| t.current.iter().chain(t.previous.iter()).any(|x| linked.contains(x)))
+            .map(|(id, _)| id.clone())
+    }
+}
+
+fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk) -> Decision {
+    let call = matches!(channel, Channel::Call | Channel::Voip);
+    let d = match (mode, tier) {
+        (_, Tier::Proven) => Decision::DeliverVerified,
+        (Mode::Fortress, Tier::Contradicted) if call => Decision::Block,
+        (Mode::Balanced, Tier::Contradicted) if call => Decision::Warn,
+        (_, Tier::Contradicted) => Decision::Quarantine,
+        (Mode::Fortress, _) => Decision::Silence,
+        (Mode::Balanced, Tier::Unproven) => Decision::Warn,
+        (Mode::Balanced, Tier::NoClaim) => Decision::Deliver,
+    };
+    if d == Decision::Deliver && risk >= Risk::High {
+        Decision::Warn
+    } else {
+        d
+    }
+}
+
+fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String)> {
+    let mut e = Vec::new();
+    if let Some(cl) = claim {
+        e.push((EntityKind::Institution, cl.institution.clone()));
+    }
+    if c.from_is_number() {
+        e.push((EntityKind::Number, sentinel_trust::registry::normalize_number(&c.from)));
+    } else if let Some(d) = c.from_domain() {
+        e.push((EntityKind::Domain, d));
+    }
+    for n in phone_numbers(&c.body) {
+        e.push((EntityKind::Number, n));
+    }
+    for h in link_hosts(&c.body) {
+        e.push((EntityKind::Domain, h));
+    }
+    e
+}
+
+/// Runs inside the gate.
+fn analyze(
+    bytes: &[u8],
+    reg: &Registry,
+    chain: &Chain,
+    enrollments: &HashMap<String, Zeroizing<[u8; 32]>>,
+    beacons: &HashMap<String, Beacon>,
+    seen: &HashSet<String>,
+    now: u64,
+) -> Analysis {
+    let Ok(c) = serde_json::from_slice::<Communication>(bytes) else {
+        return Analysis {
+            readable: false,
+            channel: None,
+            claim: None,
+            proofs: vec![],
+            pass_nonce: None,
+            pass_refusal: None,
+            beacon: None,
+            delta: None,
+            stages: 0,
+            tokens: Tokens::default(),
+            owned_target: false,
+        };
+    };
+    let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
+    let claim = origin::asserted_identity(reg, &c);
+    let (mut proofs, nonce, pass_refusal) = origin::proven_identity(reg, &c, &enrolled, now, seen);
+
+    // S5: ask the claimed institution, out of band, when the claim is not proven
+    let mut beacon = None;
+    let mut denied = false;
+    if let Some(cl) = &claim {
+        if !proofs.iter().any(|p| p.institution == cl.institution) {
+            let origin_id = c.from_domain().unwrap_or_else(|| c.from.clone());
+            let r = match (enrolled(&cl.institution), beacons.get(&cl.institution)) {
+                (None, _) => BeaconResult::NotEnrolled,
+                (Some(_), None) => BeaconResult::Unavailable,
+                (Some(k), Some(b)) => b.check(&k, c.channel, &origin_id, now),
+            };
+            match r {
+                BeaconResult::Confirmed => {
+                    proofs.push(Proof { institution: cl.institution.clone(), kind: ProofKind::ContactBeacon })
+                }
+                BeaconResult::NotConfirmed => denied = true,
+                _ => {}
+            }
+            beacon = Some(r);
+        }
+    }
+    let delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());
+    let tokens = chain.tokens(now, &entities(&c, claim.as_ref()));
+    Analysis {
+        readable: true,
+        channel: Some(c.channel),
+        stages: stage::stages(&c),
+        claim,
+        proofs,
+        pass_nonce: nonce.map(|n| (sentinel_trust::pass::epoch_of(now), n)),
+        pass_refusal,
+        beacon,
+        delta: Some(delta),
+        tokens,
+        owned_target: false,
+    }
+}
+
+/// Runs inside the gate. Returns the action's analysis and every registry institution's
+/// token (so the institution behind a linked chain can be named without storing it).
+fn analyze_action(
+    bytes: &[u8],
+    kind: ActionKind,
+    reg: &Registry,
+    chain: &Chain,
+    now: u64,
+) -> (Analysis, Vec<(String, Tokens)>) {
+    let target = serde_json::from_slice::<Action>(bytes).map(|a| a.target).unwrap_or_default();
+    let channel = if kind == ActionKind::CallNumber { Channel::Call } else { Channel::Link };
+    let c = Communication {
+        channel,
+        from: String::new(),
+        to: String::new(),
+        display_name: String::new(),
+        subject: String::new(),
+        body: target.clone(),
+        evidence: Default::default(),
+    };
+    let claim = origin::asserted_identity(reg, &c);
+    let mut ents = entities(&c, claim.as_ref());
+    let owned_target = match kind {
+        ActionKind::CallNumber => {
+            let n = sentinel_trust::registry::normalize_number(&target);
+            ents.push((EntityKind::Number, n.clone()));
+            reg.by_number(&n).is_some()
+        }
+        _ => {
+            let hosts = link_hosts(&target);
+            !hosts.is_empty() && hosts.iter().all(|h| reg.by_domain(h).is_some())
+        }
+    };
+    let delta = origin::delta(reg, &c, claim.as_ref(), &[], false, false);
+    let stages = match kind {
+        ActionKind::CallNumber => Stage::Contact.bit(),
+        _ => Stage::Ask.bit(),
+    };
+    let tokens = chain.tokens(now, &ents);
+    let inst_tokens = reg
+        .institutions()
+        .iter()
+        .map(|i| (i.id.clone(), chain.tokens(now, &[(EntityKind::Institution, i.id.clone())])))
+        .collect();
+    let a = Analysis {
+        readable: true,
+        channel: Some(channel),
+        claim,
+        proofs: vec![],
+        pass_nonce: None,
+        pass_refusal: None,
+        beacon: None,
+        delta: Some(delta),
+        stages,
+        tokens,
+        owned_target,
+    };
+    (a, inst_tokens)
+}
