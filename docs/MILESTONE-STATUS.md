@@ -4,7 +4,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
-| 1 | Design lock and feasibility tests | 25% | 0 of 4 |
+| 1 | Design lock and feasibility tests | 30% | 0 of 4 |
 | 2 | Shared core, Android and desktop | 15% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 25% | 0 of 4 |
 | 4 | iOS app | 0% | 0 of 4 |
@@ -13,12 +13,14 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 Overall, weighting each milestone by its share of the fixed price: about 13% of milestones 1 to 5.
 
+Last updated after commit `0c79832` (first CI run green on Linux, Windows and Apple Silicon).
+
 ## Milestone 1: Design lock and feasibility tests
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 0 | Needs test devices |
-| ARM64 erasure test on a phone and an Apple Silicon Mac | 40 | ARM64 zero, flush and register clear with read-back written (`sentinel-erasure/src/cpu.rs`); compiles for `aarch64-linux-android`, `aarch64-apple-ios`, `aarch64-apple-darwin`; CI runs the tests on an Apple Silicon runner. Not yet run on a phone |
+| ARM64 erasure test on a phone and an Apple Silicon Mac | 60 | ARM64 zero, flush and register clear with read-back (`sentinel-erasure/src/cpu.rs`) run in CI on Apple Silicon (macOS 26 arm64 runner): `mlock ok`, 29 of 29 demo checks, both injected faults refused by read-back. Compiles for `aarch64-linux-android` and `aarch64-apple-ios`. Not yet run on a phone |
 | Data formats with version numbers | 80 | Registry, Sender Pass, beacon and receipt each carry `format: 1` and a domain-separated signature; a written format specification is not done |
 | Sentinel threat model | 0 | Not written |
 | Scope confirmed in writing for milestones 2 to 5 | 0 | Waits on the device tests |
