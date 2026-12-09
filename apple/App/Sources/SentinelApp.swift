@@ -72,8 +72,9 @@ struct ContentView: View {
                     Text("Enrolled with: \(model.enrolled.isEmpty ? "none" : model.enrolled.joined(separator: ", "))").font(.footnote)
                     if !model.notice.isEmpty { Text(model.notice).font(.footnote) }
                 }
-                Section("Turn on text filtering") {
-                    Text("Settings > Apps > Messages > Unknown and Spam > Sentinel Filter")
+                Section("Turn on protection") {
+                    Text("Texts: Settings > Apps > Messages > Unknown and Spam > Sentinel Filter")
+                    Text("Calls: Settings > Apps > Phone > Call Blocking and Identification > Sentinel Caller ID")
                 }
                 Section("Check a message or link") {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)

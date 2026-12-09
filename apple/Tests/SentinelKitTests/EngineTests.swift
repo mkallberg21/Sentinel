@@ -37,6 +37,15 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(Sentinel.filterCategory(engine: nil, sender: "x", body: "y"), .none)
     }
 
+    func testCallDirectoryEntriesAscendAndNeverSayVerified() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let entries = Sentinel.callDirectoryEntries(engine: e)
+        XCTAssertFalse(entries.isEmpty)
+        XCTAssertTrue(zip(entries, entries.dropFirst()).allSatisfy { $0.0 < $1.0 })
+        XCTAssertTrue(entries.contains { $0.0 == 18005550142 && $0.1.hasPrefix("Harbor Financial") })
+        XCTAssertFalse(entries.contains { $0.1.lowercased().contains("verified") })
+    }
+
     func testEnrollmentLinksAreStrict() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let k = String(repeating: "ab", count: 32)

@@ -14,6 +14,7 @@ targets:
     dependencies:
       - package: SentinelKit
       - target: SentinelMessageFilter
+      - target: SentinelCallDirectory
     info:
       path: Sources/Info.plist
       properties:
@@ -45,6 +46,26 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.messagefilter
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  SentinelCallDirectory:
+    type: app-extension
+    platform: iOS
+    sources: [CallDirectory]
+    dependencies:
+      - package: SentinelKit
+      - sdk: CallKit.framework
+    info:
+      path: CallDirectory/Info.plist
+      properties:
+        CFBundleDisplayName: Sentinel Caller ID
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.callkit.call-directory
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CallDirectoryHandler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.calldirectory
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"

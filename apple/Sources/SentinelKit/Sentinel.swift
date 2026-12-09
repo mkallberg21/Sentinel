@@ -55,6 +55,17 @@ public enum Sentinel {
         return h
     }
 
+    /// Labels for the iOS Call Directory, ascending by number (as iOS requires).
+    public static func callDirectoryEntries(engine: SentinelEngine?) -> [(Int64, String)] {
+        guard let e = engine,
+              let a = try? JSONSerialization.jsonObject(with: Data(e.callDirectoryEntries().utf8)) as? [[Any]]
+        else { return [] }
+        return a.compactMap { pair in
+            guard pair.count == 2, let n = (pair[0] as? NSNumber)?.int64Value, let l = pair[1] as? String else { return nil }
+            return (n, l)
+        }
+    }
+
     /// How the iOS Messages filter files a text from an unknown sender.
     public enum FilterCategory { case junk, transaction, none }
 

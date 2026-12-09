@@ -156,6 +156,16 @@ impl SentinelEngine {
         serde_json::to_string(&v).expect("serializable")
     }
 
+    /// Entries for the iOS Call Directory extension (JSON array of `[number, label]`),
+    /// sorted ascending by number with duplicates removed, as iOS requires. Numbers are
+    /// E.164 digits without the plus sign. A displayed number can be spoofed, so the label
+    /// says the call claims to be the institution and points to the in-app check; it never
+    /// says "verified".
+    pub fn call_directory_entries(&self) -> String {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_string(&call_directory(s.registry().institutions())).expect("serializable")
+    }
+
     /// Count of signed erasure receipts kept, and how many verified.
     pub fn receipts(&self) -> String {
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -168,6 +178,24 @@ impl SentinelEngine {
         }
         serde_json::json!({"kept": n, "verified": ok, "device_key": s.device_key().id}).to_string()
     }
+}
+
+fn call_directory(insts: &[sentinel_trust::registry::Institution]) -> Vec<(i64, String)> {
+    let mut v: Vec<(i64, String)> = Vec::new();
+    for i in insts {
+        for n in &i.numbers {
+            let digits: String = n.chars().filter(|c| c.is_ascii_digit()).collect();
+            if !(8..=15).contains(&digits.len()) {
+                continue;
+            }
+            if let Ok(num) = digits.parse::<i64>() {
+                v.push((num, format!("{}? Check in Sentinel", i.name)));
+            }
+        }
+    }
+    v.sort();
+    v.dedup_by_key(|e| e.0);
+    v
 }
 
 /// The erasure build and whether intake memory is locked on this device (JSON).
@@ -216,5 +244,10 @@ mod tests {
         let checks: Vec<serde_json::Value> = serde_json::from_str(&demo_checks()).unwrap();
         assert!(checks.iter().all(|c| c["pass"] == true));
         assert!(erasure_status().contains("measurement"));
+        let cd: Vec<(i64, String)> = serde_json::from_str(&e.call_directory_entries()).unwrap();
+        assert!(!cd.is_empty());
+        assert!(cd.windows(2).all(|w| w[0].0 < w[1].0), "strictly ascending");
+        assert!(cd.iter().all(|(_, l)| !l.to_lowercase().contains("verified")));
+        assert!(cd.iter().any(|(n, l)| *n == 18005550142 && l.starts_with("Harbor Financial")));
     }
 }
