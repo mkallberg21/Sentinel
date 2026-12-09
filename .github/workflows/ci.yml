@@ -57,7 +57,7 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-          xcodebuild build -project Sentinel.xcodeproj -scheme Sentinel -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error|warning: .*Sentinel|BUILD (SUCCEEDED|FAILED)"
+          xcodebuild build -project Sentinel.xcodeproj -scheme Sentinel -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO 2>&1 > build.log 2>&1 || true; grep -E -B2 -A12 "Undefined symbols|ld: |error:" build.log | head -80; grep -E "BUILD (SUCCEEDED|FAILED)" build.log
           grep -q "BUILD SUCCEEDED" build.log
 
   android:
