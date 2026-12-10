@@ -37,12 +37,20 @@ import org.json.JSONObject
 import uniffi.sentinel_ffi.demoChecks
 import uniffi.sentinel_ffi.erasureStatus
 
+/** A guardian pairing link opened from outside (QR scan, message), waiting to be confirmed. */
+val pendingGuardianLink = mutableStateOf<String?>(null)
+
 class MainActivity : ComponentActivity() {
     private val screeningRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     private fun handleEnrollment(intent: Intent?) {
         val uri = intent?.data?.toString() ?: return
+        if (uri.startsWith("sentinel-guardian:")) {
+            intent.data = null
+            pendingGuardianLink.value = uri
+            return
+        }
         if (!uri.startsWith("sentinel://enroll")) return
         val id = SentinelApp.get(this).enroll(uri)
         val msg = if (id != null) "Enrolled with $id: Sentinel can now confirm their calls and texts" else "That enrollment link was not accepted"
@@ -125,8 +133,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
             val text = input
             input = ""
             result = try {
-                if (Items.looksLikeLink(text)) Verdict.fromAction(app.engine.checkAction(Items.action("open-link", text.trim()), nowSecs()))
-                else Verdict.fromItem(app.engine.receive(Items.message("sms", "", text), nowSecs()))
+                if (Items.looksLikeLink(text)) Verdict.fromAction(app.checkAction("open-link", text.trim(), nowSecs()))
+                else Verdict.fromItem(app.receive(Items.message("sms", "", text), nowSecs()))
             } catch (e: Exception) {
                 null
             }
@@ -171,6 +179,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
             }) { Text("Save") }
         }
         if (relayNote.isNotEmpty()) Text(relayNote, style = MaterialTheme.typography.bodySmall)
+
+        GuardianCard(app)
 
         Button(onClick = {
             val a = JSONArray(demoChecks())

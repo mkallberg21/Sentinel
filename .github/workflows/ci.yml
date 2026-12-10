@@ -187,6 +187,16 @@ jobs:
         with:
           name: sentinel-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Start a Sentinel service and an oblivious relay on the host for the device tests
+        run: |
+          cargo build --release -p sentinel-relay-svc
+          mkdir -p "$RUNNER_TEMP/svc" && cp target/release/sentinel-relay-svc target/release/sentinel-oblivious-relay "$RUNNER_TEMP/svc/"
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$RUNNER_TEMP/relay.secret"
+          nohup "$RUNNER_TEMP/svc/sentinel-relay-svc" --listen 127.0.0.1:8791 --intel-threshold 1 --maturity-secs 0 --pow-bits 8 \
+            --ohttp-seed-file "$RUNNER_TEMP/gw.seed" --relay-secret-file "$RUNNER_TEMP/relay.secret" > "$RUNNER_TEMP/svc.log" 2>&1 &
+          nohup "$RUNNER_TEMP/svc/sentinel-oblivious-relay" --listen 127.0.0.1:8792 --gateway http://127.0.0.1:8791 \
+            --secret-file "$RUNNER_TEMP/relay.secret" > "$RUNNER_TEMP/obl.log" 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8792/healthz && curl -sf http://127.0.0.1:8791/healthz && break; sleep 1; done
       - name: Free disk space for the emulator
         run: |
           rm -rf target
@@ -206,4 +216,4 @@ jobs:
           disable-animations: true
           disk-size: 2048M
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest --no-daemon && adb logcat -d -s SentinelTest:I | tail -5
+          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 && adb logcat -d -s SentinelTest:I | tail -5

@@ -18,7 +18,7 @@ class SmsReceiver : BroadcastReceiver() {
         val from = parts[0].originatingAddress ?: ""
         val app = SentinelApp.get(context)
         val verdict = try {
-            Verdict.fromItem(app.engine.receive(Items.message("sms", from, parts.joinToString("") { it.messageBody ?: "" }), nowSecs()))
+            Verdict.fromItem(app.receive(Items.message("sms", from, parts.joinToString("") { it.messageBody ?: "" }), nowSecs()))
         } catch (e: Exception) {
             return
         }

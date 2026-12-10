@@ -24,6 +24,7 @@ class SentinelApp : Application() {
         // signed production registry is fetched and pinned in milestone 2.
         engine = startEngine()
         Notifier.createChannel(this)
+        Guardian.load(this)
         BeaconFetcher.start(this)
     }
 
@@ -34,6 +35,20 @@ class SentinelApp : Application() {
         id
     } catch (e: Exception) {
         null
+    }
+
+    /** engine.receive, then any Family Guardian alert (sent off the main thread). */
+    fun receive(itemJson: String, now: ULong): String {
+        val out = engine.receive(itemJson, now)
+        kotlin.concurrent.thread { Guardian.after(this, out) }
+        return out
+    }
+
+    /** engine.checkAction, then any Family Guardian alert. */
+    fun checkAction(kind: String, target: String, now: ULong): String {
+        val out = engine.checkAction(Items.action(kind, target), now)
+        kotlin.concurrent.thread { Guardian.after(this, out, kind) }
+        return out
     }
 
     fun record(channel: String, v: Verdict) {

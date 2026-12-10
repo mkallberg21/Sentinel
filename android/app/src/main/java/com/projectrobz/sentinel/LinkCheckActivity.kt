@@ -44,7 +44,7 @@ class LinkCheckActivity : ComponentActivity() {
             ShopCheck.refresh(app)
             val shop = ShopCheck.check(app, url)
             val link = try {
-                Verdict.fromAction(app.engine.checkAction(Items.action("open-link", url), nowSecs()))
+                Verdict.fromAction(app.checkAction("open-link", url, nowSecs()))
             } catch (e: Exception) {
                 null
             }

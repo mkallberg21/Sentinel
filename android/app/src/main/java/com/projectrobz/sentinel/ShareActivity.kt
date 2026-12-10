@@ -68,9 +68,9 @@ class ShareActivity : ComponentActivity() {
         val app = SentinelApp.get(this)
         return try {
             val v = if (Items.looksLikeLink(text)) {
-                Verdict.fromAction(app.engine.checkAction(Items.action("open-link", text.trim()), nowSecs()))
+                Verdict.fromAction(app.checkAction("open-link", text.trim(), nowSecs()))
             } else {
-                Verdict.fromItem(app.engine.receive(Items.message("sms", "", text), nowSecs()))
+                Verdict.fromItem(app.receive(Items.message("sms", "", text), nowSecs()))
             }
             app.record("shared", v)
             v

@@ -26,7 +26,7 @@ class SentinelCallScreeningService : CallScreeningService() {
         ) "A" else null
 
         val verdict = try {
-            Verdict.fromItem(app.engine.receive(Items.message("call", number, "", stir), nowSecs()))
+            Verdict.fromItem(app.receive(Items.message("call", number, "", stir), nowSecs()))
         } catch (e: Exception) {
             null
         }
