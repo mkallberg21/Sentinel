@@ -1,0 +1,40 @@
+//! Signed registry releases with the CLI: keygen, sign the real US starter list, verify as
+//! a device would, refuse an edited release, refuse to overwrite a root key.
+
+use std::process::Command;
+
+fn run(args: &[&str]) -> (bool, String) {
+    let o = Command::new(env!("CARGO_BIN_EXE_sentinel")).args(args).output().unwrap();
+    (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+}
+
+#[test]
+fn release_cycle() {
+    let d = std::env::temp_dir().join(format!("sentinel-release-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let p = |n: &str| d.join(n).to_string_lossy().to_string();
+    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/us-starter.json");
+    assert!(run(&["registry", "keygen", "--out", &p("root.key")]).0);
+    let (ok, out) = run(&[
+        "registry",
+        "sign",
+        "--root-key",
+        &p("root.key"),
+        "--source",
+        src,
+        "--serial",
+        "3",
+        "--out",
+        &p("reg.json"),
+    ]);
+    assert!(ok, "{out}");
+    let (ok, out) = run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("reg.json")]);
+    assert!(ok && out.contains("serial 3, 5 institutions"), "{out}");
+    let edited = std::fs::read_to_string(p("reg.json")).unwrap().replace("\"name\": \"Chase\"", "\"name\": \"Chaze\"");
+    std::fs::write(p("edited.json"), edited).unwrap();
+    let (ok, out) = run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("edited.json")]);
+    assert!(!ok && out.contains("BadSignature"), "{out}");
+    assert!(!run(&["registry", "keygen", "--out", &p("root.key")]).0, "root key not overwritten");
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -356,3 +356,66 @@ async fn advisories_are_served_as_published() {
     assert_eq!(b, br#"{"body":{"format":1},"sig":"ab"}"#.to_vec());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Beacon downloads through the oblivious gateway: the institution's server sees only the
+/// service asking (no device address, no device header), and the device gets the signed
+/// beacon it can verify.
+#[tokio::test(flavor = "multi_thread")]
+async fn beacons_and_registry_through_the_oblivious_gateway() {
+    use sentinel_core::beacon::{BeaconPublisher, SignedBeacon};
+    let f = demo::fixture(demo::T0);
+    let mut publisher = BeaconPublisher::new(
+        "harbor-financial",
+        sentinel_trust::sig::KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+    );
+    publisher.record(&[1u8; 32], Channel::Call, "+1 800 555 0142", demo::T0);
+    let beacon = serde_json::to_string(&publisher.publish(demo::T0)).unwrap();
+    // the institution's beacon server, recording what each request carried
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+    let (b2, seen2) = (beacon.clone(), seen.clone());
+    let inst = axum::Router::new().route(
+        "/v1/beacon",
+        axum::routing::get(move |h: axum::http::HeaderMap| {
+            let (b, seen) = (b2.clone(), seen2.clone());
+            async move {
+                seen.lock().unwrap().push(format!("{:?}", h.keys().collect::<Vec<_>>()));
+                b
+            }
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, inst).await.unwrap() });
+
+    let dir = std::env::temp_dir().join(format!("sentinel-reg-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("registry.json"), serde_json::to_string(&f.registry).unwrap()).unwrap();
+    let mut sources = std::collections::HashMap::new();
+    sources.insert("harbor-financial".to_string(), format!("http://{addr}/v1/beacon"));
+    let app = sentinel_relay_svc::with_beacon_proxy(router(Relay::new(moving2)), sources);
+    let app = sentinel_relay_svc::with_registry(app, dir.join("registry.json"));
+    let gw = std::sync::Arc::new(sentinel_oblivious::Gateway::from_seed(1, &[4u8; 32]).unwrap());
+    let app = sentinel_relay_svc::gateway::with_gateway(app, gw, None);
+    let (_, keys) = call(&app, Request::get("/ohttp-keys").body(Body::empty()).unwrap()).await;
+
+    let (st, b) = oblivious(&app, &keys, "GET", "/v1/beacon/harbor-financial", "", None).await;
+    assert_eq!(st, 200);
+    let got: SignedBeacon = serde_json::from_slice(&b).unwrap();
+    let mut s = Sentinel::new(f.root.public(), &f.registry, demo::T0, Mode::Balanced).unwrap();
+    s.add_beacon(&got).expect("device verifies the beacon");
+    // second request within 20 s is served from the cache: the institution saw one request
+    let _ = oblivious(&app, &keys, "GET", "/v1/beacon/harbor-financial", "", None).await;
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    let headers = seen.lock().unwrap()[0].to_lowercase();
+    assert!(
+        !headers.contains("sentinel-network") && !headers.contains("forwarded") && !headers.contains("cookie"),
+        "{headers}"
+    );
+    assert_eq!(oblivious(&app, &keys, "GET", "/v1/beacon/nobody", "", None).await.0, 404);
+
+    let (st, b) = oblivious(&app, &keys, "GET", "/v1/registry", "", None).await;
+    assert_eq!(st, 200);
+    let reg: sentinel_trust::registry::SignedRegistry = serde_json::from_slice(&b).unwrap();
+    s.update_registry(&reg, demo::T0).expect("same serial accepted");
+    let _ = std::fs::remove_dir_all(&dir);
+}

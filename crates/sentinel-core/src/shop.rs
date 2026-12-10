@@ -663,6 +663,21 @@ pub fn intel_fingerprint(key: &[u8; 32], site: &str) -> String {
     hex::encode(&sentinel_trust::hmac256(key, &[b"sentinel-intel-shop/v1|", site.as_bytes()])[..16])
 }
 
+/// The keyed fingerprint of a phone number for the reported-scam list: the same reports,
+/// threshold and published list as stores, under a different label, so the relay cannot
+/// tell a reported number from a reported store. Digits only; a 10-digit North American
+/// number gets its country code. None for fewer than 7 digits.
+pub fn number_fingerprint(key: &[u8; 32], number: &str) -> Option<String> {
+    let mut d: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
+    if d.len() < 7 {
+        return None;
+    }
+    if d.len() == 10 && !number.trim_start().starts_with('+') {
+        d.insert(0, '1');
+    }
+    Some(hex::encode(&sentinel_trust::hmac256(key, &[b"sentinel-intel-number/v1|", d.as_bytes()])[..16]))
+}
+
 /// One device's report that a site is a scam store. Carries the site's fingerprint, the
 /// week, and a signature by a key this device uses only for reports (not linked to its
 /// other keys). No account, name or address.

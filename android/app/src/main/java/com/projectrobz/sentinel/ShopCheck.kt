@@ -6,6 +6,7 @@ import java.net.URL
 import org.json.JSONObject
 import uniffi.sentinel_ffi.ObliviousRequest
 import uniffi.sentinel_ffi.newReporterSecret
+import uniffi.sentinel_ffi.numberReport
 import uniffi.sentinel_ffi.reporterRegistration
 import uniffi.sentinel_ffi.shopReport
 import uniffi.sentinel_ffi.siteOf
@@ -105,6 +106,11 @@ object ShopCheck {
             prefs(app).edit().putString("list", it).apply()
             runCatching { app.engine.setShopIntel(it) }
         }
+        val now = (System.currentTimeMillis() / 1000).toULong()
+        // a newer signed registry (verified against the root key in the app; older refused)
+        get(app, "/v1/registry")?.let { runCatching { app.engine.updateRegistry(it, now) } }
+        // signed threat advisories (refused unless signed by a key the registry lists)
+        get(app, "/v1/advisories")?.let { runCatching { app.engine.setAdvisories(it, now) } }
     }
 
     /** Check a link. Call off the main thread (the domain-age lookup uses the network). */
@@ -136,7 +142,12 @@ object ShopCheck {
     }
 
     /** Report a store. Registers this phone's report key first (once). Off the main thread. */
-    fun report(app: SentinelApp, url: String): String {
+    fun report(app: SentinelApp, url: String): String = sendReport(app) { list, secret -> shopReport(url.trim(), list, secret) }
+
+    /** Report a phone number that called or texted as a scam (same threshold as stores). */
+    fun reportNumber(app: SentinelApp, number: String): String = sendReport(app) { list, secret -> numberReport(number.trim(), list, secret) }
+
+    private fun sendReport(app: SentinelApp, make: (String, String) -> String): String {
         val r = relay(app)
         if (r.isEmpty()) return "Set the relay address in Sentinel first."
         val p = prefs(app)
@@ -152,7 +163,8 @@ object ShopCheck {
             if (code != 201) return "Could not register with the relay ($code)."
             p.edit().putString("registered", r).apply()
         }
-        val code = post(app, "/v1/intel/report", shopReport(url.trim(), list, secret))
+        val body = try { make(list, secret) } catch (e: Exception) { return "That could not be reported." }
+        val code = post(app, "/v1/intel/report", body)
         return if (code == 202) "Reported. Thank you." else "The report was not accepted ($code)."
     }
 }

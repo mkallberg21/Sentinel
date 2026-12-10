@@ -35,7 +35,7 @@ async function refresh() {
     ? `Protected memory: locked in RAM (${s.arch}).`
     : `Protected memory: not locked (${s.lock_detail}).`;
   $("receipts").textContent = `${s.receipts.verified} of ${s.receipts.kept} checks have a verified erasure receipt.`;
-  $("enrolled").textContent = s.enrolled.length ? `Enrolled with: ${s.enrolled.join(", ")}` : "Not enrolled with any institution yet.";
+  showEnrolled(s.enrolled);
   $("guard").checked = s.guard;
   const ul = $("institutions");
   ul.replaceChildren(...(s.institutions || []).map((i) => {
@@ -54,9 +54,19 @@ $("check").addEventListener("click", async () => {
   catch (e) { show($("result"), { level: "caution", headline: "Could not check: " + e, erased: false }); }
   refresh();
 });
+function showEnrolled(ids) {
+  const el = $("enrolled");
+  el.textContent = ids.length ? "Enrolled with: " : "Not enrolled with any institution yet.";
+  for (const id of ids) {
+    const b = document.createElement("button");
+    b.textContent = "Unenroll from " + id;
+    b.addEventListener("click", async () => { await invoke("unenroll", { id }); refresh(); });
+    el.append(" ", id, " ", b);
+  }
+}
 $("enroll").addEventListener("click", async () => {
-  try { const id = await invoke("enroll", { uri: $("uri").value.trim() }); $("uri").value = ""; $("enrolled").textContent = "Enrolled with " + id; }
-  catch (e) { $("enrolled").textContent = "That enrollment link was not accepted."; }
+  try { await invoke("enroll", { uri: $("uri").value.trim() }); $("uri").value = ""; }
+  catch (e) { const m = String(e); alert(m.startsWith("Enrolled with") ? m : "That enrollment link was not accepted."); }
   refresh();
 });
 $("vc-go").addEventListener("click", async () => {
@@ -68,6 +78,70 @@ $("vc-go").addEventListener("click", async () => {
     out.className = "result " + ({ confirmed: "verified", "not-confirmed": "danger", "not-their-number": "danger" }[r.result] || "caution");
     out.textContent = r.headline;
   } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
+let voiceOn = false;
+function voiceShow(st) {
+  const out = $("voice-out");
+  if (st.warned) {
+    out.className = "result danger";
+    out.textContent = "This voice may be AI-generated. Do not send money or codes. Hang up and call back on a number you know.";
+  } else {
+    out.className = "result caution";
+    out.textContent = `Listening to ${st.source}. ${st.windows} checks so far, no sign of an AI voice. This check can miss new voice generators.`;
+  }
+}
+$("voice-go").addEventListener("click", async () => {
+  voiceOn = await invoke("voice_listen", { on: !voiceOn });
+  $("voice-go").textContent = voiceOn ? "Stop listening" : "Start listening";
+  if (voiceOn) { const o = $("voice-out"); o.className = "result"; o.textContent = "Listening..."; }
+});
+let chalScores = null;
+listen("voice", (ev) => {
+  voiceShow(ev.payload);
+  if (chalScores && ev.payload.last_score != null) chalScores.push(ev.payload.last_score);
+});
+$("voice-chal").addEventListener("click", async () => {
+  const out = $("chal-out");
+  const phrase = await invoke("voice_challenge");
+  out.className = "result caution";
+  if (!voiceOn) {
+    out.textContent = `Ask them to repeat: "${phrase}". A recording cannot say it. Start listening first to have Sentinel check their voice while they answer.`;
+    return;
+  }
+  chalScores = [];
+  out.textContent = `Ask them to repeat: "${phrase}". Listening to their answer...`;
+  setTimeout(async () => {
+    const r = await invoke("voice_judge", { scores: chalScores });
+    chalScores = null;
+    out.className = "result " + ({ "sounded-synthetic": "danger", "no-sign-of-synthetic": "ok" }[r] || "caution");
+    out.textContent = {
+      "sounded-synthetic": "Their answer sounded AI-generated. Hang up and call back on a number you know.",
+      "no-sign-of-synthetic": "No sign of an AI voice in their answer. This does not prove who they are: if they ask for money or codes, call back on a number you know.",
+    }[r] || "Sentinel did not hear enough of their answer. Ask again, or hang up and call back.";
+  }, 12000);
+});
+$("cw-save").addEventListener("click", async () => {
+  const o = $("cw-out");
+  try { await invoke("code_word_set", { word: $("cw-set").value }); $("cw-set").value = ""; o.className = "result ok"; o.textContent = "Code word saved."; }
+  catch (e) { o.className = "result caution"; o.textContent = String(e); }
+});
+$("cw-check").addEventListener("click", async () => {
+  const o = $("cw-out");
+  const m = await invoke("code_word_check", { heard: $("cw-heard").value });
+  $("cw-heard").value = "";
+  o.className = "result " + (m === true ? "ok" : m === false ? "danger" : "caution");
+  o.textContent = m === true ? "That matches the family code word." : m === false ? "That is not the family code word. Hang up and call them back on a number you know." : "No code word is set yet.";
+});
+listen("voice-stopped", (ev) => {
+  voiceOn = false;
+  $("voice-go").textContent = "Start listening";
+  if (ev.payload) { const o = $("voice-out"); o.className = "result caution"; o.textContent = "Could not listen: " + ev.payload; }
+});
+$("vc-report").addEventListener("click", async () => {
+  const out = $("vc-out");
+  out.className = "result";
+  try { await invoke("number_report", { number: $("vc-number").value }); out.textContent = "Reported. Thank you: once enough people report it, Sentinel warns everyone it calls."; }
+  catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
 });
 $("guard").addEventListener("change", (e) => invoke("set_guard", { on: e.target.checked }));
 $("mode").addEventListener("change", (e) => invoke("set_mode", { mode: e.target.value }));

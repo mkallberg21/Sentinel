@@ -1,0 +1,59 @@
+{
+ "data": "ASVspoof 2019 LA (Open Data Commons Attribution License), fixed sample, see protocol.tsv",
+ "threshold": 0.9992359375508931,
+ "dev": {
+  "clean": {
+   "caught": 0.8520833333333333,
+   "false_alarm": 0.0016666666666666668,
+   "eer": 0.04416666666666667
+  },
+  "phone band": {
+   "caught": 0.6141666666666666,
+   "false_alarm": 0.04,
+   "eer": 0.17583333333333334
+  },
+  "opus 16k": {
+   "caught": 0.73625,
+   "false_alarm": 0.018333333333333333,
+   "eer": 0.10062499999999999
+  }
+ },
+ "held_out_eval": {
+  "clean": {
+   "caught": 0.45,
+   "false_alarm": 0.0055,
+   "eer": 0.206,
+   "bona_fide": 2000,
+   "synthetic": 4000
+  },
+  "phone band": {
+   "caught": 0.271,
+   "false_alarm": 0.025,
+   "eer": 0.317625,
+   "bona_fide": 2000,
+   "synthetic": 4000
+  },
+  "opus 16k": {
+   "caught": 0.27675,
+   "false_alarm": 0.0215,
+   "eer": 0.2695,
+   "bona_fide": 2000,
+   "synthetic": 4000
+  }
+ },
+ "held_out_by_attack_clean": {
+  "A07": 0.7417218543046358,
+  "A08": 0.9931972789115646,
+  "A09": 0.9968652037617555,
+  "A10": 0.00625,
+  "A11": 0.6028985507246377,
+  "A12": 0.0,
+  "A13": 0.013201320132013201,
+  "A14": 0.5371024734982333,
+  "A15": 0.347682119205298,
+  "A16": 0.6328358208955224,
+  "A17": 0.2,
+  "A18": 0.0231023102310231,
+  "A19": 0.75
+ }
+}

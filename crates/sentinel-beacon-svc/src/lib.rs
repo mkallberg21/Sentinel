@@ -5,7 +5,13 @@
 //! | `POST /v1/enroll` | institution (API key) | create the pairwise secret for a customer; returns an enrollment link the customer's Sentinel app scans |
 //! | `POST /v1/contacts` | institution dialer, texting or mail system (API key) | record that the institution contacted a customer now |
 //! | `POST /v1/pass` | institution mail or messaging system (API key) | issue a Sender Pass for one message |
+//! | `POST /v1/unenroll` | institution (API key) | forget a customer's pairwise secret |
 //! | `GET /v1/beacon` | anyone, through the oblivious relay | the latest signed beacon (fingerprints only) |
+//!
+//! Each institution system (dialer, texting, mail, enrollment desk) gets its own API key
+//! limited to the routes it needs ([`System`]), and its own rate limit. Every authenticated
+//! call is written to a hash-chained audit log ([`audit`]) that names the system, the route,
+//! the result and a keyed hash of the customer reference: never a secret, number or link.
 //!
 //! The beacon is rebuilt every minute and on demand when older than a minute. It holds
 //! 32-bit fingerprints of keyed tokens; it names no customer and no number.
@@ -26,6 +32,41 @@ use sentinel_trust::sig::KeyPair;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+
+pub mod audit;
+
+/// What an API key may do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scope {
+    Enroll,
+    Unenroll,
+    Contacts,
+    Pass,
+}
+
+pub const ALL_SCOPES: [Scope; 4] = [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass];
+
+/// One institution system and its key. The key file holds only the SHA-256 of the key.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct System {
+    pub name: String,
+    /// Hex SHA-256 of the bearer token.
+    pub key_sha256: String,
+    pub scopes: Vec<Scope>,
+    /// Requests per minute before 429 (default 600).
+    #[serde(default = "default_rate")]
+    pub per_minute: u32,
+}
+
+fn default_rate() -> u32 {
+    600
+}
+
+struct Bucket {
+    minute: u64,
+    used: u32,
+}
 use zeroize::Zeroizing;
 
 pub struct Inner {
@@ -34,12 +75,21 @@ pub struct Inner {
     pass_key: KeyPair,
     customers: HashMap<String, Zeroizing<[u8; 32]>>,
     latest: Option<SignedBeacon>,
-    api_key_hash: [u8; 32],
+    systems: Vec<(System, [u8; 32])>,
+    buckets: HashMap<String, Bucket>,
+    audit: Option<audit::AuditLog>,
     clock: fn() -> u64,
 }
 
 #[derive(Clone)]
 pub struct AppState(pub Arc<Mutex<Inner>>);
+
+impl Inner {
+    /// Audit lines written by this process.
+    pub fn audit_lines(&self) -> Vec<String> {
+        self.audit.as_ref().map(|a| a.lines.clone()).unwrap_or_default()
+    }
+}
 
 pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -54,9 +104,38 @@ impl AppState {
             pass_key,
             customers: HashMap::new(),
             latest: None,
-            api_key_hash: sentinel_trust::sha256(api_key),
+            systems: vec![],
+            buckets: HashMap::new(),
+            audit: None,
             clock,
         })))
+        .with_systems(vec![System {
+            name: "default".into(),
+            key_sha256: hex::encode(sentinel_trust::sha256(api_key)),
+            scopes: ALL_SCOPES.to_vec(),
+            per_minute: default_rate(),
+        }])
+    }
+
+    /// Replace the API keys with one key per institution system.
+    pub fn with_systems(self, systems: Vec<System>) -> Self {
+        {
+            let mut g = self.lock();
+            g.systems = systems
+                .into_iter()
+                .filter_map(|s| {
+                    let h = <[u8; 32]>::try_from(hex::decode(&s.key_sha256).ok()?).ok()?;
+                    Some((s, h))
+                })
+                .collect();
+        }
+        self
+    }
+
+    /// Write every authenticated call to this audit log.
+    pub fn with_audit(self, log: audit::AuditLog) -> Self {
+        self.lock().audit = Some(log);
+        self
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -90,13 +169,53 @@ impl AppState {
     }
 }
 
-fn authorized(s: &AppState, h: &HeaderMap) -> bool {
-    let Some(v) = h.get("authorization").and_then(|v| v.to_str().ok()) else { return false };
-    let Some(token) = v.strip_prefix("Bearer ") else { return false };
+/// Which system is calling, if its key is valid and allowed `scope`; and whether it is
+/// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many.
+fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, StatusCode> {
+    let token = h
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
     let given = sentinel_trust::sha256(token);
-    let want = s.lock().api_key_hash;
-    // compare hashes without an early exit
-    given.iter().zip(want.iter()).fold(0u8, |a, (x, y)| a | (x ^ y)) == 0
+    let mut g = s.lock();
+    // compare with every key, without an early exit
+    let mut found = None;
+    for (sys, want) in &g.systems {
+        if given.iter().zip(want.iter()).fold(0u8, |a, (x, y)| a | (x ^ y)) == 0 {
+            found = Some(sys.clone());
+        }
+    }
+    let sys = found.ok_or(StatusCode::UNAUTHORIZED)?;
+    let t = (g.clock)();
+    let result = if !sys.scopes.contains(&scope) {
+        Err(StatusCode::FORBIDDEN)
+    } else {
+        let b = g.buckets.entry(sys.name.clone()).or_insert(Bucket { minute: t / 60, used: 0 });
+        if b.minute != t / 60 {
+            *b = Bucket { minute: t / 60, used: 0 };
+        }
+        b.used += 1;
+        if b.used > sys.per_minute {
+            Err(StatusCode::TOO_MANY_REQUESTS)
+        } else {
+            Ok(sys.name.clone())
+        }
+    };
+    if let Err(code) = result {
+        if let Some(a) = g.audit.as_mut() {
+            a.record(t, &sys.name, scope, None, code.as_u16());
+        }
+    }
+    result
+}
+
+fn log(s: &AppState, system: &str, scope: Scope, customer_ref: Option<&str>, status: StatusCode) {
+    let mut g = s.lock();
+    let t = (g.clock)();
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, system, scope, customer_ref, status.as_u16());
+    }
 }
 
 #[derive(Deserialize)]
@@ -142,13 +261,13 @@ async fn enroll(
     h: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<Json<EnrollResp>, StatusCode> {
-    if !authorized(&s, &h) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
+    let who = authorize(&s, &h, Scope::Enroll)?;
     let r: EnrollReq = parse(&body)?;
     if r.customer_ref.is_empty() || r.customer_ref.len() > 128 {
+        log(&s, &who, Scope::Enroll, None, StatusCode::BAD_REQUEST);
         return Err(StatusCode::BAD_REQUEST);
     }
+    log(&s, &who, Scope::Enroll, Some(&r.customer_ref), StatusCode::OK);
     let mut secret = Zeroizing::new([0u8; 32]);
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, secret.as_mut());
     let mut g = s.lock();
@@ -162,10 +281,9 @@ async fn contact(
     h: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<Json<ContactResp>, StatusCode> {
-    if !authorized(&s, &h) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
+    let who = authorize(&s, &h, Scope::Contacts)?;
     let r: ContactReq = parse(&body)?;
+    log(&s, &who, Scope::Contacts, Some(&r.customer_ref), StatusCode::OK);
     let mut g = s.lock();
     let t = (g.clock)();
     let Some(k) = g.customers.get(&r.customer_ref).map(|k| **k) else {
@@ -182,10 +300,9 @@ async fn pass(
     h: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<Json<SenderPass>, StatusCode> {
-    if !authorized(&s, &h) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
+    let who = authorize(&s, &h, Scope::Pass)?;
     let r: PassReq = parse(&body)?;
+    log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), StatusCode::OK);
     let g = s.lock();
     let t = (g.clock)();
     let p = match (&r.customer_ref, &r.address) {
@@ -199,6 +316,30 @@ async fn pass(
     Ok(Json(p))
 }
 
+#[derive(Deserialize)]
+pub struct UnenrollReq {
+    pub customer_ref: String,
+}
+#[derive(Serialize, Deserialize)]
+pub struct UnenrollResp {
+    /// False when there was nothing to forget.
+    pub removed: bool,
+}
+
+/// Forget a customer's pairwise secret: the institution's contacts are no longer put in
+/// the beacon for them, and their app shows NOT ENROLLED once it has unenrolled too.
+async fn unenroll(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<UnenrollResp>, StatusCode> {
+    let who = authorize(&s, &h, Scope::Unenroll)?;
+    let r: UnenrollReq = parse(&body)?;
+    log(&s, &who, Scope::Unenroll, Some(&r.customer_ref), StatusCode::OK);
+    let removed = s.lock().customers.remove(&r.customer_ref).is_some();
+    Ok(Json(UnenrollResp { removed }))
+}
+
 async fn beacon(State(s): State<AppState>) -> Json<SignedBeacon> {
     Json(s.refresh())
 }
@@ -209,6 +350,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/enroll", post(enroll))
         .route("/v1/contacts", post(contact))
         .route("/v1/pass", post(pass))
+        .route("/v1/unenroll", post(unenroll))
         .route("/v1/beacon", get(beacon))
         .with_state(s)
 }

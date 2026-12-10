@@ -47,6 +47,12 @@ fun VerifyCallerCard(app: SentinelApp) {
                 }
             }, enabled = number.count { it.isDigit() } >= 5) { Text("Verify") }
             if (answer.isNotEmpty()) Text(answer, fontWeight = FontWeight.Bold)
+            var reported by remember { mutableStateOf<String?>(null) }
+            androidx.compose.material3.OutlinedButton(onClick = {
+                val n = number
+                reported = "Reporting..."
+                kotlin.concurrent.thread { val m = ShopCheck.reportNumber(app, n); reported = m }
+            }, enabled = number.count { it.isDigit() } >= 7 && reported == null) { Text(reported ?: "Report this number as a scam") }
         }
     }
 }

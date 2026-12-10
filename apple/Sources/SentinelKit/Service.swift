@@ -39,10 +39,21 @@ public final class SentinelService {
     public func enroll(uri: String) throws -> String {
         guard let e = engine else { throw Failure.network("engine unavailable") }
         let id = try e.enrollFromUri(uri: uri)
-        var saved = savedEnrollments().filter { (try? e.enrollFromUri(uri: $0)) != id }
+        var saved = savedEnrollments().filter { enrollmentLinkInstitution(uri: $0) != id }
         saved.append(uri)
         keep("sentinel.enrollments", String(decoding: try JSONSerialization.data(withJSONObject: saved), as: UTF8.self))
         return id
+    }
+
+    /// Unenroll: forget the secret in the engine and delete the saved link from the Keychain.
+    @discardableResult
+    public func unenroll(_ id: String) -> Bool {
+        let had = engine?.unenroll(institution: id) ?? false
+        let saved = savedEnrollments().filter { enrollmentLinkInstitution(uri: $0) != id }
+        if let d = try? JSONSerialization.data(withJSONObject: saved) {
+            keep("sentinel.enrollments", String(decoding: d, as: UTF8.self))
+        }
+        return had
     }
 
     private func savedEnrollments() -> [String] {
@@ -144,7 +155,11 @@ public final class SentinelService {
     public func refreshShopLists() async throws -> UInt32 {
         let l = try await ok("GET", "/v1/intel/shops")
         list = l
-        return try engine?.setShopIntel(listJson: l) ?? 0
+        let n = try engine?.setShopIntel(listJson: l) ?? 0
+        // a newer signed registry (checked against the built-in root) and threat advisories
+        if let r = try? await ok("GET", "/v1/registry") { try? engine?.updateRegistry(registryJson: r, now: Sentinel.now()) }
+        if let a = try? await ok("GET", "/v1/advisories") { _ = try? engine?.setAdvisories(advisoriesJson: a, now: Sentinel.now()) }
+        return n
     }
 
     public func domainAgeDays(_ url: String) async -> Int? {
@@ -195,6 +210,15 @@ public final class SentinelService {
         _ = try await ok("POST", "/v1/intel/report", body: r)
     }
 
+    /// Report a phone number that called or texted as a scam (same threshold as stores).
+    public func reportNumber(_ number: String) async throws {
+        try await ensureRegistered()
+        let l: String
+        if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
+        let r = try numberReport(number: number, listJson: l, reporterSecret: reporterSecret)
+        _ = try await ok("POST", "/v1/intel/report", body: r)
+    }
+
     // MARK: Inbox Check
 
     public struct MailAccount {
@@ -236,12 +260,16 @@ public final class SentinelService {
     // MARK: Verify caller
 
     /// Load the newest contact beacons of the institutions this device enrolled with.
-    /// Fetched directly from each institution: they name no customer, but the institution
-    /// sees the phone's address (docs/OBLIVIOUS-RELAY.md).
+    /// With a service set, through it (and the oblivious relay when set): the institution
+    /// never sees the phone. Without one, directly from the institution (development).
     public func refreshBeacons(enrolled: [String]) async {
         guard let e = engine,
               let urls = try? JSONSerialization.jsonObject(with: Data(e.beaconUrls().utf8)) as? [String: String] else { return }
         for id in enrolled {
+            if !relay.isEmpty || !oblivious.isEmpty {
+                if let b = try? await ok("GET", "/v1/beacon/\(id)") { try? e.addBeacon(beaconJson: b) }
+                continue
+            }
             guard let u = urls[id], let r = try? await raw(u), r.0 == 200 else { continue }
             try? e.addBeacon(beaconJson: String(decoding: r.1, as: UTF8.self))
         }

@@ -19,6 +19,7 @@
 pub mod advisory;
 pub mod beacon;
 pub mod chain;
+pub mod challenge;
 pub mod demo;
 pub mod engine;
 pub mod eval;
@@ -29,9 +30,11 @@ pub mod origin;
 pub mod shop;
 pub mod stage;
 pub mod verify;
+pub mod voice;
 
 pub use engine::{
     Action, ActionKind, ActionOutcome, Decision, Durable, Intervention, Mode, Outcome, Sentinel, ShopOutcome,
+    VoiceOutcome,
 };
 pub use item::{Channel, Communication, Evidence, Stir};
 

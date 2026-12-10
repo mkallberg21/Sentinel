@@ -56,6 +56,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // QR code for the guardian pairing link (encoding only, no camera)
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

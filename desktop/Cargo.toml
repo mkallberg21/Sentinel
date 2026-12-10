@@ -28,6 +28,8 @@ arboard = { version = "3", default-features = false }
 sentinel-mail = { path = "../crates/sentinel-mail" }
 zeroize = "1"
 ureq = "2"
+cpal = "0.18.2"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 [features]
 # Lets `cargo tauri dev` point the window at a dev server; unused (the UI is static).

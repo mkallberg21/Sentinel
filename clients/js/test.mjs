@@ -1,0 +1,18 @@
+// Run by scripts/test-institution-clients.py against a running service.
+import { Client, SentinelError } from "./sentinel-institution.mjs";
+import assert from "node:assert/strict";
+
+const base = process.env.SENTINEL_SERVICE;
+const [desk, dialer, mail] = ["DESK", "DIALER", "MAIL"].map((k) => new Client(base, process.env[k + "_KEY"]));
+
+const link = await desk.enroll("js-customer");
+assert.match(link, /^sentinel:\/\/enroll\?/);
+assert.equal(await dialer.contact("js-customer", "call", "+1 800 555 0142"), true);
+assert.equal(await dialer.contact("nobody", "call", "+1 800 555 0142"), false);
+const hdr = await mail.passHeader("email", { address: "someone@example.com" });
+assert.ok(JSON.parse(hdr).sig);
+await assert.rejects(dialer.enroll("x"), (e) => e instanceof SentinelError && e.status === 403);
+await assert.rejects(new Client(base, "wrong").contact("x", "call", "1"), (e) => e.status === 401);
+assert.equal(await desk.unenroll("js-customer"), true);
+assert.equal(await desk.unenroll("js-customer"), false);
+console.log("javascript client: 8 checks passed");

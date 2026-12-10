@@ -47,6 +47,11 @@ jobs:
         run: |
           python3 -m venv /tmp/fv && /tmp/fv/bin/pip install -q cryptography
           /tmp/fv/bin/python scripts/check-format-vectors.py
+      - name: Institution client libraries against the real service (Python and JavaScript)
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release -p sentinel-beacon-svc
+          python3 scripts/test-institution-clients.py target/release/sentinel-beacon-svc
 
   desktop:
     strategy:
@@ -62,7 +67,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Linux web view libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libdbus-1-dev pkg-config
       - name: Format and lint
         run: |
           cargo fmt -- --check
@@ -76,6 +81,11 @@ jobs:
           bin=target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
           code=0; "$bin" --self-test > self-test.txt 2>&1 || code=$?
           cat self-test.txt; exit $code
+      - name: OS key store round trip (Windows Credential Manager, macOS Keychain)
+        if: runner.os != 'Linux'
+        run: |
+          bin=target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
+          "$bin" --keystore-check
       - name: Browser extension unit tests
         working-directory: browser-extension
         run: node --test test/*.test.mjs

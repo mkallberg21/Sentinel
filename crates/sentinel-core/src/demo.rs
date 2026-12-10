@@ -400,7 +400,35 @@ pub fn run() -> Vec<Check> {
     check(&mut out, "S8", "every receipt signed and verified, zero residue", true, all_verified);
     verify_caller_checks(&mut out, &f);
     advisory_checks(&mut out, &f);
+    reported_number_checks(&mut out, &f);
     out
+}
+
+/// S10 for numbers: a number reported by enough independent users is flagged on the next
+/// text or call from it; other numbers and a proven sender are not affected.
+fn reported_number_checks(out: &mut Vec<Check>, f: &Fixture) {
+    let t = T0 + 50 * 60;
+    let key = [42u8; 32];
+    let scammer = "+1 202 555 0177";
+    let fp = crate::shop::number_fingerprint(&key, scammer).unwrap();
+    check(
+        out,
+        "N1",
+        "number fingerprints ignore formatting",
+        Some(fp.clone()),
+        crate::shop::number_fingerprint(&key, "(202) 555-0177"),
+    );
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let text = "Your parcel is waiting. Reply YES to reschedule.";
+    let before = s.receive(json(&comm(Channel::Sms, scammer, text)), t).unwrap();
+    s.set_shop_intel(key, [fp]);
+    let o = s.receive(json(&comm(Channel::Sms, scammer, text)), t + 1).unwrap();
+    check(out, "N1", "reported number: flagged", (true, Decision::Warn), (o.reported_sender, o.decision));
+    check(out, "N1", "before it was reported: not flagged", false, before.reported_sender);
+    let other = s.receive(json(&comm(Channel::Sms, "+1 202 555 0188", text)), t + 2).unwrap();
+    check(out, "N1", "control: another number is not flagged", false, other.reported_sender);
+    let call = s.receive(json(&comm(Channel::Call, scammer, "")), t + 3).unwrap();
+    check(out, "N1", "a call from it is flagged too", true, call.reported_sender);
 }
 
 /// Threat advisories (a breach at an institution): unproven claims of it that tell a

@@ -7,11 +7,13 @@
 //! each new one; it reports a verdict, never the copied text.
 
 mod guardian;
+mod keystore;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
 mod shopcheck;
 mod verify;
+mod voice;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
 use serde_json::{json, Value};
@@ -28,6 +30,8 @@ struct App {
     engine: Arc<SentinelEngine>,
     enrolled: Mutex<Vec<String>>,
     guard: Arc<AtomicBool>,
+    /// Set while the call voice check is listening; cleared to stop it.
+    voice: Arc<AtomicBool>,
 }
 
 /// One line for the user. Never quotes the message.
@@ -50,6 +54,9 @@ pub fn headline(o: &Value) -> String {
     }
     if let Some(r) = o["advisory"].as_str() {
         h.push_str(&format!(". {r}"));
+    }
+    if o["reported_sender"].as_bool() == Some(true) {
+        h.push_str(". Many people have reported this number as a scam");
     }
     h
 }
@@ -187,14 +194,94 @@ fn run_demo() -> Value {
 
 #[tauri::command]
 fn enroll(app: State<App>, uri: String) -> Result<String, String> {
-    // enrollment secrets are not part of the saved state yet: they belong in the OS key
-    // store (milestone 3), not in a file
-    let id = app.engine.enroll_from_uri(uri).map_err(|e| e.to_string())?;
-    let mut v = app.enrolled.lock().unwrap();
-    if !v.contains(&id) {
-        v.push(id.clone());
+    // the link carries the pairwise secret: it goes to the OS key store, never a file
+    let id = app.engine.enroll_from_uri(uri.clone()).map_err(|e| e.to_string())?;
+    {
+        let mut v = app.enrolled.lock().unwrap();
+        if !v.contains(&id) {
+            v.push(id.clone());
+        }
+    }
+    if let Err(e) = keystore::save_enrollment(&id, &uri) {
+        return Err(format!("Enrolled with {id} until Sentinel closes; it could not be saved: {e}"));
     }
     Ok(id)
+}
+
+#[tauri::command]
+fn unenroll(app: State<App>, id: String) -> bool {
+    keystore::forget_enrollment(&id);
+    app.enrolled.lock().unwrap().retain(|i| i != &id);
+    app.engine.unenroll(id)
+}
+
+#[tauri::command]
+fn enrolled(app: State<App>) -> Vec<String> {
+    app.enrolled.lock().unwrap().clone()
+}
+
+/// Start or stop the call voice check. While on, a `voice` event carries the status after
+/// each scored window (scores and counts only; audio never leaves the engine).
+#[tauri::command]
+fn voice_listen(app: State<'_, App>, handle: tauri::AppHandle, on: bool) -> Result<bool, String> {
+    if !on {
+        app.voice.store(false, Ordering::Relaxed);
+        return Ok(false);
+    }
+    if app.voice.swap(true, Ordering::Relaxed) {
+        return Ok(true);
+    }
+    let (engine, flag) = (app.engine.clone(), app.voice.clone());
+    std::thread::spawn(move || {
+        let stop = Arc::new(AtomicBool::new(false));
+        let watch = (flag.clone(), stop.clone());
+        std::thread::spawn(move || {
+            while watch.0.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            watch.1.store(true, Ordering::Relaxed);
+        });
+        let h = handle.clone();
+        let r = voice::listen(engine, stop, move |st| {
+            let _ = h.emit("voice", &st);
+        });
+        flag.store(false, Ordering::Relaxed);
+        let _ = handle.emit("voice-stopped", r.err());
+    });
+    Ok(true)
+}
+
+/// A fresh repeat-back phrase to put to an unknown caller.
+#[tauri::command]
+fn voice_challenge() -> String {
+    sentinel_ffi::voice_challenge_phrase()
+}
+
+/// Judge the caller's reply from the voice scores heard while they answered.
+#[tauri::command]
+fn voice_judge(scores: Vec<f64>) -> String {
+    sentinel_ffi::voice_challenge_judge(scores)
+}
+
+/// Store the family code word as a salted, slow hash (never the word itself), in the OS
+/// key store.
+#[tauri::command]
+async fn code_word_set(word: String) -> Result<bool, String> {
+    let stored = tauri::async_runtime::spawn_blocking(move || sentinel_ffi::code_word_new(word))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    keystore::put("code-word", &stored)?;
+    Ok(true)
+}
+
+/// Does what the caller said match the family code word? None when no word is set.
+#[tauri::command]
+async fn code_word_check(heard: String) -> Result<Option<bool>, String> {
+    let Some(stored) = keystore::get("code-word") else { return Ok(None) };
+    tauri::async_runtime::spawn_blocking(move || Some(sentinel_ffi::code_word_matches(stored, heard)))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -237,6 +324,11 @@ async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<ma
 #[tauri::command]
 async fn shop_report(url: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || shopcheck::report(&url)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn number_report(number: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || shopcheck::report_number(&number)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -502,6 +594,35 @@ fn main() {
         }
         std::process::exit(shop_check(&relay));
     }
+    if args.iter().any(|a| a == "--keystore-check") {
+        // Round trip through the real OS key store with a throwaway entry.
+        let name = format!("self-test-{}", std::process::id());
+        let v = "sentinel://enroll?v=1&i=harbor-financial&k=".to_string() + &"5a".repeat(32);
+        let ok = keystore::put(&name, &v).is_ok() && keystore::get(&name).as_deref() == Some(v.as_str());
+        keystore::delete(&name);
+        let gone = keystore::get(&name).is_none();
+        println!(
+            "OS key store: write and read back {}, delete {}",
+            if ok { "ok" } else { "FAILED" },
+            if gone { "ok" } else { "FAILED" }
+        );
+        std::process::exit(if ok && gone { 0 } else { 1 });
+    }
+    if let Some(i) = args.iter().position(|a| a == "--voice-check") {
+        // Check a WAV file the way call audio is checked; prints the status as JSON.
+        let path = args.get(i + 1).cloned().unwrap_or_default();
+        let engine = start_engine();
+        match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| voice::check_wav(&engine, &b)) {
+            Ok(st) => {
+                println!("{}", serde_json::to_string(&st).unwrap());
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+    }
     if args.iter().any(|a| a == "--install-browser-host") {
         match native_host::install() {
             Ok(b) => {
@@ -515,9 +636,20 @@ fn main() {
         }
     }
     let engine = Arc::new(start_engine());
+    let mut restored = vec![];
+    for uri in keystore::saved_enrollments() {
+        if let Ok(id) = engine.enroll_from_uri(uri) {
+            restored.push(id);
+        }
+    }
     let guard = Arc::new(AtomicBool::new(false));
     tauri::Builder::default()
-        .manage(App { engine: engine.clone(), enrolled: Mutex::new(vec![]), guard: guard.clone() })
+        .manage(App {
+            engine: engine.clone(),
+            enrolled: Mutex::new(restored),
+            guard: guard.clone(),
+            voice: Arc::new(AtomicBool::new(false)),
+        })
         .invoke_handler(tauri::generate_handler![
             status,
             check,
@@ -535,9 +667,17 @@ fn main() {
             guardian_summary,
             guardian_unpair,
             shop_report,
+            number_report,
             set_relay,
             set_oblivious,
-            verify_caller
+            verify_caller,
+            voice_listen,
+            unenroll,
+            enrolled,
+            voice_challenge,
+            voice_judge,
+            code_word_set,
+            code_word_check
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

@@ -32,10 +32,18 @@ object BeaconFetcher {
         for (id in urls.keys()) {
             if (id !in app.enrolled) continue
             try {
-                val c = URL(urls.getString(id)).openConnection() as HttpURLConnection
-                c.connectTimeout = 5000
-                c.readTimeout = 5000
-                val body = c.inputStream.bufferedReader().use { it.readText() }
+                // through the service (and the oblivious relay when set), so the institution
+                // never learns which phone downloaded its beacon; directly only when no
+                // service is configured
+                val body = if (ShopCheck.relay(app).isNotEmpty() || ShopCheck.oblivious(app).isNotEmpty()) {
+                    ShopCheck.call(app, "GET", "/v1/beacon/$id", null)?.takeIf { it.first == 200 }?.second
+                        ?: throw java.io.IOException("service")
+                } else {
+                    val c = URL(urls.getString(id)).openConnection() as HttpURLConnection
+                    c.connectTimeout = 5000
+                    c.readTimeout = 5000
+                    c.inputStream.bufferedReader().use { it.readText() }
+                }
                 app.engine.addBeacon(body)
                 ok++
             } catch (e: Exception) {

@@ -7,14 +7,27 @@ use sentinel_trust::sig::KeyPair;
 struct Args {
     /// Registry id of the institution, for example harbor-financial.
     #[arg(long)]
-    institution: String,
+    institution: Option<String>,
     /// File with the signing key as hex (development). Created if missing; its public key
     /// must be listed for the institution in the registry.
     #[arg(long)]
-    key_file: String,
-    /// File holding the API key the institution's systems send as a bearer token.
+    key_file: Option<String>,
+    /// File holding one API key for all routes (development). Use --systems-file instead
+    /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
-    api_key_file: String,
+    api_key_file: Option<String>,
+    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass"],"per_minute"}].
+    #[arg(long)]
+    systems_file: Option<String>,
+    /// Append-only, hash-chained audit log of every API call.
+    #[arg(long)]
+    audit_log: Option<String>,
+    /// Key for the customer tags in the audit log (32 bytes hex; created if missing).
+    #[arg(long)]
+    audit_key_file: Option<String>,
+    /// Check an audit log's chain and exit (0 intact, 1 broken).
+    #[arg(long)]
+    verify_audit: Option<String>,
     /// Development state file (customer secrets). Omit to keep state in memory only.
     #[arg(long)]
     state: Option<String>,
@@ -25,18 +38,61 @@ struct Args {
 #[tokio::main]
 async fn main() {
     let a = Args::parse();
-    let key = match std::fs::read_to_string(&a.key_file) {
+    if let Some(p) = &a.verify_audit {
+        match sentinel_beacon_svc::audit::verify(std::path::Path::new(p)) {
+            Ok(n) => {
+                println!("audit log intact: {n} entries");
+                return;
+            }
+            Err(e) => {
+                eprintln!("audit log broken: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    let institution = a.institution.clone().expect("--institution");
+    let key_file = a.key_file.clone().expect("--key-file");
+    let key = match std::fs::read_to_string(&key_file) {
         Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad key file"),
         Err(_) => {
             let k = KeyPair::generate();
-            std::fs::write(&a.key_file, k.secret_hex_dev_only()).expect("write key file");
+            std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write key file");
             k
         }
     };
-    println!("institution {} signing key id {}", a.institution, key.public.id);
+    println!("institution {} signing key id {}", institution, key.public.id);
     println!("public key (list it in the registry): {}", serde_json::to_string(&key.public).unwrap());
-    let api_key = std::fs::read_to_string(&a.api_key_file).expect("read api key file");
-    let s = AppState::new(&a.institution, key, api_key.trim(), now);
+    let api_key = match &a.api_key_file {
+        Some(f) => std::fs::read_to_string(f).expect("read api key file").trim().to_string(),
+        // no shared key: only the systems file's keys work
+        None => hex::encode(random32()),
+    };
+    let mut s = AppState::new(&institution, key, &api_key, now);
+    if let Some(f) = &a.systems_file {
+        let systems: Vec<sentinel_beacon_svc::System> =
+            serde_json::from_str(&std::fs::read_to_string(f).expect("read systems file")).expect("systems file JSON");
+        println!(
+            "{} institution systems: {}",
+            systems.len(),
+            systems.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
+        );
+        s = s.with_systems(systems);
+    } else if a.api_key_file.is_none() {
+        panic!("give --api-key-file or --systems-file");
+    }
+    if let Some(p) = &a.audit_log {
+        let kf = a.audit_key_file.clone().expect("--audit-key-file with --audit-log");
+        let k = match std::fs::read_to_string(&kf) {
+            Ok(h) => <[u8; 32]>::try_from(hex::decode(h.trim()).expect("audit key hex")).expect("32 bytes"),
+            Err(_) => {
+                let k = random32();
+                std::fs::write(&kf, hex::encode(k)).expect("write audit key");
+                k
+            }
+        };
+        s = s.with_audit(sentinel_beacon_svc::audit::AuditLog::open(std::path::Path::new(p), k).expect("audit log"));
+        println!("audit log {p}");
+    }
     if let Some(p) = &a.state {
         if let Ok(t) = std::fs::read_to_string(p) {
             s.import_customers(serde_json::from_str(&t).expect("state file"));
@@ -58,4 +114,10 @@ async fn main() {
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("listening on {}", a.listen);
     axum::serve(l, router(s)).await.expect("serve");
+}
+
+fn random32() -> [u8; 32] {
+    let mut k = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+    k
 }

@@ -31,4 +31,18 @@ object Notifier {
             .build()
         NotificationManagerCompat.from(ctx).notify(next++, n)
     }
+
+    /** Link Guard stopped a site: names the site (the user's own lookup) and why. */
+    fun blockedSite(ctx: Context, site: String, why: String) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Sentinel stopped $site")
+            .setContentText(why)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(why))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
 }

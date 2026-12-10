@@ -54,4 +54,17 @@ class ServiceOnDeviceTest {
         ShopCheck.refresh(app)
         assertEquals("danger", ShopCheck.check(app, "https://cedarline-outdoor-supply.com/other")?.level)
     }
+
+    @Test
+    fun scamNumberReportThroughTheObliviousRelay() {
+        val app = app()
+        val number = "+1 202 555 0199"
+        val text = "Your parcel is waiting. Reply YES to reschedule."
+        assertFalse(org.json.JSONObject(app.engine.receive(Items.message("sms", number, text), nowSecs())).optBoolean("reported_sender"))
+        val r = ShopCheck.reportNumber(app, number)
+        assertTrue(r, r.startsWith("Reported"))
+        ShopCheck.refresh(app)
+        val o = org.json.JSONObject(app.engine.receive(Items.message("sms", "(202) 555-0199", text), nowSecs()))
+        assertTrue(o.toString(), o.optBoolean("reported_sender"))
+    }
 }

@@ -122,16 +122,68 @@ async fn collect(State(r): State<Relay>, headers: HeaderMap) -> Result<Json<Vec<
 /// as published. Devices verify them against the registry's advisory keys, so the relay
 /// cannot add or change one. 404 when none are published.
 pub fn with_advisories(app: Router, file: std::path::PathBuf) -> Router {
+    serve_file(app, "/v1/advisories", file)
+}
+
+/// `GET /v1/registry`: the newest signed institution registry, served as published.
+/// Devices verify it against the root key built into the app and refuse an older serial,
+/// so the service cannot forge or roll it back.
+pub fn with_registry(app: Router, file: std::path::PathBuf) -> Router {
+    serve_file(app, "/v1/registry", file)
+}
+
+fn serve_file(app: Router, route: &'static str, file: std::path::PathBuf) -> Router {
     let serve = move || {
         let file = file.clone();
         async move {
             match std::fs::read_to_string(&file) {
-                Ok(t) if t.len() < 1 << 20 => ([("content-type", "application/json")], t).into_response(),
+                Ok(t) if t.len() < 8 << 20 => ([("content-type", "application/json")], t).into_response(),
                 _ => StatusCode::NOT_FOUND.into_response(),
             }
         }
     };
-    app.merge(Router::new().route("/v1/advisories", get(serve)))
+    app.merge(Router::new().route(route, get(serve)))
+}
+
+type BeaconCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;
+
+/// `GET /v1/beacon/{institution}`: the institution's latest signed beacon, fetched by this
+/// service from the institution's beacon address (`sources`: id to URL) and cached for 20
+/// seconds. Reached through the oblivious relay, so the institution sees only this service
+/// asking, and this service never sees which device asked. Devices verify the signature.
+pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Router {
+    let cache: BeaconCache = Arc::new(Mutex::new(HashMap::new()));
+    let sources = Arc::new(sources);
+    let serve = move |Path(id): Path<String>| {
+        let (cache, sources) = (cache.clone(), sources.clone());
+        async move {
+            let Some(url) = sources.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
+            if let Some((at, body)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+                if at.elapsed() < std::time::Duration::from_secs(20) {
+                    return ([("content-type", "application/json")], body.clone()).into_response();
+                }
+            }
+            let fetched = tokio::task::spawn_blocking(move || -> Result<String, String> {
+                let r = ureq::get(&url).timeout(std::time::Duration::from_secs(5)).call().map_err(|e| e.to_string())?;
+                let mut s = String::new();
+                use std::io::Read;
+                r.into_reader().take(8 << 20).read_to_string(&mut s).map_err(|e| e.to_string())?;
+                Ok(s)
+            })
+            .await;
+            match fetched {
+                Ok(Ok(body)) => {
+                    cache
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(id, (std::time::Instant::now(), body.clone()));
+                    ([("content-type", "application/json")], body).into_response()
+                }
+                _ => StatusCode::BAD_GATEWAY.into_response(),
+            }
+        }
+    };
+    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve)))
 }
 
 pub fn router(r: Relay) -> Router {

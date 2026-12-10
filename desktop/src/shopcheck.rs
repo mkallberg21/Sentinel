@@ -115,6 +115,15 @@ pub fn ensure_registered() -> Result<(), String> {
 /// Report a site as a scam store. Only the site's keyed fingerprint and a report-only
 /// signature are sent: no page, no address path, no account.
 pub fn report(url: &str) -> Result<Value, String> {
+    send_report(|list, secret| shop_report(url.into(), list, secret).map_err(|e| e.to_string()))
+}
+
+/// Report a phone number that called or texted as a scam (same threshold as stores).
+pub fn report_number(number: &str) -> Result<Value, String> {
+    send_report(|list, secret| sentinel_ffi::number_report(number.into(), list, secret).map_err(|e| e.to_string()))
+}
+
+fn send_report(make: impl FnOnce(String, String) -> Result<String, String>) -> Result<Value, String> {
     crate::guardian::relay().ok_or("set the relay address in Sentinel first")?;
     // take the cached list in its own statement: a guard held across the match would
     // still be locked when fetch_list locks it again
@@ -124,7 +133,7 @@ pub fn report(url: &str) -> Result<Value, String> {
         None => fetch_list()?,
     };
     ensure_registered()?;
-    let r = shop_report(url.into(), list, reporter_secret()).map_err(|e| e.to_string())?;
+    let r = make(list, reporter_secret())?;
     crate::net::ok(&crate::guardian::route(), "POST", "/v1/intel/report", None, Some(&r))?;
     Ok(json!({"reported": true}))
 }
@@ -134,6 +143,12 @@ pub fn report(url: &str) -> Result<Value, String> {
 /// of development builds lists none from the hosted service, so this is a no-op there.
 pub fn refresh_advisories(engine: &SentinelEngine) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    // a newer signed registry first (checked against the built-in root; older refused)
+    if let Ok(body) = crate::net::ok(&crate::guardian::route(), "GET", "/v1/registry", None, None) {
+        if let Err(e) = engine.update_registry(body, now) {
+            eprintln!("registry not loaded: {e}");
+        }
+    }
     if let Ok(body) = crate::net::ok(&crate::guardian::route(), "GET", "/v1/advisories", None, None) {
         if let Err(e) = engine.set_advisories(body, now) {
             eprintln!("advisories not loaded: {e}");

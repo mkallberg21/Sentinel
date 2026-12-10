@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import java.io.File
 import uniffi.sentinel_ffi.SentinelEngine
+import uniffi.sentinel_ffi.enrollmentLinkInstitution
 
 fun nowSecs(): ULong = (System.currentTimeMillis() / 1000).toULong()
 
@@ -37,11 +38,20 @@ class SentinelApp : Application() {
     fun enroll(uri: String): String? = try {
         val id = engine.enrollFromUri(uri)
         if (id !in enrolled) enrolled.add(id)
-        val saved = savedEnrollments().filterNot { runCatching { engine.enrollFromUri(it) }.getOrNull() == id } + uri
+        val saved = savedEnrollments().filterNot { enrollmentLinkInstitution(it) == id } + uri
         SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
         id
     } catch (e: Exception) {
         null
+    }
+
+    /** Unenroll: forget the secret in the engine and delete the saved link. */
+    fun unenroll(id: String): Boolean {
+        val had = engine.unenroll(id)
+        enrolled.remove(id)
+        val saved = savedEnrollments().filterNot { enrollmentLinkInstitution(it) == id }
+        SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
+        return had
     }
 
     private fun savedEnrollments(): List<String> {

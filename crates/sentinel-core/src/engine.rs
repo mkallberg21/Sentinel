@@ -47,6 +47,8 @@ pub enum Decision {
     Hold,
 }
 
+type ShopIntel = ([u8; 32], HashSet<String>, HashSet<String>);
+
 /// What leaves the gate for one item. Labels and keyed tokens only.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Analysis {
@@ -64,6 +66,9 @@ pub struct Analysis {
     pub tokens: Tokens,
     /// Institutions whose token appears in this item's tokens, for the safe route.
     pub owned_target: bool,
+    /// The sending number is on the published list of numbers reported as scams by enough
+    /// independent users (S10). Computed inside the gate; the number never leaves it.
+    pub reported_sender: bool,
 }
 // Every field is plain data or a String/Vec of plain data.
 unsafe impl Export for Analysis {}
@@ -107,6 +112,9 @@ pub struct Outcome {
     /// its reason, shown with the verdict.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advisory: Option<String>,
+    /// The sender's number is on the reported-scam list (S10).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reported_sender: bool,
     pub receipt: SignedReceipt,
 }
 
@@ -146,6 +154,17 @@ pub struct ActionOutcome {
     pub receipt: SignedReceipt,
 }
 
+/// One window of call audio checked for a synthetic voice ([`Sentinel::check_voice`]).
+#[derive(Clone, Debug, Serialize)]
+pub struct VoiceOutcome {
+    /// 0 to 1; None when the window was shorter than one second.
+    pub score: Option<f64>,
+    /// The window scored at or above the model's threshold.
+    pub synthetic: bool,
+    pub threshold: f64,
+    pub receipt: SignedReceipt,
+}
+
 #[derive(Debug)]
 pub enum EngineError {
     Gate(GateError),
@@ -177,7 +196,7 @@ pub struct Sentinel {
     device_key: KeyPair,
     receipts: VecDeque<SignedReceipt>,
     /// Threshold-intel list of reported scam stores: key and fingerprints.
-    shop_intel: Option<([u8; 32], HashSet<String>, HashSet<String>)>,
+    shop_intel: Option<ShopIntel>,
     /// Threat advisories in force (see `advisory`), and the newest serial accepted.
     advisories: Vec<crate::advisory::Advisory>,
     advisory_serial: Option<u64>,
@@ -297,11 +316,39 @@ impl Sentinel {
         Ok(())
     }
 
+    /// Forget the pairwise secret for an institution (the user unenrolled). Verify caller
+    /// then answers NOT ENROLLED for it. Returns false if there was none.
+    pub fn unenroll(&mut self, institution: &str) -> bool {
+        self.enrollments.remove(institution).is_some()
+    }
+
+    /// Institutions this device is enrolled with.
+    pub fn enrolled(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.enrollments.keys().cloned().collect();
+        v.sort();
+        v
+    }
+
     /// A beacon fetched through the relay. Refused unless signed by a listed key.
     pub fn add_beacon(&mut self, b: &SignedBeacon) -> Result<(), Reason> {
         let v = b.verify(&self.registry)?;
         self.beacons.insert(v.institution.clone(), v);
         Ok(())
+    }
+
+    /// Score one window of call audio (16-bit PCM, 16 kHz, mono, little-endian; 1 to 6
+    /// seconds) for a synthetic voice. The audio is inspected inside the erasure gate and
+    /// erased, like a message; only the score leaves. Nothing is added to the chain.
+    pub fn check_voice(&mut self, pcm16: Vec<u8>) -> Result<VoiceOutcome, EngineError> {
+        let settled = self.gate.inspect(pcm16, |b| crate::voice::score_pcm16(b).map(f64::to_bits))?;
+        let score = settled.value.map(f64::from_bits);
+        let receipt = self.sign_receipt(settled.report);
+        Ok(VoiceOutcome {
+            score,
+            synthetic: score.is_some_and(|s| s >= crate::voice::THRESHOLD),
+            threshold: crate::voice::THRESHOLD,
+            receipt,
+        })
     }
 
     fn sign_receipt(&mut self, report: ErasureReport) -> SignedReceipt {
@@ -379,8 +426,9 @@ impl Sentinel {
         let enrollments = &self.enrollments;
         let beacons = &self.beacons;
         let seen: HashSet<String> = self.pass_seen.keys().cloned().collect();
+        let intel = self.shop_intel.as_ref();
         let settled =
-            self.gate.inspect(raw, |bytes| analyze(bytes, registry, chain, enrollments, beacons, &seen, now))?;
+            self.gate.inspect(raw, |bytes| analyze(bytes, registry, chain, enrollments, beacons, &seen, intel, now))?;
         let a = settled.value;
         let receipt = self.sign_receipt(settled.report);
 
@@ -407,6 +455,7 @@ impl Sentinel {
                 guardian_alert: false,
                 model_flag: false,
                 advisory: None,
+                reported_sender: false,
                 receipt,
             });
         };
@@ -425,6 +474,11 @@ impl Sentinel {
             decision = crate::advisory::tighten(decision, adv, delta.tier, call, a.stages);
         }
         let advisory = advisory.filter(|_| delta.tier != Tier::Proven).map(|a| a.reason.clone());
+        // a number many people reported: at least a warning, never for a proven sender
+        let reported_sender = a.reported_sender && delta.tier != Tier::Proven;
+        if reported_sender && matches!(decision, Decision::Deliver) {
+            decision = Decision::Warn;
+        }
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let safe_route = match delta.tier {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
@@ -444,6 +498,7 @@ impl Sentinel {
             guardian_alert: view.risk == Risk::High && view.stages.contains(&Stage::Ask),
             model_flag: a.model_score.is_some_and(crate::model::likely_scam),
             advisory,
+            reported_sender,
             chain: view,
             safe_route,
             receipt,
@@ -564,6 +619,7 @@ fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String
 }
 
 /// Runs inside the gate.
+#[allow(clippy::too_many_arguments)]
 fn analyze(
     bytes: &[u8],
     reg: &Registry,
@@ -571,6 +627,7 @@ fn analyze(
     enrollments: &HashMap<String, Zeroizing<[u8; 32]>>,
     beacons: &HashMap<String, Beacon>,
     seen: &HashSet<String>,
+    intel: Option<&ShopIntel>,
     now: u64,
 ) -> Analysis {
     let Ok(c) = serde_json::from_slice::<Communication>(bytes) else {
@@ -587,6 +644,7 @@ fn analyze(
             model_score: None,
             tokens: Tokens::default(),
             owned_target: false,
+            reported_sender: false,
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
@@ -622,6 +680,10 @@ fn analyze(
         }
     }
     let delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());
+    let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip)
+        && intel.is_some_and(|(key, reported, _)| {
+            crate::shop::number_fingerprint(key, &c.from).is_some_and(|f| reported.contains(&f))
+        });
     let tokens = chain.tokens(now, &entities(&c, claim.as_ref()));
     Analysis {
         readable: true,
@@ -636,6 +698,7 @@ fn analyze(
         delta: Some(delta),
         tokens,
         owned_target: false,
+        reported_sender,
     }
 }
 
@@ -696,6 +759,7 @@ fn analyze_action(
         model_score: None,
         tokens,
         owned_target,
+        reported_sender: false,
     };
     (a, inst_tokens)
 }

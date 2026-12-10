@@ -96,6 +96,20 @@
   <p class="muted">Someone says they are calling from your bank? Enter the number that called and, if they gave one, the name they used. Sentinel asks the bank's own record whether it called you.</p>
   <div class="row"><input id="vc-number" placeholder="Number that called, e.g. +1 800 555 0142"><input id="vc-name" placeholder="Who they said they were (optional)"><button id="vc-go">Verify</button></div>
   <div id="vc-out" class="result hidden"></div>
+  <div class="row"><button id="vc-report">Report this number as a scam</button></div>
+</section>
+
+<section class="card">
+  <h2>Call voice check</h2>
+  <p class="muted">On a call in Zoom, Teams, WhatsApp or another app on this computer? Sentinel listens to the other side and warns if the voice may be AI-generated. Nothing is recorded or sent; each few seconds of sound is checked and erased.</p>
+  <div class="row"><button id="voice-go">Start listening</button><button id="voice-chal">Challenge the caller</button></div>
+  <div id="voice-out" class="result hidden"></div>
+  <div id="chal-out" class="result hidden"></div>
+  <h3>Family code word</h3>
+  <p class="muted">Agree a code word with your family in person. If a caller says they are family in trouble, ask for it and type what you heard. Sentinel keeps only a scrambled form of the word.</p>
+  <div class="row"><input id="cw-set" type="password" placeholder="Set the code word"><button id="cw-save">Save</button></div>
+  <div class="row"><input id="cw-heard" placeholder="What the caller said"><button id="cw-check">Check</button></div>
+  <div id="cw-out" class="result hidden"></div>
 </section>
 
 <section class="card">

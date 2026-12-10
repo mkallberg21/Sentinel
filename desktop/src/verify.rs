@@ -2,9 +2,10 @@
 //! then ask the engine whether the call was really theirs (CONFIRMED / NOT CONFIRMED, or
 //! why it cannot say). The call joins the scam chain and can alert a paired guardian.
 //!
-//! Beacons are fetched directly from each institution's beacon address. They name no
-//! customer, but the institution sees this computer's address; fetching them through an
-//! oblivious gateway run for the institutions is listed in docs/OBLIVIOUS-RELAY.md.
+//! When a Sentinel service is set, beacons come through it (`/v1/beacon/{id}`, and through
+//! the oblivious relay when one is set), so the institution never sees this computer's
+//! address. Without a service they are fetched directly from the institution. Either way
+//! the engine checks the institution's signature.
 
 use sentinel_ffi::SentinelEngine;
 use serde_json::{json, Value};
@@ -18,10 +19,15 @@ pub fn refresh_beacons(engine: &SentinelEngine, enrolled: &[String]) -> (usize, 
     let (mut ok, mut failed) = (0, 0);
     for id in enrolled {
         let Some(u) = urls[id].as_str() else { continue };
-        let body = agent.get(u).call().ok().and_then(|r| {
-            let mut b = String::new();
-            r.into_reader().take(256 * 1024).read_to_string(&mut b).ok().map(|_| b)
-        });
+        let route = crate::guardian::route();
+        let body = if route.service.is_some() || route.oblivious.is_some() {
+            crate::net::ok(&route, "GET", &format!("/v1/beacon/{id}"), None, None).ok()
+        } else {
+            agent.get(u).call().ok().and_then(|r| {
+                let mut b = String::new();
+                r.into_reader().take(256 * 1024).read_to_string(&mut b).ok().map(|_| b)
+            })
+        };
         match body.map(|b| engine.add_beacon(b)) {
             Some(Ok(())) => ok += 1,
             _ => failed += 1,

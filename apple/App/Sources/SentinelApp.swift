@@ -187,6 +187,12 @@ final class Model: ObservableObject {
             notice = "That enrollment link was not accepted"
         }
     }
+
+    func unenroll(_ id: String) {
+        service.unenroll(id)
+        enrolled.removeAll { $0 == id }
+        notice = "Unenrolled from \(id)"
+    }
 }
 
 /// The pairing link as a QR code, for the other phone's camera.
@@ -216,6 +222,9 @@ struct ContentView: View {
                     Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
                     Text(model.status).font(.footnote)
                     Text("Enrolled with: \(model.enrolled.isEmpty ? "none" : model.enrolled.joined(separator: ", "))").font(.footnote)
+                    ForEach(model.enrolled, id: \.self) { id in
+                        Button("Unenroll from \(id)") { model.unenroll(id) }.font(.footnote)
+                    }
                     if !model.notice.isEmpty { Text(model.notice).font(.footnote) }
                 }
                 Section("Turn on protection") {

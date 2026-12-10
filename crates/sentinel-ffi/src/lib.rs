@@ -10,6 +10,8 @@
 //!
 //! This library installs the domain allocator for all Rust code in the process.
 
+/// For the desktop app (Rust, not exported to Kotlin or Swift): the call-level voice rule.
+pub use sentinel_core::voice::CallMonitor as VoiceCallMonitor;
 use sentinel_core::{demo, Action, Mode, Sentinel};
 use sentinel_trust::hybrid::HybridPublic;
 use sentinel_trust::registry::SignedRegistry;
@@ -177,6 +179,15 @@ impl SentinelEngine {
         Ok(serde_json::to_string(&o).expect("serializable"))
     }
 
+    /// Score one window of call audio for a synthetic voice: 16-bit PCM, 16 kHz, mono,
+    /// little-endian, 1 to 6 seconds. Inspected inside the erasure gate; returns
+    /// `{"score", "synthetic", "threshold", "receipt"}`.
+    pub fn check_voice(&self, pcm16: Vec<u8>) -> Result<String, SentinelError> {
+        let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let o = s.check_voice(pcm16).map_err(engine_err)?;
+        Ok(serde_json::to_string(&o).expect("serializable"))
+    }
+
     pub fn set_mode(&self, mode_name: String) -> Result<(), SentinelError> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).mode = mode(&mode_name)?;
         Ok(())
@@ -197,6 +208,17 @@ impl SentinelEngine {
             sentinel_core::beacon::parse_enrollment_uri(&uri).ok_or_else(|| bad("not a Sentinel enrollment link"))?;
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).enroll(&inst, secret).map_err(refused)?;
         Ok(inst)
+    }
+
+    /// Forget the pairwise secret for an institution. The app must also delete the saved
+    /// enrollment link from the key store. Returns false if it was not enrolled.
+    pub fn unenroll(&self, institution: String) -> bool {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).unenroll(&institution)
+    }
+
+    /// Institutions this device is enrolled with.
+    pub fn enrolled(&self) -> Vec<String> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).enrolled()
     }
 
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
@@ -321,6 +343,45 @@ pub fn reporter_registration(reporter_secret: String, pow_bits: u32) -> Result<S
     Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
+/// The institution an enrollment link is for, without enrolling (None if not a link).
+#[uniffi::export]
+pub fn enrollment_link_institution(uri: String) -> Option<String> {
+    sentinel_core::beacon::parse_enrollment_uri(&uri).map(|(i, _)| i)
+}
+
+/// A fresh repeat-back phrase for challenging an unknown caller ("amber, tractor, 47, violin").
+#[uniffi::export]
+pub fn voice_challenge_phrase() -> String {
+    sentinel_core::challenge::new_phrase()
+}
+
+/// Judge a caller's reply to the challenge from the voice scores of the windows it covered:
+/// "sounded-synthetic", "no-sign-of-synthetic" or "not-heard".
+#[uniffi::export]
+pub fn voice_challenge_judge(scores: Vec<f64>) -> String {
+    serde_json::to_value(sentinel_core::challenge::judge(&scores))
+        .expect("serializable")
+        .as_str()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Store a family code word: returns `{"salt","hash"}` to keep in the OS key store, or an
+/// error if the word is shorter than 4 letters. The word itself is not in the result.
+#[uniffi::export]
+pub fn code_word_new(word: String) -> Result<String, SentinelError> {
+    let c =
+        sentinel_core::challenge::CodeWord::new(&word).ok_or_else(|| bad("code word too short (4 letters or more)"))?;
+    Ok(serde_json::to_string(&c).expect("serializable"))
+}
+
+/// Does what the caller said match the stored code word? Case, spacing and punctuation
+/// are ignored.
+#[uniffi::export]
+pub fn code_word_matches(stored_json: String, heard: String) -> bool {
+    serde_json::from_str::<sentinel_core::challenge::CodeWord>(&stored_json).map(|c| c.matches(&heard)).unwrap_or(false)
+}
+
 /// The registrable domain of a web address (what domain-age lookups and reports use).
 #[uniffi::export]
 pub fn site_of(url: String) -> Option<String> {
@@ -338,6 +399,18 @@ pub fn shop_report(url: String, list_json: String, reporter_secret: String) -> R
     let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
     let r =
         sentinel_core::shop::IntelReport::sign(&who, &sentinel_core::shop::intel_fingerprint(&key, &site), now_secs());
+    Ok(serde_json::to_string(&r).expect("serializable"))
+}
+
+/// A signed report that `number` called or texted as a scam, for `POST /v1/intel/report`.
+/// The same report format and threshold as scam stores: the relay cannot tell which it is.
+#[uniffi::export]
+pub fn number_report(number: String, list_json: String, reporter_secret: String) -> Result<String, SentinelError> {
+    let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
+    let key = intel_key(&l.key)?;
+    let fp = sentinel_core::shop::number_fingerprint(&key, &number).ok_or_else(|| bad("not a phone number"))?;
+    let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
+    let r = sentinel_core::shop::IntelReport::sign(&who, &fp, now_secs());
     Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
@@ -376,6 +449,9 @@ fn summary(o: &serde_json::Value) -> serde_json::Value {
     }
     if let Some(r) = o["advisory"].as_str() {
         h.push_str(&format!(". {r}"));
+    }
+    if o["reported_sender"].as_bool() == Some(true) {
+        h.push_str(". Many people have reported this number as a scam");
     }
     serde_json::json!({
         "level": level,
@@ -585,7 +661,12 @@ mod tests {
         assert!(matches!(e.enroll("nobody".into(), "00".repeat(32)), Err(SentinelError::Refused { .. })));
         assert!(e.institutions().contains("Harbor Financial"));
         let uri = sentinel_core::beacon::enrollment_uri("harbor-financial", &[9u8; 32]);
+        assert_eq!(enrollment_link_institution(uri.clone()).as_deref(), Some("harbor-financial"));
         assert_eq!(e.enroll_from_uri(uri).unwrap(), "harbor-financial");
+        assert!(e.enrolled().contains(&"harbor-financial".to_string()));
+        assert!(e.unenroll("harbor-financial".into()));
+        assert!(!e.unenroll("harbor-financial".into()));
+        assert!(!e.enrolled().contains(&"harbor-financial".to_string()));
         assert!(e.enroll_from_uri("sentinel://enroll?v=2&i=x&k=00".into()).is_err());
         assert!(e.beacon_urls().contains("harbor-financial"));
         let checks: Vec<serde_json::Value> = serde_json::from_str(&demo_checks()).unwrap();

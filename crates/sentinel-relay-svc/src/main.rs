@@ -21,6 +21,12 @@ struct Args {
     /// Signed threat advisories to serve at /v1/advisories (written by sentinel-watchtower).
     #[arg(long)]
     advisories_file: Option<String>,
+    /// Signed registry to serve at /v1/registry.
+    #[arg(long)]
+    registry_file: Option<String>,
+    /// JSON object of institution id to beacon URL; serves /v1/beacon/{id} from them.
+    #[arg(long)]
+    beacon_sources: Option<String>,
     /// Serve the Oblivious HTTP gateway (`/ohttp`, `/ohttp-keys`) with the key derived from
     /// this 32-byte hex seed file (created if missing).
     #[arg(long)]
@@ -57,6 +63,15 @@ async fn main() {
     let mut app = router(r);
     if let Some(f) = &a.advisories_file {
         app = sentinel_relay_svc::with_advisories(app, f.into());
+    }
+    if let Some(f) = &a.registry_file {
+        app = sentinel_relay_svc::with_registry(app, f.into());
+    }
+    if let Some(f) = &a.beacon_sources {
+        let m: std::collections::HashMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(f).expect("read beacon sources"))
+                .expect("beacon sources JSON");
+        app = sentinel_relay_svc::with_beacon_proxy(app, m);
     }
     if let Some(p) = &a.ohttp_seed_file {
         let hex = std::fs::read_to_string(p).unwrap_or_else(|_| {

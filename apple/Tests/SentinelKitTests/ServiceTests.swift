@@ -54,6 +54,11 @@ final class ServiceTests: XCTestCase {
         let restarted = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d, secrets: k)
         XCTAssertEqual(restarted.restoreEnrollments(), ["harbor-financial"])
         XCTAssertEqual(restarted.guardianSide?.pairingUri(), s.guardianSide?.pairingUri())
+        // unenroll removes the secret and the saved link
+        XCTAssertTrue(restarted.unenroll("harbor-financial"))
+        XCTAssertFalse(restarted.engine!.enrolled().contains("harbor-financial"))
+        let third = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d, secrets: k)
+        XCTAssertEqual(third.restoreEnrollments(), [])
         // nothing secret in settings
         let plain = d.dictionaryRepresentation().values.compactMap { $0 as? String }.joined()
         XCTAssertFalse(plain.contains("efef") || plain.contains("sentinel-guardian") || plain.contains("{"), plain)
@@ -117,5 +122,19 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(after["level"] as? String, "danger", "\(after)")
         let age = await me.domainAgeDays("https://www.wikipedia.org/")
         XCTAssertGreaterThan(age ?? 0, 365 * 20)
+    }
+
+    func testScamNumberReportThroughTheObliviousRelay() async throws {
+        let (me, _) = try services()
+        let number = "+1 202 555 0166"
+        func item(_ from: String) -> String {
+            String(decoding: try! JSONSerialization.data(withJSONObject: ["channel": "sms", "from": from, "body": "Your parcel is waiting. Reply YES to reschedule."]), as: UTF8.self)
+        }
+        let before = try me.engine!.receive(itemJson: item(number), now: Sentinel.now())
+        XCTAssertFalse(before.contains("reported_sender"))
+        try await me.reportNumber(number)
+        _ = try await me.refreshShopLists()
+        let after = try me.engine!.receive(itemJson: item("(202) 555-0166"), now: Sentinel.now())
+        XCTAssertTrue(after.contains("\"reported_sender\":true"), after)
     }
 }

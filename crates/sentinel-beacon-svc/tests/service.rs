@@ -147,3 +147,61 @@ fn enrollment_links_are_strict() {
     assert!(parse_enrollment_uri(&u[..u.len() - 2]).is_none());
     assert!(parse_enrollment_uri("https://evil.example/enroll").is_none());
 }
+
+#[tokio::test]
+async fn each_system_gets_only_its_routes_its_rate_and_an_audit_trail() {
+    use sentinel_beacon_svc::{audit, Scope, System};
+    let f = demo::fixture(demo::T0);
+    let sys = |name: &str, key: &str, scopes: Vec<Scope>, per_minute| System {
+        name: name.into(),
+        key_sha256: hex::encode(sentinel_trust::sha256(key)),
+        scopes,
+        per_minute,
+    };
+    let s = AppState::new(
+        "harbor-financial",
+        KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+        "unused",
+        clock,
+    )
+    .with_systems(vec![
+        sys("enrollment-desk", "desk-key", vec![Scope::Enroll, Scope::Unenroll], 600),
+        sys("dialer", "dialer-key", vec![Scope::Contacts], 2),
+    ])
+    .with_audit(audit::AuditLog::memory([9; 32]));
+    let app = router(s.clone());
+    let who = serde_json::json!({"customer_ref": "cust-77"});
+    // the old shared key no longer works
+    assert_eq!(call(&app, "POST", "/v1/enroll", Some("unused"), who.clone()).await.0, StatusCode::UNAUTHORIZED);
+    // the dialer cannot enroll or issue passes
+    assert_eq!(call(&app, "POST", "/v1/enroll", Some("dialer-key"), who.clone()).await.0, StatusCode::FORBIDDEN);
+    let (st, _) = call(&app, "POST", "/v1/enroll", Some("desk-key"), who.clone()).await;
+    assert_eq!(st, StatusCode::OK);
+    let contact = serde_json::json!({"customer_ref": "cust-77", "channel": "call", "origin": "+1 800 555 0142"});
+    for _ in 0..2 {
+        let (st, b) = call(&app, "POST", "/v1/contacts", Some("dialer-key"), contact.clone()).await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(serde_json::from_slice::<ContactResp>(&b).unwrap().recorded);
+    }
+    // its limit is 2 a minute
+    assert_eq!(
+        call(&app, "POST", "/v1/contacts", Some("dialer-key"), contact.clone()).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // unenroll: the customer is forgotten
+    let (st, b) = call(&app, "POST", "/v1/unenroll", Some("desk-key"), who.clone()).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&b).unwrap()["removed"], true);
+    let (_, b) = call(&app, "POST", "/v1/contacts", Some("desk-key"), contact.clone()).await;
+    assert!(b.is_empty() || !String::from_utf8_lossy(&b).contains("true"));
+    // the audit trail: every authenticated call, intact, with no customer reference or number
+    let lines = s.0.lock().unwrap().audit_lines();
+    let text = lines.join("\n");
+    assert!(!text.contains("cust-77") && !text.contains("555"), "{text}");
+    assert_eq!(audit::verify_lines(lines.iter().map(|l| l.as_str())), Ok(lines.len()));
+    let statuses: Vec<u64> = lines
+        .iter()
+        .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["status"].as_u64().unwrap())
+        .collect();
+    assert_eq!(statuses, vec![403, 200, 200, 200, 429, 200, 403]);
+}

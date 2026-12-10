@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.role.RoleManager
 import android.content.Intent
 import android.widget.Toast
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +45,41 @@ val pendingGuardianLink = mutableStateOf<String?>(null)
 class MainActivity : ComponentActivity() {
     private val screeningRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) DnsGuardService.start(this)
+    }
+
+    fun linkGuard(on: Boolean) {
+        if (!on) return DnsGuardService.stop(this)
+        val ask = DnsGuardService.prepare(this)
+        if (ask != null) vpnConsent.launch(ask) else DnsGuardService.start(this)
+    }
+
+    private val scanner = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r -> scanned(r.contents) }
+
+    fun scanQr() {
+        scanner.launch(
+            com.journeyapps.barcodescanner.ScanOptions()
+                .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                .setPrompt("Point at a QR code. Sentinel checks it before anything opens.")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false),
+        )
+    }
+
+    private fun scanned(raw: String?) {
+        when (QrScan.classify(raw)) {
+            QrScan.Kind.ENROLL, QrScan.Kind.GUARDIAN -> handleEnrollment(Intent(Intent.ACTION_VIEW, Uri.parse(raw!!.trim())))
+            QrScan.Kind.LINK -> startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(QrScan.link(raw!!))).setClass(this, LinkCheckActivity::class.java),
+            )
+            QrScan.Kind.TEXT -> {
+                val v = runCatching { Verdict.fromItem(SentinelApp.get(this).receive(Items.message("sms", "", raw!!), nowSecs())) }.getOrNull()
+                Toast.makeText(this, v?.headline ?: "Could not check that code", Toast.LENGTH_LONG).show()
+            }
+            QrScan.Kind.EMPTY -> {}
+        }
+    }
 
     private fun handleEnrollment(intent: Intent?) {
         val uri = intent?.data?.toString() ?: return
@@ -76,6 +113,8 @@ class MainActivity : ComponentActivity() {
                             val rm = getSystemService(RoleManager::class.java)
                             screeningRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
                         },
+                        onScan = { scanQr() },
+                        onLinkGuard = { linkGuard(it) },
                         onPermissions = {
                             permissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.POST_NOTIFICATIONS))
                         },
@@ -87,7 +126,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () -> Unit) {
+private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, onLinkGuard: (Boolean) -> Unit, onPermissions: () -> Unit) {
     var mode by remember { mutableStateOf("balanced") }
     var input by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<Verdict?>(null) }
@@ -111,6 +150,9 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
                 val r = JSONObject(app.engine.receipts())
                 Text("Erasure receipts: ${r.getInt("verified")} of ${r.getInt("kept")} verified")
                 Text("Enrolled with: ${if (app.enrolled.isEmpty()) "none" else app.enrolled.joinToString()}")
+                for (id in app.enrolled.toList()) {
+                    TextButton(onClick = { app.unenroll(id) }) { Text("Unenroll from $id") }
+                }
                 Text(BeaconFetcher.lastResult, style = MaterialTheme.typography.bodySmall)
                 Text("Sample registry (fictional institutions)", style = MaterialTheme.typography.bodySmall)
             }
@@ -125,6 +167,12 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onScreening) { Text("Screen my calls") }
             OutlinedButton(onClick = onPermissions) { Text("Warn on texts") }
+        }
+        Button(onClick = onScan) { Text("Scan a QR code") }
+        var guardOn by remember { mutableStateOf(DnsGuardService.active) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.Switch(checked = guardOn, onCheckedChange = { guardOn = it; onLinkGuard(it) })
+            Text("  Link Guard in every app (stops scam and lookalike sites; only site names are checked, on this phone)")
         }
 
         Text("Check a message or link", fontWeight = FontWeight.Bold)

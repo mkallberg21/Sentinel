@@ -6,14 +6,14 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 50% | 0 of 4 (item 3 ready on our side) |
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
-| 3 | Contact beacon and institution toolkit | 60% | 0 of 4 |
+| 3 | Contact beacon and institution toolkit | 65% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
-| 5 | Guardian, threshold intel, VoIP voice | 40% | 0 of 3 |
+| 5 | Guardian, threshold intel, VoIP voice | 60% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 46% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 55% of milestones 1 to 5.
 
-Last updated with threat advisories and the watchtower (breach-aware protection).
+Last updated with the voice check, voice challenge, institution toolkit hardening, reported numbers, Link Guard VPN and QR scanner on Android, and beacons through the relay.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -31,10 +31,10 @@ Last updated with threat advisories and the watchtower (breach-aware protection)
 |---|---|---|
 | Shared core S1 to S4, S6 to S8 | 85 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 33 checks), including the on-device scam model (docs/MODEL.md). Missing: parsing DKIM and STIR results from real platform data |
 | Bindings (UniFFI) for Kotlin, Swift and desktop | 85 | `crates/sentinel-ffi`: Kotlin bindings used by the Android app; Swift bindings and XCFramework in `apple/` (SentinelKit), tested in CI on macOS and in the iOS Simulator; the desktop app uses the same surface as a Rust library |
-| Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, run on a real phone |
+| Android app | 45 | Built, CI emulator tests pending: Link Guard in every app (local DNS-only VPN that stops scam, lookalike and reported sites, with a notification), QR scanner (enrollment, guardian pairing, and QR links checked before opening), unenroll, beacons and signed registry through the service and oblivious relay, report a scam number. `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, run on a real phone |
 | Desktop app (Tauri), mail client, browser extension | 55 | `desktop/` (docs/DESKTOP.md): Tauri 2 app for Windows, macOS and Linux with message and link checks, Link Guard (clipboard), protection status, enrollment; CI builds installers and self-tests on all three. Browser extension (docs/BROWSER-EXTENSION.md) for Chrome, Edge, Brave and Firefox, using the app as native host: a real Chromium end-to-end test replaces an impersonating page with a warning and leaves the institution's real site alone (passes 10 of 10 on Windows here and in CI on Windows, macOS and Linux). Inbox Check (docs/MAIL.md): read-only IMAP scan of recent mail using the provider's DKIM and DMARC results and Sentinel-Pass headers; end-to-end test against a real IMAP server checks five messages and that all stay unread. Missing: OAuth sign-in (Gmail, Outlook), new-mail watching, notifications, store listings, code signing |
 | Share-to-check | 65 | Android share sheet; paste-to-check in the iOS and desktop apps; `sentinel check`. Missing: iOS share extension |
-| Starter registry of real US institutions | 35 | registry/us-starter.json: Chase, Wells Fargo, Capital One, Discover, Navy Federal; names, own domains and the customer-service number quoted from each one's own contact page (page and date recorded, checked by test); impersonation of each is stopped and points to the real number; finding F-7 fixed on the way. Missing: the larger banks whose pages need a browser to read, sending numbers and short codes, a signed production release |
+| Starter registry of real US institutions | 45 | Signed releases: `sentinel registry keygen|sign|verify` (docs/REGISTRY-RELEASES.md), tested on this list. registry/us-starter.json: Chase, Wells Fargo, Capital One, Discover, Navy Federal; names, own domains and the customer-service number quoted from each one's own contact page (page and date recorded, checked by test); impersonation of each is stopped and points to the real number; finding F-7 fixed on the way. Missing: the larger banks whose pages need a browser to read, sending numbers and short codes, a signed production release |
 | Scam test library with miss and false-alarm rates | 70 | Tuning library (62 cases) asserted in CI as a regression floor. With the on-device model: **held-out set 1: 92% caught (12 of 13), 9% false alarms; held-out set 2 (40 cases, written before the model existed): 90% caught (18 of 20), 10% false alarms (2 of 20)**; cross-validation with whole message families held out: 66% caught at 2.4% false alarms. Word list alone was 46% and 45%. All synthetic, same author as the training templates (docs/MODEL.md); real rates need pilot data |
 | Google Play submission | 0 | |
 
@@ -43,10 +43,10 @@ Last updated with threat advisories and the watchtower (breach-aware protection)
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Beacon publisher | 80 | `crates/sentinel-beacon-svc`: HTTP service, per-minute signed beacon, tested end to end with the device engine. Missing: hosting, HSM key |
-| Enrollment (pairing device and institution) | 70 | Service issues `sentinel://enroll` links; Android, iPhone and desktop apps open them and enroll; Android keeps them under a Keystore key and the iPhone in the Keychain, across restarts (docs/SECRETS-AT-REST.md). Missing: QR scanner, unenroll, desktop key store |
-| Institution toolkit and API, Sender Pass issuer | 50 | HTTP API for enroll, contacts and passes with bearer authentication (docs/BEACON-SERVICE.md). Missing: client libraries for dialer and mail platforms, per-system keys, rate limits, audit log |
-| Privacy relay | 50 | docs/OBLIVIOUS-RELAY.md: Oblivious HTTP (RFC 9458) gateway in the service and a separate relay binary; desktop sends every service request through it when set; scam-store reports keep one-network-counts-once through a relay-signed network tag; tested end to end over HTTP. Missing: phones and beacon downloads through it, an independent operator |
-| App changes (automatic check at ring time, Verify caller) | 75 | Android checks the beacon automatically during call screening; Verify caller on desktop, Android and iPhone (docs/VERIFY-CALLER.md). Missing: beacon downloads through an oblivious gateway, the pilot institution check |
+| Enrollment (pairing device and institution) | 85 | Unenroll on Android, iPhone, desktop and the service; desktop keeps enrollment links in the OS key store (Windows Credential Manager, macOS Keychain; round trip tested); Android QR scanner. Service issues `sentinel://enroll` links; Android, iPhone and desktop apps open them and enroll; Android keeps them under a Keystore key and the iPhone in the Keychain, across restarts (docs/SECRETS-AT-REST.md). Missing: QR scanner, unenroll, desktop key store |
+| Institution toolkit and API, Sender Pass issuer | 75 | Per-system keys limited to their routes, per-key rate limits, hash-chained audit log with tamper check, unenroll, Python and JavaScript client libraries tested against the real service (docs/BEACON-SERVICE.md). HTTP API for enroll, contacts and passes with bearer authentication (docs/BEACON-SERVICE.md). Missing: client libraries for dialer and mail platforms, per-system keys, rate limits, audit log |
+| Privacy relay | 65 | Beacon downloads and the signed registry now go through the service and the oblivious relay (the institution sees one request with no device headers; test in relay.rs); desktop and Android use it. docs/OBLIVIOUS-RELAY.md: Oblivious HTTP (RFC 9458) gateway in the service and a separate relay binary; desktop sends every service request through it when set; scam-store reports keep one-network-counts-once through a relay-signed network tag; tested end to end over HTTP. Missing: phones and beacon downloads through it, an independent operator |
+| App changes (automatic check at ring time, Verify caller) | 80 | Beacon downloads through the oblivious relay on desktop and Android. Android checks the beacon automatically during call screening; Verify caller on desktop, Android and iPhone (docs/VERIFY-CALLER.md). Missing: beacon downloads through an oblivious gateway, the pilot institution check |
 | Revocation honored offline | 80 | Registry revocation refuses revoked keys for passes and beacons; serial rollback refused |
 | Pilot institution security package | 0 | |
 
@@ -67,9 +67,9 @@ Last updated with threat advisories and the watchtower (breach-aware protection)
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Guardian mode (S9) | 70 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app, Android and iPhone in both roles (QR or link pairing), tested on the Android emulator and in Swift tests through a real oblivious relay; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
-| Threshold intel (S10) | 50 | Threat advisories (docs/ADVISORIES.md): the watchtower turns public breach news into signed advisories every six hours behind an accuracy gate. Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
-| Voice detection | 0 | |
-| Fortress mode and voice challenge | 50 | Fortress mode built and tested; voice challenge not started |
+| Threshold intel (S10) | 60 | Reported scam numbers: same reports and threshold as stores, indistinguishable to the relay; a text or call from a reported number is flagged (worked example N1), Android report button and on-device test. Threat advisories (docs/ADVISORIES.md): the watchtower turns public breach news into signed advisories every six hours behind an accuracy gate. Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
+| Voice detection | 30 | docs/VOICE.md: model on ASVspoof 2019 (commercial-use licence), desktop call voice check inside the erasure gate. Held-out (unseen attacks): 45% caught at 0.55% false alarms clean, 27% on phone-band and Opus audio: below any useful target; model v2 in training; target not yet agreed |
+| Fortress mode and voice challenge | 75 | Voice challenge: random repeat-back phrase scored by the voice check, family code word kept as a slow salted hash in the OS key store (desktop). Fortress mode built and tested; voice challenge not started |
 
 ## Milestone 6: Audit, pilot and launch
 

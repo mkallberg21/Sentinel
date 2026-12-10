@@ -42,4 +42,14 @@ class SecureStoreOnDeviceTest {
         assertFalse(raw!!.contains("efef"))
         assertTrue(SecureStore.get(app, "enrollments")!!.contains("harbor-financial"))
     }
+
+    @Test
+    fun unenrollForgetsTheSecretAndTheSavedLink() {
+        val uri = "sentinel://enroll?v=1&i=harbor-financial&k=" + "12".repeat(32)
+        assertEquals("harbor-financial", app.enroll(uri))
+        assertTrue(app.unenroll("harbor-financial"))
+        assertFalse(app.engine.enrolled().contains("harbor-financial"))
+        assertFalse(SecureStore.get(app, "enrollments")!!.contains("harbor-financial"))
+        assertFalse(app.unenroll("harbor-financial"))
+    }
 }
