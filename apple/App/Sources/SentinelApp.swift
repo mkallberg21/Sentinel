@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import SentinelKit
 import SwiftUI
 
@@ -12,12 +13,35 @@ struct SentinelApp: App {
     }
 }
 
+@MainActor
 final class Model: ObservableObject {
     let engine: SentinelEngine? = try? SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+    lazy var service = SentinelService(engine: engine)
     @Published var result: String = ""
     @Published var demo: String = ""
     @Published var enrolled: [String] = []
     @Published var notice: String = ""
+    @Published var relay: String = ""
+    @Published var oblivious: String = ""
+    @Published var serviceNote: String = ""
+    @Published var guardianLink: String = ""
+    @Published var guardianCode: String = ""
+    @Published var guardianAlerts: [String] = []
+    @Published var protectedBy: String = ""
+    @Published var shopNote: String = ""
+
+    init() {
+        relay = service.relay
+        oblivious = service.oblivious
+        guardianAlerts = service.guardianAlerts
+        if let s = service.guardianSide {
+            guardianLink = s.pairingUri()
+            guardianCode = s.pairingCode() ?? ""
+        }
+        if let s = service.guardianSender { protectedBy = "Paired. Code \(s.pairingCode())" }
+        let svc = service
+        Task { _ = try? await svc.refreshShopLists() }
+    }
 
     var status: String {
         guard let d = erasureStatus().data(using: .utf8),
@@ -29,15 +53,88 @@ final class Model: ObservableObject {
 
     func check(_ text: String) {
         guard let e = engine else { result = "Engine unavailable"; return }
-        do {
-            let link = !text.contains(" ") && (text.hasPrefix("http") || text.hasPrefix("www."))
-            let out = link
-                ? try e.checkAction(actionJson: Sentinel.action(kind: "open-link", target: text), now: Sentinel.now())
-                : try e.receive(itemJson: Sentinel.message(channel: "sms", from: "", body: text), now: Sentinel.now())
-            let v = try Sentinel.Verdict(json: out)
-            result = Sentinel.headline(v)
-        } catch {
-            result = "Could not check: \(error)"
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = !t.contains(" ") && (t.hasPrefix("http") || t.hasPrefix("www."))
+        let svc = service
+        Task {
+            do {
+                if link {
+                    let url = t.hasPrefix("www.") ? "https://" + t : t
+                    let out = try e.checkAction(actionJson: Sentinel.action(kind: "open-link", target: url), now: Sentinel.now())
+                    await svc.afterOutcome(out, action: "open-link")
+                    let v = await svc.checkStoreLink(url)
+                    result = v["headline"] as? String ?? ""
+                } else {
+                    let out = try e.receive(itemJson: Sentinel.message(channel: "sms", from: "", body: t), now: Sentinel.now())
+                    await svc.afterOutcome(out)
+                    result = Sentinel.headline(try Sentinel.Verdict(json: out))
+                }
+            } catch {
+                result = "Could not check: \(error)"
+            }
+        }
+    }
+
+    func saveService() {
+        guard let r = SentinelService.clean(relay), let o = SentinelService.clean(oblivious) else {
+            serviceNote = "Use https:// addresses"
+            return
+        }
+        service.relay = r
+        service.oblivious = o
+        serviceNote = o.isEmpty ? "Saved" : "Saved: the service will not see this phone's address"
+        let svc = service
+        Task {
+            do {
+                try await svc.refreshShopLists()
+                // register the report key now: its reports count only once it is a day old
+                try await svc.ensureRegistered()
+            } catch {
+                serviceNote = "\(error)"
+            }
+        }
+    }
+
+    func report(_ url: String) {
+        let svc = service
+        Task {
+            do {
+                try await svc.report(url)
+                shopNote = "Reported. Once enough people report it, everyone is warned."
+            } catch {
+                shopNote = "Could not report: \(error)"
+            }
+        }
+    }
+
+    func becomeGuardian() {
+        guardianLink = service.becomeGuardian()
+        guardianCode = ""
+        guardianAlerts = []
+    }
+
+    func collect() {
+        let svc = service
+        Task {
+            do {
+                _ = try await svc.collectGuardianAlerts()
+                guardianAlerts = svc.guardianAlerts
+                guardianCode = svc.guardianSide?.pairingCode() ?? ""
+            } catch {
+                guardianAlerts = svc.guardianAlerts + ["Could not reach the service: \(error)"]
+            }
+        }
+    }
+
+    func pair(_ link: String) {
+        let svc = service
+        Task {
+            do {
+                let code = try await svc.pairWithGuardian(link.trimmingCharacters(in: .whitespacesAndNewlines))
+                protectedBy = "Paired. Code \(code): check it matches their screen."
+            } catch {
+                protectedBy = "That link was not accepted: \(error)"
+            }
         }
     }
 
@@ -49,6 +146,7 @@ final class Model: ObservableObject {
     }
 
     func enroll(_ uri: String) {
+        if uri.hasPrefix("sentinel-guardian:") { pair(uri); return }
         guard let e = engine else { return }
         if let id = try? e.enrollFromUri(uri: uri) {
             if !enrolled.contains(id) { enrolled.append(id) }
@@ -59,9 +157,20 @@ final class Model: ObservableObject {
     }
 }
 
+/// The pairing link as a QR code, for the other phone's camera.
+func qrImage(_ s: String) -> Image? {
+    let f = CIFilter.qrCodeGenerator()
+    f.message = Data(s.utf8)
+    guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+          let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+    return Image(decorative: cg, scale: 1).interpolation(.none)
+}
+
 struct ContentView: View {
     @ObservedObject var model: Model
     @State private var text = ""
+    @State private var pairLink = ""
+    @State private var store = ""
 
     var body: some View {
         NavigationStack {
@@ -81,6 +190,34 @@ struct ContentView: View {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)
                     Button("Check") { let t = text; text = ""; model.check(t) }.disabled(text.isEmpty)
                     if !model.result.isEmpty { Text(model.result).bold() }
+                }
+                Section("Report a scam store") {
+                    TextField("Store link", text: $store).textInputAutocapitalization(.never).keyboardType(.URL)
+                    Button("Report") { let s = store; store = ""; model.report(s) }.disabled(store.isEmpty)
+                    if !model.shopNote.isEmpty { Text(model.shopNote).font(.footnote) }
+                    Text("Only a scrambled fingerprint of the site is sent.").font(.footnote)
+                }
+                Section("Family Guardian") {
+                    Text("Someone you trust is told when a high-risk scam reaches you. They never see the message, the number or who it claimed to be.").font(.footnote)
+                    TextField("Guardian's pairing link", text: $pairLink).textInputAutocapitalization(.never)
+                    Button("Protect me") { let l = pairLink; pairLink = ""; model.pair(l) }.disabled(pairLink.isEmpty)
+                    if !model.protectedBy.isEmpty { Text(model.protectedBy).font(.footnote) }
+                    Button(model.guardianLink.isEmpty ? "I look after someone" : "Start a new pairing") { model.becomeGuardian() }
+                    if !model.guardianLink.isEmpty {
+                        if let i = qrImage(model.guardianLink) { i.resizable().scaledToFit().frame(maxWidth: 220) }
+                        ShareLink(item: model.guardianLink) { Text("Share the pairing link") }
+                        if !model.guardianCode.isEmpty { Text("Code \(model.guardianCode). It should match their screen.") }
+                        Button("Check for alerts") { model.collect() }
+                        ForEach(Array(model.guardianAlerts.enumerated().reversed()), id: \.offset) { a in
+                            Text(a.element).font(.footnote)
+                        }
+                    }
+                }
+                Section("Sentinel service") {
+                    TextField("Service address", text: $model.relay).textInputAutocapitalization(.never).keyboardType(.URL)
+                    TextField("Privacy relay (optional)", text: $model.oblivious).textInputAutocapitalization(.never).keyboardType(.URL)
+                    Button("Save") { model.saveService() }
+                    if !model.serviceNote.isEmpty { Text(model.serviceNote).font(.footnote) }
                 }
                 Section {
                     Button("Run the worked example") { model.runDemo() }

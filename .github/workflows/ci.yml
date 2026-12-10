@@ -132,9 +132,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the engine for macOS, iOS and the Simulator; Swift bindings; XCFramework
         run: bash scripts/build-apple.sh
-      - name: Swift tests on macOS (Apple Silicon)
+      - name: Start a relay and an oblivious relay for the service tests
+        run: |
+          cargo build --release -p sentinel-relay-svc
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$RUNNER_TEMP/relay.secret"
+          ./target/release/sentinel-relay-svc --listen 127.0.0.1:8791 --intel-threshold 1 --maturity-secs 0 --pow-bits 8 \
+            --ohttp-seed-file "$RUNNER_TEMP/gw.seed" --relay-secret-file "$RUNNER_TEMP/relay.secret" &
+          ./target/release/sentinel-oblivious-relay --listen 127.0.0.1:8792 --gateway http://127.0.0.1:8791 \
+            --secret-file "$RUNNER_TEMP/relay.secret" &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8792/healthz && curl -sf http://127.0.0.1:8791/healthz && break; sleep 1; done
+      - name: Swift tests on macOS (Apple Silicon), service tests through the oblivious relay
         working-directory: apple
-        run: swift test
+        env:
+          SENTINEL_TEST_RELAY: http://127.0.0.1:8791
+          SENTINEL_TEST_OBLIVIOUS: http://127.0.0.1:8792
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee swift.log
+          grep -E "ServiceTests.*(passed|skipped|failed)" swift.log
+          ! grep -q "ServiceTests.*skipped" swift.log
       - name: Swift tests in the iOS Simulator
         working-directory: apple
         run: |
