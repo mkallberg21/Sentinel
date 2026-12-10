@@ -68,13 +68,40 @@ api.webNavigation.onBeforeNavigate.addListener(async (details) => {
   await badge(details.tabId, a);
   globalThis.lastDecision = { level: v.level, error: v.error, kind: a.kind }; // diagnostics, no address
   if (a.kind === "redirect") {
-    try {
-      await api.tabs.update(details.tabId, { url: a.to });
-    } catch (e) {
-      globalThis.lastDecision.updateError = String(e && e.message);
-    }
+    // The site's own load is still in flight and can cancel our switch to the warning,
+    // so the switch is repeated when that load commits or fails (see below).
+    redirects.set(details.tabId, { from: details.url, to: a.to });
+    await toWarning(details.tabId);
   }
 });
+
+const redirects = new Map(); // tabId -> { from, to } until the warning page is showing
+
+async function toWarning(tabId) {
+  const r = redirects.get(tabId);
+  if (!r) return;
+  try {
+    await api.tabs.update(tabId, { url: r.to });
+  } catch (e) {
+    globalThis.lastDecision.updateError = String(e && e.message);
+  }
+}
+
+function settled(details) {
+  if (details.frameId !== 0) return;
+  const r = redirects.get(details.tabId);
+  if (!r) return;
+  if (details.url.startsWith(WARNING)) {
+    redirects.delete(details.tabId);
+  } else if (details.url === r.from || details.url.startsWith("chrome-error:") || details.url.startsWith("about:")) {
+    toWarning(details.tabId);
+  } else {
+    redirects.delete(details.tabId); // the user went somewhere else
+  }
+}
+api.webNavigation.onCommitted.addListener(settled);
+api.webNavigation.onErrorOccurred.addListener(settled);
+api.tabs.onRemoved.addListener((tabId) => redirects.delete(tabId));
 
 api.runtime.onMessage.addListener((m, sender, reply) => {
   if (m && m.type === "allow-once" && sender.url && sender.url.startsWith(WARNING)) {

@@ -60,20 +60,29 @@ try {
   await page.waitForTimeout(1500);
   check(page.url() === local && (await page.title()) === "local", `harmless page loads (${page.url()})`);
 
-  // 2. a link impersonating Harbor Financial is replaced by the warning page
+  // 2. a link impersonating Harbor Financial is replaced by the warning page. The page
+  // follows the link itself, as when the user clicks it in a message.
   const bad = "https://harbor-secure-login.example/verify?acct=1";
-  await page.goto(bad).catch(() => {}); // the fake host does not resolve; the extension acts first
-  await page.waitForURL(/warning\.html/, { timeout: 8000 }).catch(() => {});
-  const onWarning = page.url().startsWith(`chrome-extension://${ID}/warning.html`);
-  check(onWarning, `impersonating link replaced by the warning page (${page.url().slice(0, 80)})`);
-  if (!onWarning) console.log("extension state:", JSON.stringify(await sw.evaluate(() => globalThis.lastDecision)));
+  await page.evaluate((u) => { location.href = u; }, bad);
+  // the browser's own view of the tab, polled from the extension
+  const tabUrl = () => sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url).find((u) => u.includes("warning.html")) || "");
+  let shown = "";
+  for (let i = 0; i < 40 && !shown; i++) { await new Promise((r) => setTimeout(r, 250)); shown = await tabUrl(); }
+  const onWarning = shown.startsWith(`chrome-extension://${ID}/warning.html`);
+  check(onWarning, `impersonating link replaced by the warning page (${shown.slice(0, 80) || page.url().slice(0, 80)})`);
+  if (!onWarning) {
+    console.log("extension state:", JSON.stringify(await sw.evaluate(() => globalThis.lastDecision)));
+    console.log("tabs:", JSON.stringify(await sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => [t.url, t.pendingUrl, t.status]))));
+  }
+  const warn = ctx.pages().find((p) => p.url().includes("warning.html")) || page;
+  await warn.waitForLoadState("domcontentloaded").catch(() => {});
   if (onWarning) {
-    const h = await page.textContent("#headline");
-    const title = await page.textContent("#title");
+    const h = await warn.textContent("#headline");
+    const title = await warn.textContent("#title");
     check(/Harbor Financial/.test(title + h), `warning names the impersonated institution: "${title}" / "${h}"`);
     check(/\+1 800 555 0142/.test(h), "warning gives the institution's real number");
-    check((await page.textContent("#addr")) === bad, "warning shows the address that was stopped");
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    check((await warn.textContent("#addr")) === bad, "warning shows the address that was stopped");
+    if (process.env.SHOT) await warn.screenshot({ path: process.env.SHOT });
   }
   // control: Harbor's real domain is not stopped (it does not resolve here, so the
   // browser shows its own error page, but not Sentinel's warning)
