@@ -11,6 +11,10 @@ name = "sentinel-relay-svc"
 path = "src/main.rs"
 
 [[bin]]
+name = "sentinel-oblivious-relay"
+path = "src/bin/sentinel-oblivious-relay.rs"
+
+[[bin]]
 name = "sentinel-watch"
 path = "src/bin/sentinel-watch.rs"
 
@@ -22,11 +26,12 @@ clap.workspace = true
 rand.workspace = true
 sentinel-trust.workspace = true
 ureq = "2"
+sentinel-oblivious.workspace = true
+tower = { version = "0.5", features = ["util"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 
 [dev-dependencies]
 sentinel-erasure.workspace = true
-tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

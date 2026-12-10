@@ -255,3 +255,89 @@ async fn shop_reports_need_mature_keys_on_different_networks() {
         assert_eq!(v.level, sentinel_core::shop::ShopLevel::Danger, "{url}");
     }
 }
+
+static NOW2: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn moving2() -> u64 {
+    NOW2.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// One request through the gateway, as the oblivious relay would deliver it.
+async fn oblivious(
+    app: &axum::Router,
+    keys: &[u8],
+    method: &str,
+    path: &str,
+    body: &str,
+    relay: Option<(&str, &str)>,
+) -> (u16, Vec<u8>) {
+    let ct = if body.is_empty() { "" } else { "application/json" };
+    let (enc, pending) = sentinel_oblivious::request(keys, method, path, ct, body.as_bytes()).unwrap();
+    let mut req = Request::post("/ohttp").header("content-type", sentinel_oblivious::REQUEST_TYPE);
+    if let Some((tag, secret)) = relay {
+        req = req.header("sentinel-network", tag).header("sentinel-relay-auth", secret);
+    }
+    let (st, b) = call(app, req.body(Body::from(enc)).unwrap()).await;
+    assert_eq!(st, StatusCode::OK, "gateway answered");
+    pending.response(&b).unwrap()
+}
+
+#[tokio::test]
+async fn oblivious_gateway_serves_the_same_routes_and_keeps_network_counting() {
+    use sentinel_core::shop::{intel_fingerprint, IntelReport, ReporterRegistration};
+    use sentinel_trust::sig::KeyPair;
+    NOW2.store(demo::T0, std::sync::atomic::Ordering::SeqCst);
+    let mut relay = Relay::with_intel(moving2, [5u8; 32], 3);
+    relay.intel.pow_bits = 8;
+    relay.intel.maturity_secs = 0;
+    let gw = std::sync::Arc::new(sentinel_oblivious::Gateway::from_seed(1, &[3u8; 32]).unwrap());
+    let secret = "a-secret-shared-with-the-oblivious-relay-0123456789";
+    let app = sentinel_relay_svc::gateway::with_gateway(router(relay), gw, Some(secret));
+    let (st, keys) = call(&app, Request::get("/ohttp-keys").body(Body::empty()).unwrap()).await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, b) = oblivious(&app, &keys, "GET", "/v1/intel/shops", "", None).await;
+    assert_eq!(st, 200);
+    let l: sentinel_core::shop::IntelList = serde_json::from_slice(&b).unwrap();
+    let key: [u8; 32] = (0..32)
+        .map(|i| u8::from_str_radix(&l.key[i * 2..i * 2 + 2], 16).unwrap())
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    let fp = intel_fingerprint(&key, "fake-store.top");
+
+    // two reporters behind the relay on ONE network, plus one with a forged tag: not enough
+    let send = |k: KeyPair| {
+        (
+            serde_json::to_string(&ReporterRegistration::create(&k, 8)).unwrap(),
+            serde_json::to_string(&IntelReport::sign(&k, &fp, moving2())).unwrap(),
+        )
+    };
+    for _ in 0..2 {
+        let (reg, rep) = send(KeyPair::generate());
+        assert_eq!(oblivious(&app, &keys, "POST", "/v1/intel/register", &reg, Some(("aaaa", secret))).await.0, 201);
+        assert_eq!(oblivious(&app, &keys, "POST", "/v1/intel/report", &rep, Some(("aaaa", secret))).await.0, 202);
+    }
+    // forged tags (wrong relay secret) all count as one shared "unattributed" network
+    for t in ["bbbb", "dddd", "eeee"] {
+        let (reg, rep) = send(KeyPair::generate());
+        oblivious(&app, &keys, "POST", "/v1/intel/register", &reg, Some((t, "wrong-secret"))).await;
+        oblivious(&app, &keys, "POST", "/v1/intel/report", &rep, Some((t, "wrong-secret"))).await;
+    }
+    let (_, b) = oblivious(&app, &keys, "GET", "/v1/intel/shops", "", None).await;
+    let l: sentinel_core::shop::IntelList = serde_json::from_slice(&b).unwrap();
+    assert!(l.fingerprints.is_empty(), "5 keys, but only 2 networks count: forged tags are not trusted");
+    // a reporter on a third real network publishes it
+    let (reg, rep) = send(KeyPair::generate());
+    oblivious(&app, &keys, "POST", "/v1/intel/register", &reg, Some(("cccc", secret))).await;
+    oblivious(&app, &keys, "POST", "/v1/intel/report", &rep, Some(("cccc", secret))).await;
+    let (_, b) = oblivious(&app, &keys, "GET", "/v1/intel/shops", "", None).await;
+    let l: sentinel_core::shop::IntelList = serde_json::from_slice(&b).unwrap();
+    assert_eq!(l.fingerprints, vec![fp]);
+
+    // routes outside /v1 are refused, garbage is refused
+    let (enc, _) = sentinel_oblivious::request(&keys, "GET", "/healthz", "", b"").unwrap();
+    let (st, _) = call(&app, Request::post("/ohttp").body(Body::from(enc)).unwrap()).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, _) = call(&app, Request::post("/ohttp").body(Body::from(vec![1u8, 2, 3])).unwrap()).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}

@@ -320,6 +320,54 @@ pub fn shop_report(url: String, list_json: String, reporter_secret: String) -> R
     Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
+// ------------------------------------------------------------------ oblivious HTTP
+
+/// A response decrypted from the gateway.
+#[derive(uniffi::Record)]
+pub struct ObliviousResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+/// One request through the oblivious relay (RFC 9458): `encapsulated()` is what to POST to
+/// the relay (content type `message/ohttp-req`); `open()` decrypts what comes back.
+#[derive(uniffi::Object)]
+pub struct ObliviousRequest {
+    enc: Vec<u8>,
+    pending: Mutex<Option<sentinel_oblivious::Pending>>,
+}
+
+#[uniffi::export]
+impl ObliviousRequest {
+    /// `key_config` is the gateway's `/ohttp-keys` (fetched through the relay).
+    #[uniffi::constructor]
+    pub fn new(
+        key_config: Vec<u8>,
+        method: String,
+        path: String,
+        content_type: String,
+        authorization: String,
+        body: Vec<u8>,
+    ) -> Result<Self, SentinelError> {
+        let h = [("content-type", content_type.as_str()), ("authorization", authorization.as_str())];
+        let (enc, p) = sentinel_oblivious::request_with(&key_config, &method, &path, &h, &body).map_err(bad)?;
+        Ok(Self { enc, pending: Mutex::new(Some(p)) })
+    }
+    pub fn encapsulated(&self) -> Vec<u8> {
+        self.enc.clone()
+    }
+    pub fn open(&self, response: Vec<u8>) -> Result<ObliviousResponse, SentinelError> {
+        let p = self
+            .pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .ok_or_else(|| bad("response already opened"))?;
+        let (status, body) = p.response(&response).map_err(|e| SentinelError::Refused { reason: e.to_string() })?;
+        Ok(ObliviousResponse { status, body })
+    }
+}
+
 // ------------------------------------------------------------------ S9 guardian
 
 use sentinel_core::guardian::{self, Envelope, GuardianInbox, GuardianLink};
@@ -479,6 +527,27 @@ mod tests {
         let v: serde_json::Value =
             serde_json::from_str(&e.check_shop(r#"{"url":"https://plainshop.com/"}"#.into()).unwrap()).unwrap();
         assert_eq!(v["verdict"]["level"], "danger");
+    }
+
+    #[test]
+    fn oblivious_request_through_the_ffi_surface() {
+        let g = sentinel_oblivious::Gateway::from_seed(1, &[1u8; 32]).unwrap();
+        let r = ObliviousRequest::new(
+            g.key_config().to_vec(),
+            "GET".into(),
+            "/v1/intel/shops".into(),
+            "".into(),
+            "Bearer t".into(),
+            vec![],
+        )
+        .unwrap();
+        let (inner, reply) = g.open(&r.encapsulated()).unwrap();
+        assert_eq!(inner.path, "/v1/intel/shops");
+        assert!(inner.headers.contains(&("authorization".into(), "Bearer t".into())));
+        let o = r.open(reply(200, "application/json", b"[]").unwrap()).unwrap();
+        assert_eq!((o.status, o.body), (200, b"[]".to_vec()));
+        assert!(r.open(vec![]).is_err(), "one response per request");
+        assert!(ObliviousRequest::new(vec![1, 2], "GET".into(), "/".into(), "".into(), "".into(), vec![]).is_err());
     }
 
     #[test]

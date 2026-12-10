@@ -18,6 +18,13 @@ struct Args {
     /// Lookalike watch output (from `sentinel-watch`), reloaded every hour.
     #[arg(long)]
     watch_file: Option<String>,
+    /// Serve the Oblivious HTTP gateway (`/ohttp`, `/ohttp-keys`) with the key derived from
+    /// this 32-byte hex seed file (created if missing).
+    #[arg(long)]
+    ohttp_seed_file: Option<String>,
+    /// Secret shared with the oblivious relay, so its network tags are trusted.
+    #[arg(long)]
+    relay_secret_file: Option<String>,
 }
 
 #[tokio::main]
@@ -44,6 +51,24 @@ async fn main() {
     });
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("guardian relay listening on {}", a.listen);
+    let mut app = router(r);
+    if let Some(p) = &a.ohttp_seed_file {
+        let hex = std::fs::read_to_string(p).unwrap_or_else(|_| {
+            use rand::RngCore;
+            let mut b = [0u8; 32];
+            rand::rngs::OsRng.fill_bytes(&mut b);
+            let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+            std::fs::write(p, &h).expect("write seed file");
+            h
+        });
+        let seed: Vec<u8> =
+            (0..32).map(|i| u8::from_str_radix(&hex.trim()[i * 2..i * 2 + 2], 16).expect("seed hex")).collect();
+        let gw = sentinel_oblivious::Gateway::from_seed(1, &seed.try_into().unwrap()).expect("gateway key");
+        let secret =
+            a.relay_secret_file.as_ref().map(|f| std::fs::read_to_string(f).expect("relay secret").trim().to_string());
+        app = sentinel_relay_svc::gateway::with_gateway(app, std::sync::Arc::new(gw), secret.as_deref());
+        println!("oblivious gateway on /ohttp");
+    }
     // the client address is used only to group reports by network (see intel.rs)
-    axum::serve(l, router(r).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
+    axum::serve(l, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
 }

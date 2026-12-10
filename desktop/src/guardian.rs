@@ -8,11 +8,13 @@ use sentinel_ffi::{GuardianSender, GuardianSide};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use std::time::Duration;
 
 #[derive(Default, Serialize, Deserialize)]
 struct Saved {
     relay: String,
+    /// Oblivious relay in front of the service (RFC 9458); empty to talk to it directly.
+    #[serde(default)]
+    oblivious: String,
     /// This computer's user is protected: the sealing side's state.
     sender: Option<String>,
     /// This computer is a guardian's device.
@@ -39,6 +41,7 @@ fn path() -> std::path::PathBuf {
 fn save(l: &Live) {
     let mut s = Saved {
         relay: l.saved.relay.clone(),
+        oblivious: l.saved.oblivious.clone(),
         sender: l.sender.as_ref().map(|x| x.state_json()),
         side: l.side.as_ref().map(|x| x.state_json()),
         outbox: l.saved.outbox.clone(),
@@ -75,8 +78,26 @@ fn with<R>(f: impl FnOnce(&mut Live) -> R) -> R {
     f(l)
 }
 
-fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build()
+fn route_of(saved: &Saved) -> crate::net::Route {
+    crate::net::Route {
+        service: Some(saved.relay.clone()).filter(|r| !r.is_empty()),
+        oblivious: Some(saved.oblivious.clone()).filter(|r| !r.is_empty()),
+    }
+}
+
+/// Where service requests go (see `net`).
+pub fn route() -> crate::net::Route {
+    with(|l| route_of(&l.saved))
+}
+
+/// Send service requests through an oblivious relay (empty to stop).
+pub fn set_oblivious(url: &str) -> Result<(), String> {
+    let r = if url.trim().is_empty() { String::new() } else { relay_ok(url)? };
+    with(|l| {
+        l.saved.oblivious = r;
+        save(l);
+    });
+    Ok(())
 }
 
 fn relay_ok(url: &str) -> Result<String, String> {
@@ -92,11 +113,11 @@ fn relay_ok(url: &str) -> Result<String, String> {
 /// Post whatever is waiting. Called after each new envelope; keeps failures for later.
 fn flush(l: &mut Live) {
     let Some(sender) = &l.sender else { return };
-    let url = format!("{}/v1/guardian/{}", l.saved.relay, sender.mailbox());
-    let a = agent();
+    let path = format!("/v1/guardian/{}", sender.mailbox());
+    let route = route_of(&l.saved);
     let mut left = vec![];
     for e in std::mem::take(&mut l.saved.outbox) {
-        let ok = a.post(&url).set("content-type", "application/json").send_string(&e).is_ok();
+        let ok = crate::net::ok(&route, "POST", &path, None, Some(&e)).is_ok();
         if !ok {
             left.push(e);
         }
@@ -142,6 +163,7 @@ pub fn status() -> Value {
     with(|l| {
         json!({
             "relay": l.saved.relay,
+            "oblivious": l.saved.oblivious,
             "protected": l.sender.as_ref().map(|s| json!({"code": s.pairing_code(), "waiting": l.saved.outbox.len()})),
             "guardian": l.side.as_ref().map(|s| json!({"uri": s.pairing_uri(), "code": s.pairing_code()})),
             "shown": l.saved.shown,
@@ -186,14 +208,7 @@ pub fn create(relay: &str) -> Result<String, String> {
 pub fn collect() -> Result<Vec<Value>, String> {
     with(|l| {
         let side = l.side.as_ref().ok_or("this computer is not a guardian's device")?;
-        let url = format!("{}/v1/guardian", l.saved.relay);
-        let body = agent()
-            .get(&url)
-            .set("authorization", &format!("Bearer {}", side.read_token()))
-            .call()
-            .map_err(|e| format!("relay: {e}"))?
-            .into_string()
-            .map_err(|e| e.to_string())?;
+        let body = crate::net::ok(&route_of(&l.saved), "GET", "/v1/guardian", Some(side.read_token().as_str()), None)?;
         let list: Vec<Value> = serde_json::from_str(&body).map_err(|e| e.to_string())?;
         let mut new = vec![];
         for e in list {

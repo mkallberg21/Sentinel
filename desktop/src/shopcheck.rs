@@ -4,7 +4,6 @@
 use sentinel_ffi::{new_reporter_secret, reporter_registration, shop_report, site_of, SentinelEngine};
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use std::time::Duration;
 
 const LEVELS: [&str; 4] = ["ok", "verified", "caution", "danger"];
 
@@ -19,9 +18,8 @@ fn rank(level: &str) -> usize {
 /// Days since the store's domain was registered, from the relay (public registration
 /// data). Only the registrable domain is sent; None when no relay is set or it is unknown.
 pub fn domain_age_days(url: &str, now: u64) -> Option<u32> {
-    let relay = crate::guardian::relay()?;
     let site = site_of(url.into())?;
-    let body = agent().get(&format!("{relay}/v1/domain-age/{site}")).call().ok()?.into_string().ok()?;
+    let body = crate::net::ok(&crate::guardian::route(), "GET", &format!("/v1/domain-age/{site}"), None, None).ok()?;
     let v: Value = serde_json::from_str(&body).ok()?;
     let reg = v["registered"].as_u64()?;
     Some((now.saturating_sub(reg) / 86_400) as u32)
@@ -70,25 +68,16 @@ pub fn merge_link(engine: &SentinelEngine, url: &str, v: Value) -> Value {
 
 static LIST: Mutex<Option<String>> = Mutex::new(None);
 
-fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build()
-}
-
-fn fetch_list(relay: &str) -> Result<String, String> {
-    let body = agent()
-        .get(&format!("{relay}/v1/intel/shops"))
-        .call()
-        .map_err(|e| format!("relay: {e}"))?
-        .into_string()
-        .map_err(|e| e.to_string())?;
+fn fetch_list() -> Result<String, String> {
+    let body = crate::net::ok(&crate::guardian::route(), "GET", "/v1/intel/shops", None, None)?;
     *LIST.lock().unwrap_or_else(|e| e.into_inner()) = Some(body.clone());
     Ok(body)
 }
 
 /// Load the published list of reported stores into the engine. Returns how many.
 pub fn refresh_intel(engine: &SentinelEngine) -> Result<u32, String> {
-    let relay = crate::guardian::relay().ok_or("no relay address set")?;
-    let list = fetch_list(&relay)?;
+    crate::guardian::relay().ok_or("no relay address set")?;
+    let list = fetch_list()?;
     engine.set_shop_intel(list).map_err(|e| e.to_string())
 }
 
@@ -114,14 +103,10 @@ pub fn ensure_registered() -> Result<(), String> {
     if std::fs::read_to_string(&marker).is_ok_and(|r| r.trim() == relay) {
         return Ok(());
     }
-    let list = fetch_list(&relay)?;
+    let list = fetch_list()?;
     let bits = serde_json::from_str::<Value>(&list).ok().and_then(|v| v["pow_bits"].as_u64()).unwrap_or(20) as u32;
     let reg = reporter_registration(reporter_secret(), bits).map_err(|e| e.to_string())?;
-    agent()
-        .post(&format!("{relay}/v1/intel/register"))
-        .set("content-type", "application/json")
-        .send_string(&reg)
-        .map_err(|e| format!("relay: {e}"))?;
+    crate::net::ok(&crate::guardian::route(), "POST", "/v1/intel/register", None, Some(&reg))?;
     let _ = std::fs::write(&marker, &relay);
     Ok(())
 }
@@ -129,21 +114,17 @@ pub fn ensure_registered() -> Result<(), String> {
 /// Report a site as a scam store. Only the site's keyed fingerprint and a report-only
 /// signature are sent: no page, no address path, no account.
 pub fn report(url: &str) -> Result<Value, String> {
-    let relay = crate::guardian::relay().ok_or("set the relay address in Sentinel first")?;
+    crate::guardian::relay().ok_or("set the relay address in Sentinel first")?;
     // take the cached list in its own statement: a guard held across the match would
     // still be locked when fetch_list locks it again
     let cached = LIST.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let list = match cached {
         Some(l) => l,
-        None => fetch_list(&relay)?,
+        None => fetch_list()?,
     };
     ensure_registered()?;
     let r = shop_report(url.into(), list, reporter_secret()).map_err(|e| e.to_string())?;
-    agent()
-        .post(&format!("{relay}/v1/intel/report"))
-        .set("content-type", "application/json")
-        .send_string(&r)
-        .map_err(|e| format!("relay: {e}"))?;
+    crate::net::ok(&crate::guardian::route(), "POST", "/v1/intel/report", None, Some(&r))?;
     Ok(json!({"reported": true}))
 }
 

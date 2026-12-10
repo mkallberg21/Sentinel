@@ -104,6 +104,18 @@ jobs:
           for i in $(seq 30); do curl -sf http://127.0.0.1:8789/healthz && break; sleep 1; done
           export XDG_DATA_HOME="$RUNNER_TEMP/shop-check"
           desktop/target/release/sentinel-desktop --shop-check http://127.0.0.1:8789
+      - name: Shop Check through an oblivious relay (RFC 9458)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$RUNNER_TEMP/relay.secret"
+          ./target/release/sentinel-relay-svc --listen 127.0.0.1:8791 --intel-threshold 1 --maturity-secs 0 \
+            --ohttp-seed-file "$RUNNER_TEMP/gw.seed" --relay-secret-file "$RUNNER_TEMP/relay.secret" &
+          ./target/release/sentinel-oblivious-relay --listen 127.0.0.1:8792 --gateway http://127.0.0.1:8791 \
+            --secret-file "$RUNNER_TEMP/relay.secret" &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8792/healthz && curl -sf http://127.0.0.1:8791/healthz && break; sleep 1; done
+          export XDG_DATA_HOME="$RUNNER_TEMP/shop-check-oblivious"
+          desktop/target/release/sentinel-desktop --shop-check http://127.0.0.1:8791 http://127.0.0.1:8792
       - uses: actions/upload-artifact@v4
         with:
           name: sentinel-desktop-${{ runner.os }}

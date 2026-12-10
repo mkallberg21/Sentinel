@@ -20,6 +20,7 @@ cli = ["uniffi/cli"]
 
 [dependencies]
 sentinel-core.workspace = true
+sentinel-oblivious.workspace = true
 sentinel-erasure.workspace = true
 sentinel-trust.workspace = true
 serde.workspace = true

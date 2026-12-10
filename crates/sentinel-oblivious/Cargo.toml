@@ -1,0 +1,11 @@
+[package]
+name = "sentinel-oblivious"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Oblivious HTTP (RFC 9458) for Sentinel: the relay sees who asks, the gateway sees what is asked, neither sees both"
+
+[dependencies]
+ohttp = { version = "0.8", default-features = false, features = ["client", "server", "rust-hpke"] }
+bhttp = "0.8"

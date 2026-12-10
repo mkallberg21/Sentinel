@@ -6,14 +6,14 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 50% | 0 of 4 (item 3 ready on our side) |
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
-| 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
+| 3 | Contact beacon and institution toolkit | 55% | 0 of 4 |
 | 4 | iOS app | 25% | 0 of 4 |
-| 5 | Guardian, threshold intel, VoIP voice | 30% | 0 of 3 |
+| 5 | Guardian, threshold intel, VoIP voice | 35% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 38% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 41% of milestones 1 to 5.
 
-Last updated with Shop Check (scam stores), which also starts threshold intel (S10). Shop Check itself is added scope beyond the milestone plan and is not counted in these percentages except where it builds S10.
+Last updated with the oblivious relay (RFC 9458) and the Shop Check defences (reporter registration, network counting, domain age, lookalike watch, phones). Shop Check itself is added scope beyond the milestone plan and counts here only where it builds S10.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -45,7 +45,7 @@ Last updated with Shop Check (scam stores), which also starts threshold intel (S
 | Beacon publisher | 80 | `crates/sentinel-beacon-svc`: HTTP service, per-minute signed beacon, tested end to end with the device engine. Missing: hosting, HSM key |
 | Enrollment (pairing device and institution) | 60 | Service issues `sentinel://enroll` links; Android app opens them and enrolls. Missing: QR scanner, Keystore persistence, unenroll |
 | Institution toolkit and API, Sender Pass issuer | 50 | HTTP API for enroll, contacts and passes with bearer authentication (docs/BEACON-SERVICE.md). Missing: client libraries for dialer and mail platforms, per-system keys, rate limits, audit log |
-| Privacy relay | 0 | |
+| Privacy relay | 50 | docs/OBLIVIOUS-RELAY.md: Oblivious HTTP (RFC 9458) gateway in the service and a separate relay binary; desktop sends every service request through it when set; scam-store reports keep one-network-counts-once through a relay-signed network tag; tested end to end over HTTP. Missing: phones and beacon downloads through it, an independent operator |
 | App changes (automatic check at ring time, Verify caller) | 50 | Android checks the beacon automatically during call screening and refreshes beacons every minute. Missing: Verify caller button, desktop and iOS |
 | Revocation honored offline | 80 | Registry revocation refuses revoked keys for passes and beacons; serial rollback refused |
 | Pilot institution security package | 0 | |
@@ -67,7 +67,7 @@ Last updated with Shop Check (scam stores), which also starts threshold intel (S
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Guardian mode (S9) | 50 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app in both roles; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
-| Threshold intel (S10) | 30 | Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints, published only after reports from 3 different reporters, per-reporter limits, expiry; devices load the list and flag the store. Missing: device attestation so reporter keys cannot be multiplied, rotating key distribution, oblivious relay, intel for numbers and senders |
+| Threshold intel (S10) | 45 | Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
 | Voice detection | 0 | |
 | Fortress mode and voice challenge | 50 | Fortress mode built and tested; voice challenge not started |
 

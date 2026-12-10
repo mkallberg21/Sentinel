@@ -9,6 +9,7 @@
 mod guardian;
 mod mail;
 mod native_host;
+mod net;
 mod shopcheck;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
@@ -223,6 +224,11 @@ async fn shop_report(url: String) -> Result<Value, String> {
 #[tauri::command]
 fn set_relay(relay: String) -> Result<(), String> {
     guardian::set_relay(&relay)
+}
+
+#[tauri::command]
+fn set_oblivious(relay: String) -> Result<(), String> {
+    guardian::set_oblivious(&relay)
 }
 
 #[tauri::command]
@@ -469,6 +475,13 @@ fn main() {
     }
     if let Some(i) = args.iter().position(|a| a == "--shop-check") {
         let relay = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8788".into());
+        // optional: an oblivious relay in front of it
+        if let Some(o) = args.get(i + 2) {
+            if let Err(e) = guardian::set_oblivious(o) {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        }
         std::process::exit(shop_check(&relay));
     }
     if args.iter().any(|a| a == "--install-browser-host") {
@@ -504,7 +517,8 @@ fn main() {
             guardian_summary,
             guardian_unpair,
             shop_report,
-            set_relay
+            set_relay,
+            set_oblivious
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

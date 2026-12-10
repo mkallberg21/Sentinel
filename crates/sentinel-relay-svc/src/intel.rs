@@ -158,6 +158,7 @@ pub async fn register(State(r): State<crate::Relay>, Json(reg): Json<ReporterReg
 pub async fn report(
     State(r): State<crate::Relay>,
     ci: Option<Extension<ConnectInfo<SocketAddr>>>,
+    via_gateway: Option<Extension<crate::gateway::NetworkTag>>,
     Json(rep): Json<IntelReport>,
 ) -> StatusCode {
     let i = &r.intel;
@@ -165,7 +166,12 @@ pub async fn report(
     if !rep.verify() || rep.week + 1 < week || rep.week > week {
         return StatusCode::BAD_REQUEST;
     }
-    let net = i.network(peer(ci));
+    // through the oblivious gateway the device's address is not known here: use the
+    // relay's network tag (see gateway.rs); direct requests use the connection's address
+    let net = match via_gateway {
+        Some(Extension(t)) => hex_of(&sentinel_trust::hmac256(&i.net_salt, &[t.0.as_bytes()])[..12]),
+        None => i.network(peer(ci)),
+    };
     let mut g = i.lock();
     if !g.reporters.contains_key(&rep.reporter.id) {
         return StatusCode::FORBIDDEN; // register the key first
