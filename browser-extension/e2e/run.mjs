@@ -28,8 +28,8 @@ if (process.platform === "win32") {
   execFileSync("reg", ["add", `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${HOST}`, "/ve", "/t", "REG_SZ", "/d", mfile, "/f"]);
 } else {
   const dirs = process.platform === "darwin"
-    ? [join(homedir(), "Library/Application Support/Chromium/NativeMessagingHosts")]
-    : [join(homedir(), ".config/chromium/NativeMessagingHosts")];
+    ? ["Chromium", "Google/Chrome for Testing", "Google/Chrome"].map((b) => join(homedir(), "Library/Application Support", b, "NativeMessagingHosts"))
+    : ["chromium", "google-chrome-for-testing", "google-chrome"].map((b) => join(homedir(), ".config", b, "NativeMessagingHosts"));
   dirs.push(join(profile, "NativeMessagingHosts"));
   for (const d of dirs) { mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${HOST}.json`), JSON.stringify(manifest)); }
 }
@@ -47,6 +47,12 @@ try {
   let [sw] = ctx.serviceWorkers();
   if (!sw) sw = await ctx.waitForEvent("serviceworker");
   check(sw.url().startsWith(`chrome-extension://${ID}/`), `extension loaded with the fixed id (${sw.url()})`);
+  // the native host answers the extension directly (diagnoses registration problems)
+  const ping = await sw.evaluate(async () => {
+    try { return await chrome.runtime.sendNativeMessage("com.projectrobz.sentinel", { id: 1, type: "ping" }); }
+    catch (e) { return { error: String(e && e.message) }; }
+  });
+  check(ping && ping.ok === true, `native host answers (${JSON.stringify(ping)})`);
 
   const page = await ctx.newPage();
   // 1. a harmless page loads normally
