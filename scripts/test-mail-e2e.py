@@ -41,7 +41,7 @@ def wait_for(port):
         try:
             imaplib.IMAP4("127.0.0.1", port).logout()
             return
-        except OSError:
+        except (OSError, imaplib.IMAP4.error):  # docker opens the port before the server is ready
             time.sleep(1)
     sys.exit(f"IMAP server not up on {port}")
 
