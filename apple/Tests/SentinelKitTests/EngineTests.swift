@@ -59,6 +59,22 @@ final class EngineTests: XCTestCase {
         XCTAssertNotNil(Sentinel.linkVerdict(engine: nil, url: "https://a.example")["error"])
     }
 
+    func testShopCheckForSafariAndTheShareSheet() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let fake = Sentinel.linkOrShopVerdict(engine: e, url: "https://yeti-clearance.shop/p")
+        XCTAssertEqual(fake["kind"] as? String, "shop")
+        XCTAssertEqual(fake["level"] as? String, "danger")
+        XCTAssertEqual(fake["brand_site"] as? String, "https://www.yeti.com")
+        let page: [String: Any] = [
+            "url": "https://cozy.example/", "title": "Cozy",
+            "text": "After 23 years we are closing our store. Everything 80% off! Add to cart $14.99. Questions: cozy.help@gmail.com",
+            "checkout_hosts": [String](),
+        ]
+        XCTAssertEqual(Sentinel.shopVerdict(engine: e, page: page)["level"] as? String, "danger")
+        XCTAssertNotEqual(Sentinel.linkOrShopVerdict(engine: e, url: "https://www.yeti.com/")["level"] as? String, "danger")
+        XCTAssertNotNil(Sentinel.shopVerdict(engine: nil, page: ["url": "https://a.example"])["error"])
+    }
+
     func testEnrollmentLinksAreStrict() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let k = String(repeating: "ab", count: 32)

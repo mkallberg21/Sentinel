@@ -173,7 +173,7 @@ pub struct Sentinel {
     device_key: KeyPair,
     receipts: VecDeque<SignedReceipt>,
     /// Threshold-intel list of reported scam stores: key and fingerprints.
-    shop_intel: Option<([u8; 32], HashSet<String>)>,
+    shop_intel: Option<([u8; 32], HashSet<String>, HashSet<String>)>,
     pub mode: Mode,
 }
 
@@ -299,7 +299,17 @@ impl Sentinel {
 
     /// Load the published list of stores reported by enough independent users.
     pub fn set_shop_intel(&mut self, key: [u8; 32], fingerprints: impl IntoIterator<Item = String>) {
-        self.shop_intel = Some((key, fingerprints.into_iter().collect()));
+        self.set_shop_lists(key, fingerprints, std::iter::empty());
+    }
+
+    /// Reported stores and the lookalike watch list, both as keyed fingerprints.
+    pub fn set_shop_lists(
+        &mut self,
+        key: [u8; 32],
+        reported: impl IntoIterator<Item = String>,
+        watch: impl IntoIterator<Item = String>,
+    ) {
+        self.shop_intel = Some((key, reported.into_iter().collect(), watch.into_iter().collect()));
     }
 
     /// Shop Check: score a store page ([`crate::shop::PageFacts`] as JSON) inside the gate.
@@ -307,10 +317,13 @@ impl Sentinel {
         let intel = &self.shop_intel;
         let settled = self.gate.inspect(raw, |bytes| {
             let reported = |site: &str| {
-                intel.as_ref().is_some_and(|(k, set)| set.contains(&crate::shop::intel_fingerprint(k, site)))
+                intel.as_ref().is_some_and(|(k, set, _)| set.contains(&crate::shop::intel_fingerprint(k, site)))
+            };
+            let watched = |site: &str| {
+                intel.as_ref().is_some_and(|(k, _, w)| w.contains(&crate::shop::intel_fingerprint(k, site)))
             };
             match serde_json::from_slice::<crate::shop::PageFacts>(bytes) {
-                Ok(p) => Some(crate::shop::analyze(&p, &reported)),
+                Ok(p) => Some(crate::shop::analyze_with(&p, &reported, &watched)),
                 Err(_) => None,
             }
         })?;

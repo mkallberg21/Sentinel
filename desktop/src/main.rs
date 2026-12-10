@@ -357,12 +357,14 @@ fn shop_check(relay: &str) -> i32 {
     let before = check_text(&engine, site.into()).unwrap_or(Value::Null);
     ok &= step("an ordinary store link is not flagged before any report", before["level"] != "danger");
     let r = shopcheck::report(site);
-    ok &= step(&format!("report accepted by the relay ({r:?})"), r.is_ok());
+    ok &= step(&format!("report key registered with proof of work, report accepted ({r:?})"), r.is_ok());
     let n = shopcheck::refresh_intel(&engine);
     ok &= step(&format!("published list loaded ({n:?} stores)"), n == Ok(1));
     let after = check_text(&engine, "https://plainfield-home-goods.com/other".into()).unwrap_or(Value::Null);
     println!("     verdict: {} / {}", after["level"], after["headline"]);
     ok &= step("after the threshold, every page of that store is flagged", after["level"] == "danger");
+    let age = shopcheck::domain_age_days("https://www.wikipedia.org/wiki/x", now());
+    ok &= step(&format!("domain age looked up through the relay ({age:?} days)"), age.is_some_and(|d| d > 365 * 20));
     let saved = std::fs::read_to_string(state_path().with_file_name("reporter.key")).unwrap_or_default();
     ok &= step("only a report key is kept, not the site", !saved.contains("plainfield"));
     if ok {
@@ -429,7 +431,7 @@ fn main() {
         let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
         let _ = shopcheck::refresh_intel(&engine); // no relay set, or offline: page signals still apply
         let link = |url: String| check_text(&engine, url);
-        let shop = |page: Value| shopcheck::shop_verdict(&engine, page);
+        let shop = |page: Value| shopcheck::shop_page(&engine, page, now());
         let report = |url: String| shopcheck::report(&url);
         std::process::exit(native_host::serve(&native_host::Handlers { link: &link, shop: &shop, report: &report }));
     }
@@ -505,7 +507,12 @@ fn main() {
             set_relay
         ])
         .setup(move |app| {
-            spawn_guard(app.handle().clone(), engine, guard);
+            spawn_guard(app.handle().clone(), engine.clone(), guard);
+            // Shop Check: load the reported-store and lookalike lists, register the report key
+            std::thread::spawn(move || {
+                let _ = shopcheck::refresh_intel(&engine);
+                let _ = shopcheck::ensure_registered();
+            });
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_title("Sentinel");
             }

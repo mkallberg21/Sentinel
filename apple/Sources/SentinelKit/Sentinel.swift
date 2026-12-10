@@ -77,6 +77,43 @@ public enum Sentinel {
         return r
     }
 
+    /// Shop Check verdict for a store page or a link, in the shape the browser extension
+    /// expects: kind "shop", level, headline, why, brand_site, erased. `page` holds `url`
+    /// and, from the extension's content script, `title`, `text` and `checkout_hosts`.
+    public static func shopVerdict(engine: SentinelEngine?, page: [String: Any]) -> [String: Any] {
+        guard let url = page["url"] as? String, url.hasPrefix("http://") || url.hasPrefix("https://"), url.utf8.count <= 8192 else {
+            return ["level": "ok", "headline": "Not a web link", "erased": true]
+        }
+        var p: [String: Any] = ["url": url]
+        if let t = page["title"] as? String { p["title"] = String(t.prefix(300)) }
+        if let t = page["text"] as? String { p["text"] = String(t.prefix(20000)) }
+        if let h = page["checkout_hosts"] as? [String] { p["checkout_hosts"] = Array(h.prefix(20)) }
+        if let d = page["domain_age_days"] as? Int { p["domain_age_days"] = d }
+        guard let e = engine,
+              let json = try? JSONSerialization.data(withJSONObject: p),
+              let out = try? e.checkShop(pageJson: String(decoding: json, as: UTF8.self)),
+              let o = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any],
+              let v = o["verdict"] as? [String: Any] else { return ["error": "engine unavailable"] }
+        let receipt = (o["receipt"] as? [String: Any])?["report"] as? [String: Any]
+        var r: [String: Any] = [
+            "kind": "shop",
+            "level": v["level"] as? String ?? "ok",
+            "headline": v["headline"] as? String ?? "",
+            "why": o["why"] as? [String] ?? [],
+            "erased": receipt?["verified"] as? Bool ?? false,
+        ]
+        if let b = v["brand_site"] as? String { r["brand_site"] = b }
+        return r
+    }
+
+    /// The more serious of the link check and the Shop Check address check.
+    public static func linkOrShopVerdict(engine: SentinelEngine?, url: String) -> [String: Any] {
+        let link = linkVerdict(engine: engine, url: url)
+        let shop = shopVerdict(engine: engine, page: ["url": url])
+        let rank = { (l: Any?) -> Int in ["danger": 3, "caution": 2][l as? String ?? ""] ?? 0 }
+        return rank(shop["level"]) > rank(link["level"]) ? shop : link
+    }
+
     /// Labels for the iOS Call Directory, ascending by number (as iOS requires).
     public static func callDirectoryEntries(engine: SentinelEngine?) -> [(Int64, String)] {
         guard let e = engine,

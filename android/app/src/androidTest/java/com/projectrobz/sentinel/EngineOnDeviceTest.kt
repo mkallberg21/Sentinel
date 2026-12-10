@@ -41,6 +41,26 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun shopCheckStopsALookalikeStoreOnTheDevice() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val o = JSONObject(e.checkShop("{\"url\":\"https://yeti-clearance.shop/p\"}"))
+        assertEquals("danger", o.getJSONObject("verdict").getString("level"))
+        assertEquals("https://www.yeti.com", o.getJSONObject("verdict").getString("brand_site"))
+        val ok = JSONObject(e.checkShop("{\"url\":\"https://www.yeti.com/\"}"))
+        assertEquals("ok", ok.getJSONObject("verdict").getString("level"))
+    }
+
+    @Test
+    fun sentinelIsOfferedToOpenWebLinks() {
+        val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com/"))
+            .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+        val handlers = ctx.packageManager.queryIntentActivities(view, android.content.pm.PackageManager.MATCH_ALL)
+            .map { it.activityInfo.name }
+        assertTrue("$handlers", handlers.any { it.endsWith(".LinkCheckActivity") })
+    }
+
+    @Test
     fun impersonatingTextIsQuarantined() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val v = Verdict.fromItem(e.receive(Items.message("sms", "+1 555 0199", "Harbor Financial: unusual activity, call 555-0100"), nowSecs()))

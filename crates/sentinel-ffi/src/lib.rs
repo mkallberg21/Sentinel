@@ -136,8 +136,8 @@ impl SentinelEngine {
     pub fn set_shop_intel(&self, list_json: String) -> Result<u32, SentinelError> {
         let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
         let key = intel_key(&l.key)?;
-        let n = l.fingerprints.len() as u32;
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).set_shop_intel(key, l.fingerprints);
+        let n = (l.fingerprints.len() + l.watch.len()) as u32;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).set_shop_lists(key, l.fingerprints, l.watch);
         Ok(n)
     }
 
@@ -287,6 +287,23 @@ fn intel_key(h: &str) -> Result<[u8; 32], SentinelError> {
 #[uniffi::export]
 pub fn new_reporter_secret() -> String {
     sentinel_trust::sig::KeyPair::generate().secret_hex_dev_only()
+}
+
+/// One-time registration of a reporter key for `POST /v1/intel/register`: a proof of
+/// work at the relay's difficulty (`pow_bits` in its published list), signed. Takes about
+/// a second at the default difficulty. Register when the app is set up, because the relay
+/// counts a key's reports only once the key is a day old.
+#[uniffi::export]
+pub fn reporter_registration(reporter_secret: String, pow_bits: u32) -> Result<String, SentinelError> {
+    let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
+    let r = sentinel_core::shop::ReporterRegistration::create(&who, pow_bits.min(28));
+    Ok(serde_json::to_string(&r).expect("serializable"))
+}
+
+/// The registrable domain of a web address (what domain-age lookups and reports use).
+#[uniffi::export]
+pub fn site_of(url: String) -> Option<String> {
+    sentinel_core::shop::host_of(&url).map(|h| sentinel_core::shop::registrable(&h))
 }
 
 /// A signed report that `url`'s site is a scam store, for `POST /v1/intel/report`.

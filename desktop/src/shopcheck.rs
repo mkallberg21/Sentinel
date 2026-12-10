@@ -1,7 +1,7 @@
 //! Shop Check on the desktop: scam-store verdicts for the browser extension and the app,
 //! and reports to the threshold-intel list on the relay.
 
-use sentinel_ffi::{new_reporter_secret, shop_report, SentinelEngine};
+use sentinel_ffi::{new_reporter_secret, reporter_registration, shop_report, site_of, SentinelEngine};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -14,6 +14,25 @@ fn rank(level: &str) -> usize {
         "caution" => 2,
         _ => 0,
     }
+}
+
+/// Days since the store's domain was registered, from the relay (public registration
+/// data). Only the registrable domain is sent; None when no relay is set or it is unknown.
+pub fn domain_age_days(url: &str, now: u64) -> Option<u32> {
+    let relay = crate::guardian::relay()?;
+    let site = site_of(url.into())?;
+    let body = agent().get(&format!("{relay}/v1/domain-age/{site}")).call().ok()?.into_string().ok()?;
+    let v: Value = serde_json::from_str(&body).ok()?;
+    let reg = v["registered"].as_u64()?;
+    Some((now.saturating_sub(reg) / 86_400) as u32)
+}
+
+/// Store pages from the browser: add the domain's age, then score.
+pub fn shop_page(engine: &SentinelEngine, mut page: Value, now: u64) -> Result<Value, String> {
+    if let Some(d) = page["url"].as_str().and_then(|u| domain_age_days(u, now)) {
+        page["domain_age_days"] = d.into();
+    }
+    shop_verdict(engine, page)
 }
 
 /// The engine's shop verdict reduced to what the browser and the app show.
@@ -86,6 +105,27 @@ fn reporter_secret() -> String {
     s
 }
 
+/// Register this computer's reporter key with the relay once (proof of work, about a
+/// second). Done at start-up, because the relay counts a key's reports only once the key
+/// is a day old.
+pub fn ensure_registered() -> Result<(), String> {
+    let marker = crate::state_path().with_file_name("reporter.registered");
+    let relay = crate::guardian::relay().ok_or("no relay address set")?;
+    if std::fs::read_to_string(&marker).is_ok_and(|r| r.trim() == relay) {
+        return Ok(());
+    }
+    let list = fetch_list(&relay)?;
+    let bits = serde_json::from_str::<Value>(&list).ok().and_then(|v| v["pow_bits"].as_u64()).unwrap_or(20) as u32;
+    let reg = reporter_registration(reporter_secret(), bits).map_err(|e| e.to_string())?;
+    agent()
+        .post(&format!("{relay}/v1/intel/register"))
+        .set("content-type", "application/json")
+        .send_string(&reg)
+        .map_err(|e| format!("relay: {e}"))?;
+    let _ = std::fs::write(&marker, &relay);
+    Ok(())
+}
+
 /// Report a site as a scam store. Only the site's keyed fingerprint and a report-only
 /// signature are sent: no page, no address path, no account.
 pub fn report(url: &str) -> Result<Value, String> {
@@ -97,6 +137,7 @@ pub fn report(url: &str) -> Result<Value, String> {
         Some(l) => l,
         None => fetch_list(&relay)?,
     };
+    ensure_registered()?;
     let r = shop_report(url.into(), list, reporter_secret()).map_err(|e| e.to_string())?;
     agent()
         .post(&format!("{relay}/v1/intel/report"))

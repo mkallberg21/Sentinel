@@ -46,6 +46,23 @@
             </intent-filter>
         </activity>
 
+        <!-- "Open with Sentinel": offered as an app for web links, so a link from Facebook or
+             Instagram ("Open in external browser") can be checked before the browser opens it. -->
+        <activity
+            android:name=".LinkCheckActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Check with Sentinel"
+            android:theme="@android:style/Theme.Material.Light.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
         <!-- Call screening (S2 to S5 on the caller's number and STIR/SHAKEN status). -->
         <service
             android:name=".SentinelCallScreeningService"

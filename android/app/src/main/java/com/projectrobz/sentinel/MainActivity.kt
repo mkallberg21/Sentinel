@@ -84,6 +84,9 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
     var input by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<Verdict?>(null) }
     var demo by remember { mutableStateOf<String?>(null) }
+    var shop by remember { mutableStateOf<ShopCheck.Result?>(null) }
+    var relay by remember { mutableStateOf(ShopCheck.relay(app)) }
+    var relayNote by remember { mutableStateOf("") }
     val status = remember { JSONObject(erasureStatus()) }
 
     Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -127,7 +130,21 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
                 null
             }
             result?.let { app.record("checked", it) }
+            shop = null
+            if (Items.looksLikeLink(text)) {
+                val url = if (text.trim().startsWith("www.")) "https://${text.trim()}" else text.trim()
+                kotlin.concurrent.thread { val r = ShopCheck.check(app, url); shop = r }
+            }
         }, enabled = input.isNotBlank()) { Text("Check") }
+        shop?.takeIf { it.level != "ok" }?.let { s ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(s.headline, fontWeight = FontWeight.Bold)
+                    s.why.forEach { Text("- $it") }
+                    s.brandSite?.let { Text("The real store: $it") }
+                }
+            }
+        }
         result?.let {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -136,6 +153,17 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
                 }
             }
         }
+
+        Text("Scam-store reports", fontWeight = FontWeight.Bold)
+        Text("Reports go to this relay; a store is flagged for everyone once enough people report it. Share a store's link to Sentinel, or pick \"Check with Sentinel\" when a link opens, to check it.", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = relay, onValueChange = { relay = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Relay address") })
+            Button(onClick = {
+                relayNote = if (ShopCheck.setRelay(app, relay)) "Saved" else "Use an https:// address"
+                kotlin.concurrent.thread { ShopCheck.refresh(app) }
+            }) { Text("Save") }
+        }
+        if (relayNote.isNotEmpty()) Text(relayNote, style = MaterialTheme.typography.bodySmall)
 
         Button(onClick = {
             val a = JSONArray(demoChecks())

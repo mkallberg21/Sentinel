@@ -41,6 +41,10 @@ pub struct PageFacts {
     /// Hosts that checkout forms and cart or payment links on the page point to.
     #[serde(default)]
     pub checkout_hosts: Vec<String>,
+    /// Days since the site's domain was registered, looked up by the app through the relay
+    /// (registration data is public). None when unknown.
+    #[serde(default)]
+    pub domain_age_days: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -55,12 +59,16 @@ pub enum ShopReason {
     CheckoutElsewhere,
     CountdownPressure,
     ThrowawayAddress,
+    NewlyRegistered,
+    WatchedLookalike,
+    BrandNameInAddress,
 }
 
 impl ShopReason {
     pub fn points(self) -> u32 {
         match self {
-            Self::BrandLookalike | Self::ReportedByUsers => 10,
+            Self::BrandLookalike | Self::ReportedByUsers | Self::WatchedLookalike => 10,
+            Self::NewlyRegistered | Self::BrandNameInAddress => 3,
             Self::UnprotectedPaymentOnly => 3,
             Self::ClosingDownStory | Self::ExtremeDiscount | Self::FreeMailContact | Self::CheckoutElsewhere => 2,
             Self::CountdownPressure | Self::ThrowawayAddress => 1,
@@ -80,6 +88,11 @@ impl ShopReason {
             Self::CheckoutElsewhere => "checkout goes to a different, unrelated website",
             Self::CountdownPressure => "countdown or \"only today\" pressure",
             Self::ThrowawayAddress => "a web address typical of short-lived stores",
+            Self::NewlyRegistered => "the website was registered in the last three months",
+            Self::BrandNameInAddress => "its address starts or ends with a brand's name but it is not the brand's site",
+            Self::WatchedLookalike => {
+                "a newly registered copy of a brand's web address, found by Sentinel's lookalike watch"
+            }
         }
     }
 }
@@ -109,6 +122,8 @@ pub struct ShopVerdict {
 unsafe impl sentinel_erasure::Export for ShopVerdict {}
 
 pub const DANGER_AT: u32 = 5;
+/// A domain younger than this counts as newly registered.
+pub const NEW_DOMAIN_DAYS: u32 = 90;
 pub const CAUTION_AT: u32 = 3;
 
 // ------------------------------------------------------------------ brands
@@ -251,7 +266,12 @@ pub fn host_of(url: &str) -> Option<String> {
 pub fn registrable(host: &str) -> String {
     let labels: Vec<&str> = host.split('.').collect();
     let n = labels.len();
-    if n >= 3 && MULTI_SUFFIX.contains(&labels[n - 2..].join(".").as_str()) {
+    let second_level = [
+        "co", "com", "net", "org", "gov", "edu", "ac", "gob", "or", "ne", "go", "ltd", "plc", "nic", "mil", "gen",
+        "biz", "info",
+    ];
+    let cc_two_level = labels[n - 1].len() == 2 && n >= 3 && second_level.contains(&labels[n - 2]);
+    if n >= 3 && (cc_two_level || MULTI_SUFFIX.contains(&labels[n - 2..].join(".").as_str())) {
         return labels[n - 3..].join(".");
     }
     if n >= 2 {
@@ -265,37 +285,130 @@ fn site_matches(host: &str, domains: &[&str]) -> bool {
     domains.iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
 }
 
-/// The brand an address copies, if any. A brand's own sites, and the same name on a
-/// country domain (`nike.de`), do not count.
-pub fn brand_lookalike(host: &str) -> Option<&'static Brand> {
+/// The brand whose name an address uses, and whether the match is strong. A brand's own
+/// sites, and the same name on a country domain (`nike.de`), do not count.
+pub fn brand_in_address(host: &str) -> Option<(&'static Brand, bool)> {
     let reg = registrable(host);
     let name = reg.split('.').next().unwrap_or("");
     let tld = &reg[name.len()..];
     // everything left of the public suffix: subdomains and the registered name
     let left = &host[..host.len() - tld.len()];
     let parts: Vec<&str> = left.split(['.', '-']).filter(|p| !p.is_empty()).collect();
-    let joined: String = left.chars().filter(|c| *c != '.' && *c != '-').collect();
-    BRANDS.iter().find(|b| {
+    let labels: Vec<String> =
+        left.split('.').filter(|l| !l.is_empty()).map(|l| l.chars().filter(|c| *c != '-').collect()).collect();
+    let cheap_tld = THROWAWAY_TLDS.contains(&reg.rsplit('.').next().unwrap_or(""));
+    let mut weak = None;
+    for b in BRANDS {
         if site_matches(host, b.domains) {
-            return false;
+            continue;
         }
         let own_label = b.domains.iter().any(|d| d.split('.').next() == Some(name));
         let country = tld.trim_start_matches('.').len() == 2 || tld.matches('.').count() == 2;
         if own_label && country {
-            return false;
+            continue;
         }
-        b.tokens.iter().any(|t| {
-            let t_plain: String = t.chars().filter(|c| *c != '-').collect();
-            if b.whole_word {
-                parts.iter().any(|p| {
-                    *p == t_plain
-                        || SHOP_AFFIXES.iter().any(|a| *p == format!("{t_plain}{a}") || *p == format!("{a}{t_plain}"))
-                })
-            } else {
-                joined.contains(&t_plain)
+        for t in b.tokens {
+            let t: String = t.chars().filter(|c| *c != '-').collect();
+            match token_in(&parts, &labels, &t, b.whole_word, cheap_tld) {
+                Some(true) => return Some((b, true)),
+                Some(false) if weak.is_none() => weak = Some((b, false)),
+                _ => {}
             }
+        }
+    }
+    weak
+}
+
+/// The brand an address copies (strong matches only; see [`brand_in_address`]).
+pub fn brand_lookalike(host: &str) -> Option<&'static Brand> {
+    brand_in_address(host).filter(|(_, strong)| *strong).map(|(b, _)| b)
+}
+
+/// Digits scam addresses use in place of letters.
+fn deglyph(s: &str) -> Vec<String> {
+    let base: String = s
+        .chars()
+        .map(|c| match c {
+            '0' => 'o',
+            '3' => 'e',
+            '5' => 's',
+            '4' => 'a',
+            c => c,
         })
-    })
+        .collect();
+    let mut v = vec![s.to_string()];
+    if base.contains('1') {
+        v.push(base.replace('1', "l"));
+        v.push(base.replace('1', "i"));
+    } else if base != s {
+        v.push(base);
+    }
+    v
+}
+
+/// One edit apart: a letter changed, added, dropped or two neighbours swapped.
+fn one_edit(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a == b || a.len().abs_diff(b.len()) > 1 {
+        return false;
+    }
+    let p = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    if a.len() == b.len() {
+        let swapped = p + 1 < a.len() && a[p] == b[p + 1] && a[p + 1] == b[p] && a[p + 2..] == b[p + 2..];
+        return swapped || a[p + 1..] == b[p + 1..];
+    }
+    let (long, short) = if a.len() > b.len() { (&a, &b) } else { (&b, &a) };
+    long[p + 1..] == short[p..]
+}
+
+/// How a brand token appears in an address.
+/// - Strong: the whole part next to a shop word or on a throwaway domain (`yeti-sale.top`),
+///   glued to a shop word (`shopnikedeals`, `michaelkorshandbagsoutlet`), or one typo away
+///   from a longer name (`lululemom`, `wai-mart`).
+/// - Weak: only at the start or end of a longer word (`bestbuydress`, `costcodle`), which
+///   is often an unrelated business and counts as one sign among others.
+///
+/// A token in the middle of an unrelated word (`minikegerators`) does not count.
+fn token_in(parts: &[&str], labels: &[String], t: &str, whole_word: bool, cheap_tld: bool) -> Option<bool> {
+    let glued = |p: &str| SHOP_AFFIXES.iter().any(|a| p.contains(&format!("{t}{a}")) || p.contains(&format!("{a}{t}")));
+    let shop_word = |p: &str| p.is_empty() || SHOP_AFFIXES.contains(&p);
+    let shoppy = cheap_tld || parts.iter().any(|p| SHOP_AFFIXES.contains(p));
+    let mut weak = false;
+    for raw in parts.iter().map(|p| p.to_string()).chain(labels.iter().cloned()) {
+        // addresses reach here as ASCII (browsers send punycode); anything else is skipped
+        // rather than sliced, so an unusual name can never crash the check
+        if !raw.is_ascii() {
+            continue;
+        }
+        for p in deglyph(&raw) {
+            let edge = p.starts_with(t) || p.ends_with(t);
+            if whole_word {
+                let exact_glue = SHOP_AFFIXES.iter().any(|a| p == format!("{t}{a}") || p == format!("{a}{t}"));
+                if (p == t && shoppy) || exact_glue {
+                    return Some(true);
+                }
+                continue;
+            }
+            let shop_inside = SHOP_AFFIXES.iter().any(|a| a.len() >= 4 && p.contains(a));
+            if p == t || glued(&p) || (edge && (shoppy || shop_inside)) {
+                return Some(true);
+            }
+            weak |= edge;
+            // typos of longer, distinctive names only: short or common names have too many
+            // real words one letter away (apple/apply, crocs/cross, coach/cache)
+            if t.len() >= 6 {
+                let typo = (t.len() - 1..=t.len() + 1).filter(|n| *n <= p.len()).any(|n| {
+                    let (head, tail) = p.split_at(n);
+                    let (lead, end) = p.split_at(p.len() - n);
+                    (one_edit(head, t) && shop_word(tail)) || (one_edit(end, t) && shop_word(lead))
+                });
+                if typo {
+                    return Some(true);
+                }
+            }
+        }
+    }
+    weak.then_some(false)
 }
 
 fn throwaway_address(host: &str) -> bool {
@@ -419,6 +532,11 @@ fn countdown(ws: &[String]) -> bool {
 
 /// Score a page. `reported` holds intel fingerprints published by the relay.
 pub fn analyze(p: &PageFacts, reported: &dyn Fn(&str) -> bool) -> ShopVerdict {
+    analyze_with(p, reported, &|_| false)
+}
+
+/// As [`analyze`], with the lookalike watch list (`watched`).
+pub fn analyze_with(p: &PageFacts, reported: &dyn Fn(&str) -> bool, watched: &dyn Fn(&str) -> bool) -> ShopVerdict {
     let host = host_of(&p.url).unwrap_or_default();
     let site = registrable(&host);
     let text: String = p.text.chars().take(MAX_TEXT).collect();
@@ -426,15 +544,24 @@ pub fn analyze(p: &PageFacts, reported: &dyn Fn(&str) -> bool) -> ShopVerdict {
     let ws = words(&all);
     let store = !text.is_empty() && is_store(&ws, &all);
     let mut reasons = vec![];
-    let brand = brand_lookalike(&host);
-    if brand.is_some() {
-        reasons.push(ShopReason::BrandLookalike);
+    let found = brand_in_address(&host);
+    let brand = found.map(|(b, _)| b);
+    match found {
+        Some((_, true)) => reasons.push(ShopReason::BrandLookalike),
+        Some((_, false)) => reasons.push(ShopReason::BrandNameInAddress),
+        None => {}
     }
     if !site.is_empty() && reported(&site) {
         reasons.push(ShopReason::ReportedByUsers);
     }
+    if !site.is_empty() && watched(&site) {
+        reasons.push(ShopReason::WatchedLookalike);
+    }
     if throwaway_address(&host) {
         reasons.push(ShopReason::ThrowawayAddress);
+    }
+    if p.domain_age_days.is_some_and(|d| d < NEW_DOMAIN_DAYS) {
+        reasons.push(ShopReason::NewlyRegistered);
     }
     if !text.is_empty() {
         if unprotected_payment_only(&ws) {
@@ -464,6 +591,7 @@ pub fn analyze(p: &PageFacts, reported: &dyn Fn(&str) -> bool) -> ShopVerdict {
     let score: u32 = reasons.iter().map(|r| r.points()).sum();
     // A brand lookalike with only a link (no page) is a caution: the page may not be a store.
     let level = if reasons.contains(&ShopReason::ReportedByUsers)
+        || reasons.contains(&ShopReason::WatchedLookalike)
         || (reasons.contains(&ShopReason::BrandLookalike) && (store || text.is_empty() && score > 10))
         || (store && score >= DANGER_AT)
     {
@@ -473,9 +601,13 @@ pub fn analyze(p: &PageFacts, reported: &dyn Fn(&str) -> bool) -> ShopVerdict {
     } else {
         ShopLevel::Ok
     };
-    let headline = match (level, brand) {
+    let strong = reasons.contains(&ShopReason::BrandLookalike);
+    let headline = match (level, brand.filter(|_| strong)) {
         (ShopLevel::Danger, Some(b)) => format!("Not the real {} store. Likely a scam shop.", b.name),
         (ShopLevel::Caution, Some(b)) => format!("Uses {}'s name but is not {}'s website.", b.name, b.name),
+        (ShopLevel::Danger, None) if reasons.contains(&ShopReason::WatchedLookalike) => {
+            "A newly registered copy of a brand's web address. Likely a scam shop.".into()
+        }
         (ShopLevel::Danger, None) if reasons.contains(&ShopReason::ReportedByUsers) => {
             "Reported as a scam store by other Sentinel users.".into()
         }
@@ -493,6 +625,34 @@ pub fn analyze(p: &PageFacts, reported: &dyn Fn(&str) -> bool) -> ShopVerdict {
         reasons,
         headline,
     }
+}
+
+/// Unix time of an RDAP date such as `2026-11-30T18:22:05Z` (date part only matters).
+pub fn rdap_date(s: &str) -> Option<u64> {
+    let d = s.get(..10)?;
+    let mut it = d.split('-').map(|x| x.parse::<i64>().ok());
+    let (y, m, day) = (it.next()??, it.next()??, it.next()??);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&day) || y < 1985 {
+        return None;
+    }
+    // days from civil (Howard Hinnant)
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    u64::try_from(days * 86_400).ok()
+}
+
+/// Registration time from an RDAP domain response.
+pub fn rdap_registered(json: &serde_json::Value) -> Option<u64> {
+    json["events"]
+        .as_array()?
+        .iter()
+        .find(|e| e["eventAction"] == "registration")
+        .and_then(|e| rdap_date(e["eventDate"].as_str()?))
 }
 
 // ------------------------------------------------------------------ threshold intel
@@ -547,6 +707,55 @@ pub struct IntelList {
     pub key: String,
     pub threshold: usize,
     pub fingerprints: Vec<String>,
+    /// Newly registered brand lookalikes found by the lookalike watch.
+    #[serde(default)]
+    pub watch: Vec<String>,
+    /// Proof-of-work difficulty for registering a reporter key.
+    #[serde(default)]
+    pub pow_bits: u32,
+}
+
+/// A reporter key's one-time registration. The proof of work makes each key cost
+/// seconds of computing, and the relay counts a key's reports only once the key is a day
+/// old, so a burst of fresh keys cannot flag a store.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReporterRegistration {
+    pub reporter: sentinel_trust::sig::PublicKey,
+    pub nonce: u64,
+    pub sig: String,
+}
+
+fn pow_message(key_id: &str, nonce: u64) -> String {
+    format!("sentinel-intel-pow/v1|{key_id}|{nonce}")
+}
+
+/// Leading zero bits of the proof-of-work hash.
+pub fn pow_bits(key_id: &str, nonce: u64) -> u32 {
+    let h = sentinel_trust::sha256(pow_message(key_id, nonce));
+    let mut n = 0;
+    for b in h {
+        if b == 0 {
+            n += 8;
+        } else {
+            n += b.leading_zeros();
+            break;
+        }
+    }
+    n
+}
+
+impl ReporterRegistration {
+    /// Find a nonce with at least `bits` leading zero bits and sign it.
+    pub fn create(reporter: &sentinel_trust::sig::KeyPair, bits: u32) -> Self {
+        let id = reporter.public.id.clone();
+        let nonce = (0u64..).find(|n| pow_bits(&id, *n) >= bits).expect("a nonce exists");
+        Self { reporter: reporter.public.clone(), nonce, sig: reporter.sign(pow_message(&id, nonce)) }
+    }
+    pub fn verify(&self, bits: u32) -> bool {
+        pow_bits(&self.reporter.id, self.nonce) >= bits
+            && sentinel_trust::sig::verify(&self.reporter, pow_message(&self.reporter.id, self.nonce), &self.sig)
+    }
 }
 
 // ------------------------------------------------------------------ evaluation
@@ -601,7 +810,7 @@ mod tests {
     use super::*;
 
     fn page(url: &str, text: &str) -> PageFacts {
-        PageFacts { url: url.into(), title: String::new(), text: text.into(), checkout_hosts: vec![] }
+        PageFacts { url: url.into(), text: text.into(), ..Default::default() }
     }
     const STORE: &str = "Add to cart $19.99 Checkout";
 
@@ -622,6 +831,18 @@ mod tests {
             ("www.nikeoutletstore.com", Some("Nike")),
             ("shop.lululemon-sale.top", Some("Lululemon")),
             ("coach-outlet.us", Some("Coach")),
+            ("coach-performance.com", None),
+            ("apply-ua.com", None),
+            ("cross-connections.co.uk", None),
+            ("onlinepharmacy.cheap", None),
+            ("hoka.shop", Some("HOKA")),
+            ("bestbuydress.com", None),
+            ("costcodle.app", None),
+            ("costhousing.xyz", None),
+            ("michaelkorshandbagsoutlet.co.uk", Some("Michael Kors")),
+            ("michaelkors.co.it", None),
+            ("wai-mart.com", Some("Walmart")),
+            ("niketxrun.shop", Some("Nike")),
             ("stanley1913-cups.com", Some("Stanley")),
             ("ugg.com", None),
             ("www.nike.com", None),
@@ -632,14 +853,86 @@ mod tests {
             ("targeting.io", None),
             ("legoland.com", None),
             ("dicks.com", None),
+            ("minikegerators.com", None),
+            ("teknikexpress.se", None),
+            ("luckinugget.com", None),
+            ("applerouter.xyz", None),
+            ("shopnikedeals.com", Some("Nike")),
+            ("lululemom-outlet.com", Some("Lululemon")),
+            ("adidass.shop", Some("Adidas")),
+            ("n1ke-sale.top", Some("Nike")),
+            ("dysom-store.com", None), // short names get no typo matching
+            ("patagoniaoutlet.us", Some("Patagonia")),
+            ("raybanfactory.com", Some("Ray-Ban")),
+            ("kitchen-aid-deals.com", Some("KitchenAid")),
+            ("벨nike.com", None),
         ] {
             assert_eq!(brand_lookalike(h).map(|x| x.name), b, "{h}");
         }
     }
 
+    /// Real newly registered domains (one day of a public feed): how many the lookalike
+    /// rule flags, for review. `SENTINEL_NRD=path cargo test -p sentinel-core nrd -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn nrd_sample() {
+        let Ok(p) = std::env::var("SENTINEL_NRD") else { return };
+        let t = std::fs::read_to_string(p).unwrap();
+        let mut n = 0;
+        let mut hits = vec![];
+        for d in t.split_whitespace() {
+            n += 1;
+            if let Some(b) = brand_lookalike(d) {
+                hits.push(format!("{d} -> {}", b.name));
+            }
+        }
+        println!("{} of {n} flagged", hits.len());
+        for h in hits {
+            println!("{h}");
+        }
+    }
+
+    #[test]
+    fn reporter_registration() {
+        let k = sentinel_trust::sig::KeyPair::generate();
+        let r = ReporterRegistration::create(&k, 8);
+        assert!(r.verify(8));
+        assert!(pow_bits(&k.public.id, r.nonce) >= 8);
+        let mut bad = r.clone();
+        bad.nonce += 1;
+        assert!(!bad.verify(0), "the signature covers the nonce");
+        let other = sentinel_trust::sig::KeyPair::generate();
+        let mut stolen = r.clone();
+        stolen.reporter = other.public.clone();
+        assert!(!stolen.verify(0), "the signature binds the work to the key");
+    }
+
+    #[test]
+    fn domain_age() {
+        assert_eq!(rdap_date("1970-01-02T00:00:00Z"), None, "before 1985 is refused");
+        assert_eq!(rdap_date("1995-03-23T05:00:00Z"), Some(795_916_800));
+        assert_eq!(rdap_date("2024-02-29"), Some(1_709_164_800));
+        assert_eq!(rdap_date("2024-13-01"), None);
+        let j = serde_json::json!({"events": [{"eventAction": "expiration", "eventDate": "2030-01-01T00:00:00Z"}, {"eventAction": "registration", "eventDate": "2026-11-30T18:22:05Z"}]});
+        assert_eq!(rdap_registered(&j), rdap_date("2026-11-30"));
+        // a two-week-old homely store with one other sign is now stopped
+        let mut p = page("https://cozyvalleyboutique.com/", "We are closing our store. Add to cart $14.99");
+        assert_eq!(analyze(&p, &|_| false).level, ShopLevel::Ok);
+        p.domain_age_days = Some(14);
+        assert_eq!(analyze(&p, &|_| false).level, ShopLevel::Danger);
+        p.domain_age_days = Some(4000);
+        assert_eq!(analyze(&p, &|_| false).level, ShopLevel::Ok);
+        // the watch list flags even a plain link
+        let v = analyze_with(&page("https://yetii-home.com/", ""), &|_| false, &|s| s == "yetii-home.com");
+        assert_eq!(v.level, ShopLevel::Danger);
+    }
+
     #[test]
     fn registrable_domains() {
         assert_eq!(registrable("a.b.example.co.uk"), "example.co.uk");
+        assert_eq!(registrable("michaelkors.co.it"), "michaelkors.co.it");
+        assert_eq!(registrable("shop.example.com.ar"), "example.com.ar");
+        assert_eq!(brand_in_address("bestbuydress.com").map(|(b, s)| (b.name, s)), Some(("Best Buy", false)));
         assert_eq!(registrable("shop.example.com"), "example.com");
         assert_eq!(host_of("HTTPS://WWW.Example.com:443/x?y"), Some("example.com".into()));
         assert_eq!(host_of("not a url"), None);
@@ -666,7 +959,8 @@ mod tests {
         // link only: the brand's name plus a throwaway address is enough; the name alone
         // is a caution, because the page (fan site, review) has not been seen
         assert_eq!(analyze(&page("https://yeti-clearance.shop/p", ""), &never).level, ShopLevel::Danger);
-        assert_eq!(analyze(&page("https://yeti-fans.com/", ""), &never).level, ShopLevel::Caution);
+        assert_eq!(analyze(&page("https://yeti-store.com/", ""), &never).level, ShopLevel::Caution);
+        assert_eq!(analyze(&page("https://yeti-fans.com/", ""), &never).level, ShopLevel::Ok);
         // a real retailer selling the brand is not a lookalike
         assert_eq!(analyze(&page("https://www.dickssportinggoods.com/yeti", STORE), &never).level, ShopLevel::Ok);
     }
