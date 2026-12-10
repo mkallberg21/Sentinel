@@ -43,6 +43,10 @@ pub struct Evidence {
     /// DMARC result for the From domain: true = pass.
     #[serde(default)]
     pub dmarc_pass: bool,
+    /// The receiving provider evaluated DMARC for the From domain and it failed: the
+    /// domain's owner says this message is not theirs. (Absent or unknown is not a fail.)
+    #[serde(default)]
+    pub dmarc_fail: bool,
     #[serde(default)]
     pub stir: Option<Stir>,
     #[serde(default)]

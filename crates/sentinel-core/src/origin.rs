@@ -178,6 +178,9 @@ pub enum Contradiction {
     BeaconDenied,
     /// A Sender Pass was attached and failed verification.
     PassRefused,
+    /// Sent "from" the institution's own email domain, and DMARC for that domain failed:
+    /// the domain's published policy says the institution did not send it (spoofed).
+    OwnDomainFailedDmarc,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -215,6 +218,8 @@ pub fn delta(
     if let Some(d) = c.from_domain() {
         if !reg.owns_domain(id, &d) {
             x.push(Contradiction::SenderDomainNotTheirs);
+        } else if c.evidence.dmarc_fail {
+            x.push(Contradiction::OwnDomainFailedDmarc);
         }
     }
     if link_hosts(&c.body).iter().any(|h| !reg.owns_domain(id, h)) {

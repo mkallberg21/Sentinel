@@ -56,5 +56,33 @@ $("browser").addEventListener("click", async () => {
   catch (e) { $("browser-out").textContent = "Could not connect: " + e; }
 });
 browserStatus();
+const LABEL = { danger: "Impostor", caution: "Caution", ok: "OK", verified: "Verified" };
+$("m-scan").addEventListener("click", async () => {
+  const host = $("m-host").value.trim(), user = $("m-user").value.trim(), password = $("m-pass").value;
+  if (!host || !user || !password) { $("m-out").textContent = "Enter the server, your address and an app password."; return; }
+  $("m-scan").disabled = true;
+  $("m-out").textContent = "Checking...";
+  try {
+    const list = await invoke("mail_scan", { account: { host, user, password, port: 993 } });
+    $("m-pass").value = "";
+    const bad = list.filter((m) => m.level === "danger").length;
+    $("m-out").textContent = `${list.length} checked, ${bad} impersonating`;
+    $("m-list").replaceChildren(...list.map((m) => {
+      const li = document.createElement("li");
+      li.className = m.level;
+      const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = LABEL[m.level] || m.level;
+      const who = document.createElement("span"); who.className = "who"; who.textContent = m.from || "(no sender)";
+      const what = document.createElement("span"); what.className = "what";
+      what.textContent = `${m.headline}${m.date ? " · " + new Date(m.date).toLocaleString() : ""}`;
+      li.append(tag, who, what);
+      return li;
+    }));
+  } catch (e) {
+    $("m-out").textContent = "Could not check: " + e;
+  } finally {
+    $("m-scan").disabled = false;
+    refresh();
+  }
+});
 listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); });
 refresh();

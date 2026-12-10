@@ -74,6 +74,14 @@ jobs:
           npx playwright install --with-deps chromium
           bin=../../desktop/target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
           node run.mjs "$bin"
+      - name: Inbox Check end to end (real IMAP server in Docker)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          docker run -d --rm --name greenmail -p 3025:3025 -p 3143:3143 \
+            -e GREENMAIL_OPTS="-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=alex:secret@harbortest.local" \
+            greenmail/standalone:2.1.3
+          python3 scripts/test-mail-e2e.py desktop/target/release/sentinel-desktop
       - uses: actions/upload-artifact@v4
         with:
           name: sentinel-desktop-${{ runner.os }}

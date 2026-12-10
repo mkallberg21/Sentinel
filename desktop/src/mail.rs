@@ -1,0 +1,308 @@
+//! Inbox Check: reads recent mail over IMAP and checks each message with the engine.
+//!
+//! Read-only: the mailbox is opened with EXAMINE and bodies are fetched with BODY.PEEK,
+//! so nothing is marked read, moved or deleted. Each message becomes an engine item
+//! (sender, display name, subject, text, and the provider's DKIM and DMARC results), and
+//! the inspection runs inside the erasure gate like every other item. What the app keeps
+//! and shows is the sender address, the date and the verdict; never the subject or body.
+//!
+//! The IMAP library holds the fetched bytes in ordinary memory while they are read;
+//! Sentinel overwrites its own copies (the raw message and the item JSON) as soon as the
+//! engine has them.
+
+use base64::Engine as _;
+use mail_parser::{Address, MessageParser};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use zeroize::Zeroize;
+
+/// Header an institution adds to carry a Sentinel Sender Pass: base64url (no padding)
+/// of the pass JSON.
+pub const PASS_HEADER: &str = "Sentinel-Pass";
+const MAX_BODY_CHARS: usize = 20_000;
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Account {
+    pub host: String,
+    #[serde(default = "default_port")]
+    pub port: u16,
+    pub user: String,
+    pub password: String,
+    /// Plain IMAP (no TLS). Only accepted for localhost, for testing.
+    #[serde(default)]
+    pub plain: bool,
+    #[serde(default = "default_limit")]
+    pub limit: u32,
+}
+
+fn default_port() -> u16 {
+    993
+}
+fn default_limit() -> u32 {
+    25
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MailVerdict {
+    pub uid: u32,
+    pub from: String,
+    pub date: String,
+    pub level: String,
+    pub headline: String,
+    pub erased: bool,
+}
+
+/// DMARC outcome recorded by the receiving provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dmarc {
+    Pass,
+    Fail,
+    /// none, temperror, permerror or no result
+    Unknown,
+}
+
+/// DKIM `d=` domain that passed and the DMARC result, from the topmost
+/// Authentication-Results header (the one the user's own provider added on receipt).
+pub fn auth_results(header: &str) -> (Option<String>, Dmarc) {
+    let h = header.to_ascii_lowercase();
+    let mut dkim = None;
+    let mut dmarc = Dmarc::Unknown;
+    for part in h.split(';').map(str::trim) {
+        if part.starts_with("dkim=pass") && dkim.is_none() {
+            dkim = part
+                .split_whitespace()
+                .find_map(|t| t.strip_prefix("header.d=").or_else(|| t.strip_prefix("header.i=@")))
+                .map(|d| d.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-').to_string());
+        }
+        if part.starts_with("dmarc=pass") {
+            dmarc = Dmarc::Pass;
+        } else if part.starts_with("dmarc=fail") {
+            dmarc = Dmarc::Fail;
+        }
+    }
+    (dkim.filter(|d| !d.is_empty()), dmarc)
+}
+
+fn strip_html(html: &str) -> String {
+    let mut out = String::with_capacity(html.len() / 2);
+    let mut in_tag = false;
+    let mut tag = String::new();
+    for ch in html.chars() {
+        match ch {
+            '<' => {
+                in_tag = true;
+                tag.clear();
+            }
+            '>' if in_tag => {
+                in_tag = false;
+                // keep link targets: phishing hides the real host in href
+                if let Some(i) = tag.to_ascii_lowercase().find("href=") {
+                    let rest = tag[i + 5..].trim_start_matches(['"', '\'']);
+                    let url: String = rest.chars().take_while(|c| !matches!(c, '"' | '\'' | ' ')).collect();
+                    if url.starts_with("http") {
+                        out.push(' ');
+                        out.push_str(&url);
+                        out.push(' ');
+                    }
+                }
+                out.push(' ');
+            }
+            c if in_tag => tag.push(c),
+            c => out.push(c),
+        }
+    }
+    out.replace("&nbsp;", " ").replace("&amp;", "&")
+}
+
+/// Build the engine item for one raw message. Returns the item and the sender address.
+pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
+    let m = MessageParser::default().parse(raw)?;
+    let (from, name) = match m.from() {
+        Some(Address::List(l)) if !l.is_empty() => {
+            (l[0].address().unwrap_or_default().to_string(), l[0].name().unwrap_or_default().to_string())
+        }
+        _ => (String::new(), String::new()),
+    };
+    let ar = m.header_raw("Authentication-Results").unwrap_or_default();
+    let (dkim, dmarc) = auth_results(ar);
+    let mut body = m.body_text(0).map(|t| t.into_owned()).unwrap_or_default();
+    if body.trim().is_empty() {
+        body = m.body_html(0).map(|h| strip_html(&h)).unwrap_or_default();
+    } else if let Some(h) = m.body_html(0) {
+        // links in the HTML part that the text part may not show
+        for u in strip_html(&h).split_whitespace().filter(|w| w.starts_with("http")) {
+            if !body.contains(u) {
+                body.push(' ');
+                body.push_str(u);
+            }
+        }
+    }
+    if body.len() > MAX_BODY_CHARS {
+        let mut cut = MAX_BODY_CHARS;
+        while !body.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        body.truncate(cut);
+    }
+    let pass = m.header_raw(PASS_HEADER).and_then(|v| {
+        let b = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(v.trim()).ok()?;
+        serde_json::from_slice::<Value>(&b).ok()
+    });
+    let mut evidence =
+        json!({"dkim_domain": dkim, "dmarc_pass": dmarc == Dmarc::Pass, "dmarc_fail": dmarc == Dmarc::Fail});
+    if let Some(p) = pass {
+        evidence["sender_pass"] = p;
+    }
+    let date = m.date().map(|d| d.to_rfc3339()).unwrap_or_default();
+    let item = json!({
+        "channel": "email",
+        "from": from,
+        "to": to,
+        "display_name": name,
+        "subject": m.subject().unwrap_or_default(),
+        "body": body,
+        "evidence": evidence,
+    });
+    Some((item, from, date))
+}
+
+/// Check one raw message with `check` (item JSON in, verdict out).
+pub fn check_raw(
+    mut raw: Vec<u8>,
+    uid: u32,
+    to: &str,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Option<MailVerdict> {
+    let parsed = item_from_raw(&raw, to);
+    raw.zeroize();
+    let (item, from, date) = parsed?;
+    let mut s = item.to_string();
+    drop(item);
+    let v = check(s.clone());
+    s.zeroize();
+    let v = v.ok()?;
+    Some(MailVerdict {
+        uid,
+        from,
+        date,
+        level: v["level"].as_str().unwrap_or("caution").into(),
+        headline: v["headline"].as_str().unwrap_or_default().into(),
+        erased: v["erased"].as_bool().unwrap_or(false),
+    })
+}
+
+/// Fetch the newest `limit` messages from INBOX (read-only) and check each.
+pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> Result<Vec<MailVerdict>, String> {
+    let local = matches!(acct.host.as_str(), "localhost" | "127.0.0.1" | "::1");
+    if acct.plain && !local {
+        return Err("plain IMAP is only allowed to this computer; use TLS (port 993)".into());
+    }
+    let addr = (acct.host.as_str(), acct.port);
+    let mut out = Vec::new();
+    macro_rules! run {
+        ($client:expr) => {{
+            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
+            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
+            if mb.exists > 0 {
+                let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
+                let msgs = s.fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
+                for f in msgs.iter() {
+                    if let Some(body) = f.body() {
+                        if let Some(v) = check_raw(body.to_vec(), f.uid.unwrap_or(0), &acct.user, check) {
+                            out.push(v);
+                        }
+                    }
+                }
+            }
+            let _ = s.logout();
+        }};
+    }
+    if acct.plain {
+        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
+        let mut c = imap::Client::new(tcp);
+        c.read_greeting().map_err(|e| e.to_string())?;
+        run!(c);
+    } else {
+        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
+        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
+        run!(c);
+    }
+    out.reverse(); // newest first
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PHISH: &[u8] = b"Return-Path: <alerts@harborfinancial-secure.example>\r\n\
+Authentication-Results: mx.mail.example; dkim=pass header.d=harborfinancial-secure.example; spf=pass; dmarc=pass header.from=harborfinancial-secure.example\r\n\
+From: Harbor Financial <alerts@harborfinancial-secure.example>\r\n\
+To: alex@harbortest.local\r\n\
+Subject: Harbor Financial: verify your account\r\n\
+Date: Wed, 09 Dec 2026 14:02:00 -0600\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
+--b1\r\nContent-Type: text/plain\r\n\r\nWe noticed unusual activity. Verify within 24 hours.\r\n\
+--b1\r\nContent-Type: text/html\r\n\r\n<p>We noticed unusual activity.</p><a href=\"https://harborfinancial-secure.example/verify\">Verify now</a><img src=\"https://t.example/p.gif\">\r\n--b1--\r\n";
+
+    #[test]
+    fn authentication_results() {
+        assert_eq!(
+            auth_results("mx.example; dkim=pass header.d=Harbor.example header.s=s1; dmarc=pass (p=reject)"),
+            (Some("harbor.example".into()), Dmarc::Pass)
+        );
+        assert_eq!(auth_results("mx; dkim=fail header.d=a.example; dmarc=fail"), (None, Dmarc::Fail));
+        assert_eq!(auth_results("mx; dkim=pass header.i=@b.example"), (Some("b.example".into()), Dmarc::Unknown));
+        assert_eq!(auth_results("mx; dmarc=temperror"), (None, Dmarc::Unknown));
+        assert_eq!(auth_results(""), (None, Dmarc::Unknown));
+    }
+
+    #[test]
+    fn builds_the_item_with_links_from_html() {
+        let (item, from, date) = item_from_raw(PHISH, "alex@harbortest.local").unwrap();
+        assert_eq!(from, "alerts@harborfinancial-secure.example");
+        assert!(date.starts_with("2026-12-09"));
+        assert_eq!(item["display_name"], "Harbor Financial");
+        assert_eq!(item["evidence"]["dkim_domain"], "harborfinancial-secure.example");
+        assert_eq!(item["evidence"]["dmarc_pass"], true);
+        assert!(
+            item["body"].as_str().unwrap().contains("https://harborfinancial-secure.example/verify"),
+            "{}",
+            item["body"]
+        );
+    }
+
+    #[test]
+    fn verdict_never_carries_subject_or_body() {
+        let check = |_: String| -> Result<Value, String> {
+            Ok(json!({"level": "danger", "headline": "Blocked", "erased": true}))
+        };
+        let v = check_raw(PHISH.to_vec(), 7, "alex@harbortest.local", &check).unwrap();
+        let s = serde_json::to_string(&v).unwrap();
+        assert!(!s.contains("verify your account") && !s.contains("unusual activity"));
+        assert_eq!(v.uid, 7);
+    }
+
+    #[test]
+    fn pass_header_is_decoded_into_evidence() {
+        let pass = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(br#"{"body":{"x":1},"sig":"ab"}"#);
+        let raw = format!("From: a@b.example\r\nSentinel-Pass: {pass}\r\nSubject: s\r\n\r\nhello\r\n");
+        let (item, _, _) = item_from_raw(raw.as_bytes(), "").unwrap();
+        assert_eq!(item["evidence"]["sender_pass"]["sig"], "ab");
+    }
+
+    #[test]
+    fn plain_imap_refused_off_this_computer() {
+        let a = Account {
+            host: "imap.example.com".into(),
+            port: 143,
+            user: "u".into(),
+            password: "p".into(),
+            plain: true,
+            limit: 5,
+        };
+        let check = |_: String| -> Result<Value, String> { unreachable!() };
+        assert!(scan(&a, &check).unwrap_err().contains("only allowed"));
+    }
+}

@@ -30,6 +30,25 @@
 <div id="guard-banner" class="banner hidden"></div>
 
 <section class="card">
+  <h2>Inbox Check</h2>
+  <p class="muted">Checks your newest emails for messages that impersonate an institution. Read-only: nothing is marked read, moved or deleted. Messages are checked on this computer; only the sender, date and verdict are shown, and your password is used for this check only.</p>
+  <div class="grid">
+    <input id="m-host" list="providers" placeholder="Mail server, e.g. imap.gmail.com">
+    <datalist id="providers">
+      <option value="imap.gmail.com">Gmail (use an app password)</option>
+      <option value="imap.mail.yahoo.com">Yahoo (use an app password)</option>
+      <option value="imap.aol.com">AOL (use an app password)</option>
+      <option value="imap.mail.me.com">iCloud (use an app-specific password)</option>
+      <option value="imap.fastmail.com">Fastmail</option>
+    </datalist>
+    <input id="m-user" placeholder="Email address" autocomplete="username">
+    <input id="m-pass" type="password" placeholder="App password" autocomplete="current-password">
+  </div>
+  <div class="row"><button id="m-scan">Check my inbox</button><span id="m-out" class="muted"></span></div>
+  <ul id="m-list" class="mail"></ul>
+</section>
+
+<section class="card">
   <h2>Browser protection</h2>
   <p class="muted">The Sentinel Link Guard extension sends each page you open to this app to be checked, and shows a warning instead of a page that impersonates an institution. Addresses are checked here and not sent anywhere.</p>
   <div class="row"><button id="browser">Connect browsers</button><span id="browser-out" class="muted"></span></div>

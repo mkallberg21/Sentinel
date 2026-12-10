@@ -229,6 +229,30 @@ pub fn run() -> Vec<Check> {
         o.cautions.clone(),
     );
 
+    // spoof of Harbor's own address: the provider's DMARC check failed for the domain.
+    // A device not enrolled with Harbor (no beacon to ask), so DMARC is the only signal.
+    let mut fresh = Sentinel::new(f.root.public(), &f.registry, t, Mode::Balanced).expect("engine");
+    let mut spoof = comm(Channel::Email, "alerts@harborfinancial.example", "Payment received. Thank you.");
+    spoof.subject = "Harbor Financial".into();
+    spoof.evidence.dmarc_fail = true;
+    let o = fresh.receive(json(&spoof), t + 22).unwrap();
+    check(
+        &mut out,
+        "C10",
+        "email from Harbor's own domain failing DMARC: contradicted, not delivered",
+        (Tier::Contradicted, vec![Contradiction::OwnDomainFailedDmarc], Decision::Quarantine),
+        (o.tier, o.contradictions.clone(), o.decision),
+    );
+    spoof.evidence.dmarc_fail = false;
+    let o = fresh.receive(json(&spoof), t + 24).unwrap();
+    check(
+        &mut out,
+        "C10",
+        "control: same email with no DMARC result: unproven, delivered with a caution",
+        (Tier::Unproven, Decision::Warn),
+        (o.tier, o.decision),
+    );
+
     let mut passed =
         comm(Channel::Email, "notices@harbor-mail.example", "Harbor Financial: your new card has shipped.");
     passed.to = "pat@example.com".into();

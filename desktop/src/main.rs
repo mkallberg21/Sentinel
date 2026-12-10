@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod mail;
 mod native_host;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
@@ -62,7 +63,18 @@ fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
         engine.receive(json!({"channel": "sms", "from": "", "body": text}).to_string(), now())
     }
     .map_err(|e| e.to_string())?;
-    let o: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
+    summarize(&out)
+}
+
+/// Check a full engine item (JSON), e.g. an email built by the mail module.
+fn check_item(engine: &SentinelEngine, item_json: String) -> Result<Value, String> {
+    let out = engine.receive(item_json, now()).map_err(|e| e.to_string())?;
+    summarize(&out)
+}
+
+/// The engine's outcome reduced to what the app shows: level, headline, erasure.
+fn summarize(out: &str) -> Result<Value, String> {
+    let o: Value = serde_json::from_str(out).map_err(|e| e.to_string())?;
     let erased = o["receipt"]["report"]["verified"].as_bool().unwrap_or(false);
     let level = match o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("") {
         "deliver-verified" => "verified",
@@ -114,6 +126,16 @@ fn enroll(app: State<App>, uri: String) -> Result<String, String> {
 #[tauri::command]
 fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
     app.engine.set_mode(mode).map_err(|e| e.to_string())
+}
+
+/// Inbox Check. Runs on a worker thread; the password is used for this sign-in only and
+/// is not stored.
+#[tauri::command]
+async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<mail::MailVerdict>, String> {
+    let engine = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || mail::scan(&account, &|item| check_item(&engine, item)))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -213,6 +235,28 @@ fn main() {
     if args.iter().any(|a| a == "--self-test") {
         std::process::exit(self_test());
     }
+    if args.iter().any(|a| a == "--mail-check") {
+        // account JSON in SENTINEL_MAIL_ACCOUNT (testing and scripted use)
+        let acct: mail::Account =
+            match std::env::var("SENTINEL_MAIL_ACCOUNT").ok().and_then(|j| serde_json::from_str(&j).ok()) {
+                Some(a) => a,
+                None => {
+                    eprintln!("set SENTINEL_MAIL_ACCOUNT to {{\"host\",\"port\",\"user\",\"password\"}}");
+                    std::process::exit(2)
+                }
+            };
+        let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+        match mail::scan(&acct, &|item| check_item(&engine, item)) {
+            Ok(v) => {
+                println!("{}", serde_json::to_string_pretty(&v).unwrap());
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+    }
     if args.iter().any(|a| a == "--install-browser-host") {
         match native_host::install() {
             Ok(b) => {
@@ -237,7 +281,8 @@ fn main() {
             set_mode,
             set_guard,
             browser_protection,
-            install_browser_protection
+            install_browser_protection,
+            mail_scan
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine, guard);

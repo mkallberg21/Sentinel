@@ -20,3 +20,9 @@ button:disabled { opacity: .45; cursor: default; }
 .hidden { display: none; }
 .small { font-weight: 400; font-size: 12px; opacity: .8; display: block; margin-top: 2px; }
 ul { margin: 0; padding-left: 18px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+ul.mail { list-style: none; padding: 0; margin-top: 10px; }
+ul.mail li { display: grid; grid-template-columns: 90px 1fr; gap: 2px 10px; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; }
+ul.mail .tag { font-weight: 700; text-transform: uppercase; font-size: 11px; grid-row: span 2; align-self: center; }
+ul.mail .who { font-weight: 600; word-break: break-all; }
+ul.mail .what { font-size: 12px; opacity: .85; }
