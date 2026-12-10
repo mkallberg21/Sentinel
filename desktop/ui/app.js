@@ -2,9 +2,27 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
-function show(el, v) {
+function show(el, v, url) {
   el.className = (el.id === "guard-banner" ? "banner " : "result ") + v.level;
   el.textContent = v.headline;
+  if (v.kind === "shop" && v.level !== "ok") {
+    const ul = document.createElement("ul");
+    ul.className = "why";
+    for (const w of v.why || []) { const li = document.createElement("li"); li.textContent = w; ul.append(li); }
+    el.append(ul);
+    if (v.brand_site) { const p = document.createElement("span"); p.className = "small"; p.textContent = "The real store: " + v.brand_site; el.append(p); }
+    if (url) {
+      const b = document.createElement("button");
+      b.className = "secondary";
+      b.textContent = "Report this scam store";
+      b.onclick = async () => {
+        try { await invoke("shop_report", { url }); b.textContent = "Reported. Thank you."; }
+        catch (e) { b.textContent = "Could not report: " + e; }
+        b.disabled = true;
+      };
+      el.append(b);
+    }
+  }
   const s = document.createElement("span");
   s.className = "small";
   s.textContent = v.erased ? "Checked on this computer; inspection memory erased and verified." : "Erasure not verified.";
@@ -32,7 +50,7 @@ $("check").addEventListener("click", async () => {
   const t = $("text").value;
   $("text").value = "";
   $("check").disabled = true;
-  try { show($("result"), await invoke("check", { text: t })); }
+  try { show($("result"), await invoke("check", { text: t }), /^\s*https?:\/\/\S+\s*$/.test(t) ? t.trim() : null); }
   catch (e) { show($("result"), { level: "caution", headline: "Could not check: " + e, erased: false }); }
   refresh();
 });

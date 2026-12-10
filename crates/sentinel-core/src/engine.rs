@@ -172,7 +172,15 @@ pub struct Sentinel {
     pass_seen: HashMap<String, u64>,
     device_key: KeyPair,
     receipts: VecDeque<SignedReceipt>,
+    /// Threshold-intel list of reported scam stores: key and fingerprints.
+    shop_intel: Option<([u8; 32], HashSet<String>)>,
     pub mode: Mode,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShopOutcome {
+    pub verdict: crate::shop::ShopVerdict,
+    pub receipt: SignedReceipt,
 }
 
 const RECEIPTS_KEPT: usize = 1000;
@@ -238,6 +246,7 @@ impl Sentinel {
             pass_seen: HashMap::new(),
             device_key: KeyPair::generate(),
             receipts: VecDeque::new(),
+            shop_intel: None,
             mode,
         })
     }
@@ -286,6 +295,28 @@ impl Sentinel {
         }
         self.receipts.push_back(r.clone());
         r
+    }
+
+    /// Load the published list of stores reported by enough independent users.
+    pub fn set_shop_intel(&mut self, key: [u8; 32], fingerprints: impl IntoIterator<Item = String>) {
+        self.shop_intel = Some((key, fingerprints.into_iter().collect()));
+    }
+
+    /// Shop Check: score a store page ([`crate::shop::PageFacts`] as JSON) inside the gate.
+    pub fn check_shop(&mut self, raw: Vec<u8>, _now: u64) -> Result<ShopOutcome, EngineError> {
+        let intel = &self.shop_intel;
+        let settled = self.gate.inspect(raw, |bytes| {
+            let reported = |site: &str| {
+                intel.as_ref().is_some_and(|(k, set)| set.contains(&crate::shop::intel_fingerprint(k, site)))
+            };
+            match serde_json::from_slice::<crate::shop::PageFacts>(bytes) {
+                Ok(p) => Some(crate::shop::analyze(&p, &reported)),
+                Err(_) => None,
+            }
+        })?;
+        let receipt = self.sign_receipt(settled.report);
+        let verdict = settled.value.ok_or(EngineError::Registry(Reason::Malformed))?;
+        Ok(ShopOutcome { verdict, receipt })
     }
 
     /// S1 to S8 for one incoming item. `raw` is the item as JSON ([`Communication`]); the

@@ -117,6 +117,30 @@ impl SentinelEngine {
         serde_json::to_string(&self.inner.lock().unwrap_or_else(|e| e.into_inner()).durable()).expect("serializable")
     }
 
+    /// Shop Check: score a store page (`{"url", "title", "text", "checkout_hosts"}`, or
+    /// only `{"url"}` for a link) inside the gate. Returns the verdict as JSON, with a
+    /// plain-language line for each reason under `why`.
+    pub fn check_shop(&self, page_json: String) -> Result<String, SentinelError> {
+        let o = self
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .check_shop(page_json.into_bytes(), now_secs())
+            .map_err(engine_err)?;
+        let mut v = serde_json::to_value(&o).expect("serializable");
+        v["why"] = o.verdict.reasons.iter().map(|r| r.explain()).collect::<Vec<_>>().into();
+        Ok(v.to_string())
+    }
+
+    /// Load the relay's published list (`GET /v1/intel/shops`).
+    pub fn set_shop_intel(&self, list_json: String) -> Result<u32, SentinelError> {
+        let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
+        let key = intel_key(&l.key)?;
+        let n = l.fingerprints.len() as u32;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).set_shop_intel(key, l.fingerprints);
+        Ok(n)
+    }
+
     /// S1 to S8 for one incoming item. Returns the outcome as JSON.
     pub fn receive(&self, item_json: String, now: u64) -> Result<String, SentinelError> {
         let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -248,6 +272,35 @@ pub fn erasure_status() -> String {
 #[uniffi::export]
 pub fn demo_checks() -> String {
     serde_json::to_string(&demo::run()).expect("serializable")
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn intel_key(h: &str) -> Result<[u8; 32], SentinelError> {
+    hex::decode(h).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| bad("intel key must be 32 bytes of hex"))
+}
+
+/// A new key for signing Shop Check reports. Used only for reports, so reports are not
+/// linked to this device's other keys. Keep it in the platform key store.
+#[uniffi::export]
+pub fn new_reporter_secret() -> String {
+    sentinel_trust::sig::KeyPair::generate().secret_hex_dev_only()
+}
+
+/// A signed report that `url`'s site is a scam store, for `POST /v1/intel/report`.
+/// `list_json` is the relay's published list (for its current key).
+#[uniffi::export]
+pub fn shop_report(url: String, list_json: String, reporter_secret: String) -> Result<String, SentinelError> {
+    let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
+    let key = intel_key(&l.key)?;
+    let host = sentinel_core::shop::host_of(&url).ok_or_else(|| bad("not a web address"))?;
+    let site = sentinel_core::shop::registrable(&host);
+    let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
+    let r =
+        sentinel_core::shop::IntelReport::sign(&who, &sentinel_core::shop::intel_fingerprint(&key, &site), now_secs());
+    Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
 // ------------------------------------------------------------------ S9 guardian
@@ -383,6 +436,32 @@ mod tests {
         assert!(cd.windows(2).all(|w| w[0].0 < w[1].0), "strictly ascending");
         assert!(cd.iter().all(|(_, l)| !l.to_lowercase().contains("verified")));
         assert!(cd.iter().any(|(n, l)| *n == 18005550142 && l.starts_with("Harbor Financial")));
+    }
+
+    #[test]
+    fn shop_check_through_the_ffi_surface() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let v: serde_json::Value = serde_json::from_str(
+            &e.check_shop(r#"{"url":"https://yeti-clearance.shop/x","text":"Add to cart $19.99"}"#.into()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(v["verdict"]["level"], "danger");
+        assert_eq!(v["verdict"]["brand_site"], "https://www.yeti.com");
+        assert!(v["why"][0].as_str().unwrap().contains("brand"));
+        assert!(e.check_shop("not json".into()).is_err());
+        let list = serde_json::json!({"key": "07".repeat(32), "threshold": 3, "fingerprints": []}).to_string();
+        let secret = new_reporter_secret();
+        let r: sentinel_core::shop::IntelReport =
+            serde_json::from_str(&shop_report("https://www.plainshop.com/a?b".into(), list.clone(), secret).unwrap())
+                .unwrap();
+        assert!(r.verify());
+        assert_eq!(r.fingerprint, sentinel_core::shop::intel_fingerprint(&[7u8; 32], "plainshop.com"));
+        let list =
+            serde_json::json!({"key": "07".repeat(32), "threshold": 3, "fingerprints": [r.fingerprint]}).to_string();
+        assert_eq!(e.set_shop_intel(list).unwrap(), 1);
+        let v: serde_json::Value =
+            serde_json::from_str(&e.check_shop(r#"{"url":"https://plainshop.com/"}"#.into()).unwrap()).unwrap();
+        assert_eq!(v["verdict"]["level"], "danger");
     }
 
     #[test]

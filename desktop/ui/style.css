@@ -31,3 +31,5 @@ button.secondary { background: transparent; color: inherit; border: 1px solid rg
 #g-uri, #g-link, #g-relay { flex: 1; }
 ul.alerts { list-style: none; padding: 0; margin-top: 8px; }
 ul.alerts li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: rgba(127,127,127,.08); }
+.result ul.why { font-weight: 400; margin: 6px 0; }
+.result button { margin-top: 8px; }

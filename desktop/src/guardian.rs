@@ -123,6 +123,21 @@ pub fn after(outcome_json: &str, action: Option<&str>, now: u64) {
     })
 }
 
+/// The configured relay address, if any.
+pub fn relay() -> Option<String> {
+    with(|l| Some(l.saved.relay.clone()).filter(|r| !r.is_empty()))
+}
+
+/// Set the relay address without pairing (for Shop Check reports).
+pub fn set_relay(url: &str) -> Result<(), String> {
+    let r = relay_ok(url)?;
+    with(|l| {
+        l.saved.relay = r;
+        save(l);
+    });
+    Ok(())
+}
+
 pub fn status() -> Value {
     with(|l| {
         json!({

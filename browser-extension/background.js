@@ -28,11 +28,15 @@ function connect() {
 }
 
 function ask(url) {
+  return send({ type: "check-link", url });
+}
+
+function send(msg, wait = 3000) {
   if (!api.runtime.connectNative) {
     // Safari (iOS and macOS): the containing app's extension handler answers each message
     return Promise.race([
-      api.runtime.sendNativeMessage(HOST_NAME, { id: 0, type: "check-link", url }).catch((e) => ({ error: String(e) })),
-      new Promise((r) => setTimeout(() => r({ error: "timeout" }), 3000)),
+      api.runtime.sendNativeMessage(HOST_NAME, { id: 0, ...msg }).catch((e) => ({ error: String(e) })),
+      new Promise((r) => setTimeout(() => r({ error: "timeout" }), wait)),
     ]);
   }
   return new Promise((resolve) => {
@@ -40,11 +44,11 @@ function ask(url) {
     if (!p) return resolve({ error: "not installed" });
     const id = pending.add(resolve);
     try {
-      p.postMessage({ id, type: "check-link", url });
+      p.postMessage({ id, ...msg });
     } catch (e) {
       pending.settle({ id, error: String(e) });
     }
-    setTimeout(() => pending.settle({ id, error: "timeout" }), 3000);
+    setTimeout(() => pending.settle({ id, error: "timeout" }), wait);
   });
 }
 
@@ -62,7 +66,7 @@ api.webNavigation.onBeforeNavigate.addListener(async (details) => {
   let v = cache.get(key);
   if (!v) {
     v = await ask(details.url);
-    if (!v.error) cache.set(key, { level: v.level, headline: v.headline, institution: v.institution });
+    if (!v.error) cache.set(key, { level: v.level, headline: v.headline, institution: v.institution, kind: v.kind, why: v.why, brand_site: v.brand_site });
   }
   const a = action(v, details.url, WARNING);
   await badge(details.tabId, a);
@@ -104,6 +108,28 @@ api.webNavigation.onErrorOccurred.addListener(settled);
 api.tabs.onRemoved.addListener((tabId) => redirects.delete(tabId));
 
 api.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m && m.type === "check-shop" && sender.tab && m.page && typeof m.page.url === "string") {
+    // from the Shop Check content script on a store page
+    const key = cacheKey(m.page.url);
+    if (key && allowOnce.has(key)) { reply({ level: "ok" }); return; }
+    send({ type: "check-shop", ...m.page }).then(async (v) => {
+      if (!v.error && v.level === "danger") {
+        const a = action(v, m.page.url, WARNING);
+        await badge(sender.tab.id, a);
+        redirects.set(sender.tab.id, { from: m.page.url, to: a.to });
+        await toWarning(sender.tab.id);
+      } else if (!v.error && v.level === "caution") {
+        await badge(sender.tab.id, { badge: "?", title: v.headline });
+      }
+      globalThis.lastShop = { level: v.level, error: v.error }; // diagnostics, no address
+      reply({ level: v.level, headline: v.headline, why: v.why, error: v.error });
+    });
+    return true;
+  }
+  if (m && m.type === "report-shop" && typeof m.url === "string") {
+    send({ type: "report-shop", url: m.url }, 15000).then((v) => reply(v));
+    return true;
+  }
   if (m && m.type === "allow-once" && sender.url && sender.url.startsWith(WARNING)) {
     const k = cacheKey(m.url);
     if (k) allowOnce.add(k);

@@ -34,14 +34,23 @@ if (process.platform === "win32") {
   for (const d of dirs) { mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${HOST}.json`), JSON.stringify(manifest)); }
 }
 
-const server = createServer((req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end("<title>local</title><p>hello</p>"); });
+const STORES = {
+  "/scam-store": "<title>Cozy Valley Boutique</title><h1>Cozy Valley Boutique</h1><p>After 23 years we are closing our store. Everything 80% off!</p><p>Sale ends in 02:14:55</p><p>Linen throw blanket $14.99 <button>Add to cart</button></p><p>Questions: cozyvalley.help@gmail.com</p>",
+  "/real-store": "<title>Trail Supply</title><h1>Trail Supply</h1><p>Spring sale: 20% off select tents.</p><p>Camp stove $89.95 <button>Add to cart</button></p><p>We accept Visa, Mastercard and PayPal. Free returns within 30 days.</p>",
+  "/iffy-store": "<title>Handmade Soap</title><p>Goat milk soap $8.00 <button>Add to cart</button></p><p>Today only! Contact thistlefarm.soap@gmail.com</p>",
+  "/p": "<title>YETI clearance</title><p>Rambler tumbler $9.99 <button>Add to cart</button></p>",
+};
+const server = createServer((req, res) => {
+  res.writeHead(200, { "content-type": "text/html" });
+  res.end(STORES[req.url] || "<title>local</title><p>hello</p>");
+});
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const local = `http://127.0.0.1:${server.address().port}/`;
 
 const ctx = await chromium.launchPersistentContext(profile, {
   channel: "chromium",
   headless: true,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--host-resolver-rules=MAP yeti-clearance.shop 127.0.0.1"],
 });
 try {
   let [sw] = ctx.serviceWorkers();
@@ -89,6 +98,50 @@ try {
   await page.goto("https://www.harborfinancial.example/login").catch(() => {});
   await page.waitForTimeout(2500);
   check(!page.url().includes("warning.html"), `the institution's real site is not stopped (${page.url().slice(0, 60)})`);
+  // 4. Shop Check
+  const port = server.address().port;
+  const waitWarning = async (from) => {
+    let u = "";
+    for (let i = 0; i < 40 && !u; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      u = await sw.evaluate(async (f) => (await chrome.tabs.query({})).map((t) => t.url).find((x) => x.includes("warning.html") && x.includes(encodeURIComponent(f).slice(0, 20))) || "", from);
+    }
+    return u;
+  };
+  // 4a. a brand lookalike address is stopped before the page loads
+  const look = `http://yeti-clearance.shop:${port}/p`;
+  const shop = await ctx.newPage();
+  await shop.goto(look).catch(() => {});
+  let w = await waitWarning(look);
+  check(w.includes("m=shop"), `YETI lookalike store replaced by the scam-store warning (${w.slice(0, 70)})`);
+  if (w) {
+    const wp = ctx.pages().find((p) => p.url() === w) || shop;
+    await wp.waitForLoadState("domcontentloaded").catch(() => {});
+    check(((await wp.getAttribute("#real", "href").catch(() => null)) || "") === "https://www.yeti.com", "warning links to the real YETI store");
+    check(await wp.isVisible("#report").catch(() => false), "warning offers to report the store");
+    if (process.env.SHOT_SHOP) await wp.screenshot({ path: process.env.SHOT_SHOP, fullPage: true });
+  }
+  // 4b. a store with no brand but the scam-store script is stopped after the page is read
+  const scam = `http://127.0.0.1:${port}/scam-store`;
+  const s2 = await ctx.newPage();
+  await s2.goto(scam).catch(() => {});
+  w = await waitWarning(scam);
+  check(w.includes("m=shop") && /closing/.test(decodeURIComponent(w)), `scam-store page stopped with its reasons (${decodeURIComponent(w).slice(0, 90)})`);
+  if (!w) console.log("shop state:", JSON.stringify(await sw.evaluate(() => globalThis.lastShop)));
+  // 4c. a genuine store is left alone
+  const real = `http://127.0.0.1:${port}/real-store`;
+  const s3 = await ctx.newPage();
+  await s3.goto(real);
+  await s3.waitForTimeout(3000);
+  check(s3.url() === real && (await s3.$("#sentinel-shop-banner")) === null, "a genuine store loads with no warning");
+  // 4d. a store with weaker signs gets an in-page caution, not a block
+  const iffy = `http://127.0.0.1:${port}/iffy-store`;
+  const s4 = await ctx.newPage();
+  await s4.goto(iffy);
+  let b = null;
+  for (let i = 0; i < 20 && !b; i++) { await s4.waitForTimeout(250); b = await s4.$("#sentinel-shop-banner"); }
+  check(s4.url() === iffy && b !== null, "a store with weaker signs shows a caution banner and stays open");
+
   // 3. the app's verdict also marks the toolbar icon on the next harmless page
   await page.goto(local);
   await page.waitForTimeout(1000);

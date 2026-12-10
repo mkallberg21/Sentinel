@@ -9,6 +9,7 @@
 mod guardian;
 mod mail;
 mod native_host;
+mod shopcheck;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
 use serde_json::{json, Value};
@@ -98,8 +99,13 @@ fn save_state(engine: &SentinelEngine) {
 /// Check pasted text: a lone link is checked as "about to open", anything else as a
 /// message. The text is consumed here and not kept.
 fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
+    let link = looks_like_link(&text).then(|| text.trim().to_string());
     let (out, _) = check_text_raw(engine, text)?;
-    summarize(&out)
+    let v = summarize(&out)?;
+    Ok(match link {
+        Some(u) => shopcheck::merge_link(engine, &u, v),
+        None => v,
+    })
 }
 
 /// The engine outcome JSON, and the action kind when the text was checked as a link.
@@ -115,9 +121,14 @@ fn check_text_raw(engine: &SentinelEngine, text: String) -> Result<(String, Opti
 
 /// User-facing checks: also tell a paired guardian when the outcome calls for it.
 fn check_text_for_user(engine: &SentinelEngine, text: String) -> Result<Value, String> {
+    let link = looks_like_link(&text).then(|| text.trim().to_string());
     let (out, kind) = check_text_raw(engine, text)?;
     guardian::after(&out, kind, now());
-    summarize(&out)
+    let v = summarize(&out)?;
+    Ok(match link {
+        Some(u) => shopcheck::merge_link(engine, &u, v),
+        None => v,
+    })
 }
 
 /// Check a full engine item (JSON), e.g. an email built by the mail module.
@@ -202,6 +213,16 @@ async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<ma
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn shop_report(url: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || shopcheck::report(&url)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn set_relay(relay: String) -> Result<(), String> {
+    guardian::set_relay(&relay)
 }
 
 #[tauri::command]
@@ -324,6 +345,34 @@ fn self_test() -> i32 {
     bad
 }
 
+/// End-to-end Shop Check against a running relay started with `--intel-threshold 1`.
+fn shop_check(relay: &str) -> i32 {
+    let step = |what: &str, ok: bool| {
+        println!("{} {what}", if ok { "PASS" } else { "FAIL" });
+        ok
+    };
+    let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+    let mut ok = step("relay address accepted", guardian::set_relay(relay).is_ok());
+    let site = "https://www.plainfield-home-goods.com/item/7";
+    let before = check_text(&engine, site.into()).unwrap_or(Value::Null);
+    ok &= step("an ordinary store link is not flagged before any report", before["level"] != "danger");
+    let r = shopcheck::report(site);
+    ok &= step(&format!("report accepted by the relay ({r:?})"), r.is_ok());
+    let n = shopcheck::refresh_intel(&engine);
+    ok &= step(&format!("published list loaded ({n:?} stores)"), n == Ok(1));
+    let after = check_text(&engine, "https://plainfield-home-goods.com/other".into()).unwrap_or(Value::Null);
+    println!("     verdict: {} / {}", after["level"], after["headline"]);
+    ok &= step("after the threshold, every page of that store is flagged", after["level"] == "danger");
+    let saved = std::fs::read_to_string(state_path().with_file_name("reporter.key")).unwrap_or_default();
+    ok &= step("only a report key is kept, not the site", !saved.contains("plainfield"));
+    if ok {
+        println!("shop end-to-end passed");
+        0
+    } else {
+        1
+    }
+}
+
 fn guardian_check(relay: &str) -> i32 {
     let step = |what: &str, ok: bool| {
         println!("{} {what}", if ok { "PASS" } else { "FAIL" });
@@ -378,7 +427,11 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if native_host::launched_by_browser(&args) {
         let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
-        std::process::exit(native_host::serve(&|url| check_text(&engine, url)));
+        let _ = shopcheck::refresh_intel(&engine); // no relay set, or offline: page signals still apply
+        let link = |url: String| check_text(&engine, url);
+        let shop = |page: Value| shopcheck::shop_verdict(&engine, page);
+        let report = |url: String| shopcheck::report(&url);
+        std::process::exit(native_host::serve(&native_host::Handlers { link: &link, shop: &shop, report: &report }));
     }
     if args.iter().any(|a| a == "--self-test") {
         std::process::exit(self_test());
@@ -412,6 +465,10 @@ fn main() {
         let relay = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8788".into());
         std::process::exit(guardian_check(&relay));
     }
+    if let Some(i) = args.iter().position(|a| a == "--shop-check") {
+        let relay = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8788".into());
+        std::process::exit(shop_check(&relay));
+    }
     if args.iter().any(|a| a == "--install-browser-host") {
         match native_host::install() {
             Ok(b) => {
@@ -443,7 +500,9 @@ fn main() {
             guardian_create,
             guardian_collect,
             guardian_summary,
-            guardian_unpair
+            guardian_unpair,
+            shop_report,
+            set_relay
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine, guard);

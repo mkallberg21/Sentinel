@@ -141,3 +141,57 @@ async fn relay_refuses_malformed_and_floods() {
     }
     assert_eq!(post(&app, &e.mailbox, serde_json::to_string(&e).unwrap()).await, StatusCode::TOO_MANY_REQUESTS);
 }
+
+#[tokio::test]
+async fn shop_reports_publish_only_at_the_threshold() {
+    use sentinel_core::shop::{intel_fingerprint, IntelList, IntelReport};
+    use sentinel_trust::sig::KeyPair;
+    let app = router(Relay::with_intel(clock, [7u8; 32], 3));
+    async fn list(app: &axum::Router) -> IntelList {
+        let (st, b) = call(app, Request::get("/v1/intel/shops").body(Body::empty()).unwrap()).await;
+        assert_eq!(st, StatusCode::OK);
+        serde_json::from_slice(&b).unwrap()
+    }
+    async fn send(app: &axum::Router, r: &IntelReport) -> StatusCode {
+        let req = Request::post("/v1/intel/report")
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::to_string(r).unwrap()))
+            .unwrap();
+        call(app, req).await.0
+    }
+    let l = list(&app).await;
+    let key: [u8; 32] = (0..32)
+        .map(|i| u8::from_str_radix(&l.key[i * 2..i * 2 + 2], 16).unwrap())
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    let fp = intel_fingerprint(&key, "cozyvalley-boutique.shop");
+    let a = KeyPair::generate();
+    // the same reporter twice counts once
+    assert_eq!(send(&app, &IntelReport::sign(&a, &fp, clock())).await, StatusCode::ACCEPTED);
+    assert_eq!(send(&app, &IntelReport::sign(&a, &fp, clock())).await, StatusCode::ACCEPTED);
+    assert_eq!(send(&app, &IntelReport::sign(&KeyPair::generate(), &fp, clock())).await, StatusCode::ACCEPTED);
+    assert!(list(&app).await.fingerprints.is_empty(), "two reporters are below the threshold");
+    assert_eq!(send(&app, &IntelReport::sign(&KeyPair::generate(), &fp, clock())).await, StatusCode::ACCEPTED);
+    assert_eq!(list(&app).await.fingerprints, vec![fp.clone()]);
+    // forged, stale and flooding reports
+    let mut bad = IntelReport::sign(&a, &fp, clock());
+    bad.fingerprint = "0".repeat(32);
+    assert_eq!(send(&app, &bad).await, StatusCode::BAD_REQUEST);
+    assert_eq!(send(&app, &IntelReport::sign(&a, &fp, clock() - 30 * 86_400)).await, StatusCode::BAD_REQUEST);
+    let flood = KeyPair::generate();
+    let mut last = StatusCode::ACCEPTED;
+    for i in 0..25u8 {
+        last = send(&app, &IntelReport::sign(&flood, &intel_fingerprint(&key, &format!("s{i}.com")), clock())).await;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+
+    // the device side: the published list turns the store into a danger verdict
+    let f = demo::fixture(demo::T0);
+    let mut s = Sentinel::new(f.root.public(), &f.registry, demo::T0, Mode::Balanced).unwrap();
+    s.set_shop_intel(key, list(&app).await.fingerprints);
+    let page = serde_json::json!({"url": "https://cozyvalley-boutique.shop/item/3"});
+    let v = s.check_shop(page.to_string().into_bytes(), demo::T0).unwrap().verdict;
+    assert_eq!(v.level, sentinel_core::shop::ShopLevel::Danger);
+    assert!(v.reasons.contains(&sentinel_core::shop::ShopReason::ReportedByUsers));
+}

@@ -1200,6 +1200,7 @@ dependencies = [
  "axum",
  "clap",
  "http-body-util",
+ "rand",
  "sentinel-core",
  "sentinel-erasure",
  "sentinel-trust",

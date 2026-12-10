@@ -44,10 +44,54 @@ pub fn write_message(w: &mut impl Write, v: &Value) -> io::Result<()> {
     w.flush()
 }
 
-/// One request to one reply. `check` turns a link into a verdict.
-pub fn handle(msg: &Value, check: &dyn Fn(String) -> Result<Value, String>) -> Value {
+/// What the host can do. `link` turns a link into a verdict (messages and Shop Check
+/// address signals); `shop` scores a store page; `report` files a scam-store report.
+pub struct Handlers<'a> {
+    pub link: &'a dyn Fn(String) -> Result<Value, String>,
+    pub shop: &'a dyn Fn(Value) -> Result<Value, String>,
+    pub report: &'a dyn Fn(String) -> Result<Value, String>,
+}
+
+fn web_url(msg: &Value) -> Option<&str> {
+    msg["url"].as_str().filter(|u| u.len() <= MAX_URL && (u.starts_with("http://") || u.starts_with("https://")))
+}
+
+/// One request to one reply.
+pub fn handle(msg: &Value, h: &Handlers) -> Value {
     let id = msg["id"].clone();
+    let check = h.link;
     match msg["type"].as_str() {
+        Some("check-shop") => {
+            let Some(url) = web_url(msg) else {
+                return json!({"id": id, "error": "missing or oversized url"});
+            };
+            let text: String = msg["text"].as_str().unwrap_or("").chars().take(20_000).collect();
+            let title: String = msg["title"].as_str().unwrap_or("").chars().take(300).collect();
+            let hosts: Vec<String> = msg["checkout_hosts"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).take(20).map(|s| s.chars().take(300).collect()).collect())
+                .unwrap_or_default();
+            match (h.shop)(json!({"url": url, "title": title, "text": text, "checkout_hosts": hosts})) {
+                Ok(v) => {
+                    let mut r = v;
+                    r["id"] = id;
+                    r
+                }
+                Err(e) => json!({"id": id, "error": e}),
+            }
+        }
+        Some("report-shop") => {
+            let Some(url) = web_url(msg) else {
+                return json!({"id": id, "error": "missing or oversized url"});
+            };
+            match (h.report)(url.to_string()) {
+                Ok(mut v) => {
+                    v["id"] = id;
+                    v
+                }
+                Err(e) => json!({"id": id, "error": e}),
+            }
+        }
         Some("check-link") => {
             let Some(url) = msg["url"].as_str().filter(|u| u.len() <= MAX_URL) else {
                 return json!({"id": id, "error": "missing or oversized url"});
@@ -56,13 +100,21 @@ pub fn handle(msg: &Value, check: &dyn Fn(String) -> Result<Value, String>) -> V
                 return json!({"id": id, "level": "ok", "headline": "Not a web link", "erased": true});
             }
             match check(url.to_string()) {
-                Ok(v) => json!({
-                    "id": id,
-                    "level": v["level"],
-                    "headline": v["headline"],
-                    "erased": v["erased"],
-                    "institution": v["institution"],
-                }),
+                Ok(v) => {
+                    let mut r = json!({
+                        "id": id,
+                        "level": v["level"],
+                        "headline": v["headline"],
+                        "erased": v["erased"],
+                        "institution": v["institution"],
+                    });
+                    for k in ["kind", "why", "brand_site", "site"] {
+                        if !v[k].is_null() {
+                            r[k] = v[k].clone();
+                        }
+                    }
+                    r
+                }
                 Err(e) => json!({"id": id, "error": e}),
             }
         }
@@ -71,12 +123,12 @@ pub fn handle(msg: &Value, check: &dyn Fn(String) -> Result<Value, String>) -> V
     }
 }
 
-pub fn serve(check: &dyn Fn(String) -> Result<Value, String>) -> i32 {
+pub fn serve(h: &Handlers) -> i32 {
     let (mut i, mut o) = (io::stdin().lock(), io::stdout().lock());
     loop {
         match read_message(&mut i) {
             Ok(Some(m)) => {
-                if write_message(&mut o, &handle(&m, check)).is_err() {
+                if write_message(&mut o, &handle(&m, h)).is_err() {
                     return 1;
                 }
             }
@@ -232,13 +284,26 @@ mod tests {
                 json!({"level": if u.contains("bad") { "danger" } else { "ok" }, "headline": "h", "erased": true, "extra": "dropped"}),
             )
         };
-        let r = handle(&json!({"id": 7, "type": "check-link", "url": "https://bad.example/"}), &check);
+        let shop = |v: Value| -> Result<Value, String> {
+            Ok(json!({"level": "danger", "len": v["text"].as_str().unwrap().len()}))
+        };
+        let report = |u: String| -> Result<Value, String> { Ok(json!({"reported": u})) };
+        let h = Handlers { link: &check, shop: &shop, report: &report };
+        let r = handle(&json!({"id": 7, "type": "check-link", "url": "https://bad.example/"}), &h);
         assert_eq!(r, json!({"id": 7, "level": "danger", "headline": "h", "erased": true, "institution": null}));
-        assert_eq!(handle(&json!({"id": 8, "type": "check-link", "url": "file:///etc/passwd"}), &check)["level"], "ok");
-        assert!(handle(&json!({"id": 9, "type": "check-link"}), &check)["error"].is_string());
+        assert_eq!(handle(&json!({"id": 8, "type": "check-link", "url": "file:///etc/passwd"}), &h)["level"], "ok");
+        assert!(handle(&json!({"id": 9, "type": "check-link"}), &h)["error"].is_string());
         let long = format!("https://a.example/{}", "x".repeat(MAX_URL));
-        assert!(handle(&json!({"id": 10, "type": "check-link", "url": long}), &check)["error"].is_string());
-        assert!(handle(&json!({"id": 11, "type": "nope"}), &check)["error"].is_string());
+        assert!(handle(&json!({"id": 10, "type": "check-link", "url": long}), &h)["error"].is_string());
+        assert!(handle(&json!({"id": 11, "type": "nope"}), &h)["error"].is_string());
+        let big = "y".repeat(50_000);
+        let r = handle(&json!({"id": 12, "type": "check-shop", "url": "https://s.example/", "text": big}), &h);
+        assert_eq!((r["id"].clone(), r["len"].clone()), (json!(12), json!(20_000)), "page text capped");
+        assert!(handle(&json!({"id": 13, "type": "check-shop", "url": "javascript:x"}), &h)["error"].is_string());
+        assert_eq!(
+            handle(&json!({"id": 14, "type": "report-shop", "url": "https://s.example/a"}), &h)["reported"],
+            "https://s.example/a"
+        );
     }
 
     #[test]

@@ -34,6 +34,13 @@ export function action(verdict, url, warningPage) {
   }
   switch (verdict.level) {
     case "danger": {
+      if (verdict.kind === "shop") {
+        // Shop Check: a scam store. Reasons and the brand's real site go to the warning page.
+        const q = new URLSearchParams({ u: url, h: verdict.headline || "This looks like a scam store", m: "shop" });
+        if (Array.isArray(verdict.why)) q.set("w", verdict.why.slice(0, 8).join("\n"));
+        if (verdict.brand_site) q.set("b", verdict.brand_site);
+        return { kind: "redirect", to: `${warningPage}?${q}`, badge: "!", title: verdict.headline };
+      }
       const q = new URLSearchParams({ u: url, h: verdict.headline || "This site is not who it claims to be" });
       return { kind: "redirect", to: `${warningPage}?${q}`, badge: "!", title: verdict.headline };
     }

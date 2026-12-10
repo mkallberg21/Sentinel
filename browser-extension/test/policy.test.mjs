@@ -56,3 +56,15 @@ test("the extension id fixed by the manifest key matches the one the app registe
   assert.ok(host.includes(`CHROMIUM_EXTENSION_ID: &str = "${id}"`), `app registers a different id than ${id}`);
   assert.ok(host.includes(`"${m.browser_specific_settings.gecko.id}"`));
 });
+
+test("a scam store goes to the warning page with its reasons and the brand's real site", () => {
+  const v = { level: "danger", kind: "shop", headline: "Not the real YETI store. Likely a scam shop.", why: ["uses a brand's name but is not the brand's website", "discounts of 70% or more"], brand_site: "https://www.yeti.com" };
+  const a = action(v, "https://yeti-clearance.shop/p", "chrome-extension://id/warning.html");
+  assert.equal(a.kind, "redirect");
+  const q = new URL(a.to).searchParams;
+  assert.equal(q.get("m"), "shop");
+  assert.deepEqual(q.get("w").split("\n"), v.why);
+  assert.equal(q.get("b"), "https://www.yeti.com");
+  // a caution from Shop Check does not interrupt the page (the in-page banner shows it)
+  assert.equal(action({ level: "caution", kind: "shop", headline: "Be careful" }, "https://s.example", "w").kind, "allow");
+});

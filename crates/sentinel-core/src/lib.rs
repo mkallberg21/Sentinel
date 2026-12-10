@@ -25,9 +25,12 @@ pub mod guardian;
 pub mod item;
 pub mod model;
 pub mod origin;
+pub mod shop;
 pub mod stage;
 
-pub use engine::{Action, ActionKind, ActionOutcome, Decision, Durable, Intervention, Mode, Outcome, Sentinel};
+pub use engine::{
+    Action, ActionKind, ActionOutcome, Decision, Durable, Intervention, Mode, Outcome, Sentinel, ShopOutcome,
+};
 pub use item::{Channel, Communication, Evidence, Stir};
 
 #[cfg(test)]

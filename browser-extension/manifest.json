@@ -2,12 +2,45 @@
   "manifest_version": 3,
   "name": "Sentinel Link Guard",
   "version": "0.1.0",
-  "description": "Checks each page you open against the institution it claims to be, on this computer, before you type anything.",
+  "description": "Checks each page you open against the institution or brand it claims to be, and flags scam stores, on this computer, before you type anything.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvn4NK4UFwonmvMtqAsMjn1Ua2lmNTbZtlhZ8mPzGqP69ZYC5DB6AriOhhF+IwQWPs1tlG0r0NI8KodcqZW/WVtuPpeKEelB623BdcZWG6TnxaP2yH5mPUCbF6Kj7/ko6hWP+fanhP8AkJvgikQFk3dPJor9FLPRwBEG7ZW49ZxyyPfhQ0wH+zZSYEIZ8yTWXAxsz1OzHLDB2qVePwN8CRxL8CAp44VN1dgTRQzZkfwNSHcEPodqT9rmVTl6kFdT1J0rmK4cGQgzRRXyA4FX0hiSxOITncDAWSzSDDbQV6QbWHPz3ePd/8crWBnkWQkom+Mps7mS3uN+2m84OAM8qzQIDAQAB",
-  "permissions": ["webNavigation", "nativeMessaging", "tabs", "storage"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "icons": { "32": "icons/32.png", "128": "icons/128.png" },
-  "action": { "default_title": "Sentinel Link Guard", "default_icon": { "32": "icons/32.png" } },
+  "permissions": [
+    "webNavigation",
+    "nativeMessaging",
+    "tabs",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "32": "icons/32.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Sentinel Link Guard",
+    "default_icon": {
+      "32": "icons/32.png"
+    }
+  },
   "web_accessible_resources": [],
-  "browser_specific_settings": { "gecko": { "id": "link-guard@projectrobz.com", "strict_min_version": "121.0" } }
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "link-guard@projectrobz.com",
+      "strict_min_version": "121.0"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "shop.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
