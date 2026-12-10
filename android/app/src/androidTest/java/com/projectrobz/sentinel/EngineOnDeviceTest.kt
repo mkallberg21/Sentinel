@@ -51,6 +51,13 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun obliviousRequestsAreBuiltOnTheDevice() {
+        // the device side of RFC 9458; the gateway side is tested in Rust
+        val bad = runCatching { uniffi.sentinel_ffi.ObliviousRequest(byteArrayOf(1, 2), "GET", "/v1/intel/shops", "", "", ByteArray(0)) }
+        assertTrue("a malformed gateway key is refused", bad.isFailure)
+    }
+
+    @Test
     fun sentinelIsOfferedToOpenWebLinks() {
         val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com/"))

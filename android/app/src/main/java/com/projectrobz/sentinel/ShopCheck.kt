@@ -4,6 +4,7 @@ import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
+import uniffi.sentinel_ffi.ObliviousRequest
 import uniffi.sentinel_ffi.newReporterSecret
 import uniffi.sentinel_ffi.reporterRegistration
 import uniffi.sentinel_ffi.shopReport
@@ -38,33 +39,68 @@ object ShopCheck {
         return ok
     }
 
-    private fun get(url: String): String? = try {
+    /** Oblivious relay in front of the service (RFC 9458); empty to talk to it directly. */
+    fun oblivious(c: Context): String = prefs(c).getString("oblivious", "") ?: ""
+
+    fun setOblivious(c: Context, url: String): Boolean {
+        val u = url.trim().trimEnd('/')
+        val ok = u.isEmpty() || u.startsWith("https://") || u.startsWith("http://127.0.0.1") || u.startsWith("http://10.0.2.2")
+        if (ok) prefs(c).edit().putString("oblivious", u).apply()
+        return ok
+    }
+
+    @Volatile private var keys: Pair<String, ByteArray>? = null
+
+    private fun bytes(url: String, method: String = "GET", type: String? = null, body: ByteArray? = null): Pair<Int, ByteArray>? = try {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 5000
-        c.readTimeout = 8000
-        c.inputStream.bufferedReader().use { it.readText() }
+        c.readTimeout = 15000
+        c.requestMethod = method
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("content-type", type ?: "application/json")
+            c.outputStream.use { it.write(body) }
+        }
+        val code = c.responseCode
+        code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0))
     } catch (e: Exception) {
         null
     }
 
-    private fun post(url: String, body: String): Int = try {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 5000
-        c.readTimeout = 15000
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.setRequestProperty("content-type", "application/json")
-        c.outputStream.use { it.write(body.toByteArray()) }
-        c.responseCode
-    } catch (e: Exception) {
-        -1
+    /**
+     * One request to the service: through the oblivious relay when one is set (the
+     * service then never sees this phone's address), else directly.
+     */
+    private fun call(app: Context, method: String, path: String, body: String?): Pair<Int, String>? {
+        val o = oblivious(app)
+        if (o.isNotEmpty()) {
+            val k = keys?.takeIf { it.first == o }?.second
+                ?: bytes("$o/ohttp-keys")?.takeIf { it.first == 200 }?.second?.also { keys = o to it }
+                ?: return null
+            return try {
+                val req = ObliviousRequest(k, method, path, if (body != null) "application/json" else "", "", (body ?: "").toByteArray())
+                val (code, enc) = bytes("$o/", "POST", "message/ohttp-req", req.encapsulated()) ?: return null
+                if (code != 200) return null
+                val r = req.open(enc)
+                r.status.toInt() to String(r.body)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        val base = relay(app).takeIf { it.isNotEmpty() } ?: return null
+        val (code, b) = bytes("$base$path", method, null, body?.toByteArray()) ?: return null
+        return code to String(b)
     }
+
+    private fun get(app: Context, path: String): String? = call(app, "GET", path, null)?.takeIf { it.first == 200 }?.second
+
+    private fun post(app: Context, path: String, body: String): Int = call(app, "POST", path, body)?.first ?: -1
 
     /** Load the reported-store and lookalike-watch lists into the engine. Call off the main thread. */
     fun refresh(app: SentinelApp) {
         val r = relay(app)
         if (r.isEmpty()) return
-        get("$r/v1/intel/shops")?.let {
+        get(app, "/v1/intel/shops")?.let {
             prefs(app).edit().putString("list", it).apply()
             runCatching { app.engine.setShopIntel(it) }
         }
@@ -76,7 +112,7 @@ object ShopCheck {
         val r = relay(app)
         if (r.isNotEmpty()) {
             siteOf(url.trim())?.let { site ->
-                get("$r/v1/domain-age/$site")?.let { body ->
+                get(app, "/v1/domain-age/$site")?.let { body ->
                     val reg = JSONObject(body).optLong("registered", 0)
                     if (reg > 0) page.put("domain_age_days", ((nowSecs().toLong() - reg) / 86_400).coerceAtLeast(0))
                 }
@@ -103,15 +139,15 @@ object ShopCheck {
         val r = relay(app)
         if (r.isEmpty()) return "Set the relay address in Sentinel first."
         val p = prefs(app)
-        val list = get("$r/v1/intel/shops") ?: return "The relay could not be reached."
+        val list = get(app, "/v1/intel/shops") ?: return "The relay could not be reached."
         val secret = p.getString("reporter", null) ?: newReporterSecret().also { p.edit().putString("reporter", it).apply() }
         if (p.getString("registered", "") != r) {
             val bits = JSONObject(list).optInt("pow_bits", 20)
-            val code = post("$r/v1/intel/register", reporterRegistration(secret, bits.toUInt()))
+            val code = post(app, "/v1/intel/register", reporterRegistration(secret, bits.toUInt()))
             if (code != 201) return "Could not register with the relay ($code)."
             p.edit().putString("registered", r).apply()
         }
-        val code = post("$r/v1/intel/report", shopReport(url.trim(), list, secret))
+        val code = post(app, "/v1/intel/report", shopReport(url.trim(), list, secret))
         return if (code == 202) "Reported. Thank you." else "The report was not accepted ($code)."
     }
 }

@@ -27,7 +27,7 @@ sentinel-relay-svc --listen 0.0.0.0:8788 --ohttp-seed-file gateway.seed --relay-
 sentinel-oblivious-relay --listen 0.0.0.0:8790 --gateway https://service.example --secret-file relay.secret
 ```
 
-On the desktop, set the oblivious relay's address next to the service address; every service request then goes through it (`desktop/src/net.rs`).
+On the desktop, set the oblivious relay's address next to the service address; every service request then goes through it (`desktop/src/net.rs`). On Android, set "Privacy relay" on the home screen (`ShopCheck.call`).
 
 ## Tests
 
@@ -37,6 +37,6 @@ On the desktop, set the oblivious relay's address next to the service address; e
 
 ## Not built yet
 
-- The phones still call the service directly (the FFI object is ready).
+- iOS still calls the service directly (Android sends Shop Check requests through the relay when "Privacy relay" is set; the FFI object is shared).
 - Beacon downloads (`BeaconFetcher`) still go directly to institutions; they need the same treatment, with gateways run by or for the institutions.
 - An independent operator for the relay (a company such as Fastly or Cloudflare offers this as a service).

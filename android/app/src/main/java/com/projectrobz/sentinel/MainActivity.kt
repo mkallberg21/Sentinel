@@ -87,6 +87,7 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
     var shop by remember { mutableStateOf<ShopCheck.Result?>(null) }
     var relay by remember { mutableStateOf(ShopCheck.relay(app)) }
     var relayNote by remember { mutableStateOf("") }
+    var oblivious by remember { mutableStateOf(ShopCheck.oblivious(app)) }
     val status = remember { JSONObject(erasureStatus()) }
 
     Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,6 +162,12 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
             Button(onClick = {
                 relayNote = if (ShopCheck.setRelay(app, relay)) "Saved" else "Use an https:// address"
                 kotlin.concurrent.thread { ShopCheck.refresh(app) }
+            }) { Text("Save") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = oblivious, onValueChange = { oblivious = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Privacy relay (optional)") })
+            Button(onClick = {
+                relayNote = if (ShopCheck.setOblivious(app, oblivious)) "Saved: the service will not see this phone's address" else "Use an https:// address"
             }) { Text("Save") }
         }
         if (relayNote.isNotEmpty()) Text(relayNote, style = MaterialTheme.typography.bodySmall)
