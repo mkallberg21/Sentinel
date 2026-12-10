@@ -1,0 +1,71 @@
+{
+  "about": "Starter registry of real US institutions. Each safe-route number is printed, with the label quoted here, on the institution's own contact page, fetched on the date given (scripts/contact-numbers.py). Domains are the institutions' own web addresses; a subdomain matches. 'numbers' (what they call and text from) and short codes are left empty: the institutions do not publish complete lists, and a wrong entry would vouch for a scammer. None of these institutions has enrolled; there are no keys or beacons. Re-verify before every signed release.",
+  "fetched": "2026-12-10",
+  "institutions": [
+    {
+      "id": "chase",
+      "name": "Chase",
+      "aliases": ["JPMorgan Chase", "Chase Bank", "JPMorganChase"],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": ["chase.com"],
+      "safe_route": { "phone": "+1 800 935 9935", "url": "https://www.chase.com/digital/customer-service" },
+      "keys": [],
+      "beacon_url": null,
+      "source": { "page": "https://www.chase.com/digital/customer-service", "label": "Personal Banking Customer Service: 1-800-935-9935" }
+    },
+    {
+      "id": "wells-fargo",
+      "name": "Wells Fargo",
+      "aliases": [],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": ["wellsfargo.com"],
+      "safe_route": { "phone": "+1 800 869 3557", "url": "https://www.wellsfargo.com/help/contact-us/" },
+      "keys": [],
+      "beacon_url": null,
+      "source": { "page": "https://www.wellsfargo.com/help/contact-us/", "label": "General Banking 1-800-869-3557 24 hours a day, 7 days a week" }
+    },
+    {
+      "id": "capital-one",
+      "name": "Capital One",
+      "aliases": ["CapitalOne"],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": ["capitalone.com"],
+      "safe_route": { "phone": "+1 877 383 4802", "url": "https://www.capitalone.com/help-center/contact-us/" },
+      "keys": [],
+      "beacon_url": null,
+      "source": { "page": "https://www.capitalone.com/help-center/contact-us/", "label": "General Questions ... Call us at 1-877-383-4802 so we can direct your call" }
+    },
+    {
+      "id": "discover",
+      "name": "Discover",
+      "aliases": ["Discover Card", "Discover Bank"],
+      "kind": "card-issuer",
+      "numbers": [],
+      "short_codes": [],
+      "domains": ["discover.com"],
+      "safe_route": { "phone": "+1 800 347 2683", "url": "https://www.discover.com/credit-cards/contact-us/" },
+      "keys": [],
+      "beacon_url": null,
+      "source": { "page": "https://www.discover.com/credit-cards/contact-us/", "label": "By Phone U.S. 1-800-DISCOVER 1-800-347-2683 (English/Espanol)" }
+    },
+    {
+      "id": "navy-federal",
+      "name": "Navy Federal Credit Union",
+      "aliases": ["Navy Federal", "NFCU"],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": ["navyfederal.org"],
+      "safe_route": { "phone": "+1 888 842 6328", "url": "https://www.navyfederal.org/contact-us.html" },
+      "keys": [],
+      "beacon_url": null,
+      "source": { "page": "https://www.navyfederal.org/contact-us.html", "label": "Phone Support Talk to a real person anytime. Our stateside member reps are available 24/7. 1-888-842-6328" }
+    }
+  ]
+}

@@ -27,9 +27,67 @@ pub struct Claim {
     pub basis: Vec<ClaimBasis>,
 }
 
+/// Words that put a one-word name like "Chase" or "Discover" in a banking context.
+const MONEY_CUES: &[&str] = &[
+    "account",
+    "accounts",
+    "card",
+    "bank",
+    "banking",
+    "debit",
+    "credit",
+    "payment",
+    "payments",
+    "transfer",
+    "zelle",
+    "wire",
+    "fraud",
+    "login",
+    "sign",
+    "verify",
+    "statement",
+    "balance",
+    "deposit",
+    "overdraft",
+    "member",
+    "transaction",
+    "charge",
+    "refund",
+    "locked",
+    "suspended",
+    "loan",
+    "mortgage",
+    "routing",
+    "atm",
+    "alert",
+    "security",
+];
+
+/// A name in the text. Several words or an acronym: as a phrase in any case. One ordinary
+/// word ("Chase", "Discover"): written with its capital, and either used as a sender
+/// prefix ("Chase:") or in a text about money, so "we will chase up the delivery" or
+/// "Discover our new menu" are not claims to be the bank.
+fn name_in_text(text: &str, text_words: &[String], name: &str) -> bool {
+    if !has_phrase(text_words, name) {
+        return false;
+    }
+    let n = words(name);
+    let acronym = name.len() <= 5 && name.chars().all(|c| c.is_ascii_uppercase());
+    if n.len() > 1 || acronym {
+        return true;
+    }
+    let tokens: Vec<&str> = text.split(|c: char| !c.is_alphanumeric() && c != ':').filter(|t| !t.is_empty()).collect();
+    let exact = |t: &&str| t.trim_end_matches(':') == name;
+    if !tokens.iter().any(exact) {
+        return false;
+    }
+    tokens.iter().any(|t| exact(t) && t.ends_with(':')) || text_words.iter().any(|w| MONEY_CUES.contains(&w.as_str()))
+}
+
 /// S2. Prefers the longest name match, so "Harbor Financial Card" beats "Harbor".
 pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
-    let text_words = words(&c.text());
+    let raw_text = c.text();
+    let text_words = words(&raw_text);
     let hosts = link_hosts(&c.body);
     let host_words: Vec<Vec<String>> = hosts.iter().map(|h| words(&h.replace(['.', '-'], " "))).collect();
 
@@ -39,7 +97,7 @@ pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
         let mut longest = 0;
         for name in std::iter::once(&inst.name).chain(inst.aliases.iter()) {
             let n = words(name).len();
-            if has_phrase(&text_words, name) {
+            if name_in_text(&raw_text, &text_words, name) {
                 longest = longest.max(n);
                 if !basis.contains(&ClaimBasis::NameInText) {
                     basis.push(ClaimBasis::NameInText);
@@ -212,8 +270,23 @@ pub fn delta(
     if proofs.iter().any(|p| p.institution != id) {
         x.push(Contradiction::ProvenSomeoneElse);
     }
+    // An institution that has not listed the numbers it sends from (most have not yet)
+    // cannot be contradicted by the sender number, and a number in the text that is its
+    // published customer number is its own. Unlisted numbers then count as cautions.
+    let inst = reg.get(id);
+    let lists_numbers = inst.is_some_and(|i| !i.numbers.is_empty() || !i.short_codes.is_empty());
+    let digits = |n: &str| n.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
+    let route = inst.map(|i| digits(&i.safe_route.phone)).unwrap_or_default();
+    let theirs = |n: &str| {
+        reg.owns_number(id, n) || (!route.is_empty() && digits(n).ends_with(&route[route.len().saturating_sub(10)..]))
+    };
+    let mut unlisted = Vec::new();
     if c.from_is_number() && !reg.owns_number(id, &c.from) {
-        x.push(Contradiction::SenderNumberNotTheirs);
+        if lists_numbers {
+            x.push(Contradiction::SenderNumberNotTheirs);
+        } else {
+            unlisted.push(Contradiction::SenderNumberNotTheirs);
+        }
     }
     if let Some(d) = c.from_domain() {
         if !reg.owns_domain(id, &d) {
@@ -225,14 +298,16 @@ pub fn delta(
     if link_hosts(&c.body).iter().any(|h| !reg.owns_domain(id, h)) {
         x.push(Contradiction::LinkNotTheirs);
     }
-    if c.channel != Channel::Call && phone_numbers(&c.body).iter().any(|n| !reg.owns_number(id, n)) {
+    if c.channel != Channel::Call && phone_numbers(&c.body).iter().any(|n| !theirs(n)) {
+        // a number to call back that is not its published customer number is the classic
+        // impersonation move, listed sending numbers or not
         x.push(Contradiction::CallbackNotTheirs);
     }
     if beacon_denied {
         x.push(Contradiction::BeaconDenied);
     }
     let proven = proofs.iter().any(|p| p.institution == id);
-    let mut cautions = Vec::new();
+    let mut cautions = unlisted;
     if proven {
         // A proof of origin outranks where the message was routed from: institutions send
         // through mail providers and texting platforms. Only signals that contradict the

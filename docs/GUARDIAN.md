@@ -64,3 +64,7 @@ cargo run --release -p sentinel-relay-svc -- --listen 127.0.0.1:8788
 | Private keys in the OS key store | The desktop build stores them in its data folder |
 | Hosted relay, behind the oblivious relay so it also cannot see IP addresses; rate limits | Planned (hosting is billed at cost) |
 | Several guardians, or one guardian for several people | One pairing per role per device in this build |
+
+## Phones
+
+Android (`Guardian.kt`, `GuardianCard.kt`) and iPhone (`SentinelService` in SentinelKit, the app's Family Guardian section) do both roles: the guardian shows a QR code and a `sentinel-guardian:` link, the protected person scans or pastes it and both screens show the same code. Alerts are sent after every check on the phone (texts, calls, shared links, opened links), queued on Android when offline, and go through the privacy relay when one is set. Tested on the Android emulator (`ServiceOnDeviceTest`) and in the Swift tests (`ServiceTests`), each against a real service behind a real oblivious relay.

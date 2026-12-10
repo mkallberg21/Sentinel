@@ -1,0 +1,113 @@
+//! The starter registry of real US institutions (registry/us-starter.json) loaded into the
+//! engine: impersonation of them is caught, their own links and mail are not flagged, and
+//! the safe route is the number printed on their own contact page.
+
+#[global_allocator]
+static A: sentinel_erasure::DomainAllocator = sentinel_erasure::DomainAllocator;
+
+use sentinel_core::{Mode, Sentinel};
+use sentinel_trust::hybrid::HybridKeyPair;
+use sentinel_trust::registry::{Institution, RegistryBody, SignedRegistry, FORMAT};
+use serde_json::{json, Value};
+
+const STARTER: &str = include_str!("../../../registry/us-starter.json");
+const NOW: u64 = 1_796_000_000;
+
+fn engine() -> Sentinel {
+    let v: Value = serde_json::from_str(STARTER).unwrap();
+    let institutions: Vec<Institution> =
+        v["institutions"].as_array().unwrap().iter().map(|i| serde_json::from_value(i.clone()).unwrap()).collect();
+    let root = HybridKeyPair::generate();
+    let reg = SignedRegistry::sign(
+        &root,
+        RegistryBody {
+            format: FORMAT,
+            serial: 1,
+            issued_at: NOW - 60,
+            expires_at: NOW + 86_400,
+            institutions,
+            revoked: vec![],
+        },
+    );
+    Sentinel::new(root.public(), &reg, NOW, Mode::Balanced).unwrap()
+}
+
+fn check(s: &mut Sentinel, channel: &str, from: &str, body: &str) -> Value {
+    let item = json!({ "channel": channel, "from": from, "body": body });
+    serde_json::to_value(s.receive(serde_json::to_vec(&item).unwrap(), NOW).unwrap()).unwrap()
+}
+
+#[test]
+fn every_entry_is_well_formed_and_sourced() {
+    let v: Value = serde_json::from_str(STARTER).unwrap();
+    for i in v["institutions"].as_array().unwrap() {
+        let id = i["id"].as_str().unwrap();
+        let phone = i["safe_route"]["phone"].as_str().unwrap();
+        let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
+        assert!(phone.starts_with("+1 8") && digits.len() == 11, "{id}: {phone}");
+        // the number appears in the quoted label from the institution's own page
+        let label: String = i["source"]["label"].as_str().unwrap().chars().filter(|c| c.is_ascii_digit()).collect();
+        assert!(label.contains(&digits[1..]), "{id}: {phone} not in its source label");
+        let page = i["source"]["page"].as_str().unwrap();
+        let url = i["safe_route"]["url"].as_str().unwrap();
+        for d in i["domains"].as_array().unwrap() {
+            let d = d.as_str().unwrap();
+            assert!(!d.contains('/') && d.contains('.'), "{id}: {d}");
+        }
+        let owns = |u: &str| {
+            i["domains"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| u.starts_with(&format!("https://www.{}/", d.as_str().unwrap())))
+        };
+        assert!(owns(page) && owns(url), "{id}: pages must be on its own domain");
+        assert!(i["numbers"].as_array().unwrap().is_empty() && i["keys"].as_array().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn impersonation_of_real_institutions_is_caught() {
+    let mut s = engine();
+    let cases = [
+        ("Chase", "Chase: your debit card has been locked. Verify your identity at chase-card-unlock.com/verify"),
+        (
+            "Wells Fargo",
+            "Wells Fargo ALERT: a $940 Zelle payment is pending. If this was not you, call 1-844-555-0190 now.",
+        ),
+        (
+            "Capital One",
+            "Capital One: unusual sign-in detected. Confirm your account at capitalone-secure-login.net today.",
+        ),
+        (
+            "Discover",
+            "Discover Card: your account is suspended. Pay the $2.99 reactivation fee at discover-reactivate.top",
+        ),
+        (
+            "Navy Federal Credit Union",
+            "NFCU: we stopped a suspicious transfer. Reply with the code we sent to keep your account open.",
+        ),
+    ];
+    for (id, body) in cases {
+        let o = check(&mut s, "sms", "+1 202 555 0123", body);
+        let d = o["decision"].as_str().unwrap();
+        eprintln!("{id}: {d} / {} / safe route {}", o["tier"], o["safe_route"]["phone"]);
+        assert_eq!(o["institution"].as_str(), Some(id), "{body}");
+        assert!(d != "deliver" && d != "deliver-verified", "{id} not flagged: {o}");
+        assert!(o["safe_route"]["phone"].as_str().unwrap().starts_with("+1 8"), "the real number is offered");
+    }
+}
+
+#[test]
+fn ordinary_mail_and_words_are_left_alone() {
+    let mut s = engine();
+    // the word "discover" or "chase" in everyday text is not a claim to be the bank
+    for body in ["We will chase up the delivery with the courier tomorrow.", "Come discover our new menu this weekend!"]
+    {
+        let o = check(&mut s, "sms", "+1 202 555 0124", body);
+        assert_eq!(o["decision"], "deliver", "{body}: {o}");
+    }
+    // the bank's own domain in a link is not a lookalike
+    let o = check(&mut s, "sms", "+1 202 555 0125", "Chase: see your statement at https://www.chase.com/personal");
+    assert!(o["contradictions"].as_array().unwrap().is_empty(), "{o}");
+}

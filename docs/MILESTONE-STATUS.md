@@ -8,12 +8,12 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 55% | 0 of 4 |
 | 4 | iOS app | 25% | 0 of 4 |
-| 5 | Guardian, threshold intel, VoIP voice | 35% | 0 of 3 |
+| 5 | Guardian, threshold intel, VoIP voice | 40% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 41% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 43% of milestones 1 to 5.
 
-Last updated with the oblivious relay (RFC 9458) and the Shop Check defences (reporter registration, network counting, domain age, lookalike watch, phones). Shop Check itself is added scope beyond the milestone plan and counts here only where it builds S10.
+Last updated with Family Guardian and the privacy relay on both phones, and the starter registry of real US institutions.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -34,7 +34,7 @@ Last updated with the oblivious relay (RFC 9458) and the Shop Check defences (re
 | Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, Keystore storage, run on a real phone |
 | Desktop app (Tauri), mail client, browser extension | 55 | `desktop/` (docs/DESKTOP.md): Tauri 2 app for Windows, macOS and Linux with message and link checks, Link Guard (clipboard), protection status, enrollment; CI builds installers and self-tests on all three. Browser extension (docs/BROWSER-EXTENSION.md) for Chrome, Edge, Brave and Firefox, using the app as native host: a real Chromium end-to-end test replaces an impersonating page with a warning and leaves the institution's real site alone (passes 10 of 10 on Windows here and in CI on Windows, macOS and Linux). Inbox Check (docs/MAIL.md): read-only IMAP scan of recent mail using the provider's DKIM and DMARC results and Sentinel-Pass headers; end-to-end test against a real IMAP server checks five messages and that all stay unread. Missing: OAuth sign-in (Gmail, Outlook), new-mail watching, notifications, store listings, code signing |
 | Share-to-check | 65 | Android share sheet; paste-to-check in the iOS and desktop apps; `sentinel check`. Missing: iOS share extension |
-| Starter registry of real US institutions | 10 | Format, signing and rollback protection built; sample data is fictional |
+| Starter registry of real US institutions | 35 | registry/us-starter.json: Chase, Wells Fargo, Capital One, Discover, Navy Federal; names, own domains and the customer-service number quoted from each one's own contact page (page and date recorded, checked by test); impersonation of each is stopped and points to the real number; finding F-7 fixed on the way. Missing: the larger banks whose pages need a browser to read, sending numbers and short codes, a signed production release |
 | Scam test library with miss and false-alarm rates | 70 | Tuning library (62 cases) asserted in CI as a regression floor. With the on-device model: **held-out set 1: 92% caught (12 of 13), 9% false alarms; held-out set 2 (40 cases, written before the model existed): 90% caught (18 of 20), 10% false alarms (2 of 20)**; cross-validation with whole message families held out: 66% caught at 2.4% false alarms. Word list alone was 46% and 45%. All synthetic, same author as the training templates (docs/MODEL.md); real rates need pilot data |
 | Google Play submission | 0 | |
 
@@ -66,7 +66,7 @@ Last updated with the oblivious relay (RFC 9458) and the Shop Check defences (re
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Guardian mode (S9) | 50 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app in both roles; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
+| Guardian mode (S9) | 70 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app, Android and iPhone in both roles (QR or link pairing), tested on the Android emulator and in Swift tests through a real oblivious relay; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
 | Threshold intel (S10) | 45 | Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
 | Voice detection | 0 | |
 | Fortress mode and voice challenge | 50 | Fortress mode built and tested; voice challenge not started |
