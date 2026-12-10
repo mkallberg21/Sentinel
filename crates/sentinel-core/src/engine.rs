@@ -494,7 +494,10 @@ fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8, mode
 fn is_mention(cl: &Claim, c: &Communication, stages: u8) -> bool {
     let only_name = cl.basis.iter().all(|b| *b == ClaimBasis::NameInText);
     let actionable = [Stage::Pretext, Stage::Pressure, Stage::Ask].iter().any(|s| stages & s.bit() != 0);
-    only_name && !actionable && link_hosts(&c.body).is_empty() && phone_numbers(&c.body).is_empty()
+    // a caller presenting as the institution (caller name, or the name the caller gave
+    // in Verify caller) is a claim, not a mention
+    let caller_named = c.channel == Channel::Call && !c.display_name.trim().is_empty();
+    only_name && !actionable && !caller_named && link_hosts(&c.body).is_empty() && phone_numbers(&c.body).is_empty()
 }
 
 fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String)> {

@@ -101,6 +101,17 @@ async fn enroll_contact_publish_and_check_on_the_device() {
     let o = s.receive(call_item, clock() + 30).unwrap();
     assert_eq!(o.decision, sentinel_core::Decision::DeliverVerified);
 
+    // Verify caller on the same service's beacon: this customer CONFIRMED, another NOT CONFIRMED
+    use sentinel_core::verify::CallerResult;
+    let (v, _) = s.verify_caller("+18005550142", "", clock() + 40).unwrap();
+    assert_eq!(v.result, CallerResult::Confirmed, "{}", v.headline);
+    let mut other_device = Sentinel::new(f.root.public(), &f.registry, demo::T0, Mode::Balanced).unwrap();
+    other_device.enroll(&inst, other).unwrap();
+    other_device.add_beacon(&sb).unwrap();
+    let (v, _) = other_device.verify_caller("+18005550142", "", clock() + 40).unwrap();
+    assert_eq!(v.result, CallerResult::NotConfirmed, "{}", v.headline);
+    assert!(v.headline.contains("Hang up"));
+
     // Sender Pass for an enrolled customer verifies on that customer's device only
     let (st, b) = call(
         &app,

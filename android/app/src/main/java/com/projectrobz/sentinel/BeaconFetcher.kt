@@ -23,7 +23,9 @@ object BeaconFetcher {
         pool.scheduleWithFixedDelay({ fetchAll(app) }, 0, 60, TimeUnit.SECONDS)
     }
 
-    private fun fetchAll(app: SentinelApp) {
+    /** Fetch now (also used by Verify caller). Call off the main thread. */
+    @Synchronized
+    fun fetchAll(app: SentinelApp) {
         val urls = JSONObject(app.engine.beaconUrls())
         var ok = 0
         var failed = 0

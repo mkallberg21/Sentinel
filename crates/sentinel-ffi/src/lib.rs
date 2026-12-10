@@ -148,6 +148,18 @@ impl SentinelEngine {
         Ok(serde_json::to_string(&o).expect("serializable"))
     }
 
+    /// Verify caller: was that call really from the institution? `claimed` is the name the
+    /// caller gave (may be empty). Fetch fresh beacons first (`beacon_urls`, `add_beacon`).
+    /// The call joins the scam chain.
+    pub fn verify_caller(&self, number: String, claimed: String, now: u64) -> Result<CallerVerdict, SentinelError> {
+        let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let (v, o) = s.verify_caller(&number, &claimed, now).map_err(engine_err)?;
+        Ok(CallerVerdict {
+            check_json: serde_json::to_string(&v).expect("serializable"),
+            outcome_json: serde_json::to_string(&o).expect("serializable"),
+        })
+    }
+
     /// S7 for an action the user is about to take. Returns the outcome as JSON.
     pub fn check_action(&self, action_json: String, now: u64) -> Result<String, SentinelError> {
         let a: Action = serde_json::from_str(&action_json).map_err(bad)?;
@@ -321,6 +333,14 @@ pub fn shop_report(url: String, list_json: String, reporter_secret: String) -> R
 }
 
 // ------------------------------------------------------------------ oblivious HTTP
+
+/// Verify caller's answer: `check_json` (result, institution, beacon, safe_route,
+/// headline) for the screen, `outcome_json` for `GuardianSender::on_item`.
+#[derive(uniffi::Record)]
+pub struct CallerVerdict {
+    pub check_json: String,
+    pub outcome_json: String,
+}
 
 /// A response decrypted from the gateway.
 #[derive(uniffi::Record)]
@@ -527,6 +547,23 @@ mod tests {
         let v: serde_json::Value =
             serde_json::from_str(&e.check_shop(r#"{"url":"https://plainshop.com/"}"#.into()).unwrap()).unwrap();
         assert_eq!(v["verdict"]["level"], "danger");
+    }
+
+    #[test]
+    fn verify_caller_through_the_ffi_surface() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let v = e.verify_caller("+1 555 0178".into(), "".into(), demo::T0).unwrap();
+        let c: serde_json::Value = serde_json::from_str(&v.check_json).unwrap();
+        assert_eq!(c["result"], "unknown");
+        let v = e.verify_caller("+1 800 555 0142".into(), "".into(), demo::T0 + 5).unwrap();
+        let c: serde_json::Value = serde_json::from_str(&v.check_json).unwrap();
+        assert_eq!(
+            (c["result"].as_str(), c["institution"].as_str()),
+            (Some("cannot-confirm"), Some("Harbor Financial"))
+        );
+        assert!(serde_json::from_str::<serde_json::Value>(&v.outcome_json).unwrap()["receipt"]["report"]["verified"]
+            .as_bool()
+            .unwrap());
     }
 
     #[test]

@@ -92,6 +92,13 @@
 </section>
 
 <section class="card">
+  <h2>Verify caller</h2>
+  <p class="muted">Someone says they are calling from your bank? Enter the number that called and, if they gave one, the name they used. Sentinel asks the bank's own record whether it called you.</p>
+  <div class="row"><input id="vc-number" placeholder="Number that called, e.g. +1 800 555 0142"><input id="vc-name" placeholder="Who they said they were (optional)"><button id="vc-go">Verify</button></div>
+  <div id="vc-out" class="result hidden"></div>
+</section>
+
+<section class="card">
   <h2>Enroll with an institution</h2>
   <p class="muted">Paste the enrollment link your bank or card issuer shows you. Their calls can then be proven to this device.</p>
   <div class="row"><input id="uri" placeholder="sentinel://enroll?..."><button id="enroll">Enroll</button></div>

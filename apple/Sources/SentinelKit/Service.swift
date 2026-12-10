@@ -4,17 +4,56 @@ import Foundation
 /// oblivious relay (RFC 9458) so the service never sees the phone's address. Also Shop
 /// Check (lists, domain age, reports) and Family Guardian (pairing, alerts).
 ///
-/// Settings and pairing state live in `UserDefaults` in this build; the private keys in
-/// them belong in the Keychain before release.
+/// Settings live in `UserDefaults`; secrets (enrollment links, guardian keys, the report
+/// key) live in the Keychain (`KeychainStore`), this device only.
 public final class SentinelService {
     public let defaults: UserDefaults
+    public let secrets: KeychainStore
     public let engine: SentinelEngine?
     private var keys: (String, Data)?
     private var list: String?
 
-    public init(engine: SentinelEngine?, defaults: UserDefaults = .standard) {
+    public init(engine: SentinelEngine?, defaults: UserDefaults = .standard, secrets: KeychainStore = KeychainStore()) {
         self.engine = engine
         self.defaults = defaults
+        self.secrets = secrets
+    }
+
+    /// A secret from the Keychain; a value an earlier build left in UserDefaults is moved
+    /// there first.
+    private func secret(_ name: String) -> String? {
+        if let old = defaults.string(forKey: name), (try? secrets.set(name, old)) != nil {
+            defaults.removeObject(forKey: name)
+        }
+        return try? secrets.get(name)
+    }
+
+    private func keep(_ name: String, _ value: String?) {
+        try? secrets.set(name, value)
+    }
+
+    // MARK: enrollment
+
+    /// Enroll from an institution's link (it carries the pairwise secret, so it is kept in
+    /// the Keychain and replayed into the engine at start). Returns the institution id.
+    public func enroll(uri: String) throws -> String {
+        guard let e = engine else { throw Failure.network("engine unavailable") }
+        let id = try e.enrollFromUri(uri: uri)
+        var saved = savedEnrollments().filter { (try? e.enrollFromUri(uri: $0)) != id }
+        saved.append(uri)
+        keep("sentinel.enrollments", String(decoding: try JSONSerialization.data(withJSONObject: saved), as: UTF8.self))
+        return id
+    }
+
+    private func savedEnrollments() -> [String] {
+        guard let s = secret("sentinel.enrollments") else { return [] }
+        return (try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String]) ?? []
+    }
+
+    /// Re-enroll from the saved links; returns the institution ids.
+    public func restoreEnrollments() -> [String] {
+        guard let e = engine else { return [] }
+        return savedEnrollments().compactMap { try? e.enrollFromUri(uri: $0) }
     }
 
     // MARK: settings
@@ -127,9 +166,9 @@ public final class SentinelService {
     }
 
     private var reporterSecret: String {
-        if let s = defaults.string(forKey: "sentinel.reporter") { return s }
+        if let s = secret("sentinel.reporter") { return s }
         let s = newReporterSecret()
-        defaults.set(s, forKey: "sentinel.reporter")
+        keep("sentinel.reporter", s)
         return s
     }
 
@@ -156,15 +195,41 @@ public final class SentinelService {
         _ = try await ok("POST", "/v1/intel/report", body: r)
     }
 
+    // MARK: Verify caller
+
+    /// Load the newest contact beacons of the institutions this device enrolled with.
+    /// Fetched directly from each institution: they name no customer, but the institution
+    /// sees the phone's address (docs/OBLIVIOUS-RELAY.md).
+    public func refreshBeacons(enrolled: [String]) async {
+        guard let e = engine,
+              let urls = try? JSONSerialization.jsonObject(with: Data(e.beaconUrls().utf8)) as? [String: String] else { return }
+        for id in enrolled {
+            guard let u = urls[id], let r = try? await raw(u), r.0 == 200 else { continue }
+            try? e.addBeacon(beaconJson: String(decoding: r.1, as: UTF8.self))
+        }
+    }
+
+    /// Was that call really from the institution? Returns result, institution, headline and
+    /// the number to call back. The call joins the scam chain and may alert a guardian.
+    public func verifyCaller(number: String, claimed: String, enrolled: [String]) async throws -> [String: Any] {
+        guard let e = engine else { throw Failure.network("engine unavailable") }
+        let digits = number.filter(\.isNumber).count
+        guard (5...15).contains(digits) else { throw Failure.network("Enter the number that called you.") }
+        await refreshBeacons(enrolled: enrolled)
+        let v = try e.verifyCaller(number: number, claimed: claimed, now: Sentinel.now())
+        await afterOutcome(v.outcomeJson)
+        return (try JSONSerialization.jsonObject(with: Data(v.checkJson.utf8)) as? [String: Any]) ?? [:]
+    }
+
     // MARK: Family Guardian
 
     public var guardianSide: GuardianSide? {
-        get { defaults.string(forKey: "sentinel.guardian.side").flatMap { try? GuardianSide.fromState(stateJson: $0) } }
-        set { defaults.set(newValue?.stateJson(), forKey: "sentinel.guardian.side") }
+        get { secret("sentinel.guardian.side").flatMap { try? GuardianSide.fromState(stateJson: $0) } }
+        set { keep("sentinel.guardian.side", newValue?.stateJson()) }
     }
     public var guardianSender: GuardianSender? {
-        get { defaults.string(forKey: "sentinel.guardian.sender").flatMap { try? GuardianSender.fromState(stateJson: $0) } }
-        set { defaults.set(newValue?.stateJson(), forKey: "sentinel.guardian.sender") }
+        get { secret("sentinel.guardian.sender").flatMap { try? GuardianSender.fromState(stateJson: $0) } }
+        set { keep("sentinel.guardian.sender", newValue?.stateJson()) }
     }
     public var guardianAlerts: [String] {
         get { defaults.stringArray(forKey: "sentinel.guardian.alerts") ?? [] }

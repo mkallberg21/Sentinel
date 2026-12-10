@@ -12,12 +12,44 @@ final class ServiceTests: XCTestCase {
         }
         func make(_ name: String) throws -> SentinelService {
             let d = UserDefaults(suiteName: "sentinel-test-\(name)-\(UUID().uuidString)")!
-            let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d)
+            let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d,
+                                    secrets: KeychainStore(service: "sentinel-test-\(name)-\(UUID().uuidString)"))
             s.relay = relay
             s.oblivious = obl
             return s
         }
         return (try make("protected"), try make("guardian"))
+    }
+
+    func testVerifyCallerWithoutAService() async throws {
+        let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()),
+                                defaults: UserDefaults(suiteName: "sentinel-test-vc-\(UUID().uuidString)")!,
+                                secrets: KeychainStore(service: "sentinel-test-vc-\(UUID().uuidString)"))
+        let unknown = try await s.verifyCaller(number: "+1 555 0178", claimed: "", enrolled: [])
+        XCTAssertEqual(unknown["result"] as? String, "unknown")
+        let harbor = try await s.verifyCaller(number: "+1 800 555 0142", claimed: "Harbor Financial", enrolled: [])
+        XCTAssertEqual(harbor["result"] as? String, "cannot-confirm")
+        XCTAssertTrue((harbor["headline"] as? String ?? "").contains("+1 800 555 0142"))
+        do { _ = try await s.verifyCaller(number: "abc", claimed: "", enrolled: []); XCTFail("junk accepted") } catch {}
+    }
+
+    func testSecretsLiveInTheKeychainNotInSettings() throws {
+        let d = UserDefaults(suiteName: "sentinel-test-kc-\(UUID().uuidString)")!
+        let k = KeychainStore(service: "sentinel-test-kc-\(UUID().uuidString)")
+        let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d, secrets: k)
+        let uri = "sentinel://enroll?v=1&i=harbor-financial&k=" + String(repeating: "ef", count: 32)
+        XCTAssertEqual(try s.enroll(uri: uri), "harbor-financial")
+        _ = s.becomeGuardian()
+        XCTAssertNotNil(s.guardianSide)
+        XCTAssertNotNil(try k.get("sentinel.guardian.side"), "the guardian key is in the Keychain")
+        let restarted = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d, secrets: k)
+        XCTAssertEqual(restarted.restoreEnrollments(), ["harbor-financial"])
+        XCTAssertEqual(restarted.guardianSide?.pairingUri(), s.guardianSide?.pairingUri())
+        // nothing secret in settings
+        let plain = d.dictionaryRepresentation().values.compactMap { $0 as? String }.joined()
+        XCTAssertFalse(plain.contains("efef") || plain.contains("sentinel-guardian") || plain.contains("{"), plain)
+        try k.set("sentinel.enrollments", nil)
+        try k.set("sentinel.guardian.side", nil)
     }
 
     func testSettingsRefusePlainHttpElsewhere() {

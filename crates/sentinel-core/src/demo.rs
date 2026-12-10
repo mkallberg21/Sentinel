@@ -393,5 +393,69 @@ pub fn run() -> Vec<Check> {
 
     let all_verified = s.receipts().all(|r| r.verify() && r.report.verified && r.report.residue_bytes == 0);
     check(&mut out, "S8", "every receipt signed and verified, zero residue", true, all_verified);
+    verify_caller_checks(&mut out, &f);
     out
+}
+
+/// Verify caller (the iOS and desktop way to run S5 on a call): CONFIRMED, NOT CONFIRMED
+/// and the cases Sentinel cannot judge, each with the real number to call back.
+fn verify_caller_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::verify::CallerResult;
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let me = [0x6b; 32];
+    s.enroll("harbor-financial", me).unwrap();
+    let mut harbor = BeaconPublisher::new(
+        "harbor-financial",
+        KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+    );
+    let t = T0 + 30 * 60;
+    harbor.record(&[1u8; 32], Channel::Call, "+1 800 555 0142", t);
+    s.add_beacon(&harbor.publish(t)).unwrap();
+    let (v, o) = s.verify_caller("+1 800 555 0142", "", t + 20).unwrap();
+    check(out, "V1", "spoofed real number: NOT CONFIRMED", CallerResult::NotConfirmed, v.result);
+    check(
+        out,
+        "V1",
+        "spoofed: real number offered",
+        Some("+1 800 555 0142"),
+        v.safe_route.as_ref().map(|r| r.phone.as_str()),
+    );
+    check(
+        out,
+        "V1",
+        "the verified call joins the chain",
+        (1usize, true),
+        (o.chain.events, o.stages.contains(&Stage::Contact)),
+    );
+    let t = t + 60;
+    harbor.record(&me, Channel::Call, "+1 800 555 0142", t);
+    s.add_beacon(&harbor.publish(t)).unwrap();
+    let (v, _) = s.verify_caller("+1 800 555 0142", "Harbor Financial", t + 20).unwrap();
+    check(out, "V2", "Harbor really called: CONFIRMED", CallerResult::Confirmed, v.result);
+    let (v, _) = s.verify_caller("+1 555 0177", "Harbor Financial", t + 30).unwrap();
+    check(
+        out,
+        "V3",
+        "caller said Harbor from another number: Harbor's record says no",
+        CallerResult::NotConfirmed,
+        v.result,
+    );
+    let (v, _) = s.verify_caller("+1 555 0178", "", t + 40).unwrap();
+    check(out, "V4", "number of no known institution", CallerResult::Unknown, v.result);
+    let mut fresh = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let (v, _) = fresh.verify_caller("+1 800 555 0142", "", t + 50).unwrap();
+    check(
+        out,
+        "V5",
+        "not enrolled: cannot confirm",
+        (CallerResult::CannotConfirm, Some(crate::beacon::BeaconResult::NotEnrolled)),
+        (v.result, v.beacon),
+    );
+    check(
+        out,
+        "V5",
+        "headline says why and gives the number",
+        true,
+        v.headline.contains("not enrolled") && v.headline.contains("+1 800 555 0142"),
+    );
 }

@@ -11,6 +11,7 @@ mod mail;
 mod native_host;
 mod net;
 mod shopcheck;
+mod verify;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
 use serde_json::{json, Value};
@@ -191,6 +192,20 @@ fn enroll(app: State<App>, uri: String) -> Result<String, String> {
         v.push(id.clone());
     }
     Ok(id)
+}
+
+#[tauri::command]
+async fn verify_caller(app: State<'_, App>, number: String, claimed: String) -> Result<Value, String> {
+    let enrolled = app.enrolled.lock().unwrap().clone();
+    let engine = app.engine.clone();
+    let v = tauri::async_runtime::spawn_blocking(move || {
+        let v = verify::verify(&engine, &enrolled, &number, &claimed, now());
+        save_state(&engine);
+        v
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    v
 }
 
 #[tauri::command]
@@ -518,7 +533,8 @@ fn main() {
             guardian_unpair,
             shop_report,
             set_relay,
-            set_oblivious
+            set_oblivious,
+            verify_caller
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

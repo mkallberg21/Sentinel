@@ -51,6 +51,16 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun verifyCallerOnTheDevice() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val unknown = JSONObject(e.verifyCaller("+1 555 0178", "", nowSecs()).checkJson)
+        assertEquals("unknown", unknown.getString("result"))
+        val harbor = JSONObject(e.verifyCaller("+1 800 555 0142", "Harbor Financial", nowSecs()).checkJson)
+        assertEquals("cannot-confirm", harbor.getString("result"))
+        assertTrue(harbor.getString("headline"), harbor.getString("headline").contains("not enrolled"))
+    }
+
+    @Test
     fun obliviousRequestsAreBuiltOnTheDevice() {
         // the device side of RFC 9458; the gateway side is tested in Rust
         val bad = runCatching { uniffi.sentinel_ffi.ObliviousRequest(byteArrayOf(1, 2), "GET", "/v1/intel/shops", "", "", ByteArray(0)) }

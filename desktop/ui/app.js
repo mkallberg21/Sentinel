@@ -59,6 +59,16 @@ $("enroll").addEventListener("click", async () => {
   catch (e) { $("enrolled").textContent = "That enrollment link was not accepted."; }
   refresh();
 });
+$("vc-go").addEventListener("click", async () => {
+  const out = $("vc-out");
+  out.className = "result";
+  out.textContent = "Checking...";
+  try {
+    const r = await invoke("verify_caller", { number: $("vc-number").value, claimed: $("vc-name").value });
+    out.className = "result " + ({ confirmed: "verified", "not-confirmed": "danger", "not-their-number": "danger" }[r.result] || "caution");
+    out.textContent = r.headline;
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
 $("guard").addEventListener("change", (e) => invoke("set_guard", { on: e.target.checked }));
 $("mode").addEventListener("change", (e) => invoke("set_mode", { mode: e.target.value }));
 $("demo").addEventListener("click", async () => {

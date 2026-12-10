@@ -23,18 +23,36 @@ class SentinelApp : Application() {
         // Development builds run on the sample registry (fictional institutions). The
         // signed production registry is fetched and pinned in milestone 2.
         engine = startEngine()
+        restoreEnrollments()
         Notifier.createChannel(this)
         Guardian.load(this)
         BeaconFetcher.start(this)
     }
 
-    /** Enroll from an institution's link; returns the institution id or null. */
+    /**
+     * Enroll from an institution's link; returns the institution id or null. The link
+     * carries the pairwise secret, so it is kept only in SecureStore (Keystore-encrypted)
+     * and replayed into the engine at start.
+     */
     fun enroll(uri: String): String? = try {
         val id = engine.enrollFromUri(uri)
         if (id !in enrolled) enrolled.add(id)
+        val saved = savedEnrollments().filterNot { runCatching { engine.enrollFromUri(it) }.getOrNull() == id } + uri
+        SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
         id
     } catch (e: Exception) {
         null
+    }
+
+    private fun savedEnrollments(): List<String> {
+        val a = org.json.JSONArray(SecureStore.get(this, "enrollments") ?: "[]")
+        return (0 until a.length()).map { a.getString(it) }
+    }
+
+    private fun restoreEnrollments() {
+        for (u in savedEnrollments()) {
+            runCatching { engine.enrollFromUri(u) }.getOrNull()?.let { if (it !in enrolled) enrolled.add(it) }
+        }
     }
 
     /** engine.receive, then any Family Guardian alert (sent off the main thread). */
@@ -49,6 +67,15 @@ class SentinelApp : Application() {
         val out = engine.checkAction(Items.action(kind, target), now)
         kotlin.concurrent.thread { Guardian.after(this, out, kind) }
         return out
+    }
+
+    /** Verify caller: fresh beacons, then the engine's answer. Off the main thread. */
+    fun verifyCaller(number: String, claimed: String): org.json.JSONObject {
+        BeaconFetcher.fetchAll(this)
+        val v = engine.verifyCaller(number, claimed, nowSecs())
+        Guardian.after(this, v.outcomeJson)
+        saveState()
+        return org.json.JSONObject(v.checkJson)
     }
 
     fun record(channel: String, v: Verdict) {

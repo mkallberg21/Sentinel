@@ -29,8 +29,10 @@ final class Model: ObservableObject {
     @Published var guardianAlerts: [String] = []
     @Published var protectedBy: String = ""
     @Published var shopNote: String = ""
+    @Published var callerAnswer: String = ""
 
     init() {
+        enrolled = service.restoreEnrollments()
         relay = service.relay
         oblivious = service.oblivious
         guardianAlerts = service.guardianAlerts
@@ -107,6 +109,20 @@ final class Model: ObservableObject {
         }
     }
 
+    func verifyCaller(_ number: String, _ claimed: String) {
+        let svc = service
+        let enrolled = self.enrolled
+        callerAnswer = "Checking..."
+        Task {
+            do {
+                let r = try await svc.verifyCaller(number: number, claimed: claimed, enrolled: enrolled)
+                callerAnswer = r["headline"] as? String ?? ""
+            } catch {
+                callerAnswer = "\(error)"
+            }
+        }
+    }
+
     func becomeGuardian() {
         guardianLink = service.becomeGuardian()
         guardianCode = ""
@@ -147,8 +163,7 @@ final class Model: ObservableObject {
 
     func enroll(_ uri: String) {
         if uri.hasPrefix("sentinel-guardian:") { pair(uri); return }
-        guard let e = engine else { return }
-        if let id = try? e.enrollFromUri(uri: uri) {
+        if let id = try? service.enroll(uri: uri) {
             if !enrolled.contains(id) { enrolled.append(id) }
             notice = "Enrolled with \(id)"
         } else {
@@ -171,6 +186,8 @@ struct ContentView: View {
     @State private var text = ""
     @State private var pairLink = ""
     @State private var store = ""
+    @State private var callerNumber = ""
+    @State private var callerName = ""
 
     var body: some View {
         NavigationStack {
@@ -190,6 +207,14 @@ struct ContentView: View {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)
                     Button("Check") { let t = text; text = ""; model.check(t) }.disabled(text.isEmpty)
                     if !model.result.isEmpty { Text(model.result).bold() }
+                }
+                Section("Verify caller") {
+                    Text("Someone says they are calling from your bank? Sentinel asks the bank's own record whether it called you.").font(.footnote)
+                    TextField("Number that called", text: $callerNumber).keyboardType(.phonePad)
+                    TextField("Who they said they were (optional)", text: $callerName)
+                    Button("Verify") { model.verifyCaller(callerNumber, callerName) }
+                        .disabled(callerNumber.filter(\.isNumber).count < 5)
+                    if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
                 }
                 Section("Report a scam store") {
                     TextField("Store link", text: $store).textInputAutocapitalization(.never).keyboardType(.URL)

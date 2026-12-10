@@ -22,11 +22,23 @@ object Guardian {
     /** Alert texts shown to the guardian (built only from the alerts' fixed fields). */
     val alerts = mutableStateListOf<String>()
 
+    // the pairing keys are secrets: kept encrypted under a Keystore key (SecureStore)
+    private fun secret(c: Context, name: String): String? {
+        prefs(c).getString(name, null)?.let { old ->
+            // move a value saved by an earlier build into the secure store
+            SecureStore.put(c, "guardian.$name", old)
+            prefs(c).edit().remove(name).commit()
+        }
+        return SecureStore.get(c, "guardian.$name")
+    }
+
+    private fun keep(c: Context, name: String, value: String) = SecureStore.put(c, "guardian.$name", value)
+
     fun side(c: Context): GuardianSide? =
-        prefs(c).getString("side", null)?.let { runCatching { GuardianSide.fromState(it) }.getOrNull() }
+        secret(c, "side")?.let { runCatching { GuardianSide.fromState(it) }.getOrNull() }
 
     fun sender(c: Context): GuardianSender? =
-        prefs(c).getString("sender", null)?.let { runCatching { GuardianSender.fromState(it) }.getOrNull() }
+        secret(c, "sender")?.let { runCatching { GuardianSender.fromState(it) }.getOrNull() }
 
     fun load(c: Context) {
         alerts.clear()
@@ -42,7 +54,7 @@ object Guardian {
     /** I look after someone: a new pairing link. */
     fun becomeGuardian(c: Context): String {
         val s = GuardianSide.generate()
-        prefs(c).edit().putString("side", s.stateJson()).apply()
+        keep(c, "side", s.stateJson())
         alerts.clear()
         saveAlerts(c)
         return s.pairingUri()
@@ -53,7 +65,7 @@ object Guardian {
         val s = GuardianSender.pair(uri.trim())
         val code = ShopCheck.call(app, "POST", "/v1/guardian/${s.mailbox()}", s.paired(nowSecs()))?.first
         check(code != null && code in 200..299) { "the service could not be reached ($code)" }
-        prefs(app).edit().putString("sender", s.stateJson()).apply()
+        keep(app, "sender", s.stateJson())
         s.pairingCode()
     }
 
@@ -64,7 +76,7 @@ object Guardian {
         val envs = runCatching {
             if (actionKind != null) s.onAction(actionKind, outcomeJson, nowSecs()) else s.onItem(outcomeJson, nowSecs())
         }.getOrDefault(emptyList())
-        prefs(app).edit().putString("sender", s.stateJson()).apply()
+        keep(app, "sender", s.stateJson())
         // queue first, so an alert is not lost when the network is down
         val p = prefs(app)
         val out = JSONArray(p.getString("outbox", "[]"))
@@ -87,7 +99,7 @@ object Guardian {
         val texts = (0 until list.length()).map { i ->
             runCatching { JSONObject(side.open(list.get(i).toString())).getString("text") }.getOrDefault("An alert was refused.")
         }
-        prefs(app).edit().putString("side", side.stateJson()).apply()
+        keep(app, "side", side.stateJson())
         alerts.addAll(texts)
         saveAlerts(app)
         return texts.size

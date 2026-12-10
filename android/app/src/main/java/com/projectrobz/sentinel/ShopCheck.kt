@@ -141,7 +141,11 @@ object ShopCheck {
         if (r.isEmpty()) return "Set the relay address in Sentinel first."
         val p = prefs(app)
         val list = get(app, "/v1/intel/shops") ?: return "The relay could not be reached."
-        val secret = p.getString("reporter", null) ?: newReporterSecret().also { p.edit().putString("reporter", it).apply() }
+        p.getString("reporter", null)?.let { old ->
+            SecureStore.put(app, "shop.reporter", old)
+            p.edit().remove("reporter").commit()
+        }
+        val secret = SecureStore.get(app, "shop.reporter") ?: newReporterSecret().also { SecureStore.put(app, "shop.reporter", it) }
         if (p.getString("registered", "") != r) {
             val bits = JSONObject(list).optInt("pow_bits", 20)
             val code = post(app, "/v1/intel/register", reporterRegistration(secret, bits.toUInt()))

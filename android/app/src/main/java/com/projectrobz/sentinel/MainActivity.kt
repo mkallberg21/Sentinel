@@ -180,6 +180,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onPermissions: () ->
         }
         if (relayNote.isNotEmpty()) Text(relayNote, style = MaterialTheme.typography.bodySmall)
 
+        VerifyCallerCard(app)
+
         GuardianCard(app)
 
         Button(onClick = {
