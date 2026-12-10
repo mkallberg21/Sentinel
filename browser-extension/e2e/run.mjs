@@ -66,6 +66,7 @@ try {
   await page.waitForURL(/warning\.html/, { timeout: 8000 }).catch(() => {});
   const onWarning = page.url().startsWith(`chrome-extension://${ID}/warning.html`);
   check(onWarning, `impersonating link replaced by the warning page (${page.url().slice(0, 80)})`);
+  if (!onWarning) console.log("extension state:", JSON.stringify(await sw.evaluate(() => globalThis.lastDecision)));
   if (onWarning) {
     const h = await page.textContent("#headline");
     const title = await page.textContent("#title");

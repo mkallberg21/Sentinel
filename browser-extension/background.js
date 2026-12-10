@@ -66,7 +66,14 @@ api.webNavigation.onBeforeNavigate.addListener(async (details) => {
   }
   const a = action(v, details.url, WARNING);
   await badge(details.tabId, a);
-  if (a.kind === "redirect") await api.tabs.update(details.tabId, { url: a.to });
+  globalThis.lastDecision = { level: v.level, error: v.error, kind: a.kind }; // diagnostics, no address
+  if (a.kind === "redirect") {
+    try {
+      await api.tabs.update(details.tabId, { url: a.to });
+    } catch (e) {
+      globalThis.lastDecision.updateError = String(e && e.message);
+    }
+  }
 });
 
 api.runtime.onMessage.addListener((m, sender, reply) => {
