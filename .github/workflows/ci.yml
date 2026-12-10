@@ -33,6 +33,13 @@ jobs:
           cargo test -p sentinel-erasure --features fault-injection --release
       - name: Worked example (exits non-zero on any failed check)
         run: cargo run --release -p sentinel-cli -- demo
+      - name: Worked example repeated (finding F-8 is intermittent on Windows)
+        shell: bash
+        run: |
+          fails=0
+          for i in $(seq 20); do ./target/release/sentinel demo > "demo-$i.log" 2>&1 || { fails=$((fails+1)); grep -a -E "FAIL|F8|panicked" -A3 "demo-$i.log"; }; done
+          echo "worked example failed $fails of 20 runs"
+          [ "$fails" -eq 0 ]
       - name: Injected erasure faults are refused
         run: cargo run --release -p sentinel-cli --features fault-injection -- faults
       - name: Format vectors checked by a second implementation (docs/FORMATS.md)

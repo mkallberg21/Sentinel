@@ -511,7 +511,24 @@ fn verify_caller_checks(out: &mut Vec<Check>, f: &Fixture) {
     );
     let t = T0 + 30 * 60;
     harbor.record(&[1u8; 32], Channel::Call, "+1 800 555 0142", t);
-    s.add_beacon(&harbor.publish(t)).unwrap();
+    let beacon = harbor.publish(t);
+    // finding F-8 (Windows runners only, intermittent): this engine has refused this
+    // beacon as UnknownInstitution. Record what each side holds instead of panicking.
+    if let Err(e) = s.add_beacon(&beacon) {
+        let ids: Vec<&str> = s.registry().institutions().iter().map(|i| i.id.as_str()).collect();
+        let f_ids: Vec<String> = f.registry.body.institutions.iter().map(|i| i.id.clone()).collect();
+        check(
+            out,
+            "F8",
+            "fresh engine accepts its institution's beacon",
+            "accepted".to_string(),
+            format!(
+                "{e:?}: beacon names {:?}, engine registry {ids:?}, fixture registry {f_ids:?}",
+                beacon.body.institution
+            ),
+        );
+        return;
+    }
     let (v, o) = s.verify_caller("+1 800 555 0142", "", t + 20).unwrap();
     check(out, "V1", "spoofed real number: NOT CONFIRMED", CallerResult::NotConfirmed, v.result);
     check(
