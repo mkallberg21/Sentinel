@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod guardian;
 mod mail;
 mod native_host;
 
@@ -97,12 +98,25 @@ fn save_state(engine: &SentinelEngine) {
 /// Check pasted text: a lone link is checked as "about to open", anything else as a
 /// message. The text is consumed here and not kept.
 fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
-    let out = if looks_like_link(&text) {
-        engine.check_action(json!({"kind": "open-link", "target": text.trim()}).to_string(), now())
+    let (out, _) = check_text_raw(engine, text)?;
+    summarize(&out)
+}
+
+/// The engine outcome JSON, and the action kind when the text was checked as a link.
+fn check_text_raw(engine: &SentinelEngine, text: String) -> Result<(String, Option<&'static str>), String> {
+    if looks_like_link(&text) {
+        let o = engine.check_action(json!({"kind": "open-link", "target": text.trim()}).to_string(), now());
+        Ok((o.map_err(|e| e.to_string())?, Some("open-link")))
     } else {
-        engine.receive(json!({"channel": "sms", "from": "", "body": text}).to_string(), now())
+        let o = engine.receive(json!({"channel": "sms", "from": "", "body": text}).to_string(), now());
+        Ok((o.map_err(|e| e.to_string())?, None))
     }
-    .map_err(|e| e.to_string())?;
+}
+
+/// User-facing checks: also tell a paired guardian when the outcome calls for it.
+fn check_text_for_user(engine: &SentinelEngine, text: String) -> Result<Value, String> {
+    let (out, kind) = check_text_raw(engine, text)?;
+    guardian::after(&out, kind, now());
     summarize(&out)
 }
 
@@ -143,7 +157,7 @@ fn status(app: State<App>) -> Value {
 
 #[tauri::command]
 fn check(app: State<App>, text: String) -> Result<Value, String> {
-    let v = check_text(&app.engine, text);
+    let v = check_text_for_user(&app.engine, text);
     save_state(&app.engine);
     v
 }
@@ -178,12 +192,48 @@ fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
 async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<mail::MailVerdict>, String> {
     let engine = app.engine.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let r = mail::scan(&account, &|item| check_item(&engine, item));
+        let r = mail::scan(&account, &|item| {
+            let out = engine.receive(item, now()).map_err(|e| e.to_string())?;
+            guardian::after(&out, None, now());
+            summarize(&out)
+        });
         save_state(&engine);
         r
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn guardian_status() -> Value {
+    guardian::status()
+}
+
+#[tauri::command]
+async fn guardian_pair(uri: String, relay: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || guardian::pair(&uri, &relay, now()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn guardian_create(relay: String) -> Result<String, String> {
+    guardian::create(&relay)
+}
+
+#[tauri::command]
+async fn guardian_collect() -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn guardian_summary() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| guardian::send_summary(now())).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn guardian_unpair(role: String) {
+    guardian::unpair(&role)
 }
 
 #[tauri::command]
@@ -224,7 +274,7 @@ fn spawn_guard(handle: tauri::AppHandle, engine: Arc<SentinelEngine>, on: Arc<At
                 continue;
             }
             last = Some(fp);
-            if let Ok(v) = check_text(&engine, t) {
+            if let Ok(v) = check_text_for_user(&engine, t) {
                 let _ = handle.emit("link-guard", v);
             }
         }
@@ -274,6 +324,56 @@ fn self_test() -> i32 {
     bad
 }
 
+fn guardian_check(relay: &str) -> i32 {
+    let step = |what: &str, ok: bool| {
+        println!("{} {what}", if ok { "PASS" } else { "FAIL" });
+        ok
+    };
+    let uri = match guardian::create(relay) {
+        Ok(u) => u,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let code = guardian::pair(&uri, relay, now());
+    let mut ok = step("pair with the guardian's link and reach the relay", code.is_ok());
+    let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+    let scam = "Harbor Financial: unusual activity on your account. Act now: pay the $500 unlock fee at https://harbor-unlock.example/pay today.";
+    let v = check_text_for_user(&engine, scam.into()).unwrap_or(Value::Null);
+    ok &= step("the scam text is stopped", v["level"] == "danger");
+    let v = check_text_for_user(&engine, "https://harbor-unlock.example/pay".into()).unwrap_or(Value::Null);
+    ok &= step("opening its link is paused", v["level"] == "danger");
+    let got = guardian::collect().unwrap_or_default();
+    let texts: Vec<String> = got.iter().map(|a| a["text"].as_str().unwrap_or("").to_string()).collect();
+    for t in &texts {
+        println!("     guardian sees: {t}");
+    }
+    let st = guardian::status();
+    ok &= step(
+        "both screens show the same code",
+        code.as_ref().ok().map(String::as_str) == st["guardian"]["code"].as_str(),
+    );
+    ok &= step("the guardian is told a link was paused", texts.iter().any(|t| t.contains("before opening a link")));
+    let leaks = ["Harbor", "harbor", "500", "unlock", "http", "555"];
+    ok &= step(
+        "no content, numbers, names or links reach the guardian",
+        texts.iter().all(|t| !leaks.iter().any(|l| t.contains(l))),
+    );
+    let saved = std::fs::read_to_string(state_path().with_file_name("guardian.json")).unwrap_or_default();
+    // (the saved state is hex keys and ciphertext, so only words are meaningful here)
+    let words = ["Harbor", "harbor", "unlock", "unusual"];
+    ok &= step("nothing from the message is in the saved guardian state", !words.iter().any(|l| saved.contains(l)));
+    guardian::unpair("protected");
+    guardian::unpair("guardian");
+    if ok {
+        println!("guardian end-to-end passed");
+        0
+    } else {
+        1
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if native_host::launched_by_browser(&args) {
@@ -305,6 +405,13 @@ fn main() {
             }
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--guardian-check") {
+        // End-to-end check against a running relay, playing both people on this computer.
+        // Uses the real state files, so point LOCALAPPDATA / XDG_DATA_HOME / HOME at a
+        // scratch folder when testing.
+        let relay = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8788".into());
+        std::process::exit(guardian_check(&relay));
+    }
     if args.iter().any(|a| a == "--install-browser-host") {
         match native_host::install() {
             Ok(b) => {
@@ -330,7 +437,13 @@ fn main() {
             set_guard,
             browser_protection,
             install_browser_protection,
-            mail_scan
+            mail_scan,
+            guardian_status,
+            guardian_pair,
+            guardian_create,
+            guardian_collect,
+            guardian_summary,
+            guardian_unpair
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine, guard);

@@ -109,6 +109,53 @@ fn comm(channel: Channel, from: &str, body: &str) -> Communication {
 /// 2:00 pm on a fixed day, inside one chain window.
 pub const T0: u64 = 20_000 * WINDOW_SECS + 14 * 60;
 
+/// S9 acceptance: the guardian receives the 2:14 alert, and nothing it receives or shows
+/// carries content, numbers or names from the worked example.
+fn guardian_checks(
+    out: &mut Vec<Check>,
+    g: &mut crate::guardian::GuardianInbox,
+    link: &crate::guardian::GuardianLink,
+    posted: &[crate::guardian::Envelope],
+) {
+    use crate::guardian::{describe, AlertKind};
+    let opened: Vec<_> = posted.iter().map(|e| g.open(e)).collect();
+    check(out, "W3", "guardian: every alert opens and verifies", true, opened.iter().all(|r| r.is_ok()));
+    let alerts: Vec<_> = opened.into_iter().flatten().collect();
+    check(out, "W3", "guardian: pairing codes match on both devices", g.pairing_code(), Some(link.pairing_code()));
+    let held = alerts.iter().find(|a| a.kind == AlertKind::ActionHeld);
+    check(
+        out,
+        "W3",
+        "guardian: 2:14 alert says a link was paused at the ask stage",
+        Some((Some(ActionKind::OpenLink), Some(Stage::Ask), T0 + 14 * 60)),
+        held.map(|a| (a.action, a.stage, a.minute)),
+    );
+    // everything the guardian's device holds: what it decrypted, and the text it shows
+    // (numbers in an alert are counts and a minute; the type has no field for anything else)
+    fn strings(v: &serde_json::Value, out: &mut String) {
+        match v {
+            serde_json::Value::String(s) => out.push_str(s),
+            serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+            serde_json::Value::Object(o) => o.iter().for_each(|(k, x)| {
+                out.push_str(k);
+                strings(x, out)
+            }),
+            _ => {}
+        }
+    }
+    let mut seen = String::new();
+    for a in &alerts {
+        strings(&serde_json::to_value(a).unwrap(), &mut seen);
+        seen.push_str(&describe(a));
+    }
+    let forbidden =
+        ["Harbor", "harbor", "555", "0142", "0199", "0100", "0123", "unusual", "YES", "verify", "http", "example"];
+    let leaked: Vec<&str> = forbidden.iter().copied().filter(|f| seen.contains(f)).collect();
+    check(out, "W3", "guardian: no content, numbers or names reach the guardian", Vec::<&str>::new(), leaked);
+    let sizes: std::collections::BTreeSet<usize> = posted.iter().map(|e| e.ct.len()).collect();
+    check(out, "W3", "guardian: every sealed alert is the same size", 1usize, sizes.len());
+}
+
 /// Run the worked example and the control cases. Every check must pass.
 pub fn run() -> Vec<Check> {
     let mut out = Vec::new();
@@ -116,6 +163,10 @@ pub fn run() -> Vec<Check> {
     let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
     let my_secret = [0x5a; 32];
     s.enroll("harbor-financial", my_secret).unwrap();
+    // S9: a family guardian paired in person before the day starts
+    let mut guardian = crate::guardian::GuardianInbox::generate();
+    let mut link = crate::guardian::GuardianLink::from_uri(&guardian.pairing_uri()).expect("pairing link");
+    let mut posted = vec![link.paired(T0)];
     let mut harbor = BeaconPublisher::new(
         "harbor-financial",
         KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
@@ -129,6 +180,7 @@ pub fn run() -> Vec<Check> {
             t,
         )
         .expect("settle");
+    posted.extend(link.on_item(&o, t));
     check(&mut out, "W1", "2:02 text claims Harbor Financial", Some("Harbor Financial"), o.institution.as_deref());
     check(&mut out, "W1", "2:02 text: claim contradicted", Tier::Contradicted, o.tier);
     check(
@@ -166,6 +218,7 @@ pub fn run() -> Vec<Check> {
 
     // 2:09 pm, a call that shows Harbor's real number (spoofed)
     let o = s.receive(json(&comm(Channel::Call, "+1 800 555 0142", "")), t).unwrap();
+    posted.extend(link.on_item(&o, t));
     check(&mut out, "W2", "2:09 call claims Harbor by its number", Some("Harbor Financial"), o.institution.as_deref());
     check(
         &mut out,
@@ -196,6 +249,8 @@ pub fn run() -> Vec<Check> {
         a.safe_route.as_ref().map(|r| r.phone.as_str()),
     );
     check(&mut out, "W3", "2:14 link: guardian alert (tier only)", true, a.guardian_alert);
+    posted.extend(link.on_action(ActionKind::OpenLink, &a, t));
+    guardian_checks(&mut out, &mut guardian, &link, &posted);
 
     // controls: genuine contact must not be blocked
     let t = T0 + 20 * 60;

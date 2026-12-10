@@ -26,3 +26,8 @@ ul.mail li { display: grid; grid-template-columns: 90px 1fr; gap: 2px 10px; padd
 ul.mail .tag { font-weight: 700; text-transform: uppercase; font-size: 11px; grid-row: span 2; align-self: center; }
 ul.mail .who { font-weight: 600; word-break: break-all; }
 ul.mail .what { font-size: 12px; opacity: .85; }
+h3 { margin: 12px 0 4px; font-size: 13px; }
+button.secondary { background: transparent; color: inherit; border: 1px solid rgba(127,127,127,.45); }
+#g-uri, #g-link, #g-relay { flex: 1; }
+ul.alerts { list-style: none; padding: 0; margin-top: 8px; }
+ul.alerts li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: rgba(127,127,127,.08); }

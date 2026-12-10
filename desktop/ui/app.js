@@ -84,5 +84,61 @@ $("m-scan").addEventListener("click", async () => {
     refresh();
   }
 });
+function alertItem(a) {
+  const li = document.createElement("li");
+  li.className = a.kind === "high-risk-chain" || a.kind === "action-held" ? "danger" : "";
+  // the alert's own time, shown in this computer's time zone
+  const when = a.minute ? new Date(a.minute * 1000).toLocaleString() + ": " : "";
+  li.textContent = when + String(a.text || "").replace(/^At \d\d:\d\d UTC, /, "");
+  return li;
+}
+async function guardianRefresh() {
+  const g = await invoke("guardian_status");
+  if (g.relay && !$("g-relay").value) $("g-relay").value = g.relay;
+  $("g-protected-off").classList.toggle("hidden", !!g.protected);
+  $("g-protected-on").classList.toggle("hidden", !g.protected);
+  if (g.protected) {
+    $("g-pcode").textContent = g.protected.code;
+    if (g.protected.waiting) $("g-pout").textContent = `${g.protected.waiting} alert(s) waiting to reach the relay.`;
+  }
+  $("g-guardian-off").classList.toggle("hidden", !!g.guardian);
+  $("g-guardian-on").classList.toggle("hidden", !g.guardian);
+  if (g.guardian) {
+    $("g-link").value = g.guardian.uri;
+    $("g-gcode").textContent = g.guardian.code
+      ? `Paired. Code: ${g.guardian.code} (it should match their screen).`
+      : "Waiting for their device to pair. Press Check for alerts after they paste the link.";
+    $("g-alerts").replaceChildren(...(g.shown || []).slice().reverse().map(alertItem));
+  }
+}
+$("g-pair").addEventListener("click", async () => {
+  try {
+    const code = await invoke("guardian_pair", { uri: $("g-uri").value, relay: $("g-relay").value });
+    $("g-uri").value = "";
+    $("g-pout").textContent = `Paired. Check that your family member sees the code ${code}.`;
+  } catch (e) { $("g-pout").textContent = String(e); }
+  guardianRefresh();
+});
+$("g-create").addEventListener("click", async () => {
+  try { await invoke("guardian_create", { relay: $("g-relay").value }); $("g-gout").textContent = ""; }
+  catch (e) { $("g-gout").textContent = String(e); }
+  guardianRefresh();
+});
+$("g-copy").addEventListener("click", () => navigator.clipboard.writeText($("g-link").value));
+$("g-collect").addEventListener("click", async () => {
+  try {
+    const n = await invoke("guardian_collect");
+    $("g-gout").textContent = n.length ? `${n.length} new` : "No new alerts.";
+  } catch (e) { $("g-gout").textContent = String(e); }
+  guardianRefresh();
+});
+$("g-summary").addEventListener("click", async () => {
+  try { await invoke("guardian_summary"); $("g-pout").textContent = "Summary sent."; }
+  catch (e) { $("g-pout").textContent = String(e); }
+});
+$("g-unpair-p").addEventListener("click", async () => { await invoke("guardian_unpair", { role: "protected" }); $("g-pout").textContent = ""; guardianRefresh(); });
+$("g-unpair-g").addEventListener("click", async () => { await invoke("guardian_unpair", { role: "guardian" }); $("g-gout").textContent = ""; guardianRefresh(); });
+guardianRefresh();
+setInterval(() => { if (!$("g-guardian-on").classList.contains("hidden")) $("g-collect").click(); }, 60000);
 listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); });
 refresh();

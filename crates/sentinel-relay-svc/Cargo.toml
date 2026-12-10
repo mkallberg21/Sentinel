@@ -1,0 +1,21 @@
+[package]
+name = "sentinel-relay-svc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Guardian alert relay: holds sealed, fixed-size alerts in random mailboxes until the guardian collects them"
+
+[dependencies]
+sentinel-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+
+[dev-dependencies]
+sentinel-erasure.workspace = true
+sentinel-trust.workspace = true
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

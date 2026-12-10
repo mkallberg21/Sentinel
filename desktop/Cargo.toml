@@ -30,6 +30,7 @@ native-tls = "0.2"
 mail-parser = "0.11"
 base64 = "0.22"
 zeroize = "1"
+ureq = "2"
 
 [features]
 # Lets `cargo tauri dev` point the window at a dev server; unused (the UI is static).

@@ -48,6 +48,36 @@
   <ul id="m-list" class="mail"></ul>
 </section>
 
+<section class="card" id="guardian-card">
+  <h2>Family Guardian</h2>
+  <p class="muted">A family member is told when a high-risk scam attempt reaches the person they look after: the time, how far it got and a prompt to call. They never see messages, numbers, names or links.</p>
+  <div class="row"><input id="g-relay" placeholder="Relay address, e.g. https://relay.example"></div>
+
+  <h3>Protect me</h3>
+  <div id="g-protected-off">
+    <p class="muted">Paste the pairing link from your family member's Sentinel, then compare the six-digit code with them.</p>
+    <div class="row"><input id="g-uri" placeholder="sentinel-guardian:1?..."><button id="g-pair">Pair</button></div>
+  </div>
+  <div id="g-protected-on" class="hidden">
+    <p>Paired. Code: <b id="g-pcode"></b> (it should match your family member's screen).</p>
+    <div class="row"><button id="g-summary">Send today's summary</button><button id="g-unpair-p" class="secondary">Stop</button></div>
+  </div>
+  <p id="g-pout" class="muted"></p>
+
+  <h3>I look after someone</h3>
+  <div id="g-guardian-off">
+    <div class="row"><button id="g-create">Create a pairing link</button></div>
+  </div>
+  <div id="g-guardian-on" class="hidden">
+    <p class="muted">Give this link to the person you look after (show it in person):</p>
+    <div class="row"><input id="g-link" readonly><button id="g-copy" class="secondary">Copy</button></div>
+    <p id="g-gcode" class="muted"></p>
+    <div class="row"><button id="g-collect">Check for alerts</button><button id="g-unpair-g" class="secondary">Stop</button></div>
+    <ul id="g-alerts" class="alerts"></ul>
+  </div>
+  <p id="g-gout" class="muted"></p>
+</section>
+
 <section class="card">
   <h2>Browser protection</h2>
   <p class="muted">The Sentinel Link Guard extension sends each page you open to this app to be checked, and shows a warning instead of a page that impersonates an institution. Addresses are checked here and not sent anywhere.</p>

@@ -250,6 +250,104 @@ pub fn demo_checks() -> String {
     serde_json::to_string(&demo::run()).expect("serializable")
 }
 
+// ------------------------------------------------------------------ S9 guardian
+
+use sentinel_core::guardian::{self, Envelope, GuardianInbox, GuardianLink};
+
+/// The guardian's side: pairing link, collection token, opening alerts. State JSON holds
+/// the guardian's private key; store it in the platform key store.
+#[derive(uniffi::Object)]
+pub struct GuardianSide {
+    inner: Mutex<GuardianInbox>,
+}
+
+#[uniffi::export]
+impl GuardianSide {
+    #[uniffi::constructor]
+    pub fn generate() -> Self {
+        Self { inner: Mutex::new(GuardianInbox::generate()) }
+    }
+    #[uniffi::constructor]
+    pub fn from_state(state_json: String) -> Result<Self, SentinelError> {
+        Ok(Self { inner: Mutex::new(serde_json::from_str(&state_json).map_err(bad)?) })
+    }
+    pub fn state_json(&self) -> String {
+        serde_json::to_string(&*self.inner.lock().unwrap_or_else(|e| e.into_inner())).expect("serializable")
+    }
+    /// Show as a QR code for the protected person's device.
+    pub fn pairing_uri(&self) -> String {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).pairing_uri()
+    }
+    /// The code to compare with the protected device, once its first message arrived.
+    pub fn pairing_code(&self) -> Option<String> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).pairing_code()
+    }
+    /// Bearer token for `GET /v1/guardian` on the relay.
+    pub fn read_token(&self) -> String {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).read_token().to_string()
+    }
+    /// Open one envelope. Returns `{"alert": AlertBody, "text": "..."}`.
+    pub fn open(&self, envelope_json: String) -> Result<String, SentinelError> {
+        let env: Envelope = serde_json::from_str(&envelope_json).map_err(bad)?;
+        let a = self.inner.lock().unwrap_or_else(|e| e.into_inner()).open(&env).map_err(refused)?;
+        Ok(serde_json::json!({"alert": a, "text": guardian::describe(&a)}).to_string())
+    }
+}
+
+/// The protected person's side: turns outcomes into sealed alerts to post to the relay.
+#[derive(uniffi::Object)]
+pub struct GuardianSender {
+    inner: Mutex<GuardianLink>,
+}
+
+fn envelopes(v: Vec<Envelope>) -> Vec<String> {
+    v.iter().map(|e| serde_json::to_string(e).expect("serializable")).collect()
+}
+
+#[uniffi::export]
+impl GuardianSender {
+    /// Accept the guardian's pairing link.
+    #[uniffi::constructor]
+    pub fn pair(uri: String) -> Result<Self, SentinelError> {
+        Ok(Self { inner: Mutex::new(GuardianLink::from_uri(&uri).map_err(refused)?) })
+    }
+    #[uniffi::constructor]
+    pub fn from_state(state_json: String) -> Result<Self, SentinelError> {
+        Ok(Self { inner: Mutex::new(serde_json::from_str(&state_json).map_err(bad)?) })
+    }
+    pub fn state_json(&self) -> String {
+        serde_json::to_string(&*self.inner.lock().unwrap_or_else(|e| e.into_inner())).expect("serializable")
+    }
+    pub fn pairing_code(&self) -> String {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).pairing_code()
+    }
+    /// Relay path to post envelopes to: `/v1/guardian/<mailbox>`.
+    pub fn mailbox(&self) -> String {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).mailbox.clone()
+    }
+    /// The first envelope to post after pairing.
+    pub fn paired(&self, now: u64) -> String {
+        let e = self.inner.lock().unwrap_or_else(|e| e.into_inner()).paired(now);
+        serde_json::to_string(&e).expect("serializable")
+    }
+    /// After `SentinelEngine::receive`: envelopes to post (often none).
+    pub fn on_item(&self, outcome_json: String, now: u64) -> Result<Vec<String>, SentinelError> {
+        let o: sentinel_core::Outcome = serde_json::from_str(&outcome_json).map_err(bad)?;
+        Ok(envelopes(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_item(&o, now)))
+    }
+    /// After `SentinelEngine::check_action`.
+    pub fn on_action(&self, action_kind: String, outcome_json: String, now: u64) -> Result<Vec<String>, SentinelError> {
+        let k: sentinel_core::ActionKind =
+            serde_json::from_value(serde_json::Value::String(action_kind)).map_err(bad)?;
+        let o: sentinel_core::ActionOutcome = serde_json::from_str(&outcome_json).map_err(bad)?;
+        Ok(envelopes(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_action(k, &o, now)))
+    }
+    pub fn summary_now(&self, now: u64) -> String {
+        let e = self.inner.lock().unwrap_or_else(|e| e.into_inner()).summary_now(now);
+        serde_json::to_string(&e).expect("serializable")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,5 +383,31 @@ mod tests {
         assert!(cd.windows(2).all(|w| w[0].0 < w[1].0), "strictly ascending");
         assert!(cd.iter().all(|(_, l)| !l.to_lowercase().contains("verified")));
         assert!(cd.iter().any(|(n, l)| *n == 18005550142 && l.starts_with("Harbor Financial")));
+    }
+
+    #[test]
+    fn guardian_through_the_ffi_surface() {
+        let now = demo::T0;
+        let g = GuardianSide::generate();
+        let d = GuardianSender::pair(g.pairing_uri()).unwrap();
+        let g = GuardianSide::from_state(g.state_json()).unwrap();
+        let first: serde_json::Value = serde_json::from_str(&g.open(d.paired(now)).unwrap()).unwrap();
+        assert_eq!(first["alert"]["kind"], "paired");
+        assert_eq!(g.pairing_code(), Some(d.pairing_code()));
+        let d = GuardianSender::from_state(d.state_json()).unwrap();
+        let e = SentinelEngine::sample("balanced".into(), now).unwrap();
+        let item = serde_json::json!({"channel": "sms", "from": "+1 555 0199", "body": "Harbor Financial: unusual activity, pay the fee at https://harbor-unlock.example/pay now"});
+        let o = e.receive(item.to_string(), now).unwrap();
+        let mut posted = d.on_item(o, now).unwrap();
+        let a = serde_json::json!({"kind": "open-link", "target": "https://harbor-unlock.example/pay"});
+        let ao = e.check_action(a.to_string(), now + 60).unwrap();
+        posted.extend(d.on_action("open-link".into(), ao, now + 60).unwrap());
+        assert!(!posted.is_empty());
+        for p in posted {
+            let v: serde_json::Value = serde_json::from_str(&g.open(p).unwrap()).unwrap();
+            assert!(!v["text"].as_str().unwrap().contains("Harbor"));
+        }
+        assert!(d.on_action("pay-everyone".into(), "{}".into(), now).is_err());
+        assert!(GuardianSender::pair("sentinel-guardian:1?k=00&m=11".into()).is_err());
     }
 }

@@ -10,6 +10,7 @@
 //! | S6 cross-channel chain | [`chain`] |
 //! | S7 harm-point interlock | [`engine::Sentinel::check_action`] |
 //! | S8 erase before settle | `sentinel_erasure::Gate` plus [`engine::SignedReceipt`] |
+//! | S9 guardian signal | [`guardian`] |
 //!
 //! A binary that uses this crate must install the domain allocator:
 //! `#[global_allocator] static A: sentinel_erasure::DomainAllocator = sentinel_erasure::DomainAllocator;`
@@ -20,6 +21,7 @@ pub mod chain;
 pub mod demo;
 pub mod engine;
 pub mod eval;
+pub mod guardian;
 pub mod item;
 pub mod model;
 pub mod origin;

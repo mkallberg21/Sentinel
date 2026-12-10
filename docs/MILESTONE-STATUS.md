@@ -8,12 +8,12 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
 | 4 | iOS app | 25% | 0 of 4 |
-| 5 | Guardian, threshold intel, VoIP voice | 15% | 0 of 3 |
+| 5 | Guardian, threshold intel, VoIP voice | 25% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 32% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 36% of milestones 1 to 5.
 
-Last updated with Inbox Check (desktop mail), the data format specification and the threat model.
+Last updated with Family Guardian (S9).
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -66,7 +66,7 @@ Last updated with Inbox Check (desktop mail), the data format specification and 
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Guardian mode (S9) | 10 | Engine raises a tier-only `guardian_alert` flag; no pairing, delivery or proofs |
+| Guardian mode (S9) | 50 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app in both roles; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
 | Threshold intel (S10) | 0 | |
 | Voice detection | 0 | |
 | Fortress mode and voice challenge | 50 | Fortress mode built and tested; voice challenge not started |
