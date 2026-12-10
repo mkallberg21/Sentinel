@@ -177,11 +177,57 @@ pub struct Sentinel {
 
 const RECEIPTS_KEPT: usize = 1000;
 
+/// What has to survive an app restart (finding F-6): the highest registry serial accepted
+/// (rollback protection) and the nonces of Sender Passes already accepted, with their
+/// epochs (replay protection). Holds no content: a number and random nonces. The platform
+/// layer saves it after every item and registry update and hands it back at start.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Durable {
+    pub format: u32,
+    pub registry_serial: u64,
+    pub pass_seen: std::collections::BTreeMap<String, u64>,
+}
+
+pub const DURABLE_FORMAT: u32 = 1;
+
 impl Sentinel {
     /// `root` is the pinned registry root. The device receipt key is created here; the
     /// platform layer stores it in the OS key store.
     pub fn new(root: HybridPublic, registry: &SignedRegistry, now: u64, mode: Mode) -> Result<Self, EngineError> {
         let reg = registry.verify(&root, now, None).map_err(EngineError::Registry)?;
+        Self::with_registry(root, reg, mode)
+    }
+
+    /// Start with the state saved before a restart. A registry older than the newest one
+    /// this device has accepted is refused (`Stale`), so a rollback cannot slip in at
+    /// start-up; pass nonces seen in the current or previous epoch stay refused.
+    pub fn resume(
+        root: HybridPublic,
+        registry: &SignedRegistry,
+        saved: &Durable,
+        now: u64,
+        mode: Mode,
+    ) -> Result<Self, EngineError> {
+        if saved.format != DURABLE_FORMAT {
+            return Err(EngineError::Registry(Reason::Malformed));
+        }
+        let reg = registry.verify(&root, now, Some(saved.registry_serial)).map_err(EngineError::Registry)?;
+        let mut s = Self::with_registry(root, reg, mode)?;
+        let epoch = sentinel_trust::pass::epoch_of(now);
+        s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
+        Ok(s)
+    }
+
+    /// The state to save (see [`Durable`]).
+    pub fn durable(&self) -> Durable {
+        Durable {
+            format: DURABLE_FORMAT,
+            registry_serial: self.registry.serial(),
+            pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
+        }
+    }
+
+    fn with_registry(root: HybridPublic, reg: Registry, mode: Mode) -> Result<Self, EngineError> {
         Ok(Self {
             root,
             registry: reg,

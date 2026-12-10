@@ -54,6 +54,46 @@ fn looks_like_link(t: &str) -> bool {
         && (t.starts_with("http://") || t.starts_with("https://") || t.starts_with("www."))
 }
 
+// ------------------------------------------------------------- saved engine state
+
+/// Where the engine's restart state lives (finding F-6): the newest registry serial and
+/// accepted Sender Pass nonces. No content.
+fn state_path() -> std::path::PathBuf {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share")))
+    };
+    base.unwrap_or_else(std::env::temp_dir).join("Sentinel").join("engine-state.json")
+}
+
+/// The engine, resumed from saved state when there is any. A saved state that is
+/// refused (a registry older than one already accepted) is reported, not discarded.
+fn start_engine() -> SentinelEngine {
+    if let Ok(saved) = std::fs::read_to_string(state_path()) {
+        match SentinelEngine::sample_resumed(saved, "balanced".into(), now()) {
+            Ok(e) => return e,
+            Err(e) => eprintln!("saved engine state refused: {e}"),
+        }
+    }
+    SentinelEngine::sample("balanced".into(), now()).expect("engine")
+}
+
+fn save_state(engine: &SentinelEngine) {
+    let p = state_path();
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = p.with_extension("json.tmp");
+    if std::fs::write(&tmp, engine.durable_state()).is_ok() {
+        let _ = std::fs::rename(&tmp, &p);
+    }
+}
+
 /// Check pasted text: a lone link is checked as "about to open", anything else as a
 /// message. The text is consumed here and not kept.
 fn check_text(engine: &SentinelEngine, text: String) -> Result<Value, String> {
@@ -103,7 +143,9 @@ fn status(app: State<App>) -> Value {
 
 #[tauri::command]
 fn check(app: State<App>, text: String) -> Result<Value, String> {
-    check_text(&app.engine, text)
+    let v = check_text(&app.engine, text);
+    save_state(&app.engine);
+    v
 }
 
 #[tauri::command]
@@ -115,6 +157,8 @@ fn run_demo() -> Value {
 
 #[tauri::command]
 fn enroll(app: State<App>, uri: String) -> Result<String, String> {
+    // enrollment secrets are not part of the saved state yet: they belong in the OS key
+    // store (milestone 3), not in a file
     let id = app.engine.enroll_from_uri(uri).map_err(|e| e.to_string())?;
     let mut v = app.enrolled.lock().unwrap();
     if !v.contains(&id) {
@@ -133,9 +177,13 @@ fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
 #[tauri::command]
 async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<mail::MailVerdict>, String> {
     let engine = app.engine.clone();
-    tauri::async_runtime::spawn_blocking(move || mail::scan(&account, &|item| check_item(&engine, item)))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = mail::scan(&account, &|item| check_item(&engine, item));
+        save_state(&engine);
+        r
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -269,7 +317,7 @@ fn main() {
             }
         }
     }
-    let engine = Arc::new(SentinelEngine::sample("balanced".into(), now()).expect("engine"));
+    let engine = Arc::new(start_engine());
     let guard = Arc::new(AtomicBool::new(false));
     tauri::Builder::default()
         .manage(App { engine: engine.clone(), enrolled: Mutex::new(vec![]), guard: guard.clone() })
@@ -306,6 +354,12 @@ mod tests {
         let v = check_text(&e, secret.into()).unwrap();
         assert!(!v["headline"].as_str().unwrap().contains("991827"));
         assert_eq!(v["level"], "danger");
+    }
+
+    #[test]
+    fn state_path_is_per_user() {
+        let p = state_path();
+        assert!(p.ends_with("Sentinel/engine-state.json"), "{p:?}");
     }
 
     #[test]

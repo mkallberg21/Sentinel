@@ -30,6 +30,17 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun savedStateRestoresOnTheDevice() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val saved = e.durableState()
+        assertTrue(saved, JSONObject(saved).getLong("registry_serial") == 1L)
+        val again = SentinelEngine.sampleResumed(saved, "balanced", nowSecs())
+        assertEquals(JSONObject(saved).getLong("registry_serial"), JSONObject(again.durableState()).getLong("registry_serial"))
+        val refused = runCatching { SentinelEngine.sampleResumed("{\"format\":1,\"registry_serial\":99,\"pass_seen\":{}}", "balanced", nowSecs()) }
+        assertTrue("a newer saved serial than the bundled registry must be refused", refused.isFailure)
+    }
+
+    @Test
     fun impersonatingTextIsQuarantined() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val v = Verdict.fromItem(e.receive(Items.message("sms", "+1 555 0199", "Harbor Financial: unusual activity, call 555-0100"), nowSecs()))

@@ -85,6 +85,38 @@ impl SentinelEngine {
         Ok(Self { inner: Mutex::new(s) })
     }
 
+    /// Start with the state saved before a restart (`durable_state`). Refuses a registry
+    /// older than the newest this device accepted, and keeps refusing replayed passes.
+    #[uniffi::constructor]
+    pub fn resume(
+        root_json: String,
+        registry_json: String,
+        durable_json: String,
+        mode_name: String,
+        now: u64,
+    ) -> Result<Self, SentinelError> {
+        let root: HybridPublic = serde_json::from_str(&root_json).map_err(bad)?;
+        let reg: SignedRegistry = serde_json::from_str(&registry_json).map_err(bad)?;
+        let saved: sentinel_core::Durable = serde_json::from_str(&durable_json).map_err(bad)?;
+        let s = Sentinel::resume(root, &reg, &saved, now, mode(&mode_name)?).map_err(engine_err)?;
+        Ok(Self { inner: Mutex::new(s) })
+    }
+
+    /// The sample engine, resumed from saved state (development builds).
+    #[uniffi::constructor]
+    pub fn sample_resumed(durable_json: String, mode_name: String, now: u64) -> Result<Self, SentinelError> {
+        let f = demo::fixture(now);
+        let saved: sentinel_core::Durable = serde_json::from_str(&durable_json).map_err(bad)?;
+        let s = Sentinel::resume(f.root.public(), &f.registry, &saved, now, mode(&mode_name)?).map_err(engine_err)?;
+        Ok(Self { inner: Mutex::new(s) })
+    }
+
+    /// State the app must save after every item and registry update and pass to
+    /// `resume` at start (JSON). Holds no content.
+    pub fn durable_state(&self) -> String {
+        serde_json::to_string(&self.inner.lock().unwrap_or_else(|e| e.into_inner()).durable()).expect("serializable")
+    }
+
     /// S1 to S8 for one incoming item. Returns the outcome as JSON.
     pub fn receive(&self, item_json: String, now: u64) -> Result<String, SentinelError> {
         let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -244,6 +276,10 @@ mod tests {
         let checks: Vec<serde_json::Value> = serde_json::from_str(&demo_checks()).unwrap();
         assert!(checks.iter().all(|c| c["pass"] == true));
         assert!(erasure_status().contains("measurement"));
+        let d = e.durable_state();
+        assert!(d.contains("\"registry_serial\":1"), "{d}");
+        assert!(SentinelEngine::sample_resumed(d, "balanced".into(), now).is_ok());
+        assert!(SentinelEngine::sample_resumed("{\"format\":9}".into(), "balanced".into(), now).is_err());
         let cd: Vec<(i64, String)> = serde_json::from_str(&e.call_directory_entries()).unwrap();
         assert!(!cd.is_empty());
         assert!(cd.windows(2).all(|w| w[0].0 < w[1].0), "strictly ascending");

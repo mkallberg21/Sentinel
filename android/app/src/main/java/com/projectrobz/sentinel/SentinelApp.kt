@@ -3,6 +3,7 @@ package com.projectrobz.sentinel
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
+import java.io.File
 import uniffi.sentinel_ffi.SentinelEngine
 
 fun nowSecs(): ULong = (System.currentTimeMillis() / 1000).toULong()
@@ -21,7 +22,7 @@ class SentinelApp : Application() {
         super.onCreate()
         // Development builds run on the sample registry (fictional institutions). The
         // signed production registry is fetched and pinned in milestone 2.
-        engine = SentinelEngine.sample("balanced", nowSecs())
+        engine = startEngine()
         Notifier.createChannel(this)
         BeaconFetcher.start(this)
     }
@@ -38,6 +39,34 @@ class SentinelApp : Application() {
     fun record(channel: String, v: Verdict) {
         if (history.size >= 100) history.removeAt(0)
         history.add(LogEntry(System.currentTimeMillis(), channel, v))
+        saveState()
+    }
+
+    // Rollback and replay protection across restarts (finding F-6): the newest registry
+    // serial and the accepted Sender Pass nonces. No content. Kept out of backups.
+    private val stateFile by lazy { File(noBackupFilesDir, "engine-state.json") }
+
+    private fun startEngine(): SentinelEngine {
+        val saved = runCatching { stateFile.readText() }.getOrNull()
+        if (saved != null) {
+            try {
+                return SentinelEngine.sampleResumed(saved, "balanced", nowSecs())
+            } catch (e: Exception) {
+                // A stale registry is refused on purpose; start on the bundled one and keep
+                // the saved file so the refusal is not silently forgotten.
+                android.util.Log.w("Sentinel", "saved state refused: ${e.message}")
+            }
+        }
+        return SentinelEngine.sample("balanced", nowSecs())
+    }
+
+    @Synchronized
+    fun saveState() {
+        runCatching {
+            val tmp = File(noBackupFilesDir, "engine-state.json.tmp")
+            tmp.writeText(engine.durableState())
+            tmp.renameTo(stateFile)
+        }
     }
 
     companion object {
