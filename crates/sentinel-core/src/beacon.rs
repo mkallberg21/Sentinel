@@ -5,12 +5,15 @@
 //! * Each time the institution calls, texts or emails the customer, it records the token
 //!   `T = HMAC(K, minute, channel, origin)`.
 //! * Every minute it publishes a signed filter: the first 32 bits of every token made in
-//!   the last few minutes, sorted. A filter of 100,000 contacts is 400 KB of fingerprints.
+//!   the last few minutes, sorted. A filter of 100,000 contacts is 400 KB of fingerprints
+//!   as bytes, 800 KB as the hex string the JSON carries.
 //! * The device downloads the filter through an oblivious relay (so nobody learns which
 //!   customer checked), computes `T` itself for the last few minutes and tests membership.
 //!
-//! A false match needs a 32-bit collision: about n / 2^32 per check, or 1 in 43,000 for a
-//! filter of 100,000 contacts, and the attacker cannot aim for one without `K`.
+//! A false confirmation needs a 32-bit collision. The device tests up to six minutes' tokens
+//! against every fingerprint, so the chance is about 6n / 2^32 per check: 1 in 7,000 for a
+//! filter of 100,000 contacts, 1 in 72,000 for 10,000. The attacker cannot aim for one without
+//! `K`. See docs/FINDINGS.md F-4.
 
 use crate::item::Channel;
 use sentinel_trust::registry::{normalize_domain, normalize_number, Registry};
@@ -257,6 +260,38 @@ mod tests {
             "other channel"
         );
         assert_eq!(b.check(&alice, Channel::Call, "+18005550142", now + 60 * 10), BeaconResult::Stale);
+    }
+
+    #[test]
+    fn false_confirmation_rate_is_about_six_minutes_times_the_filter() {
+        // F-4: the device tests one token per minute in the window against every fingerprint,
+        // so an unrelated customer is confirmed about 6n / 2^32 of the time, not n / 2^32.
+        // Inputs are fixed, so the count is the same on every run.
+        let k = KeyPair::generate();
+        let r = reg(&k);
+        let mut p =
+            BeaconPublisher::new("harbor-financial", KeyPair::from_secret_hex(&k.secret_hex_dev_only()).unwrap());
+        let now = 6_000_000;
+        let n = 100_000u32;
+        for i in 0..n {
+            let mut s = [0u8; 32];
+            s[..4].copy_from_slice(&i.to_be_bytes());
+            s[31] = 1;
+            p.record(&s, Channel::Sms, "+180****0142", now - 60 * (i as u64 % 6));
+        }
+        let b = p.publish(now).verify(&r).unwrap();
+        let checks = 100_000u32;
+        let hits = (0..checks)
+            .filter(|i| {
+                let mut s = [0u8; 32];
+                s[..4].copy_from_slice(&i.to_be_bytes());
+                s[31] = 2;
+                b.check(&s, Channel::Call, "+180****0142", now) == BeaconResult::Confirmed
+            })
+            .count() as f64;
+        let per_minute = b.len() as f64 / 4_294_967_296.0 * checks as f64;
+        eprintln!("{hits} false confirmations in {checks} checks; one minute's rate predicts {per_minute:.1}, six minutes' {:.1}", 6.0 * per_minute);
+        assert!(hits > 3.0 * per_minute && hits < 9.0 * per_minute, "{hits} not near 6 x {per_minute:.1}");
     }
 
     #[test]

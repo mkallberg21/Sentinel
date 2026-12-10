@@ -4,16 +4,16 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
-| 1 | Design lock and feasibility tests | 30% | 0 of 4 |
+| 1 | Design lock and feasibility tests | 50% | 0 of 4 (item 3 ready on our side) |
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 45% | 0 of 4 |
 | 4 | iOS app | 25% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 15% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 33% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 32% of milestones 1 to 5.
 
-Last updated with Inbox Check (desktop mail).
+Last updated with Inbox Check (desktop mail), the data format specification and the threat model.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -21,8 +21,8 @@ Last updated with Inbox Check (desktop mail).
 |---|---|---|
 | Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 0 | Needs test devices |
 | ARM64 erasure test on a phone and an Apple Silicon Mac | 70 | ARM64 zero, flush and register clear with read-back run in CI on Apple Silicon macOS and in the iOS Simulator (arm64 iOS user space): `mlock ok`, worked example passes in both, injected faults refused on macOS. Not yet run on a phone |
-| Data formats with version numbers | 80 | Registry, Sender Pass, beacon and receipt each carry `format: 1` and a domain-separated signature; a written format specification is not done |
-| Sentinel threat model | 0 | Not written |
+| Data formats with version numbers | 95 | `docs/FORMATS.md`: every signed and hashed object, its fields, checks and signed message. Known-answer vectors (`testdata/format-vectors.json`) built from the document and accepted by the code, and checked by a second implementation written from the document (`scripts/check-format-vectors.py`, 29 checks, in CI). Writing it found F-4 (beacon false-confirmation rate understated) and F-5 (fixed). Missing: placing it in the shared folder for sign-off |
+| Sentinel threat model | 80 | `docs/THREAT-MODEL.md`: assets, parties, seven attackers, twenty threats each with the code or test that answers it and its status, and where protection stops. Found F-6 (rollback and replay protection lost on restart). Missing: outside review; placing it in the shared folder |
 | Scope confirmed in writing for milestones 2 to 5 | 0 | Waits on the device tests |
 
 ## Milestone 2: Shared core, Android and desktop

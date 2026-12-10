@@ -24,6 +24,13 @@ pub struct HybridKeyPair {
     pub pq: PqKeyPair,
 }
 
+/// The only object kinds a hybrid key signs. The classical half's message,
+/// `sentinel-{kind}/v1|{body}`, shares its form with the single-key objects (`pass`, `beacon`,
+/// `erasure-receipt`), so an open set of kinds would let a hybrid key's signature be shown as
+/// one of those if the same P-256 key were ever used for both. Signing or verifying any other
+/// kind is refused (docs/FORMATS.md, docs/FINDINGS.md F-5).
+pub const KINDS: &[&str] = &["registry"];
+
 fn ec_message(kind: &str, body: &str) -> String {
     format!("sentinel-{kind}/v1|{body}")
 }
@@ -38,6 +45,7 @@ impl HybridKeyPair {
     /// `kind` separates object types, so a registry signature can never be presented as
     /// any other object's signature.
     pub fn sign(&self, kind: &str, body: &str) -> HybridSig {
+        assert!(KINDS.contains(&kind), "hybrid keys sign only {KINDS:?}, not {kind:?}");
         HybridSig {
             ec: self.ec.sign(ec_message(kind, body)),
             pq: self.pq.sign(pq::receipt_message(kind, &self.ec.public.id, body)),
@@ -54,7 +62,8 @@ impl HybridKeyPair {
 }
 
 pub fn verify(public: &HybridPublic, kind: &str, body: &str, s: &HybridSig) -> bool {
-    s.pq.key == public.pq
+    KINDS.contains(&kind)
+        && s.pq.key == public.pq
         && sig::verify(&public.ec, ec_message(kind, body), &s.ec)
         && pq::verify(&s.pq, pq::receipt_message(kind, &public.ec.id, body))
 }
@@ -68,6 +77,12 @@ mod tests {
         let s = k.sign("registry", "body");
         assert!(verify(&k.public(), "registry", "body", &s));
         assert!(!verify(&k.public(), "beacon", "body", &s), "kind is bound");
+        // a kind outside the list is refused even with signatures made for exactly that message
+        let pass_msg = ec_message("pass", "body");
+        let forged =
+            HybridSig { ec: k.ec.sign(&pass_msg), pq: k.pq.sign(pq::receipt_message("pass", &k.ec.public.id, "body")) };
+        assert!(sig::verify(&k.ec.public, &pass_msg, &forged.ec), "control: the halves themselves are valid");
+        assert!(!verify(&k.public(), "pass", "body", &forged), "a kind outside KINDS");
         assert!(!verify(&k.public(), "registry", "bodx", &s));
         let other = HybridKeyPair::generate();
         let mut mixed = s.clone();
@@ -76,6 +91,11 @@ mod tests {
         let mut mixed = s.clone();
         mixed.ec = other.sign("registry", "body").ec;
         assert!(!verify(&k.public(), "registry", "body", &mixed), "a valid EC half from another key");
+    }
+    #[test]
+    #[should_panic(expected = "hybrid keys sign only")]
+    fn signing_another_kind_is_refused() {
+        HybridKeyPair::generate().sign("pass", "body");
     }
     #[test]
     fn dev_string_roundtrip() {

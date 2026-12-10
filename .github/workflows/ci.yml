@@ -35,6 +35,11 @@ jobs:
         run: cargo run --release -p sentinel-cli -- demo
       - name: Injected erasure faults are refused
         run: cargo run --release -p sentinel-cli --features fault-injection -- faults
+      - name: Format vectors checked by a second implementation (docs/FORMATS.md)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv /tmp/fv && /tmp/fv/bin/pip install -q cryptography
+          /tmp/fv/bin/python scripts/check-format-vectors.py
 
   desktop:
     strategy:
