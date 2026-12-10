@@ -332,6 +332,73 @@ pub fn shop_report(url: String, list_json: String, reporter_secret: String) -> R
     Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
+// ------------------------------------------------------------------ what apps show
+
+/// An engine outcome (item or action) reduced to what an app shows: `level` (verified, ok,
+/// caution, danger), `headline`, `erased`, `institution`. Never quotes the content.
+#[uniffi::export]
+pub fn outcome_summary(outcome_json: String) -> Result<String, SentinelError> {
+    let o: serde_json::Value = serde_json::from_str(&outcome_json).map_err(bad)?;
+    Ok(summary(&o).to_string())
+}
+
+fn summary(o: &serde_json::Value) -> serde_json::Value {
+    let inst = o["institution"].as_str();
+    let who = inst.unwrap_or("who it claims to be");
+    let d = o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("hold");
+    let level = match d {
+        "deliver-verified" => "verified",
+        "deliver" | "allow" => "ok",
+        "warn" | "silence" => "caution",
+        _ => "danger",
+    };
+    let mut h = match d {
+        "deliver-verified" => format!("Verified: {}", inst.unwrap_or("sender")),
+        "deliver" | "allow" => "No problems found".to_string(),
+        "warn" if inst.is_some() => format!("Caution: this claims to be {who} and is not proven"),
+        "warn" => "Caution: risky pattern".to_string(),
+        "quarantine" | "hold" => format!("Blocked: this is not {who}"),
+        "block" => format!("Call blocked: not {who}"),
+        "silence" => "Silenced".to_string(),
+        other => other.to_string(),
+    };
+    if let Some(p) = o["safe_route"]["phone"].as_str() {
+        h.push_str(&format!(". Contact them at {p}"));
+    }
+    serde_json::json!({
+        "level": level,
+        "headline": h,
+        "erased": o["receipt"]["report"]["verified"].as_bool().unwrap_or(false),
+        "institution": inst,
+    })
+}
+
+// ------------------------------------------------------------------ Inbox Check (Apple)
+
+#[cfg(feature = "mail")]
+#[uniffi::export]
+impl SentinelEngine {
+    /// Inbox Check: read the newest messages of an IMAP inbox (read-only, TLS) and check
+    /// each. `account_json`: host, port (993), user, password, limit. Returns a JSON list
+    /// of {uid, from, date, level, headline, erased}: never the subject or body. Blocking:
+    /// call off the main thread.
+    pub fn mail_scan(&self, account_json: String) -> Result<String, SentinelError> {
+        let mut a: serde_json::Value = serde_json::from_str(&account_json).map_err(bad)?;
+        let acct: sentinel_mail::Account = serde_json::from_value(a.clone()).map_err(bad)?;
+        if let Some(p) = a.get_mut("password") {
+            *p = serde_json::Value::Null;
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let r = sentinel_mail::scan(&acct, &|item| {
+            let o = self.receive(item, now).map_err(|e| e.to_string())?;
+            Ok(summary(&serde_json::from_str(&o).map_err(|e| e.to_string())?))
+        });
+        drop(acct);
+        let v = r.map_err(|reason| SentinelError::Refused { reason })?;
+        Ok(serde_json::to_string(&v).expect("serializable"))
+    }
+}
+
 // ------------------------------------------------------------------ oblivious HTTP
 
 /// Verify caller's answer: `check_json` (result, institution, beacon, safe_route,
@@ -564,6 +631,43 @@ mod tests {
         assert!(serde_json::from_str::<serde_json::Value>(&v.outcome_json).unwrap()["receipt"]["report"]["verified"]
             .as_bool()
             .unwrap());
+    }
+
+    /// Against a real IMAP server seeded by `scripts/test-mail-e2e.py --seed` (CI and
+    /// local GreenMail); skipped unless SENTINEL_TEST_IMAP=host:port is set.
+    #[cfg(feature = "mail")]
+    #[test]
+    fn mail_scan_against_a_real_server() {
+        let Ok(hp) = std::env::var("SENTINEL_TEST_IMAP") else { return };
+        let (host, port) = hp.split_once(':').unwrap();
+        let e = SentinelEngine::sample("balanced".into(), 0).unwrap();
+        let acct = serde_json::json!({"host": host, "port": port.parse::<u16>().unwrap(), "user": "alex", "password": "secret", "plain": true});
+        let out = e.mail_scan(acct.to_string()).unwrap();
+        let v: Vec<serde_json::Value> = serde_json::from_str(&out).unwrap();
+        let mut levels: Vec<(String, String)> = v
+            .iter()
+            .map(|m| (m["date"].as_str().unwrap().to_string(), m["level"].as_str().unwrap().to_string()))
+            .collect();
+        levels.sort();
+        let got: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
+        assert_eq!(got, ["danger", "danger", "verified", "danger", "ok"], "{out}");
+        assert!(!out.contains("Verify your account") && !out.contains("board games"));
+    }
+
+    #[test]
+    fn summary_never_quotes_content() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let o = e
+            .receive(
+                r#"{"channel":"sms","from":"+1 555 0199","body":"Harbor Financial: code 991827, call 555-0100 now"}"#
+                    .into(),
+                demo::T0,
+            )
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&outcome_summary(o).unwrap()).unwrap();
+        assert_eq!(v["level"], "danger");
+        assert!(!v["headline"].as_str().unwrap().contains("991827"));
+        assert_eq!(v["erased"], true);
     }
 
     #[test]

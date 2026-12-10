@@ -195,6 +195,44 @@ public final class SentinelService {
         _ = try await ok("POST", "/v1/intel/report", body: r)
     }
 
+    // MARK: Inbox Check
+
+    public struct MailAccount {
+        public var host: String
+        public var port: Int
+        public var user: String
+        public init(host: String, port: Int = 993, user: String) { self.host = host; self.port = port; self.user = user }
+    }
+
+    /// The saved mailbox (address in settings, password in the Keychain).
+    public var mailAccount: MailAccount? {
+        get {
+            guard let h = defaults.string(forKey: "sentinel.mail.host"), let u = defaults.string(forKey: "sentinel.mail.user") else { return nil }
+            let p = defaults.integer(forKey: "sentinel.mail.port")
+            return MailAccount(host: h, port: p == 0 ? 993 : p, user: u)
+        }
+        set {
+            defaults.set(newValue?.host, forKey: "sentinel.mail.host")
+            defaults.set(newValue?.user, forKey: "sentinel.mail.user")
+            defaults.set(newValue?.port, forKey: "sentinel.mail.port")
+        }
+    }
+
+    public func setMailPassword(_ p: String?) { keep("sentinel.mail.password", p) }
+
+    /// Check the newest messages of the saved inbox, read-only, over TLS. Returns one entry
+    /// per message: from, date, level, headline. Never the subject or body.
+    public func scanMail(limit: Int = 25, plainForTesting: Bool = false) async throws -> [[String: Any]] {
+        guard let e = engine, let a = mailAccount, let pw = secret("sentinel.mail.password") else {
+            throw Failure.network("Set up the mailbox first.")
+        }
+        var acct: [String: Any] = ["host": a.host, "port": a.port, "user": a.user, "password": pw, "limit": limit]
+        if plainForTesting { acct["plain"] = true }
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: acct), as: UTF8.self)
+        let out = try await Task.detached { try e.mailScan(accountJson: json) }.value
+        return (try JSONSerialization.jsonObject(with: Data(out.utf8)) as? [[String: Any]]) ?? []
+    }
+
     // MARK: Verify caller
 
     /// Load the newest contact beacons of the institutions this device enrolled with.

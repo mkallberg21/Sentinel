@@ -35,6 +35,12 @@ pub struct Account {
     pub limit: u32,
 }
 
+impl Drop for Account {
+    fn drop(&mut self) {
+        self.password.zeroize();
+    }
+}
+
 fn default_port() -> u16 {
     993
 }

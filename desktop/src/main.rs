@@ -7,7 +7,7 @@
 //! each new one; it reports a verdict, never the copied text.
 
 mod guardian;
-mod mail;
+use sentinel_mail as mail;
 mod native_host;
 mod net;
 mod shopcheck;

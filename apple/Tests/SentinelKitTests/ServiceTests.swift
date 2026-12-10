@@ -1,4 +1,5 @@
 import XCTest
+import Security
 @testable import SentinelKit
 
 /// The iPhone app's service code against a real relay, through a real oblivious relay.
@@ -36,6 +37,14 @@ final class ServiceTests: XCTestCase {
     func testSecretsLiveInTheKeychainNotInSettings() throws {
         let d = UserDefaults(suiteName: "sentinel-test-kc-\(UUID().uuidString)")!
         let k = KeychainStore(service: "sentinel-test-kc-\(UUID().uuidString)")
+        do {
+            try k.set("probe", "x")
+            try k.set("probe", nil)
+        } catch let KeychainStore.Failure.status(code) where code == errSecMissingEntitlement {
+            // package tests in the iOS Simulator have no app host, so no Keychain access
+            // group; the same code is exercised by the macOS run of these tests
+            throw XCTSkip("Keychain needs an app host in the iOS Simulator (\(code))")
+        }
         let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()), defaults: d, secrets: k)
         let uri = "sentinel://enroll?v=1&i=harbor-financial&k=" + String(repeating: "ef", count: 32)
         XCTAssertEqual(try s.enroll(uri: uri), "harbor-financial")
@@ -50,6 +59,25 @@ final class ServiceTests: XCTestCase {
         XCTAssertFalse(plain.contains("efef") || plain.contains("sentinel-guardian") || plain.contains("{"), plain)
         try k.set("sentinel.enrollments", nil)
         try k.set("sentinel.guardian.side", nil)
+    }
+
+    /// Inbox Check against a real IMAP server seeded by `scripts/test-mail-e2e.py --seed`
+    /// (GreenMail in CI); skipped unless SENTINEL_TEST_IMAP=host:port is set.
+    func testInboxCheckAgainstARealServer() async throws {
+        guard let hp = ProcessInfo.processInfo.environment["SENTINEL_TEST_IMAP"] else { throw XCTSkip("no test IMAP server") }
+        let parts = hp.split(separator: ":")
+        let s = SentinelService(engine: try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now()),
+                                defaults: UserDefaults(suiteName: "sentinel-test-mail-\(UUID().uuidString)")!,
+                                secrets: KeychainStore(service: "sentinel-test-mail-\(UUID().uuidString)"))
+        s.mailAccount = .init(host: String(parts[0]), port: Int(parts[1])!, user: "alex")
+        s.setMailPassword("secret")
+        let got = try await s.scanMail(plainForTesting: true)
+        let levels = got.sorted { ($0["date"] as? String ?? "") < ($1["date"] as? String ?? "") }.map { $0["level"] as? String ?? "" }
+        print("inbox check: \(levels)")
+        XCTAssertEqual(levels, ["danger", "danger", "verified", "danger", "ok"])
+        let all = "\(got)"
+        XCTAssertFalse(all.contains("Verify your account") || all.contains("board games"), "no subject or body")
+        s.setMailPassword(nil)
     }
 
     func testSettingsRefusePlainHttpElsewhere() {

@@ -17,10 +17,14 @@ required-features = ["cli"]
 
 [features]
 cli = ["uniffi/cli"]
+# Inbox Check (IMAP over TLS with the platform's TLS): Apple builds only; Android reads
+# mail through its own apps.
+mail = ["dep:sentinel-mail"]
 
 [dependencies]
 sentinel-core.workspace = true
 sentinel-oblivious.workspace = true
+sentinel-mail = { workspace = true, optional = true }
 sentinel-erasure.workspace = true
 sentinel-trust.workspace = true
 serde.workspace = true

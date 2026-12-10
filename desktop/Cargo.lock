@@ -3842,11 +3842,8 @@ name = "sentinel-desktop"
 version = "0.1.0"
 dependencies = [
  "arboard",
- "base64 0.22.1",
- "imap",
- "mail-parser",
- "native-tls",
  "sentinel-ffi",
+ "sentinel-mail",
  "serde",
  "serde_json",
  "tauri",
@@ -3880,6 +3877,19 @@ dependencies = [
  "serde",
  "serde_json",
  "uniffi",
+]
+
+[[package]]
+name = "sentinel-mail"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "imap",
+ "mail-parser",
+ "native-tls",
+ "serde",
+ "serde_json",
+ "zeroize",
 ]
 
 [[package]]

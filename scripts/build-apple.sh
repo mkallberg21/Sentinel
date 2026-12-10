@@ -7,12 +7,12 @@ cd "$ROOT"
 TARGETS="aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim"
 for t in $TARGETS; do
   rustup target add "$t" > /dev/null
-  cargo build --release -p sentinel-ffi --target "$t"
+  cargo build --release -p sentinel-ffi --features mail --target "$t"
 done
 
 GEN="$ROOT/apple/generated"
 rm -rf "$GEN" && mkdir -p "$GEN/headers"
-cargo run -q -p sentinel-ffi --features cli --bin uniffi-bindgen -- \
+cargo run -q -p sentinel-ffi --features cli,mail --bin uniffi-bindgen -- \
   generate --library target/aarch64-apple-darwin/release/libsentinel_ffi.dylib \
   --language swift --no-format --out-dir "$GEN"
 mv "$GEN/sentinel_ffiFFI.h" "$GEN/headers/"

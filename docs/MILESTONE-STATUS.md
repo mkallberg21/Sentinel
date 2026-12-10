@@ -6,14 +6,14 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 50% | 0 of 4 (item 3 ready on our side) |
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
-| 3 | Contact beacon and institution toolkit | 55% | 0 of 4 |
-| 4 | iOS app | 25% | 0 of 4 |
+| 3 | Contact beacon and institution toolkit | 60% | 0 of 4 |
+| 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 40% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 43% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 46% of milestones 1 to 5.
 
-Last updated with Family Guardian and the privacy relay on both phones, and the starter registry of real US institutions.
+Last updated with Verify caller on all three apps, secrets at rest in the Android Keystore and iOS Keychain, and Inbox Check on the iPhone.
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -31,7 +31,7 @@ Last updated with Family Guardian and the privacy relay on both phones, and the 
 |---|---|---|
 | Shared core S1 to S4, S6 to S8 | 85 | `sentinel-core`, `sentinel-erasure`; worked example and controls pass (`sentinel demo`, 33 checks), including the on-device scam model (docs/MODEL.md). Missing: parsing DKIM and STIR results from real platform data |
 | Bindings (UniFFI) for Kotlin, Swift and desktop | 85 | `crates/sentinel-ffi`: Kotlin bindings used by the Android app; Swift bindings and XCFramework in `apple/` (SentinelKit), tested in CI on macOS and in the iOS Simulator; the desktop app uses the same surface as a Rust library |
-| Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, Keystore storage, run on a real phone |
+| Android app | 35 | `android/`: call screening (block, silence, warn), text warnings, share-to-check, enrollment deep links, beacon fetch, worked example on the device; APK built in CI. Missing: default SMS role (hiding texts), local VPN link checks, signed registry download, run on a real phone |
 | Desktop app (Tauri), mail client, browser extension | 55 | `desktop/` (docs/DESKTOP.md): Tauri 2 app for Windows, macOS and Linux with message and link checks, Link Guard (clipboard), protection status, enrollment; CI builds installers and self-tests on all three. Browser extension (docs/BROWSER-EXTENSION.md) for Chrome, Edge, Brave and Firefox, using the app as native host: a real Chromium end-to-end test replaces an impersonating page with a warning and leaves the institution's real site alone (passes 10 of 10 on Windows here and in CI on Windows, macOS and Linux). Inbox Check (docs/MAIL.md): read-only IMAP scan of recent mail using the provider's DKIM and DMARC results and Sentinel-Pass headers; end-to-end test against a real IMAP server checks five messages and that all stay unread. Missing: OAuth sign-in (Gmail, Outlook), new-mail watching, notifications, store listings, code signing |
 | Share-to-check | 65 | Android share sheet; paste-to-check in the iOS and desktop apps; `sentinel check`. Missing: iOS share extension |
 | Starter registry of real US institutions | 35 | registry/us-starter.json: Chase, Wells Fargo, Capital One, Discover, Navy Federal; names, own domains and the customer-service number quoted from each one's own contact page (page and date recorded, checked by test); impersonation of each is stopped and points to the real number; finding F-7 fixed on the way. Missing: the larger banks whose pages need a browser to read, sending numbers and short codes, a signed production release |
@@ -43,10 +43,10 @@ Last updated with Family Guardian and the privacy relay on both phones, and the 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Beacon publisher | 80 | `crates/sentinel-beacon-svc`: HTTP service, per-minute signed beacon, tested end to end with the device engine. Missing: hosting, HSM key |
-| Enrollment (pairing device and institution) | 60 | Service issues `sentinel://enroll` links; Android app opens them and enrolls. Missing: QR scanner, Keystore persistence, unenroll |
+| Enrollment (pairing device and institution) | 70 | Service issues `sentinel://enroll` links; Android, iPhone and desktop apps open them and enroll; Android keeps them under a Keystore key and the iPhone in the Keychain, across restarts (docs/SECRETS-AT-REST.md). Missing: QR scanner, unenroll, desktop key store |
 | Institution toolkit and API, Sender Pass issuer | 50 | HTTP API for enroll, contacts and passes with bearer authentication (docs/BEACON-SERVICE.md). Missing: client libraries for dialer and mail platforms, per-system keys, rate limits, audit log |
 | Privacy relay | 50 | docs/OBLIVIOUS-RELAY.md: Oblivious HTTP (RFC 9458) gateway in the service and a separate relay binary; desktop sends every service request through it when set; scam-store reports keep one-network-counts-once through a relay-signed network tag; tested end to end over HTTP. Missing: phones and beacon downloads through it, an independent operator |
-| App changes (automatic check at ring time, Verify caller) | 50 | Android checks the beacon automatically during call screening and refreshes beacons every minute. Missing: Verify caller button, desktop and iOS |
+| App changes (automatic check at ring time, Verify caller) | 75 | Android checks the beacon automatically during call screening; Verify caller on desktop, Android and iPhone (docs/VERIFY-CALLER.md). Missing: beacon downloads through an oblivious gateway, the pilot institution check |
 | Revocation honored offline | 80 | Registry revocation refuses revoked keys for passes and beacons; serial rollback refused |
 | Pilot institution security package | 0 | |
 
@@ -58,8 +58,8 @@ Last updated with Family Guardian and the privacy relay on both phones, and the 
 | Messages filter extension (texts from unknown senders) | 45 | `apple/App/MessageFilter`: impersonation to Junk, proven senders to Transactions; category logic tested in the Simulator; app and extension build in CI (unsigned). Not run on a phone; no signing or App Group yet |
 | Call Directory extension (caller labels) | 40 | `apple/App/CallDirectory`: labels registry numbers "Name? Check in Sentinel", never "verified", sorted as iOS requires (tested). Not run on a phone; blocking list not built |
 | Link protection (Safari extension, encrypted DNS) | 30 | Safari Link Guard extension (`apple/App/SafariExtension`): the same extension as Chrome and Firefox, verdicts from SentinelKit in the app extension handler (verdict logic tested in the Simulator; builds in CI). Not run in Safari on a phone; encrypted DNS not built |
-| Mail client | 0 | |
-| Verify caller | 0 | |
+| Mail client | 40 | docs/MAIL.md: Inbox Check in the iPhone app through the shared `sentinel-mail` crate (read-only IMAP over TLS, sender, date and verdict only, password in the Keychain); tested in CI against a real IMAP server (five verdicts, nothing marked read). Missing: a full mail reading app, OAuth sign-in (Gmail, Outlook), new-mail notifications, a phone run |
+| Verify caller | 50 | docs/VERIFY-CALLER.md: in the iPhone app (and desktop, Android); CONFIRMED / NOT CONFIRMED from the institution beacon, or why not, with the real number; worked example V1 to V6 and a test against the institution service. Missing: the sign-off check against a pilot institution test environment, a phone run |
 | App Store submission | 0 | Needs an Apple developer account |
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice

@@ -30,6 +30,8 @@ final class Model: ObservableObject {
     @Published var protectedBy: String = ""
     @Published var shopNote: String = ""
     @Published var callerAnswer: String = ""
+    @Published var mail: [[String: Any]] = []
+    @Published var mailNote: String = ""
 
     init() {
         enrolled = service.restoreEnrollments()
@@ -123,6 +125,21 @@ final class Model: ObservableObject {
         }
     }
 
+    func scanMail(host: String, user: String, password: String) {
+        if !host.isEmpty && !user.isEmpty { service.mailAccount = .init(host: host, user: user) }
+        if !password.isEmpty { service.setMailPassword(password) }
+        let svc = service
+        mailNote = "Checking..."
+        Task {
+            do {
+                mail = try await svc.scanMail()
+                mailNote = "\(mail.count) messages checked. Nothing was marked read or moved."
+            } catch {
+                mailNote = "\(error)"
+            }
+        }
+    }
+
     func becomeGuardian() {
         guardianLink = service.becomeGuardian()
         guardianCode = ""
@@ -188,6 +205,9 @@ struct ContentView: View {
     @State private var store = ""
     @State private var callerNumber = ""
     @State private var callerName = ""
+    @State private var mailHost = ""
+    @State private var mailUser = ""
+    @State private var mailPassword = ""
 
     var body: some View {
         NavigationStack {
@@ -215,6 +235,20 @@ struct ContentView: View {
                     Button("Verify") { model.verifyCaller(callerNumber, callerName) }
                         .disabled(callerNumber.filter(\.isNumber).count < 5)
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
+                }
+                Section("Inbox Check") {
+                    Text("Checks your newest email for impersonation, read-only. Only the sender, date and verdict are shown.").font(.footnote)
+                    TextField("Mail server (e.g. imap.mail.me.com)", text: $mailHost).textInputAutocapitalization(.never)
+                    TextField("Email address", text: $mailUser).textInputAutocapitalization(.never).keyboardType(.emailAddress)
+                    SecureField("App password (kept in the Keychain)", text: $mailPassword)
+                    Button("Scan inbox") { model.scanMail(host: mailHost, user: mailUser, password: mailPassword); mailPassword = "" }
+                    if !model.mailNote.isEmpty { Text(model.mailNote).font(.footnote) }
+                    ForEach(Array(model.mail.enumerated()), id: \.offset) { m in
+                        VStack(alignment: .leading) {
+                            Text(m.element["headline"] as? String ?? "").bold()
+                            Text("\(m.element["from"] as? String ?? "")  \(m.element["date"] as? String ?? "")").font(.footnote)
+                        }
+                    }
                 }
                 Section("Report a scam store") {
                     TextField("Store link", text: $store).textInputAutocapitalization(.never).keyboardType(.URL)

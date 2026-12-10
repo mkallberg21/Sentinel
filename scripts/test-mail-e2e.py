@@ -5,13 +5,17 @@
       greenmail/standalone:2.1.3
     python scripts/test-mail-e2e.py <path-to-sentinel-desktop>
 
+Other modes, for clients tested elsewhere (the iPhone app's Swift tests):
+    python scripts/test-mail-e2e.py --seed     deliver the five messages and stop
+    python scripts/test-mail-e2e.py --unread   check they are all still unread
+
 Delivers five messages over SMTP (Authentication-Results headers stand in for the ones
 the user's provider adds), runs `sentinel-desktop --mail-check`, checks each verdict, and
 checks that the scan left every message unread (read-only).
 """
 import imaplib, json, os, smtplib, subprocess, sys, time
 
-EXE = sys.argv[1]
+EXE = sys.argv[1] if len(sys.argv) > 1 else ""
 USER, PASSWORD = "alex@harbortest.local", "secret"
 LOGIN = "alex"
 AR = "Authentication-Results: mx.harbortest.local; dkim={dk} header.d={d}; spf=pass; dmarc={dm} header.from={d}\r\n"
@@ -46,7 +50,20 @@ def wait_for(port):
     sys.exit(f"IMAP server not up on {port}")
 
 
+def unread():
+    m = imaplib.IMAP4("127.0.0.1", 3143)
+    m.login(LOGIN, PASSWORD)
+    m.select("INBOX", readonly=True)
+    n = len(m.search(None, "UNSEEN")[1][0].split())
+    m.logout()
+    return n
+
+
 def main():
+    if EXE == "--unread":
+        n = unread()
+        print(f"read-only: {n} of {len(MESSAGES)} still unread")
+        sys.exit(0 if n == len(MESSAGES) else 1)
     wait_for(3143)
     # start from an empty test mailbox (this is the throwaway GreenMail server)
     m = imaplib.IMAP4("127.0.0.1", 3143)
@@ -63,6 +80,9 @@ def main():
                    f"Date: Wed, 09 Dec 2026 14:0{i}:00 -0600\r\nMessage-ID: <e2e-{i}@test>\r\n\r\n{body}\r\n")
             s.sendmail(frm, [USER], raw.encode())
     time.sleep(1)
+    if EXE == "--seed":
+        print(f"delivered {len(MESSAGES)} messages")
+        return
 
     env = dict(os.environ, SENTINEL_MAIL_ACCOUNT=json.dumps(
         {"host": "127.0.0.1", "port": 3143, "user": LOGIN, "password": PASSWORD, "plain": True, "limit": 25}))
@@ -85,12 +105,8 @@ def main():
     out = p.stdout
     check(not any(m[2] in out or m[3][:30] in out for m in MESSAGES), "output never contains a subject or body")
 
-    m = imaplib.IMAP4("127.0.0.1", 3143)
-    m.login(LOGIN, PASSWORD)
-    m.select("INBOX", readonly=True)
-    unseen = m.search(None, "UNSEEN")[1][0].split()
-    m.logout()
-    check(len(unseen) == len(MESSAGES), f"read-only: {len(unseen)} of {len(MESSAGES)} still unread")
+    n = unread()
+    check(n == len(MESSAGES), f"read-only: {n} of {len(MESSAGES)} still unread")
     print("mail end-to-end passed" if fails == 0 else f"{fails} check(s) failed")
     sys.exit(1 if fails else 0)
 
