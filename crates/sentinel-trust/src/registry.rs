@@ -63,6 +63,12 @@ pub struct RegistryBody {
     pub institutions: Vec<Institution>,
     /// Revoked key identifiers, sorted and unique.
     pub revoked: Vec<String>,
+    /// Keys that sign threat advisories (for example "this institution reported a breach").
+    /// Separate from the registry root, so the advisory service can run unattended; the
+    /// root vouches for them here and revokes them through `revoked`. Absent (and not part
+    /// of the signed form) when empty, so older registries verify unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub advisory_keys: Vec<PublicKey>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +152,14 @@ impl Registry {
     pub fn get(&self, id: &str) -> Option<&Institution> {
         self.body.institutions.iter().find(|i| i.id == id)
     }
+    /// The advisory-signing key with this identifier, if listed and not revoked.
+    pub fn advisory_key(&self, key_id: &str) -> Result<&PublicKey, Reason> {
+        let k = self.body.advisory_keys.iter().find(|k| k.id == key_id).ok_or(Reason::UnknownSigner)?;
+        if self.is_revoked(key_id) {
+            return Err(Reason::RevokedKey);
+        }
+        Ok(k)
+    }
     pub fn is_revoked(&self, key_id: &str) -> bool {
         self.body.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
     }
@@ -202,6 +216,7 @@ pub(crate) mod tests {
                 beacon_url: None,
             }],
             revoked: vec![],
+            advisory_keys: vec![],
         }
     }
 

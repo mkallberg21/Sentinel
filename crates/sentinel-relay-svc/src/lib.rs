@@ -27,6 +27,7 @@
 
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use sentinel_core::guardian::{mailbox_for_token, Envelope, FORMAT, PADDED};
@@ -115,6 +116,22 @@ async fn collect(State(r): State<Relay>, headers: HeaderMap) -> Result<Json<Vec<
     r.sweep();
     let q = r.boxes.lock().unwrap_or_else(|e| e.into_inner()).remove(&mailbox).unwrap_or_default();
     Ok(Json(q.into_iter().map(|(_, e)| e).collect()))
+}
+
+/// `GET /v1/advisories`: the newest signed threat advisories (from the watchtower), served
+/// as published. Devices verify them against the registry's advisory keys, so the relay
+/// cannot add or change one. 404 when none are published.
+pub fn with_advisories(app: Router, file: std::path::PathBuf) -> Router {
+    let serve = move || {
+        let file = file.clone();
+        async move {
+            match std::fs::read_to_string(&file) {
+                Ok(t) if t.len() < 1 << 20 => ([("content-type", "application/json")], t).into_response(),
+                _ => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    };
+    app.merge(Router::new().route("/v1/advisories", get(serve)))
 }
 
 pub fn router(r: Relay) -> Router {

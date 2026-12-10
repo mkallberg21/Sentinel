@@ -48,6 +48,9 @@ pub fn headline(o: &Value) -> String {
     if let Some(p) = o["safe_route"]["phone"].as_str() {
         h.push_str(&format!(". Contact them at {p}"));
     }
+    if let Some(r) = o["advisory"].as_str() {
+        h.push_str(&format!(". {r}"));
+    }
     h
 }
 

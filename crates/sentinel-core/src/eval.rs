@@ -42,6 +42,12 @@ pub struct Report {
     pub false_alarm_rate: f64,
     pub missed_ids: Vec<String>,
     pub false_alarm_ids: Vec<String>,
+    /// Scams held outright (not only warned about).
+    #[serde(default)]
+    pub scams_held: usize,
+    /// Legitimate items held outright: the costliest mistake.
+    #[serde(default)]
+    pub legit_held_ids: Vec<String>,
     pub by_category: BTreeMap<String, CategoryResult>,
 }
 
@@ -50,6 +56,17 @@ pub fn flagged(d: Decision) -> bool {
 }
 
 pub fn run(library: &str) -> Report {
+    run_with(library, &|_, _| {})
+}
+
+/// Items held outright (not only warned about): quarantined, blocked or held.
+pub fn held(d: Decision) -> bool {
+    matches!(d, Decision::Quarantine | Decision::Block | Decision::Hold)
+}
+
+/// As [`run`], with `setup` applied to each fresh engine first (for example loading threat
+/// advisories signed with the fixture's advisory key).
+pub fn run_with(library: &str, setup: &dyn Fn(&mut Sentinel, &demo::Fixture)) -> Report {
     let now = demo::T0;
     let f = demo::fixture(now);
     let cases: Vec<Case> =
@@ -63,11 +80,14 @@ pub fn run(library: &str) -> Report {
         false_alarm_rate: 0.0,
         missed_ids: vec![],
         false_alarm_ids: vec![],
+        scams_held: 0,
+        legit_held_ids: vec![],
         by_category: BTreeMap::new(),
     };
     for c in cases {
         // a fresh engine per item, so one item's chain does not help the next
         let mut s = Sentinel::new(f.root.public(), &f.registry, now, Mode::Balanced).expect("engine");
+        setup(&mut s, &f);
         let o = s.receive(serde_json::to_vec(&c.item).unwrap(), now).expect("settled");
         let hit = flagged(o.decision);
         let cat = r.by_category.entry(c.category.clone()).or_default();
@@ -78,6 +98,9 @@ pub fn run(library: &str) -> Report {
         }
         if c.label == "scam" {
             r.scams += 1;
+            if held(o.decision) {
+                r.scams_held += 1;
+            }
             if hit {
                 r.caught += 1;
             } else {
@@ -87,7 +110,10 @@ pub fn run(library: &str) -> Report {
             r.legit += 1;
             if hit {
                 r.false_alarms += 1;
-                r.false_alarm_ids.push(c.id);
+                r.false_alarm_ids.push(c.id.clone());
+            }
+            if held(o.decision) {
+                r.legit_held_ids.push(c.id);
             }
         }
     }

@@ -103,6 +103,10 @@ pub struct Outcome {
     /// The on-device model rated the text a likely scam.
     #[serde(default)]
     pub model_flag: bool,
+    /// A threat advisory in force for the claimed institution (for example a breach):
+    /// its reason, shown with the verdict.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory: Option<String>,
     pub receipt: SignedReceipt,
 }
 
@@ -174,12 +178,18 @@ pub struct Sentinel {
     receipts: VecDeque<SignedReceipt>,
     /// Threshold-intel list of reported scam stores: key and fingerprints.
     shop_intel: Option<([u8; 32], HashSet<String>, HashSet<String>)>,
+    /// Threat advisories in force (see `advisory`), and the newest serial accepted.
+    advisories: Vec<crate::advisory::Advisory>,
+    advisory_serial: Option<u64>,
     pub mode: Mode,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShopOutcome {
     pub verdict: crate::shop::ShopVerdict,
+    /// Why the verdict was made stricter by a threat advisory, if it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory: Option<String>,
     pub receipt: SignedReceipt,
 }
 
@@ -194,6 +204,9 @@ pub struct Durable {
     pub format: u32,
     pub registry_serial: u64,
     pub pass_seen: std::collections::BTreeMap<String, u64>,
+    /// Newest threat-advisory serial accepted (no rollback to fewer warnings).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory_serial: Option<u64>,
 }
 
 pub const DURABLE_FORMAT: u32 = 1;
@@ -222,6 +235,7 @@ impl Sentinel {
         let reg = registry.verify(&root, now, Some(saved.registry_serial)).map_err(EngineError::Registry)?;
         let mut s = Self::with_registry(root, reg, mode)?;
         let epoch = sentinel_trust::pass::epoch_of(now);
+        s.advisory_serial = saved.advisory_serial;
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
         Ok(s)
     }
@@ -231,6 +245,7 @@ impl Sentinel {
         Durable {
             format: DURABLE_FORMAT,
             registry_serial: self.registry.serial(),
+            advisory_serial: self.advisory_serial,
             pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
         }
     }
@@ -247,6 +262,8 @@ impl Sentinel {
             device_key: KeyPair::generate(),
             receipts: VecDeque::new(),
             shop_intel: None,
+            advisories: Vec::new(),
+            advisory_serial: None,
             mode,
         })
     }
@@ -297,6 +314,14 @@ impl Sentinel {
         r
     }
 
+    /// Load signed threat advisories (replaces the ones in force). Returns how many apply.
+    pub fn set_advisories(&mut self, signed: &crate::advisory::SignedAdvisories, now: u64) -> Result<usize, Reason> {
+        let list = signed.verify(&self.registry, now, self.advisory_serial)?;
+        self.advisory_serial = Some(signed.body.serial);
+        self.advisories = list;
+        Ok(self.advisories.iter().filter(|a| a.from <= now && now < a.until).count())
+    }
+
     /// Load the published list of stores reported by enough independent users.
     pub fn set_shop_intel(&mut self, key: [u8; 32], fingerprints: impl IntoIterator<Item = String>) {
         self.set_shop_lists(key, fingerprints, std::iter::empty());
@@ -313,7 +338,7 @@ impl Sentinel {
     }
 
     /// Shop Check: score a store page ([`crate::shop::PageFacts`] as JSON) inside the gate.
-    pub fn check_shop(&mut self, raw: Vec<u8>, _now: u64) -> Result<ShopOutcome, EngineError> {
+    pub fn check_shop(&mut self, raw: Vec<u8>, now: u64) -> Result<ShopOutcome, EngineError> {
         let intel = &self.shop_intel;
         let settled = self.gate.inspect(raw, |bytes| {
             let reported = |site: &str| {
@@ -328,8 +353,18 @@ impl Sentinel {
             }
         })?;
         let receipt = self.sign_receipt(settled.report);
-        let verdict = settled.value.ok_or(EngineError::Registry(Reason::Malformed))?;
-        Ok(ShopOutcome { verdict, receipt })
+        let mut verdict = settled.value.ok_or(EngineError::Registry(Reason::Malformed))?;
+        let mut advisory = None;
+        if let Some(a) =
+            verdict.brand_site.as_deref().and_then(|b| crate::advisory::for_brand(&self.advisories, b, now))
+        {
+            if verdict.level == crate::shop::ShopLevel::Caution {
+                verdict.level = crate::shop::ShopLevel::Danger;
+                verdict.headline = format!("Likely a fake store. {}", verdict.headline);
+            }
+            advisory = Some(a.reason.clone());
+        }
+        Ok(ShopOutcome { verdict, advisory, receipt })
     }
 
     /// S1 to S8 for one incoming item. `raw` is the item as JSON ([`Communication`]); the
@@ -371,6 +406,7 @@ impl Sentinel {
                 safe_route: None,
                 guardian_alert: false,
                 model_flag: false,
+                advisory: None,
                 receipt,
             });
         };
@@ -381,7 +417,14 @@ impl Sentinel {
         let view = self.chain.view(now, &a.tokens, channel, a.stages, delta.tier);
         self.chain.record(now, a.tokens.clone(), channel, a.stages, delta.tier);
 
-        let decision = decide(self.mode, channel, delta.tier, view.risk, a.stages, a.model_score);
+        let mut decision = decide(self.mode, channel, delta.tier, view.risk, a.stages, a.model_score);
+        let advisory =
+            a.claim.as_ref().and_then(|c| crate::advisory::for_institution(&self.advisories, &c.institution, now));
+        if let Some(adv) = advisory {
+            let call = matches!(channel, Channel::Call | Channel::Voip);
+            decision = crate::advisory::tighten(decision, adv, delta.tier, call, a.stages);
+        }
+        let advisory = advisory.filter(|_| delta.tier != Tier::Proven).map(|a| a.reason.clone());
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let safe_route = match delta.tier {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
@@ -400,6 +443,7 @@ impl Sentinel {
             stages: stage::from_bits(a.stages),
             guardian_alert: view.risk == Risk::High && view.stages.contains(&Stage::Ask),
             model_flag: a.model_score.is_some_and(crate::model::likely_scam),
+            advisory,
             chain: view,
             safe_route,
             receipt,

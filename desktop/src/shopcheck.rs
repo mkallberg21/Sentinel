@@ -78,6 +78,7 @@ fn fetch_list() -> Result<String, String> {
 pub fn refresh_intel(engine: &SentinelEngine) -> Result<u32, String> {
     crate::guardian::relay().ok_or("no relay address set")?;
     let list = fetch_list()?;
+    refresh_advisories(engine);
     engine.set_shop_intel(list).map_err(|e| e.to_string())
 }
 
@@ -126,6 +127,18 @@ pub fn report(url: &str) -> Result<Value, String> {
     let r = shop_report(url.into(), list, reporter_secret()).map_err(|e| e.to_string())?;
     crate::net::ok(&crate::guardian::route(), "POST", "/v1/intel/report", None, Some(&r))?;
     Ok(json!({"reported": true}))
+}
+
+/// Load the service's signed threat advisories (breaches and scam waves). The engine
+/// accepts them only if signed by an advisory key its registry lists; the sample registry
+/// of development builds lists none from the hosted service, so this is a no-op there.
+pub fn refresh_advisories(engine: &SentinelEngine) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(body) = crate::net::ok(&crate::guardian::route(), "GET", "/v1/advisories", None, None) {
+        if let Err(e) = engine.set_advisories(body, now) {
+            eprintln!("advisories not loaded: {e}");
+        }
+    }
 }
 
 #[cfg(test)]

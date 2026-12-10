@@ -60,6 +60,7 @@ fn registry_body(inst: &KeyPair) -> RegistryBody {
             beacon_url: Some("https://beacon.harborfinancial.example/v1/beacon".into()),
         }],
         revoked: vec![],
+        advisory_keys: vec![],
     }
 }
 

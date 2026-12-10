@@ -1,0 +1,30 @@
+# Watchtower: every six hours, read the public breach list, propose threat advisories,
+# test each one on the engine and publish what passes. A candidate that fails the accuracy
+# gate fails this workflow, so a person is told (GitHub emails the repository owner).
+name: watchtower
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: cargo build --release -p sentinel-watchtower
+      - name: Read breaches, gate, sign
+        env:
+          ADVISORY_KEY: ${{ secrets.SENTINEL_ADVISORY_KEY }}
+        run: |
+          mkdir -p out
+          if [ -n "$ADVISORY_KEY" ]; then printf '%s' "$ADVISORY_KEY" > "$RUNNER_TEMP/advisory.key"; CREATE=""; \
+          else echo "No SENTINEL_ADVISORY_KEY secret: signing with a throwaway key (not for devices)"; CREATE="--create-key"; fi
+          ./target/release/sentinel-watchtower --breaches https://haveibeenpwned.com/api/v3/breaches \
+            --registry registry/us-starter.json --key-file "$RUNNER_TEMP/advisory.key" $CREATE \
+            --out out/advisories.json --report out/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: advisories
+          path: out/

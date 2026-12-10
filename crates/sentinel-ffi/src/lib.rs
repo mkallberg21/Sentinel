@@ -148,6 +148,15 @@ impl SentinelEngine {
         Ok(serde_json::to_string(&o).expect("serializable"))
     }
 
+    /// Load signed threat advisories (`GET /v1/advisories` from the service). Returns how
+    /// many are in force. Refuses lists not signed by an advisory key the registry lists,
+    /// and lists older than the newest accepted.
+    pub fn set_advisories(&self, advisories_json: String, now: u64) -> Result<u32, SentinelError> {
+        let a: sentinel_core::advisory::SignedAdvisories = serde_json::from_str(&advisories_json).map_err(bad)?;
+        let n = self.inner.lock().unwrap_or_else(|e| e.into_inner()).set_advisories(&a, now).map_err(refused)?;
+        Ok(n as u32)
+    }
+
     /// Verify caller: was that call really from the institution? `claimed` is the name the
     /// caller gave (may be empty). Fetch fresh beacons first (`beacon_urls`, `add_beacon`).
     /// The call joins the scam chain.
@@ -364,6 +373,9 @@ fn summary(o: &serde_json::Value) -> serde_json::Value {
     };
     if let Some(p) = o["safe_route"]["phone"].as_str() {
         h.push_str(&format!(". Contact them at {p}"));
+    }
+    if let Some(r) = o["advisory"].as_str() {
+        h.push_str(&format!(". {r}"));
     }
     serde_json::json!({
         "level": level,
@@ -652,6 +664,20 @@ mod tests {
         let got: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
         assert_eq!(got, ["danger", "danger", "verified", "danger", "ok"], "{out}");
         assert!(!out.contains("Verify your account") && !out.contains("board games"));
+    }
+
+    #[test]
+    fn advisories_through_the_ffi_surface() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        // a list signed by a key the sample registry does not list is refused
+        let other = sentinel_core::advisory::SignedAdvisories::sign(
+            &sentinel_trust::sig::KeyPair::generate(),
+            1,
+            demo::T0,
+            vec![],
+        );
+        assert!(e.set_advisories(serde_json::to_string(&other).unwrap(), demo::T0).is_err());
+        assert!(e.set_advisories("{}".into(), demo::T0).is_err());
     }
 
     #[test]

@@ -27,6 +27,7 @@ fn engine() -> Sentinel {
             expires_at: NOW + 86_400,
             institutions,
             revoked: vec![],
+            advisory_keys: vec![],
         },
     );
     Sentinel::new(root.public(), &reg, NOW, Mode::Balanced).unwrap()

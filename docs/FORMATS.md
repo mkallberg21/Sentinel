@@ -55,6 +55,7 @@ Every signature covers a message that starts with a label naming the object and 
 | Sender Pass | institution key listed in the registry | P-256 | `sentinel-pass/v1\|` + canonical body |
 | Contact beacon | institution key listed in the registry | P-256 | `sentinel-beacon/v1\|` + canonical body |
 | Erasure receipt | the device's receipt key | P-256 | `sentinel-erasure-receipt/v1\|` + canonical report |
+| Threat advisories | advisory key listed in the registry | P-256 | `sentinel-advisory/v1\|` + canonical body |
 
 Hybrid keys sign only the kinds in `sentinel_trust::hybrid::KINDS`, today `registry`. Signing or verifying any other kind is refused, because the P-256 half of a hybrid signature has the same `sentinel-{kind}/v1|` form as the single-key objects (finding F-5).
 
@@ -72,7 +73,8 @@ Signed by the registry root (hybrid). The root public key is pinned in the app. 
 | `serial` | integer | Only moves forward. A device refuses a registry with a lower serial than the highest it has accepted (`stale`); an equal serial is accepted |
 | `issued_at`, `expires_at` | seconds | Refused before `issued_at` (`not-yet-valid`) and at or after `expires_at` (`expired`) |
 | `institutions` | array of Institution | Identifiers unique (`malformed` otherwise) |
-| `revoked` | array of key ids | Sorted and unique (`malformed` otherwise). A key listed here is refused for passes and beacons (`revoked-key`), including on a device that was offline when it was revoked, once that device has this registry |
+| `revoked` | array of key ids | Sorted and unique (`malformed` otherwise). A key listed here is refused for passes, beacons and advisories (`revoked-key`), including on a device that was offline when it was revoked, once that device has this registry |
+| `advisory_keys` | array of P-256 keys, optional | Keys that sign threat advisories. Omitted from the body (and so from the signed form) when empty, so registries without it verify unchanged |
 
 Institution:
 
@@ -159,6 +161,14 @@ Made on the device for every item inspected, signed with the device's receipt ke
 | `pre_erasure_nonzero` | Fault-injection builds only; absent from the JSON otherwise |
 
 The device receipt key is created when the engine starts and is not yet kept in the platform key store, so a receipt proves what this running process did, not which device did it.
+
+## 7a. Threat advisories (format 1)
+
+Signed by an advisory key the registry lists. Code: `sentinel_core::advisory`; meaning in docs/ADVISORIES.md.
+
+`SignedAdvisories = {"body": {"format": 1, "serial", "issued_at", "key_id", "advisories": [Advisory]}, "sig"}`; `Advisory = {"scope", "reason", "source", "from", "until"}`.
+
+Rules on a device: format 1; key listed and not revoked (`unknown-signer`, `revoked-key`); signature (`bad-signature`); serial not lower than the highest accepted (`stale`); `issued_at` at most 10 minutes ahead; each scope is `all`, `institution:<id of a registry institution>` or `brand:<domain>`; `until` after `from` and at most 120 days later; `reason` at most 200 characters (`malformed` otherwise). A new list replaces the old one.
 
 ## 8. Device and app interfaces
 

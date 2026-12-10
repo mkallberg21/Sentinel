@@ -18,6 +18,9 @@ struct Args {
     /// Lookalike watch output (from `sentinel-watch`), reloaded every hour.
     #[arg(long)]
     watch_file: Option<String>,
+    /// Signed threat advisories to serve at /v1/advisories (written by sentinel-watchtower).
+    #[arg(long)]
+    advisories_file: Option<String>,
     /// Serve the Oblivious HTTP gateway (`/ohttp`, `/ohttp-keys`) with the key derived from
     /// this 32-byte hex seed file (created if missing).
     #[arg(long)]
@@ -52,6 +55,9 @@ async fn main() {
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("guardian relay listening on {}", a.listen);
     let mut app = router(r);
+    if let Some(f) = &a.advisories_file {
+        app = sentinel_relay_svc::with_advisories(app, f.into());
+    }
     if let Some(p) = &a.ohttp_seed_file {
         let hex = std::fs::read_to_string(p).unwrap_or_else(|_| {
             use rand::RngCore;

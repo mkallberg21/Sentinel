@@ -16,6 +16,7 @@
 //! `#[global_allocator] static A: sentinel_erasure::DomainAllocator = sentinel_erasure::DomainAllocator;`
 //! Without it the gate refuses every item (`GateError::AllocatorMissing`).
 
+pub mod advisory;
 pub mod beacon;
 pub mod chain;
 pub mod demo;

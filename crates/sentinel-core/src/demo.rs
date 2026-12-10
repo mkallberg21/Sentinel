@@ -12,11 +12,14 @@ use sentinel_trust::hybrid::HybridKeyPair;
 use sentinel_trust::pass::{RecipientBinding, SenderPass};
 use sentinel_trust::registry::{Institution, InstitutionKind, RegistryBody, SafeRoute, SignedRegistry};
 use sentinel_trust::sig::KeyPair;
+use sentinel_trust::Reason;
 use serde::Serialize;
 
 pub struct Fixture {
     pub root: HybridKeyPair,
     pub harbor_key: KeyPair,
+    /// Signs threat advisories; listed in the registry.
+    pub advisory_key: KeyPair,
     pub registry: SignedRegistry,
 }
 
@@ -64,6 +67,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
 pub fn fixture(now: u64) -> Fixture {
     let root = HybridKeyPair::generate();
     let harbor_key = KeyPair::generate();
+    let advisory_key = KeyPair::generate();
     let body = RegistryBody {
         format: sentinel_trust::registry::FORMAT,
         serial: 1,
@@ -71,9 +75,10 @@ pub fn fixture(now: u64) -> Fixture {
         expires_at: now + 30 * 86_400,
         institutions: institutions(&harbor_key),
         revoked: vec![],
+        advisory_keys: vec![advisory_key.public.clone()],
     };
     let registry = SignedRegistry::sign(&root, body);
-    Fixture { root, harbor_key, registry }
+    Fixture { root, harbor_key, advisory_key, registry }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -394,7 +399,103 @@ pub fn run() -> Vec<Check> {
     let all_verified = s.receipts().all(|r| r.verify() && r.report.verified && r.report.residue_bytes == 0);
     check(&mut out, "S8", "every receipt signed and verified, zero residue", true, all_verified);
     verify_caller_checks(&mut out, &f);
+    advisory_checks(&mut out, &f);
     out
+}
+
+/// Threat advisories (a breach at an institution): unproven claims of it that tell a
+/// story are held instead of warned about; proven senders, other institutions, expired
+/// advisories and forged or rolled-back lists change nothing.
+fn advisory_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::advisory::{Advisory, SignedAdvisories};
+    let t = T0 + 40 * 60;
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let spoof = |body: &str| {
+        let mut c = comm(Channel::Email, "alerts@harborfinancial.example", body);
+        c.display_name = "Harbor Financial".into();
+        c
+    };
+    let story = "Harbor Financial: we detected unusual activity on your account. Please review it today.";
+    let before = s.receive(json(&spoof(story)), t).unwrap();
+    check(out, "B1", "before: unproven Harbor email is warned", Decision::Warn, before.decision);
+    let breach = Advisory {
+        scope: "institution:harbor-financial".into(),
+        reason: "Harbor Financial reported a data breach on 2026-12-01".into(),
+        source: "https://example.org/breach-notice".into(),
+        from: T0,
+        until: T0 + 60 * 86_400,
+    };
+    let shoe = Advisory {
+        scope: "brand:yeti.com".into(),
+        reason: "Fake YETI stores are being advertised".into(),
+        source: "https://example.org/ads".into(),
+        from: T0,
+        until: T0 + 30 * 86_400,
+    };
+    let signed = SignedAdvisories::sign(&f.advisory_key, 5, T0, vec![breach.clone(), shoe]);
+    check(out, "B1", "signed advisories accepted", Ok::<usize, Reason>(2), s.set_advisories(&signed, t));
+    let o = s.receive(json(&spoof(story)), t + 1).unwrap();
+    check(out, "B1", "after a breach: the same email is held", Decision::Quarantine, o.decision);
+    check(out, "B1", "the reason is shown", Some(breach.reason.as_str()), o.advisory.as_deref());
+    let mut real = spoof(story);
+    real.evidence.dkim_domain = Some("harborfinancial.example".into());
+    real.evidence.dmarc_pass = true;
+    let o = s.receive(json(&real), t + 2).unwrap();
+    check(
+        out,
+        "B2",
+        "control: proven Harbor email still verified",
+        (Decision::DeliverVerified, None::<String>),
+        (o.decision, o.advisory),
+    );
+    let mut other = comm(
+        Channel::Email,
+        "alerts@summitcard.example",
+        "Summit Card: we detected unusual activity on your account. Please review it today.",
+    );
+    other.display_name = "Summit Card Services".into();
+    let o = s.receive(json(&other), t + 3).unwrap();
+    check(
+        out,
+        "B2",
+        "control: another institution unaffected",
+        (Decision::Warn, None::<String>),
+        (o.decision, o.advisory),
+    );
+    let later = T0 + 61 * 86_400;
+    let mut s2 = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    s2.set_advisories(&signed, t).unwrap();
+    let o = s2.receive(json(&spoof(story)), later).unwrap();
+    check(out, "B3", "expired advisory: back to a warning", Decision::Warn, o.decision);
+    let forged = SignedAdvisories::sign(&KeyPair::generate(), 9, T0, vec![breach.clone()]);
+    check(
+        out,
+        "B4",
+        "advisory from an unlisted key refused",
+        Err::<usize, Reason>(Reason::UnknownSigner),
+        s.set_advisories(&forged, t),
+    );
+    let older = SignedAdvisories::sign(&f.advisory_key, 4, T0, vec![]);
+    check(
+        out,
+        "B4",
+        "older list refused (no rollback to fewer warnings)",
+        Err::<usize, Reason>(Reason::Stale),
+        s.set_advisories(&older, t),
+    );
+    let mut too_long = breach.clone();
+    too_long.until = T0 + 400 * 86_400;
+    let bad = SignedAdvisories::sign(&f.advisory_key, 6, T0, vec![too_long]);
+    check(
+        out,
+        "B4",
+        "advisory longer than 120 days refused",
+        Err::<usize, Reason>(Reason::Malformed),
+        s.set_advisories(&bad, t),
+    );
+    let page = serde_json::to_vec(&serde_json::json!({"url": "https://yeti-store.com/"})).unwrap();
+    let o = s.check_shop(page, t).unwrap();
+    check(out, "B5", "brand advisory: a YETI lookalike is dangerous", crate::shop::ShopLevel::Danger, o.verdict.level);
 }
 
 /// Verify caller (the iOS and desktop way to run S5 on a call): CONFIRMED, NOT CONFIRMED

@@ -341,3 +341,18 @@ async fn oblivious_gateway_serves_the_same_routes_and_keeps_network_counting() {
     let (st, _) = call(&app, Request::post("/ohttp").body(Body::from(vec![1u8, 2, 3])).unwrap()).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn advisories_are_served_as_published() {
+    let dir = std::env::temp_dir().join(format!("sentinel-adv-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("advisories.json");
+    let app = sentinel_relay_svc::with_advisories(router(Relay::new(moving2)), file.clone());
+    let (st, _) = call(&app, Request::get("/v1/advisories").body(Body::empty()).unwrap()).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "nothing published yet");
+    std::fs::write(&file, r#"{"body":{"format":1},"sig":"ab"}"#).unwrap();
+    let (st, b) = call(&app, Request::get("/v1/advisories").body(Body::empty()).unwrap()).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(b, br#"{"body":{"format":1},"sig":"ab"}"#.to_vec());
+    let _ = std::fs::remove_dir_all(&dir);
+}

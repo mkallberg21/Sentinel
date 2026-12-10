@@ -1,0 +1,129 @@
+[
+ {
+  "Name": "CastleRAT",
+  "Title": "CastleRAT",
+  "Domain": "",
+  "BreachDate": "2026-11-12",
+  "AddedDate": "2026-11-13T05:41:32Z",
+  "PwnCount": 430557,
+  "DataClasses": [
+   "Email addresses",
+   "Passwords"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsSpamList": false
+ },
+ {
+  "Name": "Decathlon",
+  "Title": "Decathlon",
+  "Domain": "decathlon.fr",
+  "BreachDate": "2026-11-22",
+  "AddedDate": "2026-11-29T23:50:14Z",
+  "PwnCount": 137535,
+  "DataClasses": [
+   "Email addresses",
+   "Names",
+   "Phone numbers",
+   "Physical addresses",
+   "Purchases"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsSpamList": false
+ },
+ {
+  "Name": "DoorDash2026",
+  "Title": "DoorDash (2026)",
+  "Domain": "doordash.com",
+  "BreachDate": "2026-10-22",
+  "AddedDate": "2026-12-07T06:46:10Z",
+  "PwnCount": 273905108,
+  "DataClasses": [
+   "Email addresses",
+   "Names",
+   "Phone numbers",
+   "Physical addresses"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsSpamList": false
+ },
+ {
+  "Name": "Harvard",
+  "Title": "Harvard",
+  "Domain": "harvard.edu",
+  "BreachDate": "2025-11-18",
+  "AddedDate": "2026-11-03T07:24:50Z",
+  "PwnCount": 850537,
+  "DataClasses": [
+   "Charitable donations",
+   "Citizenship statuses",
+   "Dates of birth",
+   "Education levels",
+   "Email addresses",
+   "Employers",
+   "Ethnicities",
+   "Family members' names",
+   "Genders",
+   "Job titles",
+   "Marital statuses",
+   "Names",
+   "Occupations",
+   "Phone numbers",
+   "Physical addresses",
+   "Places of birth",
+   "Salutations",
+   "Social media profiles"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsSpamList": false
+ },
+ {
+  "Name": "LifeStance",
+  "Title": "LifeStance",
+  "Domain": "lifestance.com",
+  "BreachDate": "2026-12-01",
+  "AddedDate": "2026-12-02T20:04:17Z",
+  "PwnCount": 1683676,
+  "DataClasses": [
+   "Appointments",
+   "Customer feedback",
+   "Email addresses",
+   "Health insurance information",
+   "Names",
+   "Personal health data",
+   "Phone numbers",
+   "Support tickets",
+   "Survey results"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": true,
+  "IsSpamList": false
+ },
+ {
+  "Name": "SberSpasibo",
+  "Title": "\u0421\u0431\u0435\u0440\u0421\u043f\u0430\u0441\u0438\u0431\u043e (SberSpasibo)",
+  "Domain": "spasibosberbank.ru",
+  "BreachDate": "2023-03-09",
+  "AddedDate": "2026-11-11T01:44:58Z",
+  "PwnCount": 3288711,
+  "DataClasses": [
+   "Bank card numbers",
+   "Dates of birth",
+   "Email addresses",
+   "Loyalty program details",
+   "Phone numbers"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsSpamList": false
+ }
+]

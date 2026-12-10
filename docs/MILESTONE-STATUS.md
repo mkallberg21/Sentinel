@@ -13,7 +13,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 Overall, weighting each milestone by its share of the fixed price: about 46% of milestones 1 to 5.
 
-Last updated with Verify caller on all three apps, secrets at rest in the Android Keystore and iOS Keychain, and Inbox Check on the iPhone.
+Last updated with threat advisories and the watchtower (breach-aware protection).
 
 ## Milestone 1: Design lock and feasibility tests
 
@@ -67,7 +67,7 @@ Last updated with Verify caller on all three apps, secrets at rest in the Androi
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Guardian mode (S9) | 70 | docs/GUARDIAN.md: in-person pairing with a six-digit comparison code; signed, sealed, fixed-size alerts that cannot carry content, numbers or names (no text field); relay service; desktop app, Android and iPhone in both roles (QR or link pairing), tested on the Android emulator and in Swift tests through a real oblivious relay; worked-example check that the guardian receives the 2:14 alert and sees no content; desktop end-to-end over HTTP. Missing: Android and iOS screens and push, zero-knowledge proofs of counts, keys in the OS key store, hosted relay |
-| Threshold intel (S10) | 45 | Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
+| Threshold intel (S10) | 50 | Threat advisories (docs/ADVISORIES.md): the watchtower turns public breach news into signed advisories every six hours behind an accuracy gate. Built for scam stores (docs/SHOP-CHECK.md): signed reports of keyed site fingerprints from registered reporter keys (proof of work), counted only once a key is a day old and once per network, published at 3; reports can go through the oblivious relay; lookalike watch list from newly registered domains. Missing: device attestation (needs Google and Apple developer accounts), intel for phone numbers and senders |
 | Voice detection | 0 | |
 | Fortress mode and voice challenge | 50 | Fortress mode built and tested; voice challenge not started |
 

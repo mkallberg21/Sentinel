@@ -226,6 +226,7 @@ mod tests {
                 beacon_url: Some("https://beacon.harborfinancial.example".into()),
             }],
             revoked: vec![],
+            advisory_keys: vec![],
         };
         SignedRegistry::sign(&root, body).verify(&root.public(), 1, None).unwrap()
     }
