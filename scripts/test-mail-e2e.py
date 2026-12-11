@@ -65,9 +65,18 @@ def main():
         print(f"read-only: {n} of {len(MESSAGES)} still unread")
         sys.exit(0 if n == len(MESSAGES) else 1)
     wait_for(3143)
-    # start from an empty test mailbox (this is the throwaway GreenMail server)
-    m = imaplib.IMAP4("127.0.0.1", 3143)
-    m.login(LOGIN, PASSWORD)
+    # start from an empty test mailbox (this is the throwaway GreenMail server). GreenMail
+    # opens its port before it has created the test user, so retry the login briefly.
+    for attempt in range(30):
+        m = imaplib.IMAP4("127.0.0.1", 3143)
+        try:
+            m.login(LOGIN, PASSWORD)
+            break
+        except imaplib.IMAP4.error:
+            if attempt == 29:
+                raise
+            m.shutdown()
+            time.sleep(1)
     m.select("INBOX")
     typ, ids = m.search(None, "ALL")
     for i in ids[0].split():
