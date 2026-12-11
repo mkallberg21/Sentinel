@@ -81,7 +81,9 @@ Sentinel never fetches anything while a phone rings. Beacons for enrolled instit
 
 **Measured** (`CallScreeningTimingOnDeviceTest`, 400 calls after warm-up, with an enrolled institution so the beacon check runs): see the result line below, copied from the CI log.
 
-ANDROID_TIMING_RESULT
+> ring-time check on Google sdk_gphone64_x86_64 (x86_64, Android 14): 400 calls, **median 1.10 ms, 99th percentile 9.11 ms, worst 13.96 ms; limit 5000 ms**
+
+(`docs/evidence/m1/android-emulator.log`, CI commit 762f233. All 21 on-device tests passed in that run, including the Link Guard VPN stopping a scam store for every app.)
 
 **Result: works.** The check finishes far inside the limit. On an engine error the call rings (`SentinelCallScreeningService`), so a fault can never block an emergency call.
 
@@ -117,7 +119,9 @@ ANDROID_TIMING_RESULT
 
 **What the limit means:** an item too big for the arena is held and never checked outside locked memory (threat model T-17). The largest text that is still checked and erased with read-back, measured on the device:
 
-ANDROID_MEMORY_RESULT
+> locked memory on sdk_gphone64_x86_64: mmap 57344 B; mlock ok; locked=true; **largest item checked: 1664 bytes** (a 1584-character text used 38688 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+
+The first run of this test found that a 2 KB text overflowed the arena and switched protection off until the app restarted. That is now fixed (finding F-9): oversized items are held before inspection and the user is told.
 
 Texts and call details are far smaller than this. Long emails do not run on Android in the current scope (the mail client is on desktop and iPhone).
 
