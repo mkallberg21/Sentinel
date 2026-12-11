@@ -232,14 +232,19 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Start a Sentinel service and an oblivious relay on the host for the device tests
         run: |
-          cargo build --release -p sentinel-relay-svc
-          mkdir -p "$RUNNER_TEMP/svc" && cp target/release/sentinel-relay-svc target/release/sentinel-oblivious-relay "$RUNNER_TEMP/svc/"
+          cargo build --release -p sentinel-relay-svc -p sentinel-beacon-svc -p sentinel-cli
+          mkdir -p "$RUNNER_TEMP/svc" && cp target/release/sentinel-relay-svc target/release/sentinel-oblivious-relay \
+            target/release/sentinel-beacon-svc target/release/sentinel "$RUNNER_TEMP/svc/"
           head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$RUNNER_TEMP/relay.secret"
           nohup "$RUNNER_TEMP/svc/sentinel-relay-svc" --listen 127.0.0.1:8791 --intel-threshold 1 --maturity-secs 0 --pow-bits 8 \
             --ohttp-seed-file "$RUNNER_TEMP/gw.seed" --relay-secret-file "$RUNNER_TEMP/relay.secret" > "$RUNNER_TEMP/svc.log" 2>&1 &
           nohup "$RUNNER_TEMP/svc/sentinel-oblivious-relay" --listen 127.0.0.1:8792 --gateway http://127.0.0.1:8791 \
             --secret-file "$RUNNER_TEMP/relay.secret" > "$RUNNER_TEMP/obl.log" 2>&1 &
           for i in $(seq 30); do curl -sf http://127.0.0.1:8792/healthz && curl -sf http://127.0.0.1:8791/healthz && break; sleep 1; done
+          # the K6-hosted test institution for the milestone 3 sign-off test (docs/pilot-package)
+          nohup python3 scripts/pilot-test-env.py --serve 8793 --device-host 10.0.2.2 --bin "$RUNNER_TEMP/svc" > "$RUNNER_TEMP/pilot.log" 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8797/env.json > /dev/null && break; sleep 1; done
+          cat "$RUNNER_TEMP/pilot.log"
       - name: Free disk space for the emulator
         run: |
           rm -rf target
@@ -259,4 +264,4 @@ jobs:
           disable-animations: true
           disk-size: 2048M
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -8; exit $code
+          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -14; exit $code

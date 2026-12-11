@@ -23,6 +23,15 @@ Then, as the institution and as two customers' devices (`sentinel verify-call`):
   - checks the audit log's chain and that it holds no customer reference or number.
 
 Exit 0 when every check passes. Nothing is written outside a temporary folder (or --keep).
+
+  python scripts/pilot-test-env.py --serve 8793 --device-host 10.0.2.2
+
+starts the same environment and keeps it running for a phone or emulator instead of running
+the checks: ports 8793 to 8796, and GET http://<device-host>:8797/env.json gives the device
+the root key, the addresses and the test API keys; PilotInstitutionOnDeviceTest runs the
+sign-off checks with them. /seen.json lists the beacon downloads the institution received.
+Test use only: a production app has the root key built in, and API keys stay with the
+institution.
 Needs the release binaries: cargo build --release -p sentinel-cli -p sentinel-beacon-svc -p sentinel-relay-svc
 """
 
@@ -106,11 +115,44 @@ class Recorder(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def serve_for_device(a, w, desk_key, dialer_key, bp, sp, op):
+    """Publish what a device needs at http://<host>:<serve+4>/env.json and run until killed."""
+    h = a.device_host
+    env = {
+        "institution": INSTITUTION, "number": BANK_NUMBER,
+        "root": json.load(open(w("root.key.pub.json"))),
+        "bank": f"http://{h}:{bp}", "service": f"http://{h}:{sp}", "oblivious": f"http://{h}:{op}",
+        "desk_key": desk_key, "dialer_key": dialer_key,
+    }
+
+    class Env(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = {"/env.json": env, "/seen.json": Recorder.seen}.get(self.path)
+            data = json.dumps(body).encode() if body is not None else b"not found"
+            self.send_response(200 if body is not None else 404)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *x):
+            pass
+
+    ep = a.serve + 4
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", ep), Env)
+    print(f"device environment at http://{h}:{ep}/env.json", flush=True)
+    srv.serve_forever()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", default=os.path.join(ROOT, "target", "release"))
     ap.add_argument("--keep", help="keep the working files in this folder")
+    ap.add_argument("--serve", type=int, help="keep the environment running on ports from this one up, for a device")
+    ap.add_argument("--device-host", default="10.0.2.2", help="how the device reaches this machine (emulator: 10.0.2.2)")
     a = ap.parse_args()
+    ports = iter(range(a.serve, a.serve + 4)) if a.serve else None
+    port = (lambda: next(ports)) if ports else free_port  # noqa: E731
     cli, beacon_svc, relay_svc, oblivious = (
         exe(a.bin, n) for n in ("sentinel", "sentinel-beacon-svc", "sentinel-relay-svc", "sentinel-oblivious-relay")
     )
@@ -126,7 +168,7 @@ def main():
             {"name": "dialer", "key_sha256": hashlib.sha256(dialer_key.encode()).hexdigest(), "scopes": ["contacts"], "per_minute": 600},
         ]
         json.dump(systems, open(w("systems.json"), "w"))
-        bp = free_port()
+        bp = port()
         out = open(w("beacon-svc.log"), "w")
         procs.append(subprocess.Popen(
             [beacon_svc, "--institution", INSTITUTION, "--key-file", w("institution.key"), "--systems-file", w("systems.json"),
@@ -138,7 +180,7 @@ def main():
 
         # 2. the recording proxy in front of it
         Recorder.upstream = bank
-        rp = free_port()
+        rp = port()
         rec = http.server.ThreadingHTTPServer(("127.0.0.1", rp), Recorder)
         threading.Thread(target=rec.serve_forever, daemon=True).start()
 
@@ -157,7 +199,7 @@ def main():
         # 4. the Sentinel service with its gateway, and the oblivious relay
         with open(w("relay.secret"), "w") as f:
             f.write(secrets.token_hex(32))
-        sp, op = free_port(), free_port()
+        sp, op = port(), port()
         procs.append(subprocess.Popen(
             [relay_svc, "--listen", f"127.0.0.1:{sp}", "--registry-file", w("registry.json"), "--beacon-sources", w("beacon-sources.json"),
              "--ohttp-seed-file", w("gateway.seed"), "--relay-secret-file", w("relay.secret")],
@@ -170,6 +212,10 @@ def main():
         relay = f"http://127.0.0.1:{op}"
         wait_http(relay + "/ohttp-keys")
         print(f"environment up in {work}\n  institution {bank}  (recorded at 127.0.0.1:{rp})\n  service {service}\n  oblivious relay {relay}\n", flush=True)
+
+        if a.serve:
+            serve_for_device(a, w, desk_key, dialer_key, bp, sp, op)
+            return
 
         # the institution enrolls two customers and calls one of them
         link_a = api(bank, desk_key, "/v1/enroll", {"customer_ref": "cust-A-7731"})["enrollment_uri"]
