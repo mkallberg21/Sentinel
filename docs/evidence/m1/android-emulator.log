@@ -8,3 +8,12 @@ Finished 21 tests on emulator-5554 - 14
 12-11 02:58:44.902  3996  4288 I SentinelTest: guardian sees: Paired. You will be told when a high-risk scam attempt reaches them.
 12-11 02:58:44.902  3996  4288 I SentinelTest: At 02:58 UTC, a high-risk scam attempt across 1 channel reached the payment or code request stage. Consider calling them.
 12-11 02:58:44.902  3996  4288 I SentinelTest: At 02:58 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+
+# After F-9 (commit dcea3ac, run https://github.com/mkallberg21/Sentinel/actions/runs/48710421960)
+Finished 21 tests on emulator-5554 - 14
+12-11 04:17:34.750  4757  4779 I SentinelTiming: locked memory on sdk_gphone64_x86_64 (x86_64): mmap 57344 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 4437 bytes (a 4357-character text used 36928 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+12-11 04:17:35.644  4757  4779 I SentinelTiming: ring-time check on Google sdk_gphone64_x86_64 (x86_64, arm64-v8a, Android 14): 400 calls, median 1.19 ms, 99th percentile 13.44 ms, worst 30.85 ms; limit 5000 ms
+12-11 04:17:37.767  4757  4779 I SentinelTest: erasure status: {"arch":"x86_64","lock":{"detail":"mmap 57344 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"28c518dbade46e92d868504dd7e5735167bc061b3465f1a4c0c05446525981ff","vector_bits":256,"vector_registers":16}
+12-11 04:17:39.116  4757  4779 I SentinelTest: guardian sees: Paired. You will be told when a high-risk scam attempt reaches them.
+12-11 04:17:39.116  4757  4779 I SentinelTest: At 04:17 UTC, a high-risk scam attempt across 1 channel reached the payment or code request stage. Consider calling them.
+12-11 04:17:39.116  4757  4779 I SentinelTest: At 04:17 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
