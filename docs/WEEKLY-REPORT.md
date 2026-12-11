@@ -58,18 +58,23 @@ Run the service with reports: `sentinel-relay-svc --report-state-file subs.json 
 - The "Weekly report" card shows this week so far, a button to turn on chat-app checks (Android's notification access screen), and the email sign-up and stop.
 - Google Play: notification access needs no declaration form, but the listing and the in-app text must say what is read and why; Play reviews apps that use it.
 
+## On the desktop
+
+`desktop/src/weekly.rs` keeps the tally in the app's data folder, next to the engine state, and feeds it from pasted checks, Inbox Check (email), Verify caller (calls), the call voice check (one count per checked call), the clipboard Link Guard, QR from screen, and the browser extension (links and store pages). The browser extension's helper is a separate process, so the tally is kept in a file and updated under a lock; two processes writing at the same instant can lose one count. The subscription token is kept in the OS key store. The "Weekly report" card shows this week so far and the email sign-up. The week is ended and sent by a timer every minute.
+
 ## Tests
 
 - `cargo test -p sentinel-core report::`: week boundaries, the dollar arithmetic, no room for content, inconsistent records refused, week rollover and totals, the wording of the figure.
 - Worked example (`sentinel demo`): CH1 (a chat-app message posing as Harbor is flagged, Harbor's own number is not proof in a chat app, an ordinary chat is delivered) and R1 (the chat scam is counted under chat apps as a bank impersonation; no text, number or name in the record or the email).
 - On the device (`ChatAndReportOnDeviceTest`, in the emulator job and Firebase Test Lab): the newest message is read from a WhatsApp-style notification and only from chat apps (not SMS apps, not group summaries); a chat scam posing as Harbor is flagged, counted once even when re-posted, a friend's message is delivered, and the weekly record holds no message, number or name.
+- Desktop (`sentinel-desktop --weekly-check <service> <outbox>`, in CI on Windows): subscribes, confirms from the emailed link, sends a finished week of real checks (a text and a chat-app scam, and a friend's text) and reads the email: "Sentinel stopped 2 scams aimed at you this week", $1,409 at stake with its source, no message word, number or name; the stop forgets the subscription.
 - `cargo test -p sentinel-relay-svc --test report`: a device tallies real engine outcomes, subscribes and sends its week through the oblivious gateway; bad addresses, repeat confirmations, wrong tokens, inconsistent counts, extra fields and unfinished weeks are refused; the week is mailed once; no message word, number or name reaches the email; the stop link deletes the address.
 
 ## Not built yet
 
 | Item | Needs |
 |---|---|
-| The tally and the weekly email on desktop and iPhone | Next step (Android is built) |
+| The tally and the weekly email on iPhone | After the Apple Developer account (Android and desktop are built) |
 | Chat apps on desktop (Windows can share notifications with an app that asks; macOS cannot) | Later |
 | Sending real email | A Postmark (or Amazon SES) account, and SPF, DKIM and DMARC records for the sending domain |
 | A trial start date from billing rather than from the subscription date | Subscription billing (milestone 6) |

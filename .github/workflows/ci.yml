@@ -101,6 +101,16 @@ jobs:
         run: |
           bin=target/release/sentinel-desktop; [ -f "$bin.exe" ] && bin="$bin.exe"
           "$bin" --keystore-check
+      - name: Weekly report end to end (subscribe, confirm, send a week, read the email)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo build --release -p sentinel-relay-svc --manifest-path ../Cargo.toml
+          W="$RUNNER_TEMP/weekly"; mkdir -p "$W/data"
+          ../target/release/sentinel-relay-svc --listen 127.0.0.1:8793 --report-state-file "$W/subs.json" \
+            --report-outbox "$W/outbox" --report-public-url http://127.0.0.1:8793 > "$W/svc.log" 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8793/healthz && break; sleep 1; done
+          LOCALAPPDATA="$(cygpath -w "$W/data")" target/release/sentinel-desktop.exe --weekly-check http://127.0.0.1:8793 "$(cygpath -w "$W/outbox")"
       - name: Browser extension unit tests
         working-directory: browser-extension
         run: node --test test/*.test.mjs

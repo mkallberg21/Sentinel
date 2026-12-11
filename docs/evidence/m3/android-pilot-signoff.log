@@ -1,0 +1,13 @@
+# Milestone 3 sign-off rehearsal on Android (API 34 emulator), K6-hosted test institution
+# GitHub Actions run https://github.com/mkallberg21/Sentinel/actions/runs/48868173776 (commit fb6731d), 2026-12-11
+# scripts/pilot-test-env.py --serve on the CI host; PilotInstitutionOnDeviceTest on the emulator. Sentinel log lines only.
+
+environment up in /tmp/sentinel-pilot-3btkeran
+  institution http://127.0.0.1:8793  (recorded at 127.0.0.1:8794)
+  service http://127.0.0.1:8795
+  oblivious relay http://127.0.0.1:8796
+device environment at http://10.0.2.2:8797/env.json
+Finished 24 tests on emulator-5554 - 14
+12-11 20:37:28.715  5037  5203 I SentinelTest: pilot sign-off: real call confirmed (K6 Test Bank confirms it called you.)
+12-11 20:37:28.716  5037  5203 I SentinelTest: pilot sign-off: spoofed call not-confirmed (K6 Test Bank has no record of calling you. This is likely a scam. Hang up and call K6 Test Bank on +1 800 555 0100.)
+12-11 20:37:28.835  5037  5203 I SentinelTest: pilot sign-off: the institution saw 1 beacon download(s), none naming a phone or customer

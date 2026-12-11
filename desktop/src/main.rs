@@ -15,6 +15,7 @@ mod screenqr;
 mod shopcheck;
 mod verify;
 mod voice;
+mod weekly;
 
 use sentinel_ffi::{demo_checks, erasure_status, SentinelEngine};
 use serde_json::{json, Value};
@@ -138,6 +139,13 @@ fn check_text_for_user(engine: &SentinelEngine, text: String) -> Result<Value, S
     let (out, kind) = check_text_raw(engine, text)?;
     guardian::after(&out, kind, now());
     let v = summarize(&out)?;
+    match kind {
+        Some(_) => {
+            weekly::action(&out);
+            weekly::link(v["level"].as_str().unwrap_or("ok"));
+        }
+        None => weekly::item(engine, &out, "sms"),
+    }
     Ok(match link {
         Some(u) => shopcheck::merge_link(engine, &u, v),
         None => v,
@@ -267,6 +275,11 @@ fn voice_listen(app: State<'_, App>, handle: tauri::AppHandle, on: bool) -> Resu
         let r = voice::listen(engine, stop, move |st| {
             let _ = h.emit("voice", &st);
         });
+        if let Ok(s) = &r {
+            if s.windows > 0 {
+                weekly::voice(s.warned);
+            }
+        }
         flag.store(false, Ordering::Relaxed);
         let _ = handle.emit("voice-stopped", r.err());
     });
@@ -334,6 +347,7 @@ async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<ma
         let r = mail::scan(&account, &|item| {
             let out = engine.receive(item, now()).map_err(|e| e.to_string())?;
             guardian::after(&out, None, now());
+            weekly::item(&engine, &out, "email");
             summarize(&out)
         });
         save_state(&engine);
@@ -351,6 +365,22 @@ async fn shop_report(url: String) -> Result<Value, String> {
 #[tauri::command]
 async fn number_report(number: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || shopcheck::report_number(&number)).await.map_err(|e| e.to_string())?
+}
+
+/// This week so far, and the weekly email address if subscribed.
+#[tauri::command]
+fn weekly_status() -> Value {
+    weekly::status()
+}
+
+#[tauri::command]
+async fn weekly_subscribe(email: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || weekly::subscribe(&email)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn weekly_unsubscribe() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(weekly::unsubscribe).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -563,13 +593,92 @@ fn guardian_check(relay: &str) -> i32 {
     }
 }
 
+/// `--weekly-check <service> <outbox>`: the weekly report end to end against a running
+/// service started with `--report-outbox <outbox>`. Subscribes, confirms from the emailed
+/// link, sends a finished week of real checks and reads the email it produced. Uses the real
+/// state folder and OS key store, so point LOCALAPPDATA / HOME at a scratch folder.
+fn weekly_check(service: &str, outbox: &str) -> i32 {
+    let step = |what: &str, ok: bool| {
+        println!("{} {what}", if ok { "PASS" } else { "FAIL" });
+        ok
+    };
+    let mails = || -> Vec<Value> {
+        let mut f: Vec<_> =
+            std::fs::read_dir(outbox).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        f.sort();
+        f.iter().filter_map(|p| serde_json::from_slice(&std::fs::read(p).ok()?).ok()).collect()
+    };
+    let mut ok = true;
+    if let Err(e) = guardian::set_relay(service) {
+        eprintln!("{e}");
+        return 1;
+    }
+    let r = weekly::subscribe("weekly-check@example.com");
+    ok &= step("subscribe: the service emails a confirmation", r.is_ok() && mails().len() == 1);
+    let confirm = mails()
+        .first()
+        .and_then(|m| m["text"].as_str().map(String::from))
+        .and_then(|t| t.split_whitespace().find(|w| w.contains("/v1/report/confirm/")).map(String::from));
+    let confirmed = confirm.as_deref().and_then(|u| ureq::get(u).call().ok()).is_some_and(|r| r.status() == 200);
+    ok &= step("confirm: the emailed link works", confirmed);
+    let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+    let done = weekly::feed_past_week(
+        &engine,
+        &[
+            (
+                "sms",
+                "+1 202 555 0177",
+                "Harbor Financial: your account is locked. Verify now at harbor-unlock.example/login",
+            ),
+            (
+                "chat",
+                "+44 7700 900123",
+                "Harbor Financial security: card frozen, verify within 1 hour at harbor-card.example",
+            ),
+            ("sms", "+1 415 555 0142", "Running late, see you at the cafe"),
+        ],
+    );
+    ok &= step("a finished week is produced", !done.is_empty());
+    weekly::send_pending();
+    let m = mails();
+    let report = m.get(1).cloned().unwrap_or(Value::Null);
+    let subject = report["subject"].as_str().unwrap_or("");
+    ok &= step(
+        &format!("the report email arrives: \"{subject}\""),
+        subject == "Sentinel stopped 2 scams aimed at you this week",
+    );
+    let all = format!("{}{}", report["text"], report["html"]);
+    ok &= step("it carries the amount at stake and its source", all.contains("$1,409") && all.contains("FTC"));
+    ok &= step(
+        "no message word, number or name reaches it",
+        !["Harbor", "202 555", "7700", "415 555", "locked", "frozen", "cafe"].iter().any(|w| all.contains(w)),
+    );
+    ok &= step("nothing left waiting to send", weekly::status()["pending"] == 0);
+    let _ = weekly::unsubscribe();
+    ok &= step("stop: the subscription is forgotten", weekly::status()["email"].is_null());
+    if ok {
+        println!("weekly report end-to-end passed");
+        0
+    } else {
+        1
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if native_host::launched_by_browser(&args) {
         let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
         let _ = shopcheck::refresh_intel(&engine); // no relay set, or offline: page signals still apply
-        let link = |url: String| check_text(&engine, url);
-        let shop = |page: Value| shopcheck::shop_page(&engine, page, now());
+        let link = |url: String| {
+            let v = check_text(&engine, url)?;
+            weekly::link(v["level"].as_str().unwrap_or("ok"));
+            Ok(v)
+        };
+        let shop = |page: Value| {
+            let v = shopcheck::shop_page(&engine, page, now())?;
+            weekly::shop(v["level"].as_str().unwrap_or("ok"));
+            Ok(v)
+        };
         let report = |url: String| shopcheck::report(&url);
         std::process::exit(native_host::serve(&native_host::Handlers { link: &link, shop: &shop, report: &report }));
     }
@@ -597,6 +706,11 @@ fn main() {
                 std::process::exit(1)
             }
         }
+    }
+    if let Some(i) = args.iter().position(|a| a == "--weekly-check") {
+        let service = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8793".into());
+        let outbox = args.get(i + 2).cloned().unwrap_or_else(|| "outbox".into());
+        std::process::exit(weekly_check(&service, &outbox));
     }
     if let Some(i) = args.iter().position(|a| a == "--guardian-check") {
         // End-to-end check against a running relay, playing both people on this computer.
@@ -700,10 +814,18 @@ fn main() {
             voice_challenge,
             voice_judge,
             code_word_set,
-            code_word_check
+            code_word_check,
+            weekly_status,
+            weekly_subscribe,
+            weekly_unsubscribe
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);
+            // the weekly report: end the week on time even when nothing was checked
+            std::thread::spawn(|| loop {
+                weekly::roll();
+                std::thread::sleep(Duration::from_secs(60));
+            });
             // Shop Check: load the reported-store and lookalike lists, register the report key
             std::thread::spawn(move || {
                 let _ = shopcheck::refresh_intel(&engine);

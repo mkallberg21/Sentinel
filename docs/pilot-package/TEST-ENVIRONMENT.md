@@ -31,7 +31,9 @@ python scripts/pilot-test-env.py --keep pilot-env     # omit --keep to delete th
 10. The audit log's hash chain is intact.
 11. The audit log holds no customer reference, number or link.
 
-Checks 4, 5 and 7 to 9 are the two milestone 3 sign-off items, rehearsed on a K6-hosted test institution. The sign-off itself needs the CONFIRMED and NOT CONFIRMED results on an enrolled **Android phone**; here the device is the command-line build of the same engine.
+Checks 4, 5 and 7 to 9 are the two milestone 3 sign-off items, rehearsed on a K6-hosted test institution, with the command-line build of the engine as the device.
+
+**On Android.** `python scripts/pilot-test-env.py --serve 8793 --device-host 10.0.2.2` keeps the same environment running and publishes its addresses at port 8797. In CI the Android emulator job starts it on the host, and `PilotInstitutionOnDeviceTest` runs on the emulator: the app loads the signed registry through the oblivious relay, two customers enroll, the institution's dialer records a call to one of them, and each phone fetches the beacon through the app's own relay code. The real call shows CONFIRMED, the spoofed call from the same number NOT CONFIRMED, and the institution's side records only the Sentinel service fetching its beacon. Real phones in Firebase Test Lab cannot reach a service that runs only inside CI; a hosted copy is needed for that.
 
 ## Result
 

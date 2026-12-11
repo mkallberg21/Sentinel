@@ -256,5 +256,30 @@ $("g-unpair-p").addEventListener("click", async () => { await invoke("guardian_u
 $("g-unpair-g").addEventListener("click", async () => { await invoke("guardian_unpair", { role: "guardian" }); $("g-gout").textContent = ""; guardianRefresh(); });
 guardianRefresh();
 setInterval(() => { if (!$("g-guardian-on").classList.contains("hidden")) $("g-collect").click(); }, 60000);
-listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); });
+async function weeklyRefresh() {
+  const s = await invoke("weekly_status");
+  const w = s.week || {};
+  const rows = [["Calls", "calls"], ["Texts", "texts"], ["Emails", "emails"], ["Chat apps", "chats"], ["Links and sites", "links"], ["Online stores", "shops"], ["AI voices", "voice"]];
+  let caught = 0;
+  const parts = [];
+  for (const [label, k] of rows) {
+    const c = w[k];
+    if (!c || !c.checked) continue;
+    caught += c.warned + c.stopped;
+    parts.push(`${label}: ${c.checked} checked, ${c.warned + c.stopped} caught`);
+  }
+  $("w-week").textContent = parts.length ? `This week so far: ${caught} caught. ${parts.join("; ")}.` : "This week so far: nothing checked yet.";
+  $("w-off").classList.toggle("hidden", !!s.email);
+  $("w-on").classList.toggle("hidden", !s.email);
+  $("w-addr").textContent = s.email ? `Weekly email to ${s.email}` : "";
+}
+$("w-sub").addEventListener("click", async () => {
+  try { $("w-out").textContent = await invoke("weekly_subscribe", { email: $("w-email").value }); }
+  catch (e) { $("w-out").textContent = String(e); }
+  weeklyRefresh();
+});
+$("w-unsub").addEventListener("click", async () => { $("w-out").textContent = await invoke("weekly_unsubscribe"); weeklyRefresh(); });
+weeklyRefresh();
+setInterval(weeklyRefresh, 30000);
+listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); weeklyRefresh(); });
 refresh();

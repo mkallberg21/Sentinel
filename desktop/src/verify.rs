@@ -51,6 +51,7 @@ pub fn verify(
     refresh_beacons(engine, enrolled);
     let v = engine.verify_caller(number.into(), claimed.into(), now).map_err(|e| e.to_string())?;
     crate::guardian::after(&v.outcome_json, None, now);
+    crate::weekly::item(engine, &v.outcome_json, "call");
     let c: Value = serde_json::from_str(&v.check_json).map_err(|e| e.to_string())?;
     Ok(json!({
         "result": c["result"],

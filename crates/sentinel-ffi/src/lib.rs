@@ -694,6 +694,26 @@ impl WeeklyReport {
         let e = engine.inner.lock().unwrap_or_else(|e| e.into_inner());
         Ok(finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_item(&o, ch, e.registry(), now)))
     }
+}
+
+impl WeeklyReport {
+    /// As `on_item`, for Rust callers holding the engine by reference (the desktop app).
+    pub fn on_item_for(
+        &self,
+        engine: &SentinelEngine,
+        outcome_json: String,
+        channel: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let o: sentinel_core::Outcome = serde_json::from_str(&outcome_json).map_err(bad)?;
+        let ch: sentinel_core::Channel = serde_json::from_value(serde_json::Value::String(channel)).map_err(bad)?;
+        let e = engine.inner.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_item(&o, ch, e.registry(), now)))
+    }
+}
+
+#[uniffi::export]
+impl WeeklyReport {
     /// After `SentinelEngine::check_shop`, with its JSON.
     pub fn on_shop(&self, shop_json: String, now: u64) -> Result<String, SentinelError> {
         let v: serde_json::Value = serde_json::from_str(&shop_json).map_err(bad)?;
