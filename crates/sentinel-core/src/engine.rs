@@ -752,7 +752,7 @@ fn analyze(
         }
     }
     let delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());
-    let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip)
+    let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip | Channel::Chat)
         && intel.is_some_and(|(key, reported, _)| {
             crate::shop::number_fingerprint(key, &c.from).is_some_and(|f| reported.contains(&f))
         });

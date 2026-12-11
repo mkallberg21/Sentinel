@@ -232,6 +232,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
 
         GuardianCard(app)
 
+        WeeklyReportCard(app)
+
         Button(onClick = {
             val a = JSONArray(demoChecks())
             val failed = (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.getBoolean("pass") }

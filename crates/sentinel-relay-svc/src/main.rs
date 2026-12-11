@@ -34,6 +34,25 @@ struct Args {
     /// Secret shared with the oblivious relay, so its network tags are trusted.
     #[arg(long)]
     relay_secret_file: Option<String>,
+    /// Serve the weekly report routes; subscriptions (with email addresses) are kept in
+    /// this file.
+    #[arg(long)]
+    report_state_file: Option<String>,
+    /// Public address of this service, for the confirm and stop links in emails.
+    #[arg(long, default_value = "http://127.0.0.1:8788")]
+    report_public_url: String,
+    /// Write report emails to this folder instead of sending them (development).
+    #[arg(long)]
+    report_outbox: Option<String>,
+    /// File holding a Postmark server token; reports are sent through Postmark.
+    #[arg(long)]
+    postmark_token_file: Option<String>,
+    /// Sender address for report emails (must be verified with the mail provider).
+    #[arg(long, default_value = "Sentinel <reports@projectrobz.com>")]
+    report_from: String,
+    /// Weeks of free trial shown in the reports.
+    #[arg(long, default_value_t = 8)]
+    trial_weeks: u32,
 }
 
 #[tokio::main]
@@ -72,6 +91,20 @@ async fn main() {
             serde_json::from_str(&std::fs::read_to_string(f).expect("read beacon sources"))
                 .expect("beacon sources JSON");
         app = sentinel_relay_svc::with_beacon_proxy(app, m);
+    }
+    if let Some(f) = &a.report_state_file {
+        use sentinel_relay_svc::report::{with_reports, Mailer, Reports};
+        let mailer = match (&a.postmark_token_file, &a.report_outbox) {
+            (Some(t), _) => Mailer::Postmark {
+                server_token: std::fs::read_to_string(t).expect("read postmark token").trim().to_string(),
+                from: a.report_from.clone(),
+            },
+            (None, Some(o)) => Mailer::Outbox(o.into()),
+            (None, None) => panic!("--report-state-file needs --postmark-token-file or --report-outbox"),
+        };
+        let r = Reports::new(mailer, &a.report_public_url, Some(f.into()), a.trial_weeks, now);
+        println!("weekly reports: {} subscriptions", r.subscriptions());
+        app = with_reports(app, r);
     }
     if let Some(p) = &a.ohttp_seed_file {
         let hex = std::fs::read_to_string(p).unwrap_or_else(|_| {

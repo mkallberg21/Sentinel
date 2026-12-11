@@ -120,7 +120,7 @@ Order of checks: format and nonce form, key (`unknown-institution`, `unknown-sig
 
 An institution publishes one every minute. Code: `sentinel_core::beacon`.
 
-**Token.** For each contact the institution makes, `T = first 4 bytes, big-endian, of HMAC(K, ["sentinel-beacon/v1", minute as 8-byte big-endian, channel, origin])`, where `minute = floor(time / 60)`, `channel` is one of `sms`, `call`, `email`, `link`, `qr`, `voip`, and `origin` is the calling or texting number normalized as in the registry, or for email the domain after `@` normalized as in the registry.
+**Token.** For each contact the institution makes, `T = first 4 bytes, big-endian, of HMAC(K, ["sentinel-beacon/v1", minute as 8-byte big-endian, channel, origin])`, where `minute = floor(time / 60)`, `channel` is one of `sms`, `call`, `email`, `link`, `qr`, `voip`, `chat` (a chat or social-media app, added in version 1 without changing existing tokens), and `origin` is the calling or texting number normalized as in the registry, or for email the domain after `@` normalized as in the registry.
 
 `SignedBeacon = {"body": BeaconBody, "sig": <P-256 signature hex>}`
 
@@ -178,7 +178,7 @@ The cross-channel chain (step S6). Chain events exist **only in the device's mem
 |---|---|---|
 | `at` | u64 seconds | When the item was checked |
 | `window` | u64 | `at / 3600`: the epoch-key window |
-| `channel` | enum | `call`, `sms`, `email`, `link`, `voip` |
+| `channel` | enum | `call`, `sms`, `email`, `link`, `voip`, `chat` |
 | `stages` | u8 bit set | bit 0 pretext, bit 1 contact, bit 2 pressure, bit 3 ask |
 | `tier` | enum | the item's impersonation tier (`no-claim`, `proven`, `unproven`, `contradicted`) |
 | `tokens` | list of 16-byte tokens | one per entity in the item, see below |

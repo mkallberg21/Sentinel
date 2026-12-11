@@ -32,6 +32,20 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(next++, n)
     }
 
+    /** A scam in a chat app. Names the app, never the message or the sender. */
+    fun showChat(ctx: Context, v: Verdict, appName: String) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("$appName: ${v.headline}")
+            .setContentText(v.detail)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(v.detail))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
+
     /** Link Guard stopped a site: names the site (the user's own lookup) and why. */
     fun blockedSite(ctx: Context, site: String, why: String) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

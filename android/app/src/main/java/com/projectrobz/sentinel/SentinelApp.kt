@@ -27,6 +27,7 @@ class SentinelApp : Application() {
         restoreEnrollments()
         Notifier.createChannel(this)
         Guardian.load(this)
+        WeeklyReports.load(this)
         BeaconFetcher.start(this)
     }
 
@@ -65,17 +66,32 @@ class SentinelApp : Application() {
         }
     }
 
-    /** engine.receive, then any Family Guardian alert (sent off the main thread). */
+    /** engine.receive, then the weekly tally and any Family Guardian alert (off the main thread). */
     fun receive(itemJson: String, now: ULong): String {
         val out = engine.receive(itemJson, now)
-        kotlin.concurrent.thread { Guardian.after(this, out) }
+        val channel = org.json.JSONObject(itemJson).optString("channel", "sms")
+        kotlin.concurrent.thread {
+            WeeklyReports.onItem(this, out, channel)
+            Guardian.after(this, out)
+        }
         return out
     }
 
-    /** engine.checkAction, then any Family Guardian alert. */
+    /** engine.checkAction, then the weekly tally and any Family Guardian alert. */
     fun checkAction(kind: String, target: String, now: ULong): String {
         val out = engine.checkAction(Items.action(kind, target), now)
-        kotlin.concurrent.thread { Guardian.after(this, out, kind) }
+        kotlin.concurrent.thread {
+            WeeklyReports.onAction(this, out)
+            if (kind == "open-link") {
+                val level = when (org.json.JSONObject(out).optString("intervention")) {
+                    "hold" -> "stop"
+                    "warn" -> "warn"
+                    else -> "ok"
+                }
+                WeeklyReports.onLink(this, level)
+            }
+            Guardian.after(this, out, kind)
+        }
         return out
     }
 

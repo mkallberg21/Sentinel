@@ -90,6 +90,7 @@ class DnsGuardService : VpnService() {
         if (b != null) {
             lastBlocked = b.name
             Notifier.blockedSite(this, b.name, b.reason)
+            WeeklyReports.onLink(this, "stop")
         }
         return b
     }

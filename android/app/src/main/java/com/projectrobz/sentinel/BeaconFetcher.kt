@@ -20,7 +20,7 @@ object BeaconFetcher {
         private set
 
     fun start(app: SentinelApp) {
-        pool.scheduleWithFixedDelay({ fetchAll(app) }, 0, 60, TimeUnit.SECONDS)
+        pool.scheduleWithFixedDelay({ fetchAll(app); runCatching { WeeklyReports.roll(app) } }, 0, 60, TimeUnit.SECONDS)
     }
 
     /** Fetch now (also used by Verify caller). Call off the main thread. */

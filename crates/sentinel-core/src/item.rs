@@ -12,6 +12,11 @@ pub enum Channel {
     Link,
     Qr,
     Voip,
+    /// A message in a chat or social-media app (WhatsApp, Messenger, Instagram, Telegram,
+    /// Signal and the like), read from its notification or shared to Sentinel. These apps
+    /// carry no sender proof Sentinel can check, so a claim to be an institution is never
+    /// proven here; the claim, stage, link and model checks apply as for texts.
+    Chat,
 }
 
 impl Channel {
@@ -23,6 +28,7 @@ impl Channel {
             Self::Link => "link",
             Self::Qr => "qr",
             Self::Voip => "voip",
+            Self::Chat => "chat",
         }
     }
 }

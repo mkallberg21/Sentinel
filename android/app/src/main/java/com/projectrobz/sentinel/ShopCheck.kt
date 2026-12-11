@@ -127,6 +127,7 @@ object ShopCheck {
         }
         return try {
             val o = JSONObject(app.engine.checkShop(page.toString()))
+            WeeklyReports.onShop(app, o.toString())
             val v = o.getJSONObject("verdict")
             val why = o.optJSONArray("why")
             Result(

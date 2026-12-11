@@ -647,6 +647,95 @@ impl GuardianSender {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Weekly protection report (docs/WEEKLY-REPORT.md): the device keeps a tally of counts and
+// hands over a finished week to send to the service (`POST /v1/report/week`).
+
+/// The weekly tally. Every method that can end a week returns the finished week as JSON
+/// (send it with the subscription id and token), or an empty string.
+#[derive(uniffi::Object)]
+pub struct WeeklyReport {
+    inner: Mutex<sentinel_core::report::Tally>,
+}
+
+fn finished_json(f: Option<sentinel_core::report::Finished>) -> String {
+    f.map(|f| serde_json::to_string(&f).expect("serializable")).unwrap_or_default()
+}
+
+#[uniffi::export]
+impl WeeklyReport {
+    #[uniffi::constructor]
+    pub fn new(now: u64) -> Self {
+        Self { inner: Mutex::new(sentinel_core::report::Tally::new(now)) }
+    }
+    /// Restore from `state_json` (saved by the app after every change).
+    #[uniffi::constructor]
+    pub fn from_state(state_json: String) -> Result<Self, SentinelError> {
+        Ok(Self { inner: Mutex::new(serde_json::from_str(&state_json).map_err(bad)?) })
+    }
+    pub fn state_json(&self) -> String {
+        serde_json::to_string(&*self.inner.lock().unwrap_or_else(|e| e.into_inner())).expect("serializable")
+    }
+    /// This week so far, for the app's own report screen.
+    pub fn current_json(&self) -> String {
+        serde_json::to_string(&self.inner.lock().unwrap_or_else(|e| e.into_inner()).current).expect("serializable")
+    }
+    /// After `SentinelEngine::receive` with the same channel (`sms`, `call`, `email`, `link`,
+    /// `qr`, `voip`, `chat`).
+    pub fn on_item(
+        &self,
+        engine: std::sync::Arc<SentinelEngine>,
+        outcome_json: String,
+        channel: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let o: sentinel_core::Outcome = serde_json::from_str(&outcome_json).map_err(bad)?;
+        let ch: sentinel_core::Channel = serde_json::from_value(serde_json::Value::String(channel)).map_err(bad)?;
+        let e = engine.inner.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_item(&o, ch, e.registry(), now)))
+    }
+    /// After `SentinelEngine::check_shop`, with its JSON.
+    pub fn on_shop(&self, shop_json: String, now: u64) -> Result<String, SentinelError> {
+        let v: serde_json::Value = serde_json::from_str(&shop_json).map_err(bad)?;
+        let level = v["verdict"]["level"].as_str().ok_or_else(|| bad("no verdict level"))?;
+        let f =
+            self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_shop(level == "caution", level == "danger", now);
+        Ok(finished_json(f))
+    }
+    /// After `SentinelEngine::check_action`.
+    pub fn on_action(&self, outcome_json: String, now: u64) -> Result<String, SentinelError> {
+        let a: sentinel_core::ActionOutcome = serde_json::from_str(&outcome_json).map_err(bad)?;
+        Ok(finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_action(&a, now)))
+    }
+    /// After a link, website or QR code was checked outside a message. `level` is `ok`,
+    /// `warn` or `stop`. Link Guard reports only the sites it stopped.
+    pub fn on_link(&self, level: String, now: u64) -> Result<String, SentinelError> {
+        let (w, s) = match level.as_str() {
+            "ok" => (false, false),
+            "warn" => (true, false),
+            "stop" => (false, true),
+            _ => return Err(bad("level is ok, warn or stop")),
+        };
+        Ok(finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_link(w, s, now)))
+    }
+    /// After a computer call whose voice was checked; `synthetic` when it was flagged.
+    pub fn on_voice_call(&self, synthetic: bool, now: u64) -> String {
+        finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_voice_call(synthetic, now))
+    }
+    /// Call at start and on a timer, so a quiet week still ends and is sent.
+    pub fn roll(&self, now: u64) -> String {
+        finished_json(self.inner.lock().unwrap_or_else(|e| e.into_inner()).roll(now))
+    }
+}
+
+/// The report for a finished week as `{"subject", "text", "html"}` (for an in-app view; the
+/// service builds the email the same way).
+#[uniffi::export]
+pub fn render_weekly_report(finished_json: String, trial_weeks_left: Option<u32>) -> Result<String, SentinelError> {
+    let f: sentinel_core::report::Finished = serde_json::from_str(&finished_json).map_err(bad)?;
+    Ok(serde_json::to_string(&sentinel_core::report::render(&f, trial_weeks_left)).expect("serializable"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -713,6 +802,24 @@ mod tests {
         let v: serde_json::Value =
             serde_json::from_str(&e.check_shop(r#"{"url":"https://plainshop.com/"}"#.into()).unwrap()).unwrap();
         assert_eq!(v["verdict"]["level"], "danger");
+    }
+
+    #[test]
+    fn weekly_report_through_the_ffi_surface() {
+        let e = std::sync::Arc::new(SentinelEngine::sample("balanced".into(), demo::T0).unwrap());
+        let r = WeeklyReport::new(demo::T0);
+        let scam = r#"{"channel":"chat","from":"+44 7700 900123","to":"","display_name":"","subject":"","body":"Harbor Financial: your card is frozen, verify at harbor-card.example/login","evidence":{}}"#;
+        let o = e.receive(scam.into(), demo::T0).unwrap();
+        assert_eq!(r.on_item(e.clone(), o, "chat".into(), demo::T0).unwrap(), "");
+        let r = WeeklyReport::from_state(r.state_json()).unwrap();
+        let cur: serde_json::Value = serde_json::from_str(&r.current_json()).unwrap();
+        assert_eq!(cur["chats"]["checked"], 1);
+        assert!(r.on_item(e.clone(), "{}".into(), "chat".into(), demo::T0).is_err());
+        let done = r.roll(demo::T0 + sentinel_core::report::WEEK_SECS);
+        assert!(!done.is_empty());
+        let mail: serde_json::Value = serde_json::from_str(&render_weekly_report(done, Some(3)).unwrap()).unwrap();
+        assert!(mail["subject"].as_str().unwrap().starts_with("Sentinel stopped 1 scam"));
+        assert!(!mail["html"].as_str().unwrap().contains("Harbor"));
     }
 
     #[test]

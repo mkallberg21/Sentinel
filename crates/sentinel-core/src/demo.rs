@@ -401,7 +401,65 @@ pub fn run() -> Vec<Check> {
     verify_caller_checks(&mut out, &f);
     advisory_checks(&mut out, &f);
     reported_number_checks(&mut out, &f);
+    chat_and_report_checks(&mut out, &f);
     out
+}
+
+/// Chat and social-media apps: a message there that poses as an institution is flagged like
+/// a text, never proven by the sender's number, and an ordinary chat is left alone. The
+/// weekly report counts it under chat apps and carries counts only.
+fn chat_and_report_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::report::{render, Tally, WEEK_SECS};
+    let t = T0 + 55 * 60;
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let scam =
+        "Harbor Financial security: your card is frozen. Verify within 1 hour at harbor-card-verify.example/login";
+    let o = s.receive(json(&comm(Channel::Chat, "+44 7700 900123", scam)), t).unwrap();
+    check(
+        out,
+        "CH1",
+        "chat app: a message posing as Harbor is flagged",
+        (Some("Harbor Financial".to_string()), true),
+        (o.institution.clone(), crate::eval::flagged(o.decision)),
+    );
+    let own = s
+        .receive(json(&comm(Channel::Chat, "+1 800 555 0142", "Harbor Financial: please call us back today.")), t + 1)
+        .unwrap();
+    check(
+        out,
+        "CH1",
+        "chat app: Harbor's own number is not proof there",
+        false,
+        o.tier == Tier::Proven || own.tier == Tier::Proven || own.decision == Decision::DeliverVerified,
+    );
+    let friend = s
+        .receive(json(&comm(Channel::Chat, "Sam", "Are we still on for dinner at 7? I will bring the wine")), t + 2)
+        .unwrap();
+    check(out, "CH1", "control: an ordinary chat is delivered", Decision::Deliver, friend.decision);
+
+    let mut tally = Tally::new(t);
+    tally.on_item(&o, Channel::Chat, s.registry(), t);
+    tally.on_item(&friend, Channel::Chat, s.registry(), t + 2);
+    let done = tally.roll(t + WEEK_SECS).expect("a week ended");
+    let w = done.week;
+    check(
+        out,
+        "R1",
+        "weekly report: the chat scam is counted under chat apps, posing as a bank",
+        (2u32, 1u32, 1u32),
+        (w.chats.checked, w.chats.flagged(), w.posed_as.bank),
+    );
+    let body = serde_json::to_string(&w).unwrap();
+    let r = render(&done, None);
+    check(
+        out,
+        "R1",
+        "weekly report: no message text, number or name in the record or the email",
+        false,
+        [body.as_str(), r.text.as_str(), r.html.as_str()]
+            .iter()
+            .any(|x| x.contains("Harbor") || x.contains("7700") || x.contains("frozen") || x.contains("Sam")),
+    );
 }
 
 /// S10 for numbers: a number reported by enough independent users is flagged on the next
