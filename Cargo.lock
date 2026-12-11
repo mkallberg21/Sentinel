@@ -2065,9 +2065,11 @@ dependencies = [
  "clap",
  "sentinel-core",
  "sentinel-erasure",
+ "sentinel-oblivious",
  "sentinel-trust",
  "serde",
  "serde_json",
+ "ureq",
 ]
 
 [[package]]

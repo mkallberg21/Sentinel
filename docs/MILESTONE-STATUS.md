@@ -6,12 +6,12 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 95% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
 | 2 | Shared core, Android and desktop | 60% | 0 of 6 |
-| 3 | Contact beacon and institution toolkit | 65% | 0 of 4 |
+| 3 | Contact beacon and institution toolkit | 75% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 60% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 58% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 59% of milestones 1 to 5.
 
 Last updated with the voice check, voice challenge, institution toolkit hardening, reported numbers, Link Guard VPN and QR scanner on Android, and beacons through the relay.
 
@@ -48,7 +48,7 @@ Last updated with the voice check, voice challenge, institution toolkit hardenin
 | Privacy relay | 65 | Beacon downloads and the signed registry now go through the service and the oblivious relay (the institution sees one request with no device headers; test in relay.rs); desktop and Android use it. docs/OBLIVIOUS-RELAY.md: Oblivious HTTP (RFC 9458) gateway in the service and a separate relay binary; desktop sends every service request through it when set; scam-store reports keep one-network-counts-once through a relay-signed network tag; tested end to end over HTTP. Missing: phones and beacon downloads through it, an independent operator |
 | App changes (automatic check at ring time, Verify caller) | 80 | Beacon downloads through the oblivious relay on desktop and Android. Android checks the beacon automatically during call screening; Verify caller on desktop, Android and iPhone (docs/VERIFY-CALLER.md). Missing: beacon downloads through an oblivious gateway, the pilot institution check |
 | Revocation honored offline | 80 | Registry revocation refuses revoked keys for passes and beacons; serial rollback refused |
-| Pilot institution security package | 0 | |
+| Pilot institution security package | 50 | `docs/pilot-package/`: architecture and data-flow diagrams with the data inventory and cryptography; security questionnaire answers drawn from the code; a one-command test environment (institution beacon service, Sentinel service, oblivious relay, two devices through `sentinel verify-call`) in which the institution's real call shows CONFIRMED, a spoofed call from the same number shows NOT CONFIRMED, and the institution sees one download for both devices with nothing naming a device or customer (11 of 11, in CI). Missing: K6 Labs' policy answers (incident response, continuity, certifications, subprocessors), hosting so the institution can reach it, the institution's own questionnaire |
 
 ## Milestone 4: iOS app
 

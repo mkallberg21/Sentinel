@@ -62,6 +62,11 @@ jobs:
         run: |
           cargo build --release -p sentinel-beacon-svc
           python3 scripts/test-institution-clients.py target/release/sentinel-beacon-svc
+      - name: Pilot test environment (institution, service, oblivious relay, two devices; docs/pilot-package)
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release -p sentinel-cli -p sentinel-beacon-svc -p sentinel-relay-svc
+          python3 scripts/pilot-test-env.py
 
   desktop:
     strategy:

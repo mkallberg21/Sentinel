@@ -1,6 +1,9 @@
 //! `sentinel demo`   run the worked example and control cases; exit 1 if any check fails.
 //! `sentinel check`  share-to-check: run one message through the engine (sample registry).
 //! `sentinel faults` (fault-injection builds) show that broken erasure is refused.
+//! `sentinel verify-call` the device side of a real Verify caller check: a given registry and
+//!                   enrollment link, the beacon fetched through the service (and the oblivious
+//!                   relay when given), as a phone does it (docs/pilot-package/TEST-ENVIRONMENT.md).
 
 use clap::{Parser, Subcommand};
 use sentinel_core::{demo, Channel, Communication, Evidence, Mode, Sentinel};
@@ -40,6 +43,33 @@ enum Cmd {
     /// Signed registry releases: root key, signing, checking.
     #[command(subcommand)]
     Registry(RegistryCmd),
+    /// Verify caller as a device does it, against a real service: load a signed registry,
+    /// enroll from a link, fetch the institution's beacon through the Sentinel service (and the
+    /// oblivious relay when given), and say whether the call from `number` was really theirs.
+    /// Prints JSON; exit 0 when a result was reached.
+    VerifyCall {
+        /// Registry root public key (JSON, from `registry keygen`).
+        #[arg(long)]
+        root: String,
+        /// Signed registry release (from `registry sign`).
+        #[arg(long)]
+        registry: String,
+        /// Enrollment link given by the institution (`sentinel://enroll?...`).
+        #[arg(long)]
+        enroll: String,
+        /// Sentinel service address, for example http://127.0.0.1:8788.
+        #[arg(long)]
+        service: String,
+        /// Oblivious relay address; when given, the service never sees this device.
+        #[arg(long)]
+        oblivious: Option<String>,
+        /// The number that called.
+        #[arg(long)]
+        number: String,
+        /// The name the caller gave, if any.
+        #[arg(long, default_value = "")]
+        claimed: String,
+    },
     /// Fault-injection builds only: break the erasure on purpose and show the refusal.
     #[cfg(feature = "fault-injection")]
     Faults,
@@ -147,6 +177,15 @@ fn now() -> u64 {
 fn main() {
     let cli = Cli::parse();
     match cli.cmd {
+        Cmd::VerifyCall { root, registry, enroll, service, oblivious, number, claimed } => {
+            match verify_call(&root, &registry, &enroll, &service, oblivious.as_deref(), &number, &claimed) {
+                Ok(v) => println!("{}", serde_json::to_string_pretty(&v).unwrap()),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Cmd::Registry(c) => match registry_cmd(c) {
             Ok(m) => println!("{m}"),
             Err(e) => {
@@ -241,4 +280,63 @@ fn main() {
             std::process::exit(if bad == 0 { 0 } else { 1 });
         }
     }
+}
+
+fn http_get(url: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let r = ureq::get(url).timeout(std::time::Duration::from_secs(15)).call().map_err(|e| format!("{url}: {e}"))?;
+    let mut b = vec![];
+    r.into_reader().take(4 << 20).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    Ok(b)
+}
+
+/// GET `path` on the service, directly or through the oblivious relay (RFC 9458).
+fn service_get(service: &str, oblivious: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let Some(o) = oblivious else { return http_get(&format!("{service}{path}")) };
+    let keys = http_get(&format!("{o}/ohttp-keys"))?;
+    let (enc, pending) = sentinel_oblivious::request(&keys, "GET", path, "", &[]).map_err(|e| e.to_string())?;
+    let r = ureq::post(&format!("{o}/"))
+        .timeout(std::time::Duration::from_secs(15))
+        .set("content-type", "message/ohttp-req")
+        .send_bytes(&enc)
+        .map_err(|e| format!("oblivious relay: {e}"))?;
+    let mut b = vec![];
+    r.into_reader().take(4 << 20).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    let (status, body) = pending.response(&b).map_err(|e| e.to_string())?;
+    if !(200..300).contains(&status) {
+        return Err(format!("{path}: status {status} through the oblivious relay"));
+    }
+    Ok(body)
+}
+
+fn verify_call(
+    root: &str,
+    registry: &str,
+    enroll: &str,
+    service: &str,
+    oblivious: Option<&str>,
+    number: &str,
+    claimed: &str,
+) -> Result<serde_json::Value, String> {
+    use sentinel_trust::hybrid::HybridPublic;
+    use sentinel_trust::registry::SignedRegistry;
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    let root: HybridPublic = serde_json::from_str(&read(root)?).map_err(|e| format!("root: {e}"))?;
+    let reg: SignedRegistry = serde_json::from_str(&read(registry)?).map_err(|e| format!("registry: {e}"))?;
+    let t = now();
+    let mut s = Sentinel::new(root, &reg, t, Mode::Balanced).map_err(|e| format!("registry refused: {e:?}"))?;
+    let (inst, secret) = sentinel_core::beacon::parse_enrollment_uri(enroll).ok_or("not an enrollment link")?;
+    s.enroll(&inst, secret).map_err(|e| format!("enroll: {e:?}"))?;
+    let path = format!("/v1/beacon/{inst}");
+    let body = service_get(service.trim_end_matches('/'), oblivious.map(|o| o.trim_end_matches('/')), &path)?;
+    let beacon = serde_json::from_slice(&body).map_err(|e| format!("beacon: {e}"))?;
+    s.add_beacon(&beacon).map_err(|e| format!("beacon refused: {e:?}"))?;
+    let (v, _) = s.verify_caller(number, claimed, t).map_err(|e| format!("{e:?}"))?;
+    Ok(serde_json::json!({
+        "institution": inst,
+        "number": number,
+        "through_oblivious_relay": oblivious.is_some(),
+        "check": v,
+    }))
 }

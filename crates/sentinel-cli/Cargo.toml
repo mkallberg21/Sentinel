@@ -20,3 +20,6 @@ sentinel-trust.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
+# verify-call: the device side of the pilot test environment
+sentinel-oblivious.workspace = true
+ureq = "2"
