@@ -1,0 +1,28 @@
+# Sentinel on real ARM64 Android phones, Firebase Test Lab
+# GitHub Actions run https://github.com/mkallberg21/Sentinel/actions/runs/48805236482 (workflow firebase-test-lab, commit d5b9dc6), 2026-12-11
+# Physical phones in Google's device lab; only the Sentinel log lines are kept (tags SentinelTest, SentinelTiming).
+# The 3 skipped tests per phone are the relay-service tests, which skip by design when no test server is configured.
+
+## Test Lab outcome
+┌─────────┬───────────────────────┬─────────────────────────────────┐
+│ OUTCOME │    TEST_AXIS_VALUE    │           TEST_DETAILS          │
+├─────────┼───────────────────────┼─────────────────────────────────┤
+│ Passed  │ caprip-31-en-portrait │ 18 test cases passed, 3 skipped │
+│ Passed  │ e1q-34-en-portrait    │ 18 test cases passed, 3 skipped │
+│ Passed  │ tokay-36-en-portrait  │ 18 test cases passed, 3 skipped │
+└─────────┴───────────────────────┴─────────────────────────────────┘
+
+## Google Pixel 9, Android 16 (API 36)
+12-11 06:54:05.117 26253 26267 I SentinelTiming: locked memory on Pixel 9 (arm64-v8a): mmap 57344 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 4437 bytes (a 4357-character text used 36928 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+12-11 06:54:05.330 26253 26267 I SentinelTiming: ring-time check on Google Pixel 9 (arm64-v8a, Android 16): 400 calls, median 0.45 ms, 99th percentile 0.84 ms, worst 1.19 ms; limit 5000 ms
+12-11 06:54:21.326 26253 26267 I SentinelTest: erasure status: {"arch":"aarch64","lock":{"detail":"mmap 57344 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"28c518dbade46e92d868504dd7e5735167bc061b3465f1a4c0c05446525981ff","vector_bits":128,"vector_registers":32}
+
+## Samsung Galaxy S24 (SM-S921U), Android 14 (API 34)
+12-11 06:54:32.744  9740  9767 I SentinelTiming: locked memory on SM-S921U (arm64-v8a): mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 349184 bytes (a 349104-character text used 2621504 of 4194304 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+12-11 06:54:33.206  9740  9767 I SentinelTiming: ring-time check on samsung SM-S921U (arm64-v8a, Android 14): 400 calls, median 1.04 ms, 99th percentile 1.79 ms, worst 5.72 ms; limit 5000 ms
+12-11 06:54:44.235  9740  9767 I SentinelTest: erasure status: {"arch":"aarch64","lock":{"detail":"mmap 4194304 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"28c518dbade46e92d868504dd7e5735167bc061b3465f1a4c0c05446525981ff","vector_bits":128,"vector_registers":32}
+
+## Motorola moto g(30), Android 12 (API 31)
+12-11 06:55:36.178  4919  4979 I SentinelTiming: locked memory on moto g(30) (arm64-v8a): mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 349184 bytes (a 349104-character text used 2621504 of 4194304 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+12-11 06:55:38.526  4919  4979 I SentinelTiming: ring-time check on motorola moto g(30) (arm64-v8a, armeabi-v7a, armeabi, Android 12): 400 calls, median 5.48 ms, 99th percentile 9.31 ms, worst 11.50 ms; limit 5000 ms
+12-11 06:55:56.514  4919  4979 I SentinelTest: erasure status: {"arch":"aarch64","lock":{"detail":"mmap 4194304 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"28c518dbade46e92d868504dd7e5735167bc061b3465f1a4c0c05446525981ff","vector_bits":128,"vector_registers":32}
