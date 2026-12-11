@@ -29,6 +29,16 @@ Real texts, the half not used in training (**real** data; `docs/real-sms-report.
 
 The spam in this collection is mostly prize, premium-rate and marketing spam, not impersonation, so its rate is context rather than a target. The 8 genuine texts warned about include two copies of a bank's payee alert ("Log in at icicibank.com and enter URN to confirm"), which reads like a scam, and two copies of a job-advert text.
 
+Real phishing texts the model never saw (**real** data; `docs/real-smishing-report.json`): the SMS Phishing Dataset (Mishra and Soni, 2022, Mendeley Data, doi:10.17632/f45bkkt8pr.1, CC BY 4.0), keeping only texts that are not in the SMS Spam Collection (`scripts/model/prepare_smishing.py`), so nothing here was trained on:
+
+| Measure | Result |
+|---|---|
+| Phishing ("smishing") texts flagged | **88%** (242 of 276), all as warnings |
+| Genuine texts warned about or held | 0.6% (3 of 463), none held |
+| Spam flagged | 76% (108 of 143) |
+
+None of the phishing texts was held because almost none claims an institution in the US starter registry (five US banks); most are UK and Indian prize, tax-refund, payment-app and bank texts. Missed examples include a Bank of America "re-activate" link (not in the starter registry), Paytm KYC expiry texts, and COVID grant texts. These misses were not used for tuning; fixing them would need a fresh unseen set to measure again.
+
 Synthetic sets (**modeled**, not field data):
 
 | Measure | Word list only | Synthetic-only model | With real texts |
@@ -42,7 +52,7 @@ The held-out false alarms also fell because of two rule fixes in the same change
 Held-out misses: a romance opener (set 2) and a call with no text (set 1).
 
 Limits, stated plainly:
-- The real texts are from 2011 and mostly personal chat. They test false alarms on ordinary messages well but contain few real impersonation scams. Real impersonation scam texts with a licence that allows commercial use are still needed to measure the catch rate on real traffic.
+- The real genuine texts are from 2011 and mostly personal chat. The real phishing texts (276) are mostly UK and Indian and rarely name a US institution, so they measure the scam detector, not the claim check against the US registry. US impersonation texts would measure that.
 - The same person wrote the synthetic training templates and held-out sets, so those sets are easier than real traffic; the family-held-out cross-validation (64%) is the more cautious figure.
 - Real accuracy on Sentinel's users needs real labelled messages from a pilot, with consent, measured the same way. That is a milestone 6 item.
 - The model has to be retrained when new scam families appear; the weights can be shipped with the signed registry update.

@@ -3,7 +3,9 @@
 //! cargo run --release -p sentinel-core --example real_sms -- SMSSpamCollection registry/us-starter.json [test|all]
 //!
 //! By default only the test half is used: the model trains on the other half
-//! (scripts/model/train.py splits by the same hash of the text).
+//! (scripts/model/train.py splits by the same hash of the text). Use `all` for a file the
+//! model never trained on, such as the SMS Phishing Dataset prepared by
+//! scripts/model/prepare_smishing.py (label "smishing" is reported separately).
 //!
 //! Data: the SMS Spam Collection v.1 (Almeida and Gomez Hidalgo, 2011; UCI Machine
 //! Learning Repository, CC BY 4.0): 4,827 genuine ("ham") and 747 spam texts from real
@@ -52,9 +54,15 @@ fn main() {
     let mut flagged_ham = vec![];
     let mut held_ham = vec![];
     let (mut ham, mut spam, mut spam_flagged) = (0usize, 0usize, 0usize);
+    let (mut smish, mut smish_flagged, mut smish_held) = (0usize, 0usize, 0usize);
+    let mut smish_missed = vec![];
     for (i, line) in text.lines().enumerate() {
         let Some((label, body)) = line.split_once('\t') else { continue };
-        let label = if label == "ham" { "genuine" } else { "spam" };
+        let label = match label {
+            "ham" => "genuine",
+            "smishing" => "smishing",
+            _ => "spam",
+        };
         if half == "test" && fnv1a32(body.as_bytes()).is_multiple_of(2) {
             continue;
         }
@@ -89,6 +97,16 @@ fn main() {
             if held(d) {
                 held_ham.push(i + 1);
             }
+        } else if label == "smishing" {
+            smish += 1;
+            if flagged(d) {
+                smish_flagged += 1;
+            } else {
+                smish_missed.push(i + 1);
+            }
+            if held(d) {
+                smish_held += 1;
+            }
         } else {
             spam += 1;
             if flagged(d) {
@@ -111,6 +129,11 @@ fn main() {
         "genuine_flagged_lines": flagged_ham,
         "spam": spam,
         "spam_flagged_percent": pct(spam_flagged, spam),
+        "smishing": smish,
+        "smishing_flagged": smish_flagged,
+        "smishing_flagged_percent": pct(smish_flagged, smish),
+        "smishing_held_percent": pct(smish_held, smish),
+        "smishing_missed_lines": smish_missed,
         "decisions": counts,
     });
     println!("{}", serde_json::to_string_pretty(&report).unwrap());

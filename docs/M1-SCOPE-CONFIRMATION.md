@@ -40,11 +40,11 @@ Nothing else moves. In particular, call screening on Android works inside its 5-
 
 | Measure | Target | Measured today |
 |---|---|---|
-| Missed scams that claim an institution | at most 15% | 8% and 5% on the synthetic held-out sets (12 of 13, 19 of 20 caught) |
+| Missed scams that claim an institution | at most 15% | 8% and 5% on the synthetic held-out sets (12 of 13, 19 of 20 caught). Real phishing texts never trained on: 12% missed (242 of 276 flagged), though few of them name a US registry institution |
 | Legitimate messages **held** (not delivered) | at most 1% | **0%**: 0 of 2,351 real texts; 0 of 11 and 0 of 20 synthetic |
 | Legitimate messages warned about or held | at most 5% | **0.3%** on real texts (8 of 2,351); 0% and 5% synthetic |
 
-Real texts: the half of the SMS Spam Collection (UCI, CC BY 4.0) never used in training, through the whole engine with the real US starter registry (`cargo run -p sentinel-core --example real_sms`; docs/real-sms-report.json; docs/MODEL.md). Synthetic sets: `cargo run -p sentinel-core --example rates`. The two legitimate messages that used to be held (both naming the payment app Lakeside Pay) are fixed: words in an institution's name no longer count as scam stages, and a contradicted claim with nothing to act on is warned about, not held. Still needed for milestone 2 sign-off: real impersonation scam texts, licensed for commercial use, to measure the catch rate on real traffic; the synthetic catch rates above are modeled.
+Real texts: the half of the SMS Spam Collection (UCI, CC BY 4.0) never used in training, through the whole engine with the real US starter registry (`cargo run -p sentinel-core --example real_sms`; docs/real-sms-report.json; docs/MODEL.md). Synthetic sets: `cargo run -p sentinel-core --example rates`. The two legitimate messages that used to be held (both naming the payment app Lakeside Pay) are fixed: words in an institution's name no longer count as scam stages, and a contradicted claim with nothing to act on is warned about, not held. Still needed for milestone 2 sign-off: real texts impersonating US institutions in the registry, to measure the claim check on real traffic; the real phishing set (docs/real-smishing-report.json) measures the scam detector, and the synthetic catch rates are modeled.
 
 ## Milestone 3: contact beacon and institution toolkit
 

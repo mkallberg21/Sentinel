@@ -1,0 +1,92 @@
+{
+  "data": "SMS Phishing Dataset (Mishra and Soni 2022, Mendeley Data doi:10.17632/f45bkkt8pr.1, CC BY 4.0), texts not in the SMS Spam Collection (scripts/model/prepare_smishing.py)",
+  "decisions": {
+    "genuine": {
+      "Deliver": 460,
+      "Warn": 3
+    },
+    "smishing": {
+      "Deliver": 34,
+      "Warn": 242
+    },
+    "spam": {
+      "Deliver": 35,
+      "Warn": 108
+    }
+  },
+  "genuine": 463,
+  "genuine_flagged_lines": [
+    {
+      "decision": "Warn",
+      "line": 50,
+      "why": [
+        "model",
+        "stages [Ask]"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 56,
+      "why": [
+        "model"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 184,
+      "why": [
+        "model"
+      ]
+    }
+  ],
+  "genuine_held": 0,
+  "genuine_held_lines": [],
+  "genuine_held_percent": 0.0,
+  "genuine_warned_or_held": 3,
+  "genuine_warned_or_held_percent": 0.6,
+  "half": "all",
+  "mode": "balanced",
+  "registry": "registry/us-starter.json",
+  "smishing": 276,
+  "smishing_flagged": 242,
+  "smishing_flagged_percent": 87.7,
+  "smishing_held_percent": 0.0,
+  "smishing_missed_lines": [
+    3,
+    20,
+    36,
+    55,
+    71,
+    74,
+    143,
+    207,
+    234,
+    253,
+    255,
+    288,
+    350,
+    357,
+    362,
+    366,
+    383,
+    422,
+    430,
+    431,
+    445,
+    454,
+    493,
+    584,
+    600,
+    638,
+    739,
+    778,
+    780,
+    787,
+    793,
+    844,
+    862,
+    879
+  ],
+  "spam": 143,
+  "spam_flagged_percent": 75.5
+}
