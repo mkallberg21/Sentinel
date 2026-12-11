@@ -527,6 +527,7 @@ mod abi_tests {
     #[test]
     fn clearing_registers_keeps_the_callers_values() {
         let real = detect();
+        #[cfg_attr(not(target_arch = "x86_64"), allow(unused_mut))]
         let mut paths = vec![real.clone()];
         #[cfg(target_arch = "x86_64")]
         {
