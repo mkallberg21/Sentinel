@@ -31,9 +31,19 @@ On the attacks it was trained on (dev, clean) it catches 85% at 0.2% false alarm
 
 **This is not good enough to sign off.** No target was written down at the start of the milestone; it should be agreed now (a proposal: at least 80% caught at no more than 2% real speech flagged on the held-out set, clean audio).
 
-## Model v2 (in training)
+## Model v2 (tried, not adopted)
 
 The published ASVspoof 2019 baseline design: frame-level cepstra with deltas and two Gaussian mixtures of 512 components (`scripts/voice/train_gmm.py`). Chosen **after** seeing v1's held-out result, so the held-out set has now informed one design choice; the out-of-domain test below has not been used for any choice.
+
+Result (`docs/voice-model-v2-report.json`, same held-out ASVspoof 2019 evaluation set, attacks not seen in training, 2,000 real and 4,000 synthetic clips):
+
+| Held-out | v1 (shipped) equal error rate | v2 equal error rate | v2 caught at the dev threshold |
+|---|---|---|---|
+| Clean | 0.206 | 0.231 | 31%, 0% false alarms |
+| Phone band | 0.318 | 0.307 | 38%, 3.5% false alarms |
+| Opus 16 kHz | 0.270 | 0.248 | 35%, 0.7% false alarms |
+
+v2 is worse on clean audio and only slightly better through a phone band or codec, so v1 stays. Neither is near the proposed target (80% caught at 2% false alarms, clean). Per attack, both catch the same easy ones (A08, A09) and miss the same hard ones (A10, A12, A13, A16, A18), which points to the features, not the classifier: the next step is the small neural model on raw audio that the plan budgets a rented GPU for. The v2 weights are not kept in the repository; `scripts/voice/train_gmm.py` rebuilds them.
 
 ## Out-of-domain test (prepared, not run)
 
@@ -43,6 +53,6 @@ The published ASVspoof 2019 baseline design: frame-level cepstra with deltas and
 
 | Item | Why |
 |---|---|
-| Rates meeting an agreed target | Needs a better model (v2, then a small neural model trained on a rented GPU, as the plan budgets) and the target itself |
+| Rates meeting an agreed target | Needs a small neural model trained on a rented GPU, as the plan budgets (v2, the classic GMM baseline, did not beat v1); target proposed in docs/M1-SCOPE-CONFIRMATION.md |
 | A larger model on licensed recordings | Later upgrade in the plan; needs a data licence |
 | Per-app capture (only the calling app, not all system sound) | Windows process loopback and macOS per-app taps; current build hears all output |
