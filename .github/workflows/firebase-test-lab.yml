@@ -5,12 +5,11 @@ name: firebase-test-lab
 # sign-off: the ARM64 erasure test on a phone, the ring-time check against Android's
 # 5-second call screening limit, and "runs on a real phone". See docs/FIREBASE-TEST-LAB.md.
 #
-# It never runs on pull requests or on every branch push: the free plan allows only a few
-# physical-device runs a day, and every device in a run counts as one.
+# It never runs on pull requests or on pushes: the free (Spark) plan allows 5 physical-device
+# test runs a day and every device in a run counts as one, so with three phones only one
+# full run fits per day. Nightly plus manual runs only; add a push trigger on a paid plan.
 
 on:
-  push:
-    branches: [main]
   schedule:
     # nightly, 07:30 UTC
     - cron: "30 7 * * *"

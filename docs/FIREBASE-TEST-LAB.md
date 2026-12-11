@@ -10,7 +10,7 @@
 
 ## When it runs
 
-On push to `main`, nightly at 07:30 UTC, and by hand (Actions, firebase-test-lab, Run workflow). Never on pull requests or other branches. Only one run at a time. Without the secrets below, the jobs are skipped with a warning, so the workflow is safe to merge before the account exists.
+Nightly at 07:30 UTC and by hand (Actions, firebase-test-lab, Run workflow). Never on pushes, pull requests or other branches: on the free plan only one three-phone run fits per day. Only one run at a time. Without the secrets below, the jobs are skipped with a warning, so the workflow is safe to merge before the account exists.
 
 Each run builds the APKs the same way as the `android` job in `ci.yml` (engine for arm64-v8a and x86_64, Kotlin bindings, `assembleDebug assembleDebugAndroidTest`) and uploads them as the artifact `sentinel-test-lab-apks`.
 
@@ -63,7 +63,7 @@ Prices as Google publishes them at the time of writing; check firebase.google.co
 
 | Plan | Physical devices | Notes |
 |---|---|---|
-| Spark (free) | 5 test runs per day | Each phone in a run counts as one test run, so one Sentinel run (3 phones) uses 3 of the 5. A push to `main` plus the nightly run on the same day goes over; on Spark, consider keeping only the nightly trigger |
+| Spark (free) | 5 test runs per day | Each phone in a run counts as one test run, so one Sentinel run (3 phones) uses 3 of the 5. So the workflow runs nightly only (plus manual runs); a manual run on a day that also has the nightly run goes over. On Blaze, a push trigger can be added back |
 | Blaze (pay as you go) | 30 free device-minutes per day, then about $5 per device-hour | A Sentinel run is roughly 5 to 10 minutes per phone, so most days stay inside the free minutes |
 
 Budget alerts on a Google Cloud billing account send an email; they **do not cap spending**. The `--timeout 15m` per phone and the one-run-at-a-time rule are the only limits this workflow sets.
@@ -85,3 +85,8 @@ Each run uploads the debug app and test APK (and, for iOS, the test build) to Go
 ## iOS status
 
 The `ios-devices` job is written but has not run: it needs the Apple Developer account and signing secrets above. It builds the SentinelKit package tests with `xcodebuild build-for-testing -sdk iphoneos`, zips the `.xctestrun` file with `Debug-iphoneos`, and runs `gcloud firebase test ios run` on one iPhone, using a throwaway keychain that is deleted at the end of the job. Expect to adjust the signing settings on its first run.
+
+## Current setup (2026-12-11)
+
+- Project `sentinel-339f7`; service account `github-test-lab` (Firebase Test Lab Admin, Storage Object Viewer); secrets `FIREBASE_PROJECT_ID` and `GCP_SA_KEY` set.
+- `TEST_LAB_ANDROID_DEVICES` = `model=tokay,version=36; model=e1q,version=34; model=caprip,version=31`: Google Pixel 9 (Android 16), Samsung Galaxy S24 (Android 14), Motorola moto g(30) (Android 12, the older phone). All three are physical ARM64 phones in the live Test Lab catalog read on that date; three makers, three Android versions.
