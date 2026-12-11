@@ -4,14 +4,14 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
-| 1 | Design lock and feasibility tests | 50% | 0 of 4 (item 3 ready on our side) |
+| 1 | Design lock and feasibility tests | 80% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
 | 2 | Shared core, Android and desktop | 55% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 65% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 60% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 55% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 56% of milestones 1 to 5.
 
 Last updated with the voice check, voice challenge, institution toolkit hardening, reported numbers, Link Guard VPN and QR scanner on Android, and beacons through the relay.
 
@@ -19,11 +19,11 @@ Last updated with the voice check, voice challenge, institution toolkit hardenin
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 0 | Needs test devices |
-| ARM64 erasure test on a phone and an Apple Silicon Mac | 70 | ARM64 zero, flush and register clear with read-back run in CI on Apple Silicon macOS and in the iOS Simulator (arm64 iOS user space): `mlock ok`, worked example passes in both, injected faults refused on macOS. Not yet run on a phone |
-| Data formats with version numbers | 95 | `docs/FORMATS.md`: every signed and hashed object, its fields, checks and signed message. Known-answer vectors (`testdata/format-vectors.json`) built from the document and accepted by the code, and checked by a second implementation written from the document (`scripts/check-format-vectors.py`, 29 checks, in CI). Writing it found F-4 (beacon false-confirmation rate understated) and F-5 (fixed). Missing: placing it in the shared folder for sign-off |
-| Sentinel threat model | 80 | `docs/THREAT-MODEL.md`: assets, parties, seven attackers, twenty threats each with the code or test that answers it and its status, and where protection stops. Found F-6 (rollback and replay protection lost on restart). Missing: outside review; placing it in the shared folder |
-| Scope confirmed in writing for milestones 2 to 5 | 0 | Waits on the device tests |
+| Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 60 | docs/M1-FEASIBILITY-REPORT.md: every (verify) item answered and marked (V1 works with limits, V2 blocked with two alternatives, V3 works with limits, V4 works, V5 works with limits) from Apple and Google documentation and emulator measurements; iOS App Group data-sharing probe built. Device recordings pending: iPhone with an Apple Developer account, Android phone |
+| ARM64 erasure test on a phone and an Apple Silicon Mac | 70 | Apple Silicon done: docs/evidence/m1/apple-silicon-erasure.log (62 of 62, zero residue, injected faults refused). Phone pending; emulator shows Android locks 56 KB, which led to F-9 (fixed: oversized items held, gate stays usable) |
+| Data formats with version numbers | 100 | docs/FORMATS.md: registry entry, Sender Pass, beacon, chain event (added), erasure receipt, advisories, each versioned; second implementation in CI. To put in the shared folder |
+| Sentinel threat model | 95 | docs/THREAT-MODEL.md: 25 threats incl. spoofing, replay, relay abuse (T-23), beacon timing (T-21, T-22), lost phones (T-24), voice (T-25); statuses brought up to date. To put in the shared folder |
+| Scope confirmed in writing for milestones 2 to 5 | 80 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets; needs Project ROBZ signature; two items provisional on device tests |
 
 ## Milestone 2: Shared core, Android and desktop
 
