@@ -45,7 +45,7 @@ class DnsGuardService : VpnService() {
             .addDnsServer(DNS_ADDR)
             .addRoute(DNS_ADDR, 32)
             .setBlocking(true)
-        runCatching { b.addDisallowedApplication(packageName) }
+        // Sentinel's own lookups go through it too; its forwarding sockets are protect()ed
         tun = b.establish() ?: return START_NOT_STICKY
         running = true
         active = true
