@@ -1,0 +1,95 @@
+# Erasure with read-back on Apple Silicon (GitHub Actions macos-26-arm64 runner, commit 10019e6)
+# Run: https://github.com/mkallberg21/Sentinel/actions/runs/48676721548
+# Jobs: desktop (macos-latest) 149616603956, test (macos-latest) 149616603982
+
+## Runner
+Image: macos-26-arm64
+1.100.0-aarch64-apple-darwin (overridden by '/Users/runner/work/Sentinel/Sentinel/rust-toolchain.toml')
+
+## Desktop app self-test (release build, Sentinel_0.1.0_aarch64.dmg)
+worked example: 62 of 62 checks passed
+erasure: arch "aarch64" locked true ("mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a")
+self-test passed
+OS key store: write and read back ok, delete ok
+
+## Worked example and erasure checks (sentinel demo)
+erasure measurement e11b3e64c6b4f5f120ad79d44d0e9989f9716e0423636c968fb0d0a705adb21a
+intake memory: mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a
+
+PASS W1  2:02 text claims Harbor Financial
+PASS W1  2:02 text: claim contradicted
+PASS W1  2:02 text: why
+PASS W1  2:02 text: stages
+PASS W1  2:02 text: not delivered
+PASS W1  2:02 text: safe route offered
+PASS W1  2:02 text: erasure verified before settling
+PASS W2  2:09 call claims Harbor by its number
+PASS W2  2:09 call: beacon says Harbor did not call
+PASS W2  2:09 call: contradicted
+PASS W2  2:09 call: rings with a warning (Balanced)
+PASS W2  2:09 call: linked to the 2:02 text
+PASS W3  2:14 link: chain reached the ask stage
+PASS W3  2:14 link: held
+PASS W3  2:14 link: verified Harbor number offered
+PASS W3  2:14 link: guardian alert (tier only)
+PASS W3  guardian: every alert opens and verifies
+PASS W3  guardian: pairing codes match on both devices
+PASS W3  guardian: 2:14 alert says a link was paused at the ask stage
+PASS W3  guardian: no content, numbers or names reach the guardian
+PASS W3  guardian: every sealed alert is the same size
+PASS C1  real Harbor call: beacon confirms
+PASS C1  real Harbor call: verified
+PASS C2  real Harbor email (DKIM aligned): verified
+PASS C2  tracking link kept as a caution, not a contradiction
+PASS C10 email from Harbor's own domain failing DMARC: contradicted, not delivered
+PASS C10 control: same email with no DMARC result: unproven, delivered with a caution
+PASS C3  Sender Pass: proven
+PASS C3  same pass replayed: refused
+PASS C4  ordinary text: delivered
+PASS C5  opening Harbor's real site: allowed
+PASS C6  unreadable item: held, still erased
+PASS C8  model flags a scam the word list misses: warned
+PASS C9  control: plain personal text delivered
+PASS C7  Fortress: unknown caller silenced
+PASS W4  after two windows: earlier events unlinkable
+PASS W4  epoch keys destroyed and read back as zero
+PASS S8  every receipt signed and verified, zero residue
+PASS V1  spoofed real number: NOT CONFIRMED
+PASS V1  spoofed: real number offered
+PASS V1  the verified call joins the chain
+PASS V2  Harbor really called: CONFIRMED
+PASS V3  caller said Harbor from another number: Harbor's record says no
+PASS V4  number of no known institution
+PASS V5  not enrolled: cannot confirm
+PASS V5  headline says why and gives the number
+PASS B1  before: unproven Harbor email is warned
+PASS B1  signed advisories accepted
+PASS B1  after a breach: the same email is held
+PASS B1  the reason is shown
+PASS B2  control: proven Harbor email still verified
+PASS B2  control: another institution unaffected
+PASS B3  expired advisory: back to a warning
+PASS B4  advisory from an unlisted key refused
+PASS B4  older list refused (no rollback to fewer warnings)
+PASS B4  advisory longer than 120 days refused
+PASS B5  brand advisory: a YETI lookalike is dangerous
+PASS N1  number fingerprints ignore formatting
+PASS N1  reported number: flagged
+PASS N1  before it was reported: not flagged
+PASS N1  control: another number is not flagged
+PASS N1  a call from it is flagged too
+
+62 of 62 checks passed
+
+## Injected erasure faults are refused (sentinel faults)
+[36;1mcargo run --release -p sentinel-cli --features fault-injection -- faults[0m
+shell: /bin/bash -e {0}
+env:
+  CARGO_TERM_COLOR: always
+[1m[92m   Compiling[0m sentinel-erasure v0.1.0 (/Users/runner/work/Sentinel/Sentinel/crates/sentinel-erasure)
+[1m[92m   Compiling[0m sentinel-core v0.1.0 (/Users/runner/work/Sentinel/Sentinel/crates/sentinel-core)
+[1m[92m   Compiling[0m sentinel-cli v0.1.0 (/Users/runner/work/Sentinel/Sentinel/crates/sentinel-cli)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 5.56s
+[1m[92m     Running[0m `target/release/sentinel faults`
+PASS SkipZero: refused, 99992 residue bytes found by read-back
+PASS PartialZero: refused, 36512 residue bytes found by read-back
