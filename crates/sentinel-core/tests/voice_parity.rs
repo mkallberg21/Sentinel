@@ -25,6 +25,6 @@ fn features_and_scores_match_the_training_code() {
         assert!((s - ws).abs() < 1e-6, "{} score {s} vs {ws}", c["id"]);
         let bytes: Vec<u8> =
             c["pcm16"].as_array().unwrap().iter().flat_map(|x| (x.as_i64().unwrap() as i16).to_le_bytes()).collect();
-        assert!((voice::score_pcm16(&bytes).unwrap() - ws).abs() < 1e-6);
+        assert!((voice::score_pcm16_v1(&bytes).unwrap() - ws).abs() < 1e-6);
     }
 }

@@ -17,7 +17,7 @@ ASVspoof 2019 logical access (University of Edinburgh, Open Data Commons Attribu
 
 Each training clip is used clean and once under a random call condition (phone band 8 kHz, or Opus at 16 kbit/s, a common VoIP codec), applied to both classes alike. Dev and eval are scored under all three conditions.
 
-## Model v1 (shipped in this build): measured, held-out
+## Model v1 (replaced by v3): measured, held-out
 
 140 statistics of linear-frequency cepstra and filter energies, one hidden layer of 32. Threshold set on dev at 2% of real speech flagged. `scripts/voice/train.py`, report `docs/voice-model-report.json`. Rust and Python agree to 1e-6 on real clips (`crates/sentinel-core/tests/voice_parity.rs`).
 
@@ -43,7 +43,23 @@ Result (`docs/voice-model-v2-report.json`, same held-out ASVspoof 2019 evaluatio
 | Phone band | 0.318 | 0.307 | 38%, 3.5% false alarms |
 | Opus 16 kHz | 0.270 | 0.248 | 35%, 0.7% false alarms |
 
-v2 is worse on clean audio and only slightly better through a phone band or codec, so v1 stays. Neither is near the proposed target (80% caught at 2% false alarms, clean). Per attack, both catch the same easy ones (A08, A09) and miss the same hard ones (A10, A12, A13, A16, A18), which points to the features, not the classifier: the next step is the small neural model on raw audio that the plan budgets a rented GPU for. The v2 weights are not kept in the repository; `scripts/voice/train_gmm.py` rebuilds them.
+v2 is worse on clean audio and only slightly better through a phone band or codec, so it was not adopted. Neither is near the proposed target (80% caught at 2% false alarms, clean). Per attack, both catch the same easy ones (A08, A09) and miss the same hard ones (A10, A12, A13, A16, A18), which points to the features, not the classifier: the next step is the small neural model on raw audio that the plan budgets a rented GPU for. The v2 weights are not kept in the repository; `scripts/voice/train_gmm.py` rebuilds them.
+
+## Model v3 (shipped in this build): measured, held-out
+
+A small convolutional network (24,865 weights) over 60 log filter-bank bands per 10 ms frame, 4 seconds: four blocks of 3x3 convolution, batch norm and pooling, then the mean and spread over time, then one linear layer. Trained on CPU in about an hour (`scripts/voice/extract_lfb.py`, `scripts/voice/train_cnn.py`, PyTorch), each training clip seen clean, through a phone band and through Opus. The epoch (29 of 30) and the threshold (2% of real dev speech flagged, all three conditions) were chosen on dev only. Report: `docs/voice-model-v3-report.json`.
+
+| Held-out eval (attacks A07 to A19) | Synthetic caught | Real speech flagged | Equal error rate | v1 equal error rate |
+|---|---|---|---|---|
+| Clean | 49.9% | 0.2% | 17.8% | 20.6% |
+| Phone band (8 kHz) | 47.0% | 4.4% | 25.4% | 31.8% |
+| Opus 16 kbit/s | 48.2% | 2.4% | 18.6% | 27.0% |
+
+Better than v1 in every condition, so it replaces v1. **Still well below the proposed target** (80% caught at 2% flagged, clean). By attack (clean): A07, A08, A09, A16, A19 at 96% to 100% (A16 was missed by v1 and v2), A17 85%, A13 35%; A10, A11, A12, A14, A15, A18 under 13%. The misses are mostly neural text-to-speech systems unlike anything in the training attacks, so more varied training data is the next lever, more than a bigger model.
+
+Honesty notes: the held-out set has now informed two choices (trying v2, then v3), so it is no longer fully blind; the out-of-domain test below has informed none. On a phone band, v3 flags 4.4% of real speech, above the 2% the threshold was set for on dev.
+
+How it runs: the Rust port (`crates/sentinel-core/src/voice_cnn.rs`) reads the weights in place (no heap memory of its own, since scoring runs inside the erasure gate) and matches PyTorch to 0.000002 in score and exactly in features on held-out clips (`examples/voice_cnn_parity.rs`; unit test against a stored clip). `tests/voice_gate.rs` scores six-second windows inside the gate on the desktop arena, erased with read-back, with the same score as outside it.
 
 ## Out-of-domain test (prepared, not run)
 
@@ -53,6 +69,6 @@ v2 is worse on clean audio and only slightly better through a phone band or code
 
 | Item | Why |
 |---|---|
-| Rates meeting an agreed target | Needs a small neural model trained on a rented GPU, as the plan budgets (v2, the classic GMM baseline, did not beat v1); target proposed in docs/M1-SCOPE-CONFIRMATION.md |
+| Rates meeting an agreed target | v3 is the best so far (50% caught at 0.25% flagged, clean). Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
 | A larger model on licensed recordings | Later upgrade in the plan; needs a data licence |
 | Per-app capture (only the calling app, not all system sound) | Windows process loopback and macOS per-app taps; current build hears all output |

@@ -1,6 +1,10 @@
 //! Synthetic-voice detection for desktop calls (milestone 5).
 //!
-//! A small model (140 features, one hidden layer of 32) trained by `scripts/voice/train.py`
+//! The model in use is v3 ([`crate::voice_cnn`]): a small convolutional network over log
+//! filter-bank frames, trained by `scripts/voice/train_cnn.py`. [`score_pcm16`] and
+//! [`THRESHOLD`] use it. v1, below, stays for comparison ([`score_pcm16_v1`]).
+//!
+//! v1: a small model (140 features, one hidden layer of 32) trained by `scripts/voice/train.py`
 //! on a fixed sample of ASVspoof 2019 LA (Open Data Commons Attribution License): bona
 //! fide speech against speech from text-to-speech and voice-conversion systems. It scores
 //! a window of call audio; nothing is recorded or sent anywhere, and the audio is inspected
@@ -13,7 +17,15 @@
 mod params {
     include!("../model/voice_params.rs");
 }
-pub use params::THRESHOLD;
+/// v1's threshold on its own score.
+pub use params::THRESHOLD as THRESHOLD_V1;
+
+/// Log-odds threshold of v3, chosen on the development split only (2% of real development
+/// clips flagged across clean, phone-band and Opus audio).
+#[cfg_attr(not(test), allow(dead_code))]
+const V3_LOG_ODDS_THRESHOLD: f64 = 2.9634859561920166;
+/// Score at or above which a window counts as synthetic (v3, as a probability).
+pub const THRESHOLD: f64 = 0.9508970158419865;
 
 pub const SAMPLE_RATE: usize = 16_000;
 const FRAME: usize = 400;
@@ -81,7 +93,7 @@ fn dct(k: usize, n: usize) -> f64 {
     (std::f64::consts::PI * k as f64 * (2 * n + 1) as f64 / (2 * NFILT) as f64).cos() * scale
 }
 
-fn power_spectrum(y: &[f64], start: usize, out: &mut [f64; BINS]) {
+pub(crate) fn power_spectrum_at(y: &[f64], start: usize, out: &mut [f64; BINS]) {
     let mut re = [0.0; NFFT];
     let mut im = [0.0; NFFT];
     for n in 0..FRAME {
@@ -126,7 +138,7 @@ pub fn features(x: &[f64]) -> Vec<f64> {
     let mut spec = [0.0; BINS];
     let mut energy = Vec::with_capacity(frames);
     for f in 0..frames {
-        power_spectrum(&y, f * HOP, &mut spec);
+        power_spectrum_at(&y, f * HOP, &mut spec);
         energy.push(spec.iter().sum::<f64>());
     }
     let max = energy.iter().cloned().fold(0.0, f64::max);
@@ -135,7 +147,7 @@ pub fn features(x: &[f64]) -> Vec<f64> {
         if max > 0.0 && *e < 1e-4 * max {
             continue;
         }
-        power_spectrum(&y, f * HOP, &mut spec);
+        power_spectrum_at(&y, f * HOP, &mut spec);
         let mut row = [0.0; NFILT];
         for (m, r) in row.iter_mut().enumerate() {
             let s: f64 = (0..BINS).map(|k| spec[k] * filter_weight(m, k)).sum();
@@ -184,14 +196,35 @@ pub fn score_features(f: &[f64]) -> f64 {
     1.0 / (1.0 + (-z2).exp())
 }
 
-/// Score 16-bit PCM at 16 kHz (little-endian bytes). None if shorter than one second.
-pub fn score_pcm16(bytes: &[u8]) -> Option<f64> {
+/// v1 score of 16-bit PCM at 16 kHz (little-endian bytes). None if shorter than one second.
+pub fn score_pcm16_v1(bytes: &[u8]) -> Option<f64> {
     let n = (bytes.len() / 2).min(MAX_SAMPLES);
     if n < MIN_SAMPLES {
         return None;
     }
     let x: Vec<f64> = (0..n).map(|i| i16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]) as f64 / 32767.0).collect();
     Some(score_features(&features(&x)))
+}
+
+/// Score 16-bit PCM at 16 kHz (little-endian bytes) with the model in use (v3): 0 to 1,
+/// synthetic at or above [`THRESHOLD`]. None if shorter than one second.
+pub fn score_pcm16(bytes: &[u8]) -> Option<f64> {
+    let n = (bytes.len() / 2).min(MAX_SAMPLES);
+    if n < MIN_SAMPLES {
+        return None;
+    }
+    let x: Vec<f64> = (0..n).map(|i| i16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]) as f64 / 32768.0).collect();
+    let z = crate::voice_cnn::model().score(&crate::voice_cnn::frames(&x)) as f64;
+    Some(1.0 / (1.0 + (-z).exp()))
+}
+
+#[cfg(test)]
+mod v3_threshold {
+    #[test]
+    fn probability_threshold_matches_the_log_odds_one() {
+        let p = 1.0 / (1.0 + (-super::V3_LOG_ODDS_THRESHOLD).exp());
+        assert!((p - super::THRESHOLD).abs() < 1e-12);
+    }
 }
 
 /// Call-level rule: warn once two windows in a row score at or above the threshold, so a

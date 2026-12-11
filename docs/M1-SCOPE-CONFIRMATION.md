@@ -70,7 +70,7 @@ Scope as agreed. Status: beacon publisher, enrollment and unenroll, toolkit (per
 |---|---|---|
 | Guardian mode (S9) | As agreed, including zero-knowledge proofs of block counts | Pairing and content-free alerts built on all apps; **zero-knowledge proofs not built** |
 | Threshold intel (S10) | As agreed; now covers scam numbers as well as stores | Built and tested |
-| Voice detection | Desktop calls, as agreed | Model v1 built and measured; below target |
+| Voice detection | Desktop calls, as agreed | Model v3 built and measured (50% caught at 0.25% false alarms, clean, unseen attacks); below target |
 | Fortress mode and voice challenge | As agreed; on phones the challenge is a prompt | Built |
 
 **Voice target** (milestone 5 sign-off item 3), proposed now so it is set "at the start of the milestone": on the held-out ASVspoof 2019 evaluation set (attacks not seen in training), **at least 80% of synthetic speech caught with at most 2% of real speech flagged, on clean audio**, with phone-band and VoIP-codec results reported alongside. Today's model catches 45% at 0.55% false alarms (docs/VOICE.md), so this target needs the stronger model the plan budgets for (a rented GPU).
