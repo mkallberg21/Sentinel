@@ -343,6 +343,15 @@ impl Gate {
             pre_erasure_nonzero,
         };
         if !verified {
+            if residue_bytes == 0 && register_residue == 0 {
+                // Only an overflow: the item used more memory than the arena holds, so part
+                // of it was in the ordinary heap (wiped as it was freed). The item is
+                // refused and held. The arena itself read back clean, so the gate stays
+                // usable; before finding F-9 one long text switched protection off until
+                // the app restarted.
+                g.arena.reset();
+                return Err(GateError::NotVerified(Box::new(report)));
+            }
             g.poisoned = Some(format!("erasure of item {} not verified", g.seq));
             return Err(GateError::NotVerified(Box::new(report)));
         }

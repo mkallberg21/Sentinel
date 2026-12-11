@@ -75,8 +75,24 @@ pub struct Communication {
 }
 
 impl Communication {
+    /// Display name, subject and body: the parts [`Communication::text`] joins with
+    /// newlines. Inspection works on the parts, so it holds no joined copy (F-9).
+    pub fn parts(&self) -> [&str; 3] {
+        [&self.display_name, &self.subject, &self.body]
+    }
+    /// Words of the joined text, without joining it.
+    pub fn words(&self) -> Words {
+        words_of(&self.parts())
+    }
     pub fn text(&self) -> String {
-        format!("{}\n{}\n{}", self.display_name, self.subject, self.body)
+        // exact capacity: format! grows by doubling, which costs locked memory (F-9)
+        let mut t = String::with_capacity(self.display_name.len() + self.subject.len() + self.body.len() + 2);
+        t.push_str(&self.display_name);
+        t.push('\n');
+        t.push_str(&self.subject);
+        t.push('\n');
+        t.push_str(&self.body);
+        t
     }
     /// Host part of an email sender, if `from` is an email address.
     pub fn from_domain(&self) -> Option<String> {
@@ -89,19 +105,104 @@ impl Communication {
 }
 
 /// Lower-case words (letters and digits) of a text, in order.
-pub fn words(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w.to_lowercase()).collect()
+pub fn words(text: &str) -> Words {
+    words_of(&[text])
 }
 
-/// True when the phrase's words appear consecutively in `ws`.
-pub fn has_phrase(ws: &[String], phrase: &str) -> bool {
-    let p = words(phrase);
-    !p.is_empty() && ws.windows(p.len()).any(|w| w == p.as_slice())
+/// Words of several texts in turn, as if joined by a separator, without joining them.
+pub fn words_of(texts: &[&str]) -> Words {
+    // Exact sizes from a counting pass: a growing buffer would hold every smaller copy in
+    // locked memory, and text of one-letter words grew to 37 locked bytes per byte (F-9).
+    let parts = || texts.iter().flat_map(|t| t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()));
+    let n = parts().count();
+    let len: usize =
+        parts().map(|p| p.chars().map(|c| c.to_lowercase().map(char::len_utf8).sum::<usize>()).sum::<usize>()).sum();
+    let mut w = Words { buf: String::with_capacity(len), spans: Vec::with_capacity(n) };
+    for text in texts {
+        for part in text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()) {
+            let start = w.buf.len() as u32;
+            w.buf.extend(part.chars().flat_map(char::to_lowercase));
+            w.spans.push((start, w.buf.len() as u32));
+        }
+    }
+    w
+}
+
+/// Lower-cased words of a text, held in one string plus word boundaries rather than one
+/// string per word, so a phone's small locked arena can inspect longer texts (F-9).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Words {
+    buf: String,
+    spans: Vec<(u32, u32)>,
+}
+
+impl Words {
+    pub fn len(&self) -> usize {
+        self.spans.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.spans.is_empty()
+    }
+    pub fn get(&self, i: usize) -> Option<&str> {
+        self.spans.get(i).map(|&(a, b)| &self.buf[a as usize..b as usize])
+    }
+    pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
+        self.spans.iter().map(|&(a, b)| &self.buf[a as usize..b as usize])
+    }
+    /// The words run together ("Harbor Financial" gives "harborfinancial").
+    pub fn concat(&self) -> String {
+        self.iter().collect()
+    }
+}
+
+/// True when the phrase's words appear consecutively in `ws`. Allocates nothing.
+pub fn has_phrase(ws: &Words, phrase: &str) -> bool {
+    has_phrase_in(ws, 0..ws.len(), phrase)
+}
+
+/// [`has_phrase`] limited to the words at `range` (one text of a [`words_of`] list).
+pub fn has_phrase_in(ws: &Words, range: std::ops::Range<usize>, phrase: &str) -> bool {
+    let pw = || phrase.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    let n = pw().count();
+    if n == 0 || n > range.len() {
+        return false;
+    }
+    let same = |p: &str, w: &str| p.chars().flat_map(char::to_lowercase).eq(w.chars());
+    (range.start..=range.end - n).any(|s| pw().enumerate().all(|(k, p)| same(p, ws.get(s + k).unwrap_or_default())))
+}
+
+/// Words of several texts in one list, with the word range of each text. One buffer for
+/// all of them rather than one per text (a message with many links needed 36 locked
+/// bytes per byte, F-9).
+pub fn words_each(texts: &[String]) -> (Words, Vec<std::ops::Range<usize>>) {
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let ws = words_of(&refs);
+    let mut ranges = Vec::with_capacity(texts.len());
+    let mut at = 0;
+    for t in texts {
+        let n = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).count();
+        ranges.push(at..at + n);
+        at += n;
+    }
+    (ws, ranges)
 }
 
 /// Hosts of the links in a text: `http(s)://host/...`, `www.host` and bare `name.tld/...`.
 pub fn link_hosts(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
+    // Count first and size the list exactly: the arena cannot merge the smaller blocks a
+    // growing list leaves behind, and a text of 400 links held 32 KB of them (F-9).
+    let mut n = 0;
+    for_each_link_host(text, |_| n += 1);
+    let mut out: Vec<String> = Vec::with_capacity(n);
+    for_each_link_host(text, |h| {
+        if !out.contains(&h) {
+            out.push(h);
+        }
+    });
+    out
+}
+
+fn for_each_link_host(text: &str, mut f: impl FnMut(String)) {
     for raw in text.split_whitespace() {
         let t = raw.trim_matches(|c: char| "()[]<>\"',;!".contains(c)).trim_end_matches('.');
         let lower = t.to_ascii_lowercase();
@@ -117,47 +218,53 @@ pub fn link_hosts(text: &str) -> Vec<String> {
             && labels.last().is_some_and(|t| t.len() >= 2 && t.chars().all(|c| c.is_ascii_alphabetic()))
             && labels.iter().all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
         if tld_ok && (rest.is_some() || labels.len() >= 2) {
-            let h = sentinel_trust::registry::normalize_domain(host);
-            if !out.contains(&h) {
-                out.push(h);
-            }
+            f(sentinel_trust::registry::normalize_domain(host));
         }
     }
-    out
 }
 
 /// Phone numbers written in a text: runs of 7 to 15 digits allowing spaces, dots,
 /// dashes, parentheses and a leading `+`.
 pub fn phone_numbers(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let chars: Vec<char> = text.chars().collect();
+    let mut n = 0;
+    for_each_phone_number(text, |_| n += 1);
+    let mut out: Vec<String> = Vec::with_capacity(n);
+    for_each_phone_number(text, |h| {
+        if !out.contains(&h) {
+            out.push(h);
+        }
+    });
+    out
+}
+
+fn for_each_phone_number(text: &str, mut f: impl FnMut(String)) {
+    // Every character tested is ASCII, so bytes give the same result as chars without a
+    // copy of the text at four bytes per character (finding F-9).
+    let chars = text.as_bytes();
     let mut i = 0;
     while i < chars.len() {
-        if chars[i].is_ascii_digit() || (chars[i] == '+' || chars[i] == '(') {
+        if chars[i].is_ascii_digit() || (chars[i] == b'+' || chars[i] == b'(') {
             let mut j = i;
             let mut digits = String::new();
-            while j < chars.len() && (chars[j].is_ascii_digit() || " .-()+".contains(chars[j])) {
+            while j < chars.len() && (chars[j].is_ascii_digit() || b" .-()+".contains(&chars[j])) {
                 if chars[j].is_ascii_digit() {
-                    digits.push(chars[j]);
+                    digits.push(chars[j] as char);
                 }
                 // stop at a space that is not followed by a digit or bracket
-                if chars[j] == ' ' && !(j + 1 < chars.len() && (chars[j + 1].is_ascii_digit() || chars[j + 1] == '(')) {
+                if chars[j] == b' ' && !(j + 1 < chars.len() && (chars[j + 1].is_ascii_digit() || chars[j + 1] == b'('))
+                {
                     break;
                 }
                 j += 1;
             }
             if (7..=15).contains(&digits.len()) {
-                let n = sentinel_trust::registry::normalize_number(&digits);
-                if !out.contains(&n) {
-                    out.push(n);
-                }
+                f(sentinel_trust::registry::normalize_number(&digits));
             }
             i = j.max(i + 1);
         } else {
             i += 1;
         }
     }
-    out
 }
 
 #[cfg(test)]

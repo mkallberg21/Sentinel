@@ -25,7 +25,7 @@
 //! lookalike watch of new certificates and registrations. The brand list here is a
 //! starter list; it is to be signed and distributed like the institution registry.
 
-use crate::item::{has_phrase, words};
+use crate::item::{has_phrase, words, Words};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_TEXT: usize = 20_000;
@@ -420,16 +420,16 @@ fn throwaway_address(host: &str) -> bool {
     shaped || THROWAWAY_TLDS.contains(&tld)
 }
 
-fn max_percent_off(ws: &[String]) -> u32 {
+fn max_percent_off(ws: &Words) -> u32 {
     let mut best = 0;
     for (i, w) in ws.iter().enumerate() {
         let Ok(n) = w.parse::<u32>() else { continue };
         if !(1..=99).contains(&n) {
             continue;
         }
-        let next = ws.get(i + 1).map(String::as_str);
-        let prev = i.checked_sub(1).and_then(|j| ws.get(j)).map(String::as_str);
-        let after = ws.get(i + 2).map(String::as_str);
+        let next = ws.get(i + 1);
+        let prev = i.checked_sub(1).and_then(|j| ws.get(j));
+        let after = ws.get(i + 2);
         // "70 off" (from "70% off") or "save 70" / "up to 70"
         let off = next == Some("off") || (next == Some("percent") && after == Some("off"));
         let lead = matches!(prev, Some("save") | Some("to")) && matches!(next, Some("off") | Some("percent") | None)
@@ -441,7 +441,7 @@ fn max_percent_off(ws: &[String]) -> u32 {
     best
 }
 
-fn is_store(ws: &[String], text: &str) -> bool {
+fn is_store(ws: &Words, text: &str) -> bool {
     let cart = ["add to cart", "add to bag", "checkout", "buy now", "shop now", "shopping cart", "add to basket"]
         .iter()
         .any(|p| has_phrase(ws, p));
@@ -456,7 +456,7 @@ fn free_mail_contact(text: &str) -> bool {
     })
 }
 
-fn unprotected_payment_only(ws: &[String]) -> bool {
+fn unprotected_payment_only(ws: &Words) -> bool {
     let unsafe_pay = [
         "zelle",
         "venmo",
@@ -493,7 +493,7 @@ fn unprotected_payment_only(ws: &[String]) -> bool {
     unsafe_pay && (!protected || only)
 }
 
-fn closing_story(ws: &[String]) -> bool {
+fn closing_story(ws: &Words) -> bool {
     [
         "closing down",
         "store closing",
@@ -514,7 +514,7 @@ fn closing_story(ws: &[String]) -> bool {
     .any(|p| has_phrase(ws, p))
 }
 
-fn countdown(ws: &[String]) -> bool {
+fn countdown(ws: &Words) -> bool {
     [
         "sale ends in",
         "ends in",

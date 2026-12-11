@@ -3,7 +3,7 @@
 //! A deliberately small, explainable word list. It is the baseline the on-device model in
 //! milestone 2 has to beat on the scam test library, and it stays as the fallback.
 
-use crate::item::{has_phrase, words, Channel, Communication};
+use crate::item::{has_phrase, words, Channel, Communication, Words};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -111,30 +111,33 @@ const ASK: &[&str] = &[
     "install",
 ];
 
-fn any(ws: &[String], list: &[&str]) -> bool {
+fn any(ws: &Words, list: &[&str]) -> bool {
     list.iter().any(|p| has_phrase(ws, p))
 }
 
 pub fn stages_of_text(text: &str) -> u8 {
-    let ws = words(text);
+    stages_of_words(&words(text))
+}
+
+fn stages_of_words(ws: &Words) -> u8 {
     let mut b = 0;
-    if any(&ws, PRETEXT) {
+    if any(ws, PRETEXT) {
         b |= Stage::Pretext.bit();
     }
-    if any(&ws, CONTACT) {
+    if any(ws, CONTACT) {
         b |= Stage::Contact.bit();
     }
-    if any(&ws, PRESSURE) {
+    if any(ws, PRESSURE) {
         b |= Stage::Pressure.bit();
     }
-    if any(&ws, ASK) {
+    if any(ws, ASK) {
         b |= Stage::Ask.bit();
     }
     b
 }
 
 pub fn stages(c: &Communication) -> u8 {
-    let mut b = stages_of_text(&c.text());
+    let mut b = stages_of_words(&c.words());
     if matches!(c.channel, Channel::Call | Channel::Voip) {
         b |= Stage::Contact.bit();
     }

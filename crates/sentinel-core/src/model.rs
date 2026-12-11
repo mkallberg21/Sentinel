@@ -39,44 +39,57 @@ fn is_link(t: &str) -> bool {
 /// placeholders.
 pub fn tokens(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for raw in text.split_whitespace() {
-        let t = raw.trim_matches(PUNCT).trim_end_matches('.').trim_matches(PUNCT).to_ascii_lowercase();
+    for_each_token(text, |t| out.push(t.to_string()));
+    out
+}
+
+/// Calls `f` with each token in turn. Two reused buffers, not one string per word, so a
+/// phone's small locked arena can inspect longer texts (finding F-9).
+pub fn for_each_token(text: &str, f: impl FnMut(&str)) {
+    for_each_token_of(&[text], f)
+}
+
+/// Tokens of several texts in turn, as if joined by a newline, without joining them.
+pub fn for_each_token_of(texts: &[&str], mut f: impl FnMut(&str)) {
+    let mut t = String::new();
+    let mut a = String::new();
+    for raw in texts.iter().flat_map(|x| x.split_whitespace()) {
+        t.clear();
+        t.push_str(raw.trim_matches(PUNCT).trim_end_matches('.').trim_matches(PUNCT));
+        t.make_ascii_lowercase();
         if t.is_empty() {
             continue;
         }
         if is_link(&t) {
-            out.push("__link__".to_string());
+            f("__link__");
             continue;
         }
         if t.contains('@') && t.rsplit('@').next().is_some_and(|d| d.contains('.')) {
-            out.push("__email__".to_string());
+            f("__email__");
             continue;
         }
         if t.contains(['$', '\u{a3}', '\u{20ac}']) && t.chars().any(|c| c.is_ascii_digit()) {
-            out.push("__money__".to_string());
+            f("__money__");
             continue;
         }
-        let a: String = t.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        a.clear();
+        a.extend(t.chars().filter(|c| c.is_ascii_alphanumeric()));
         if a.is_empty() {
             continue;
         }
-        if a.chars().all(|c| c.is_ascii_digit()) {
+        if a.bytes().all(|c| c.is_ascii_digit()) {
             let n = a.len();
-            out.push(
-                if n >= 7 {
-                    "__phone__"
-                } else if n >= 4 {
-                    "__num__"
-                } else {
-                    "__small__"
-                }
-                .to_string(),
-            );
+            f(if n >= 7 {
+                "__phone__"
+            } else if n >= 4 {
+                "__num__"
+            } else {
+                "__small__"
+            });
         } else {
-            out.push(a);
+            f(&a);
         }
     }
-    out
 }
 
 fn fnv1a(parts: &[&str]) -> u32 {
@@ -92,14 +105,26 @@ fn fnv1a(parts: &[&str]) -> u32 {
 
 /// Sorted, de-duplicated feature indices.
 pub fn features(text: &str) -> Vec<u32> {
-    let ts = tokens(text);
-    let mut f = Vec::with_capacity(ts.len() * 2);
-    for (i, t) in ts.iter().enumerate() {
+    features_of(&[text])
+}
+
+/// Features of several texts in turn, as if joined by a newline.
+pub fn features_of(texts: &[&str]) -> Vec<u32> {
+    // exact size from a counting pass (a growing buffer costs locked memory, F-9)
+    let mut n = 0;
+    for_each_token_of(texts, |_| n += 1);
+    let mut f = Vec::with_capacity(2 * n);
+    let mut prev = String::new();
+    let mut first = true;
+    for_each_token_of(texts, |t| {
         f.push(fnv1a(&["u:", t]) % BUCKETS as u32);
-        if i > 0 {
-            f.push(fnv1a(&["b:", &ts[i - 1], " ", t]) % BUCKETS as u32);
+        if !first {
+            f.push(fnv1a(&["b:", &prev, " ", t]) % BUCKETS as u32);
         }
-    }
+        first = false;
+        prev.clear();
+        prev.push_str(t);
+    });
     f.sort_unstable();
     f.dedup();
     f
@@ -107,7 +132,12 @@ pub fn features(text: &str) -> Vec<u32> {
 
 /// Log-odds that the text is a scam.
 pub fn score(text: &str) -> f32 {
-    params::BIAS + features(text).into_iter().map(|i| weight(i as usize)).sum::<f32>()
+    score_of(&[text])
+}
+
+/// Score of several texts in turn (a message's parts), as if joined by a newline.
+pub fn score_of(texts: &[&str]) -> f32 {
+    params::BIAS + features_of(texts).into_iter().map(|i| weight(i as usize)).sum::<f32>()
 }
 
 pub fn likely_scam(score: f32) -> bool {

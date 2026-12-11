@@ -189,7 +189,7 @@ impl SentinelEngine {
     }
 
     /// The largest item (JSON bytes) this device can check in locked memory. Larger items
-    /// are refused as held (56 KB arena on Android: about 1.6 KB; 4 MB on computers).
+    /// are refused as held (56 KB arena on Android: about 4.4 KB; 4 MB on computers).
     pub fn max_item_bytes(&self) -> u64 {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).max_item_bytes() as u64
     }

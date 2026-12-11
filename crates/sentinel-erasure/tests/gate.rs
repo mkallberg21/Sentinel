@@ -38,9 +38,9 @@ fn gate_end_to_end() {
         GateError::NotVerified(r) => assert!(r.overflow > 0 && !r.verified),
         other => panic!("expected NotVerified, got {other:?}"),
     }
-    // the gate is now poisoned and refuses until cleared
-    assert!(matches!(gate.inspect(secret.clone(), |_| 0u64), Err(GateError::Poisoned(_))));
-    gate.clear_poison();
+    // the arena read back clean, so the gate stays usable (finding F-9); residue in the
+    // arena, by contrast, poisons it (7 below)
+    assert!(gate.inspect(secret.clone(), |_| 0u64).expect("usable after an overflow").report.verified);
 
     // 5. a panic inside the inspection: arena erased, item held, gate still usable
     let e = gate.inspect(secret.clone(), |_| -> u64 { panic!("parser bug") }).unwrap_err();

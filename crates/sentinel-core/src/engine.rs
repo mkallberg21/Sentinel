@@ -177,9 +177,12 @@ pub enum EngineError {
     },
 }
 
-/// Locked-arena bytes an item may need per input byte, measured with
-/// `examples/arena_use.rs` (about 28) plus a margin, and a fixed allowance.
-pub const ARENA_PER_INPUT_BYTE: usize = 32;
+/// Locked-arena bytes an item may need per input byte, plus a fixed allowance. Measured
+/// with `examples/arena_sweep.rs` over 14 kinds of text: ordinary messages and scam texts
+/// need at most 10.6; deliberately dense text (one-letter words, hundreds of unique links)
+/// up to 34. Such text may overflow the arena; it is then held and the gate stays usable,
+/// so the limit is set for real messages (finding F-9).
+pub const ARENA_PER_INPUT_BYTE: usize = 12;
 pub const ARENA_FIXED_BYTES: usize = 4096;
 
 /// The largest item (JSON bytes) this device's locked arena can inspect.
@@ -654,8 +657,17 @@ fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String
     for h in link_hosts(&c.body) {
         e.push((EntityKind::Domain, h));
     }
+    // Chain linking uses at most MAX_CHAIN_ENTITIES per item (sender and claim first).
+    // A text stuffed with unique links or numbers otherwise needed 36 locked bytes per
+    // byte and a token per entry in the stored chain (finding F-9). Every link is still
+    // checked for the verdict; only chain linking is capped.
+    e.truncate(MAX_CHAIN_ENTITIES);
     e
 }
+
+/// Most entities (sender, claimed institution, numbers, link hosts) one item adds to the
+/// scam chain.
+pub const MAX_CHAIN_ENTITIES: usize = 16;
 
 /// Runs inside the gate.
 #[allow(clippy::too_many_arguments)]
@@ -690,7 +702,7 @@ fn analyze(
     let stage_bits = stage::stages(&c);
     let model_score = match c.channel {
         Channel::Call | Channel::Voip => None,
-        _ => Some(crate::model::score(&c.text())),
+        _ => Some(crate::model::score_of(&c.parts())),
     };
     let (mut proofs, nonce, pass_refusal) = origin::proven_identity(reg, &c, &enrolled, now, seen);
     // a mention is dropped only when nothing about the item speaks for the institution

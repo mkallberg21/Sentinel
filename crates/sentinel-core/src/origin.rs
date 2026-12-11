@@ -1,7 +1,9 @@
 //! Steps S2 (who it claims to be), S3 (who it can be proven to be) and S4 (the
 //! impersonation delta between the two).
 
-use crate::item::{has_phrase, link_hosts, phone_numbers, words, Channel, Communication, Stir};
+use crate::item::{
+    has_phrase, has_phrase_in, link_hosts, phone_numbers, words, words_each, Channel, Communication, Stir, Words,
+};
 use sentinel_trust::pass::RecipientBinding;
 use sentinel_trust::registry::{Institution, Registry};
 use serde::{Deserialize, Serialize};
@@ -67,7 +69,7 @@ const MONEY_CUES: &[&str] = &[
 /// word ("Chase", "Discover"): written with its capital, and either used as a sender
 /// prefix ("Chase:") or in a text about money, so "we will chase up the delivery" or
 /// "Discover our new menu" are not claims to be the bank.
-fn name_in_text(text: &str, text_words: &[String], name: &str) -> bool {
+fn name_in_text(parts: &[&str], text_words: &Words, name: &str) -> bool {
     if !has_phrase(text_words, name) {
         return false;
     }
@@ -76,20 +78,22 @@ fn name_in_text(text: &str, text_words: &[String], name: &str) -> bool {
     if n.len() > 1 || acronym {
         return true;
     }
-    let tokens: Vec<&str> = text.split(|c: char| !c.is_alphanumeric() && c != ':').filter(|t| !t.is_empty()).collect();
-    let exact = |t: &&str| t.trim_end_matches(':') == name;
-    if !tokens.iter().any(exact) {
+    let tokens =
+        || parts.iter().flat_map(|p| p.split(|c: char| !c.is_alphanumeric() && c != ':')).filter(|t| !t.is_empty());
+    let exact = |t: &str| t.trim_end_matches(':') == name;
+    if !tokens().any(exact) {
         return false;
     }
-    tokens.iter().any(|t| exact(t) && t.ends_with(':')) || text_words.iter().any(|w| MONEY_CUES.contains(&w.as_str()))
+    tokens().any(|t| exact(t) && t.ends_with(':')) || text_words.iter().any(|w| MONEY_CUES.contains(&w))
 }
 
 /// S2. Prefers the longest name match, so "Harbor Financial Card" beats "Harbor".
 pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
-    let raw_text = c.text();
-    let text_words = words(&raw_text);
+    let parts = c.parts();
+    let text_words = c.words();
     let hosts = link_hosts(&c.body);
-    let host_words: Vec<Vec<String>> = hosts.iter().map(|h| words(&h.replace(['.', '-'], " "))).collect();
+    // dots and hyphens already separate words
+    let (host_words, host_ranges) = words_each(&hosts);
 
     let mut best: Option<(usize, Claim)> = None;
     for inst in reg.institutions() {
@@ -97,16 +101,21 @@ pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
         let mut longest = 0;
         for name in std::iter::once(&inst.name).chain(inst.aliases.iter()) {
             let n = words(name).len();
-            if name_in_text(&raw_text, &text_words, name) {
+            if name_in_text(&parts, &text_words, name) {
                 longest = longest.max(n);
                 if !basis.contains(&ClaimBasis::NameInText) {
                     basis.push(ClaimBasis::NameInText);
                 }
             }
             let joined: String = words(name).concat();
-            for (h, hw) in hosts.iter().zip(&host_words) {
+            for (h, r) in hosts.iter().zip(&host_ranges) {
                 let owned = reg.owns_domain(&inst.id, h);
-                if !owned && (has_phrase(hw, name) || hw.iter().any(|w| w.contains(&joined) && joined.len() >= 5)) {
+                let in_host = || {
+                    has_phrase_in(&host_words, r.clone(), name)
+                        || (joined.len() >= 5
+                            && r.clone().any(|i| host_words.get(i).is_some_and(|w| w.contains(&joined))))
+                };
+                if !owned && in_host() {
                     longest = longest.max(n);
                     if !basis.contains(&ClaimBasis::NameInLink) {
                         basis.push(ClaimBasis::NameInLink);

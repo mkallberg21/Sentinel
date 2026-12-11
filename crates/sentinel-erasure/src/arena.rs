@@ -20,6 +20,10 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 const NCLASS: usize = 40;
+/// Alignment of arena blocks (a cache line). It was min(size, 4096), which wasted up to
+/// 4 KB of a phone's 56 KB locked arena per large block (finding F-9). A block split in
+/// halves keeps min(half, BLOCK_ALIGN) alignment, so free lists stay correctly aligned.
+const BLOCK_ALIGN: usize = 64;
 
 /// Mapping granularity: Windows reserves address space in 64 KB units; elsewhere a page.
 #[cfg(windows)]
@@ -74,7 +78,10 @@ unsafe impl GlobalAlloc for DomainAllocator {
             return System.alloc(l);
         }
         let sz = class_size(c);
-        {
+        // Blocks are aligned to min(size, BLOCK_ALIGN); a stricter request skips the free
+        // lists and is carved fresh with its own alignment.
+        let pooled = l.align() <= BLOCK_ALIGN;
+        if pooled {
             let mut f = FREE.lock().unwrap_or_else(|e| e.into_inner());
             let head = f[c];
             if head != 0 {
@@ -83,8 +90,25 @@ unsafe impl GlobalAlloc for DomainAllocator {
                 TOTAL.fetch_add(1, Ordering::Relaxed);
                 return head as *mut u8;
             }
+            // No free block of this size: split the smallest larger free block in halves
+            // (keeping the lower half each time) before taking fresh arena memory. A
+            // growing buffer frees ever larger blocks, so without this every size step
+            // drew new memory, and phones, which lock only 56 KB, could check only short
+            // texts (finding F-9). Halves of an aligned block keep the class alignment.
+            if let Some(k) = (c + 1..NCLASS).find(|&k| f[k] != 0) {
+                let b = f[k];
+                f[k] = *(b as *const usize);
+                for j in (c..k).rev() {
+                    let upper = b + class_size(j);
+                    *(upper as *mut usize) = f[j];
+                    f[j] = upper;
+                }
+                LIVE.fetch_add(1, Ordering::Relaxed);
+                TOTAL.fetch_add(1, Ordering::Relaxed);
+                return b as *mut u8;
+            }
         }
-        let align = sz.min(4096).max(l.align());
+        let align = sz.min(BLOCK_ALIGN).max(l.align());
         let base = BASE.load(Ordering::Acquire);
         let len = LEN.load(Ordering::Acquire);
         let mut cur = BUMP.load(Ordering::Relaxed);
@@ -113,6 +137,12 @@ unsafe impl GlobalAlloc for DomainAllocator {
             f[c] = p as usize;
             LIVE.fetch_sub(1, Ordering::Relaxed);
         } else if !retired_range(p as usize) {
+            if in_domain() {
+                // Freed inside an inspection but not arena memory: an overflow, which may
+                // hold message text. Wipe it before the ordinary heap reuses it. The item
+                // is still refused (the overflow is counted); this limits what is left.
+                wipe(p, l.size());
+            }
             System.dealloc(p, l)
         }
     }
@@ -126,9 +156,15 @@ unsafe impl GlobalAlloc for DomainAllocator {
             // into the arena would leave a long-lived structure pointing into memory that
             // is about to be erased; keeping it outside means whatever was written to it
             // may have left locked memory. Keep it outside and count it, so the gate
-            // refuses to settle the item.
+            // refuses to settle the item. Move it by hand so the old copy is wiped.
             OVERFLOW.fetch_add(1, Ordering::Relaxed);
-            return System.realloc(p, l, new);
+            let q = System.alloc(Layout::from_size_align_unchecked(new, l.align()));
+            if !q.is_null() {
+                std::ptr::copy_nonoverlapping(p, q, l.size().min(new));
+                wipe(p, l.size());
+                System.dealloc(p, l);
+            }
+            return q;
         }
         let nl = Layout::from_size_align_unchecked(new, l.align());
         if from_arena && class_of(&nl) == class_of(&l) {
@@ -149,6 +185,14 @@ unsafe impl GlobalAlloc for DomainAllocator {
 static RETIRED: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
 static RET_LO: AtomicUsize = AtomicUsize::new(usize::MAX);
 static RET_HI: AtomicUsize = AtomicUsize::new(0);
+/// Zero `len` bytes with volatile writes, so the compiler cannot drop them before a free.
+unsafe fn wipe(p: *mut u8, len: usize) {
+    for i in 0..len {
+        p.add(i).write_volatile(0);
+    }
+    std::sync::atomic::compiler_fence(Ordering::SeqCst);
+}
+
 fn retired_range(p: usize) -> bool {
     if p < RET_LO.load(Ordering::Acquire) || p >= RET_HI.load(Ordering::Acquire) {
         return false;

@@ -10,7 +10,7 @@ use sentinel_core::{demo, Mode, Sentinel};
 #[test]
 fn an_oversized_item_is_held_and_the_gate_stays_usable() {
     // phone arena: 56 KB
-    assert_eq!(max_item_bytes(56 << 10), ((56 << 10) - 4096) / 32);
+    assert_eq!(max_item_bytes(56 << 10), ((56 << 10) - 4096) / 12);
     let f = demo::fixture(demo::T0);
     let mut s = Sentinel::new(f.root.public(), &f.registry, demo::T0, Mode::Balanced).unwrap();
     let limit = s.max_item_bytes();

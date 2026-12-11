@@ -22,6 +22,8 @@ import os
 import struct
 import sys
 from multiprocessing import Pool
+import json
+import pickle
 
 import numpy as np
 from sklearn.mixture import GaussianMixture
@@ -87,6 +89,14 @@ _GM = None
 def _init(gm):
     global _GM
     _GM = gm
+    # one math thread per worker: with the default every worker started one per core,
+    # and the 8-core machine spent its time switching between them
+    try:
+        from threadpoolctl import threadpool_limits
+
+        threadpool_limits(1)
+    except ImportError:
+        pass
 
 
 def _score(fr):
@@ -104,20 +114,31 @@ def main():
     ap.add_argument("data")
     ap.add_argument("--components", type=int, default=512)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--cache", default=os.path.join(os.environ.get("TMPDIR", "."), "gmm-cache"))
     a = ap.parse_args()
+    os.makedirs(a.cache, exist_ok=True)
+    model_file = os.path.join(a.cache, f"gmm-{a.components}.pkl")
+    scores_file = os.path.join(a.cache, f"scores-{a.components}.jsonl")
     rows = [l.strip().split("\t") for l in open(os.path.join(a.data, "protocol.tsv"))]
     label = {u: l for s, u, _, l in rows}
     attack = {u: at for s, u, at, _ in rows}
     train = [(a.data, s, u, i) for i, (s, u, _, _) in enumerate(rows) if s == "train"]
     X = {"bonafide": [], "spoof": []}
+    gm = None
+    if os.path.exists(model_file):
+        # fitting takes hours; a run killed while scoring resumes from the saved models
+        gm = pickle.load(open(model_file, "rb"))
+        print(f"loaded fitted models from {model_file}", flush=True)
     with Pool(a.workers) as p:
+        if gm is not None:
+            train = []
         for i, (u, c, g) in enumerate(p.imap_unordered(_train_frames, train, chunksize=16)):
             X[label[u]] += [c, g]
             if i % 1000 == 0:
                 print(f"train frames {i} of {len(train)}", flush=True)
     rng = np.random.default_rng(0)
-    gm = {}
-    for cls in ("bonafide", "spoof"):
+    for cls in ("bonafide", "spoof") if gm is None else ():
+        gm = gm or {}
         Xc = np.vstack(X[cls])
         X[cls] = None
         if len(Xc) > 1_000_000:
@@ -126,14 +147,24 @@ def main():
         g = GaussianMixture(a.components, covariance_type="diag", max_iter=60, reg_covar=1e-3, random_state=0, verbose=1, verbose_interval=10)
         g.fit(Xc)
         gm[cls] = g
+    if not os.path.exists(model_file):
+        pickle.dump(gm, open(model_file, "wb"))
     _init(gm)
     test = [(a.data, s, u) for s, u, _, _ in rows if s in ("dev", "eval")]
     S = {}
-    with Pool(a.workers, initializer=_init, initargs=(gm,)) as p:
-        for i, (u, sc) in enumerate(p.imap_unordered(_test_scores, test, chunksize=16)):
+    if os.path.exists(scores_file):
+        for line in open(scores_file):
+            r = json.loads(line)
+            S[r["id"]] = r["scores"]
+    todo = [t for t in test if t[2] not in S]
+    print(f"scoring {len(todo)} of {len(test)} ({len(S)} already scored)", flush=True)
+    with Pool(a.workers, initializer=_init, initargs=(gm,)) as p, open(scores_file, "a") as out:
+        for i, (u, sc) in enumerate(p.imap_unordered(_test_scores, todo, chunksize=4)):
             S[u] = sc
-            if i % 1000 == 0:
-                print(f"scored {i} of {len(test)}", flush=True)
+            out.write(json.dumps({"id": u, "scores": sc}) + "\n")
+            out.flush()
+            if i % 250 == 0:
+                print(f"scored {i} of {len(todo)}", flush=True)
 
     def split_scores(split, cond):
         keys = [u for s, u, _, _ in rows if s == split]

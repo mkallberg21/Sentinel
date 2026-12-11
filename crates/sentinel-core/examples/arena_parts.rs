@@ -30,4 +30,18 @@ fn main() {
     run("stage::stages", &|| {
         let _ = sentinel_core::stage::stages(&c);
     });
+    let f = sentinel_core::demo::fixture(sentinel_core::demo::T0);
+    let reg = f.registry.verify(&f.root.public(), sentinel_core::demo::T0, None).unwrap();
+    run("origin::asserted_identity", &|| {
+        let _ = sentinel_core::origin::asserted_identity(&reg, &c);
+    });
+    run("item::link_hosts", &|| {
+        let _ = sentinel_core::item::link_hosts(&c.body);
+    });
+    run("item::phone_numbers", &|| {
+        let _ = sentinel_core::item::phone_numbers(&c.body);
+    });
+    run("item::words", &|| {
+        let _ = sentinel_core::item::words(&c.text());
+    });
 }
