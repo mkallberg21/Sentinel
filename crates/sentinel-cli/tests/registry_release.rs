@@ -30,7 +30,11 @@ fn release_cycle() {
     ]);
     assert!(ok, "{out}");
     let (ok, out) = run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("reg.json")]);
-    assert!(ok && out.contains("serial 3, 5 institutions"), "{out}");
+    let n = serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(src).unwrap()).unwrap()["institutions"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert!(ok && out.contains(&format!("serial 3, {n} institutions")), "{out}");
     let edited = std::fs::read_to_string(p("reg.json")).unwrap().replace("\"name\": \"Chase\"", "\"name\": \"Chaze\"");
     std::fs::write(p("edited.json"), edited).unwrap();
     let (ok, out) = run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("edited.json")]);

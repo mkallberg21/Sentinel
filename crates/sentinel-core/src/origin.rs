@@ -87,6 +87,43 @@ fn name_in_text(parts: &[&str], text_words: &Words, name: &str) -> bool {
     tokens().any(|t| exact(t) && t.ends_with(':')) || text_words.iter().any(|w| MONEY_CUES.contains(&w))
 }
 
+/// Words that, just before a name, mean the writer is using the institution rather than
+/// speaking as it: "pay me back on Cash App", "sent it by USPS", "paid via Zelle".
+const USING: &[&str] = &["on", "via", "through", "using", "with", "by", "thru"];
+
+/// True when the claim rests only on the name in the text, there is no link or number, and
+/// every place the name appears follows a word such as "on", "via" or "by". Such a text
+/// names a service it uses; it is not a claim to be that institution. A scam written that
+/// way ("send $50 via Cash App to get your prize") still faces the stage and model checks.
+pub fn named_as_a_service(reg: &Registry, claim: &Claim, c: &Communication) -> bool {
+    if !claim.basis.iter().all(|b| *b == ClaimBasis::NameInText)
+        || !link_hosts(&c.body).is_empty()
+        || !phone_numbers(&c.body).is_empty()
+    {
+        return false;
+    }
+    let Some(inst) = reg.institutions().iter().find(|i| i.id == claim.institution) else { return false };
+    let ws = c.words();
+    let mut found = false;
+    for name in std::iter::once(&inst.name).chain(inst.aliases.iter()) {
+        let nw = words(name);
+        let n = nw.len();
+        if n == 0 || n > ws.len() {
+            continue;
+        }
+        for s in 0..=ws.len() - n {
+            if (0..n).all(|k| ws.get(s + k) == nw.get(k)) {
+                found = true;
+                let before = s.checked_sub(1).and_then(|p| ws.get(p));
+                if !before.is_some_and(|w| USING.contains(&w)) {
+                    return false;
+                }
+            }
+        }
+    }
+    found
+}
+
 /// S2. Prefers the longest name match, so "Harbor Financial Card" beats "Harbor".
 pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
     let parts = c.parts();

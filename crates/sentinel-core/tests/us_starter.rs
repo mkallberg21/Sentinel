@@ -56,11 +56,10 @@ fn every_entry_is_well_formed_and_sourced() {
             assert!(!d.contains('/') && d.contains('.'), "{id}: {d}");
         }
         let owns = |u: &str| {
-            i["domains"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|d| u.starts_with(&format!("https://www.{}/", d.as_str().unwrap())))
+            i["domains"].as_array().unwrap().iter().any(|d| {
+                let d = d.as_str().unwrap();
+                u.starts_with(&format!("https://www.{d}/")) || u.starts_with(&format!("https://{d}/"))
+            })
         };
         assert!(owns(page) && owns(url), "{id}: pages must be on its own domain");
         assert!(i["numbers"].as_array().unwrap().is_empty() && i["keys"].as_array().unwrap().is_empty());
@@ -88,6 +87,9 @@ fn impersonation_of_real_institutions_is_caught() {
             "Navy Federal Credit Union",
             "NFCU: we stopped a suspicious transfer. Reply with the code we sent to keep your account open.",
         ),
+        ("IRS", "IRS: you are owed a tax refund of $1,218. Claim it today at irs-refund-claim.com/verify"),
+        ("USPS", "USPS: your package is on hold due to an incomplete address. Update it at usps-redelivery.top"),
+        ("Cash App", "Cash App: your account is restricted. Verify your identity at cashapp-support-verify.com"),
     ];
     for (id, body) in cases {
         let o = check(&mut s, "sms", "+1 202 555 0123", body);
@@ -103,8 +105,14 @@ fn impersonation_of_real_institutions_is_caught() {
 fn ordinary_mail_and_words_are_left_alone() {
     let mut s = engine();
     // the word "discover" or "chase" in everyday text is not a claim to be the bank
-    for body in ["We will chase up the delivery with the courier tomorrow.", "Come discover our new menu this weekend!"]
-    {
+    for body in [
+        "We will chase up the delivery with the courier tomorrow.",
+        "Come discover our new menu this weekend!",
+        // a friend naming a payment app or the post office is not the app or the agency
+        "Can you pay me back on Cash App for the pizza?",
+        "I sent your birthday card by USPS yesterday",
+        "Did you file with the IRS yet? Mine is done",
+    ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
     }

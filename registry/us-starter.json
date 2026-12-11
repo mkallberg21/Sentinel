@@ -1,19 +1,31 @@
 {
-  "about": "Starter registry of real US institutions. Each safe-route number is printed, with the label quoted here, on the institution's own contact page, fetched on the date given (scripts/contact-numbers.py). Domains are the institutions' own web addresses; a subdomain matches. 'numbers' (what they call and text from) and short codes are left empty: the institutions do not publish complete lists, and a wrong entry would vouch for a scammer. None of these institutions has enrolled; there are no keys or beacons. Re-verify before every signed release.",
-  "fetched": "2026-12-10",
+  "about": "Starter registry of real US institutions. Each safe-route number is printed, with the label quoted here, on the institution's own contact page, fetched on the date given (scripts/contact-numbers.py, or contact-numbers-rendered.py for pages that load numbers with JavaScript). Domains are the institutions' own web addresses; a subdomain matches. 'numbers' (what they call and text from) and short codes are left empty: the institutions do not publish complete lists, and a wrong entry would vouch for a scammer. None of these institutions has enrolled; there are no keys or beacons. Re-verify before every signed release.",
+  "fetched": "2026-12-11",
   "institutions": [
     {
       "id": "chase",
       "name": "Chase",
-      "aliases": ["JPMorgan Chase", "Chase Bank", "JPMorganChase"],
+      "aliases": [
+        "JPMorgan Chase",
+        "Chase Bank",
+        "JPMorganChase"
+      ],
       "kind": "bank",
       "numbers": [],
       "short_codes": [],
-      "domains": ["chase.com"],
-      "safe_route": { "phone": "+1 800 935 9935", "url": "https://www.chase.com/digital/customer-service" },
+      "domains": [
+        "chase.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 935 9935",
+        "url": "https://www.chase.com/digital/customer-service"
+      },
       "keys": [],
       "beacon_url": null,
-      "source": { "page": "https://www.chase.com/digital/customer-service", "label": "Personal Banking Customer Service: 1-800-935-9935" }
+      "source": {
+        "page": "https://www.chase.com/digital/customer-service",
+        "label": "Personal Banking Customer Service: 1-800-935-9935"
+      }
     },
     {
       "id": "wells-fargo",
@@ -22,50 +34,161 @@
       "kind": "bank",
       "numbers": [],
       "short_codes": [],
-      "domains": ["wellsfargo.com"],
-      "safe_route": { "phone": "+1 800 869 3557", "url": "https://www.wellsfargo.com/help/contact-us/" },
+      "domains": [
+        "wellsfargo.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 869 3557",
+        "url": "https://www.wellsfargo.com/help/contact-us/"
+      },
       "keys": [],
       "beacon_url": null,
-      "source": { "page": "https://www.wellsfargo.com/help/contact-us/", "label": "General Banking 1-800-869-3557 24 hours a day, 7 days a week" }
+      "source": {
+        "page": "https://www.wellsfargo.com/help/contact-us/",
+        "label": "General Banking 1-800-869-3557 24 hours a day, 7 days a week"
+      }
     },
     {
       "id": "capital-one",
       "name": "Capital One",
-      "aliases": ["CapitalOne"],
+      "aliases": [
+        "CapitalOne"
+      ],
       "kind": "bank",
       "numbers": [],
       "short_codes": [],
-      "domains": ["capitalone.com"],
-      "safe_route": { "phone": "+1 877 383 4802", "url": "https://www.capitalone.com/help-center/contact-us/" },
+      "domains": [
+        "capitalone.com"
+      ],
+      "safe_route": {
+        "phone": "+1 877 383 4802",
+        "url": "https://www.capitalone.com/help-center/contact-us/"
+      },
       "keys": [],
       "beacon_url": null,
-      "source": { "page": "https://www.capitalone.com/help-center/contact-us/", "label": "General Questions ... Call us at 1-877-383-4802 so we can direct your call" }
+      "source": {
+        "page": "https://www.capitalone.com/help-center/contact-us/",
+        "label": "General Questions ... Call us at 1-877-383-4802 so we can direct your call"
+      }
     },
     {
       "id": "discover",
       "name": "Discover",
-      "aliases": ["Discover Card", "Discover Bank"],
+      "aliases": [
+        "Discover Card",
+        "Discover Bank"
+      ],
       "kind": "card-issuer",
       "numbers": [],
       "short_codes": [],
-      "domains": ["discover.com"],
-      "safe_route": { "phone": "+1 800 347 2683", "url": "https://www.discover.com/credit-cards/contact-us/" },
+      "domains": [
+        "discover.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 347 2683",
+        "url": "https://www.discover.com/credit-cards/contact-us/"
+      },
       "keys": [],
       "beacon_url": null,
-      "source": { "page": "https://www.discover.com/credit-cards/contact-us/", "label": "By Phone U.S. 1-800-DISCOVER 1-800-347-2683 (English/Espanol)" }
+      "source": {
+        "page": "https://www.discover.com/credit-cards/contact-us/",
+        "label": "By Phone U.S. 1-800-DISCOVER 1-800-347-2683 (English/Espanol)"
+      }
     },
     {
       "id": "navy-federal",
       "name": "Navy Federal Credit Union",
-      "aliases": ["Navy Federal", "NFCU"],
+      "aliases": [
+        "Navy Federal",
+        "NFCU"
+      ],
       "kind": "credit-union",
       "numbers": [],
       "short_codes": [],
-      "domains": ["navyfederal.org"],
-      "safe_route": { "phone": "+1 888 842 6328", "url": "https://www.navyfederal.org/contact-us.html" },
+      "domains": [
+        "navyfederal.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 842 6328",
+        "url": "https://www.navyfederal.org/contact-us.html"
+      },
       "keys": [],
       "beacon_url": null,
-      "source": { "page": "https://www.navyfederal.org/contact-us.html", "label": "Phone Support Talk to a real person anytime. Our stateside member reps are available 24/7. 1-888-842-6328" }
+      "source": {
+        "page": "https://www.navyfederal.org/contact-us.html",
+        "label": "Phone Support Talk to a real person anytime. Our stateside member reps are available 24/7. 1-888-842-6328"
+      }
+    },
+    {
+      "id": "irs",
+      "name": "IRS",
+      "aliases": [
+        "Internal Revenue Service"
+      ],
+      "kind": "government",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "irs.gov"
+      ],
+      "safe_route": {
+        "phone": "+1 800 829 1040",
+        "url": "https://www.irs.gov/help/let-us-help-you"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.irs.gov/help/let-us-help-you",
+        "label": "Individuals 800-829-1040 7 a.m. to 7 p.m. local time"
+      }
+    },
+    {
+      "id": "usps",
+      "name": "USPS",
+      "aliases": [
+        "United States Postal Service",
+        "US Postal Service",
+        "U.S. Postal Service"
+      ],
+      "kind": "government",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usps.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 275 8777",
+        "url": "https://www.usps.com/help/contact-us.htm"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usps.com/help/contact-us.htm",
+        "label": "USPS Customer Service Call: 1-800-ASK-USPS (1-800-275-8777)"
+      }
+    },
+    {
+      "id": "cash-app",
+      "name": "Cash App",
+      "aliases": [
+        "CashApp"
+      ],
+      "kind": "payment-app",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "cash.app"
+      ],
+      "safe_route": {
+        "phone": "+1 800 969 1940",
+        "url": "https://cash.app/help/us/en-us/6482-contact-support"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://cash.app/help/us/en-us/6482-contact-support",
+        "label": "You may also reach Cash App's support team at 1 (800) 969-1940."
+      }
     }
   ]
 }

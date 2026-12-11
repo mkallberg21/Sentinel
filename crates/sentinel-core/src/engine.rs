@@ -727,7 +727,8 @@ fn analyze(
     let (mut proofs, nonce, pass_refusal) = origin::proven_identity(reg, &c, &enrolled, now, seen);
     // a mention is dropped only when nothing about the item speaks for the institution
     let carries_proof = c.evidence.sender_pass.is_some() || !proofs.is_empty();
-    let claim = origin::asserted_identity(reg, &c).filter(|cl| carries_proof || !is_mention(cl, &c, stage_bits));
+    let claim = origin::asserted_identity(reg, &c)
+        .filter(|cl| carries_proof || !(is_mention(cl, &c, stage_bits) || origin::named_as_a_service(reg, cl, &c)));
 
     // S5: ask the claimed institution, out of band, when the claim is not proven
     let mut beacon = None;

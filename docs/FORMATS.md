@@ -83,7 +83,7 @@ Institution:
 | `id` | string | Stable lower-case slug |
 | `name` | string | Display name |
 | `aliases` | array of strings | Other names customers and scammers use |
-| `kind` | string | `bank`, `credit-union`, `card-issuer`, `brokerage`, `insurer`, `payment-app` |
+| `kind` | string | `bank`, `credit-union`, `card-issuer`, `brokerage`, `insurer`, `payment-app`, `government` |
 | `numbers` | array of strings | Numbers the institution calls and texts from. Compared after normalization: digits only, `1` added in front of a 10-digit number |
 | `short_codes` | array of strings | Registered SMS short codes, same normalization |
 | `domains` | array of strings | Mail and web domains. Compared lower case, trailing dot and leading `www.` removed; a subdomain of a listed domain matches, a lookalike (`evilharbor...`, `harbor....evil.test`) does not |

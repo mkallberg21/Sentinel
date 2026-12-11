@@ -25,6 +25,9 @@ pub enum InstitutionKind {
     Brokerage,
     Insurer,
     PaymentApp,
+    /// A government agency or service, such as the IRS or the Postal Service, which scam
+    /// texts impersonate as often as banks.
+    Government,
 }
 
 /// Where Sentinel sends the user instead of the number or link in a suspicious message.
