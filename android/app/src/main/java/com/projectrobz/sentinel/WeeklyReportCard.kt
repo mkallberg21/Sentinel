@@ -56,9 +56,14 @@ fun WeeklyReportCard(app: SentinelApp) {
                 style = MaterialTheme.typography.bodySmall,
             )
             if (!chatOn) {
-                OutlinedButton(onClick = {
-                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("Check my chat apps") }
+                var disclose by remember { mutableStateOf(false) }
+                if (disclose) {
+                    DisclosureDialog(Disclosure.CHAT_APPS, onAgree = {
+                        disclose = false
+                        ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }, onDismiss = { disclose = false })
+                }
+                OutlinedButton(onClick = { disclose = true }) { Text("Check my chat apps") }
             }
             Text(
                 "Get a weekly email of what Sentinel caught. It is built from counts only: we never see your messages, calls or who contacted you.",

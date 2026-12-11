@@ -235,7 +235,7 @@ jobs:
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash scripts/build-android.sh release
       - name: Build the app
         working-directory: android
-        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+        run: ./gradlew assembleDebug assembleDebugAndroidTest lintDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: sentinel-debug-apk

@@ -5,13 +5,13 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
 | 1 | Design lock and feasibility tests | 95% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
-| 2 | Shared core, Android and desktop | 60% | 0 of 6 |
+| 2 | Shared core, Android and desktop | 65% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 75% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 60% | 0 of 3 |
 | 6 | Audit, pilot and launch | 0% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 59% of milestones 1 to 5.
+Overall, weighting each milestone by its share of the fixed price: about 60% of milestones 1 to 5.
 
 Last updated with the voice check, voice challenge, institution toolkit hardening, reported numbers, Link Guard VPN and QR scanner on Android, and beacons through the relay.
 
@@ -36,7 +36,7 @@ Last updated with the voice check, voice challenge, institution toolkit hardenin
 | Share-to-check | 65 | Android share sheet; paste-to-check in the iOS and desktop apps; `sentinel check`. Missing: iOS share extension |
 | Starter registry of real US institutions | 50 | Signed releases: `sentinel registry keygen|sign|verify` (docs/REGISTRY-RELEASES.md), tested on this list. registry/us-starter.json: Chase, Wells Fargo, Capital One, Discover, Navy Federal, and now the IRS, USPS and Cash App (the most impersonated names in US scam texts; new kind `government`); names, own domains and the customer-service number quoted from each one's own contact page (page and date recorded, checked by test); impersonation of each is stopped and points to the real number; finding F-7 fixed on the way. Missing: the larger banks whose pages need a browser to read, sending numbers and short codes, a signed production release. A friend naming a service as the means ("pay me back on Cash App", "sent it by USPS") is not treated as a claim. Contact pages that load numbers with JavaScript: scripts/contact-numbers-rendered.py; Bank of America, Citi, Amex, PayPal and PNC pages did not yield a labelled number this way and still need checking by hand |
 | Scam test library with miss and false-alarm rates | 90 | Tuning library (62 cases) asserted in CI as a regression floor. **Real texts** (SMS Spam Collection, the half not used in training, 2,351 genuine): **0.3% warned, 0% held** (targets 5% and 1%); spam flagged 87% (docs/MODEL.md, docs/real-sms-report.json). Synthetic held-out sets: 92% and 95% of scams caught, no legitimate message held. **Real phishing texts never trained on** (SMS Phishing Dataset, CC BY 4.0): 88% flagged, genuine 0.6% warned (docs/real-smishing-report.json). **Real texts impersonating the US registry institutions** (IMC 2025 dataset, CC BY 4.0, 390 reported texts naming the IRS, USPS, Chase, Wells Fargo, Navy Federal, Capital One or Cash App; held-out half never looked into): 85% flagged with the published placeholders, 94% with links restored (modeled); claim recognition widened for "CHASE:", "WellsFargo" and "I.R.S" spellings from the development half only, genuine rates unchanged (docs/MODEL.md, docs/real-impersonation-report.json). Missing: genuine texts from these institutions to measure false alarms on real bank alerts |
-| Google Play submission | 0 | |
+| Google Play submission | 25 | Package ready, not submitted (docs/GOOGLE-PLAY.md): targets Android 16 as Play now requires, prominent disclosure before texts, chat apps and Link Guard (tested in CI), SMS declaration under the spam detection exception, VPN declaration, Data safety answers, draft privacy policy (docs/PRIVACY-POLICY.md), icon, release signing from the environment. Missing: Play Console organization account (D-U-N-S number), upload key, counsel review and hosting of the privacy policy, screenshots, the submission and its approval |
 
 ## Milestone 3: Contact beacon and institution toolkit
 

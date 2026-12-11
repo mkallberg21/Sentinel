@@ -4,6 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -32,10 +34,11 @@ class ShareActivity : ComponentActivity() {
         val app = SentinelApp.get(this)
         var shop by mutableStateOf<ShopCheck.Result?>(null)
         if (link != null) thread { ShopCheck.refresh(app); val r = ShopCheck.check(app, link); runOnUiThread { shop = r } }
+        enableEdgeToEdge()
         setContent {
             MaterialTheme {
                 Surface {
-                    Column(Modifier.padding(24.dp)) {
+                    Column(Modifier.safeDrawingPadding().padding(24.dp)) {
                         shop?.takeIf { it.level != "ok" }?.let { s ->
                             Text(s.headline, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             s.why.forEach { Text("- $it") }

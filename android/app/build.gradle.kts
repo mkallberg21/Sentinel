@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.projectrobz.sentinel"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.projectrobz.sentinel"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -20,10 +20,28 @@ android {
         }
     }
 
+    signingConfigs {
+        // Play upload key, from the environment only; never in the repo (docs/GOOGLE-PLAY.md).
+        val ks = System.getenv("SENTINEL_UPLOAD_KEYSTORE")
+        if (ks != null) {
+            create("upload") {
+                storeFile = file(ks)
+                storePassword = System.getenv("SENTINEL_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SENTINEL_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("SENTINEL_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
+    }
+    lint {
+        lintConfig = file("lint.xml")
+        abortOnError = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -60,4 +78,8 @@ dependencies {
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
+    // Compose UI tests (versions from the compose BOM above)
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

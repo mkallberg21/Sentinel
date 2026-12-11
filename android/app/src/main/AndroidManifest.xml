@@ -4,6 +4,9 @@
     <!-- Read incoming texts to warn about impersonation. Google Play allows this only for
          the default SMS app; see docs/ANDROID.md. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Texts and call screening need a phone radio; everything else works on tablets too,
+         so Google Play must not hide the app from them. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Contact beacon downloads (S5). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -15,6 +18,8 @@
         android:dataExtractionRules="@xml/no_backup"
         android:networkSecurityConfig="@xml/network_security_config"
         android:label="Sentinel"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 

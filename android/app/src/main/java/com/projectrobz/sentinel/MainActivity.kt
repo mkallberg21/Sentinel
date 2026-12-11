@@ -9,6 +9,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,16 +105,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         handleEnrollment(intent)
         val app = SentinelApp.get(this)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.safeDrawingPadding()) {
                     Home(
                         app,
                         onScreening = {
                             val rm = getSystemService(RoleManager::class.java)
-                            screeningRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                            if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                                screeningRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                            }
                         },
                         onScan = { scanQr() },
                         onLinkGuard = { linkGuard(it) },
@@ -119,6 +126,7 @@ class MainActivity : ComponentActivity() {
                             permissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.POST_NOTIFICATIONS))
                         },
                     )
+                    }
                 }
             }
         }
@@ -164,14 +172,33 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
             }
         }
 
+        var disclose by remember { mutableStateOf<Disclosure?>(null) }
+        var guardOn by remember { mutableStateOf(DnsGuardService.active) }
+        disclose?.let { d ->
+            DisclosureDialog(d, onAgree = {
+                disclose = null
+                if (d == Disclosure.TEXTS) {
+                    onPermissions()
+                } else {
+                    guardOn = true
+                    onLinkGuard(true)
+                }
+            }, onDismiss = { disclose = null })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onScreening) { Text("Screen my calls") }
-            OutlinedButton(onClick = onPermissions) { Text("Warn on texts") }
+            OutlinedButton(onClick = { disclose = Disclosure.TEXTS }) { Text("Warn on texts") }
         }
         Button(onClick = onScan) { Text("Scan a QR code") }
-        var guardOn by remember { mutableStateOf(DnsGuardService.active) }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.Switch(checked = guardOn, onCheckedChange = { guardOn = it; onLinkGuard(it) })
+            androidx.compose.material3.Switch(checked = guardOn, onCheckedChange = {
+                if (it) {
+                    disclose = Disclosure.LINK_GUARD
+                } else {
+                    guardOn = false
+                    onLinkGuard(false)
+                }
+            })
             Text("  Link Guard in every app (stops scam and lookalike sites; only site names are checked, on this phone)")
         }
 
