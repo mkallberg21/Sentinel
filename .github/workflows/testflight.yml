@@ -1,0 +1,104 @@
+name: testflight
+
+# Builds the iOS app (with its message filter, caller ID, Safari and share extensions) for
+# real iPhones and uploads it to TestFlight, so it can be installed on a test iPhone without
+# a Mac. Manual runs only.
+#
+# Until the Apple secrets exist, the run still builds the app for real iPhones without
+# signing, so device-only build errors show up now rather than on the day the account is
+# approved. See docs/TESTFLIGHT.md.
+#
+# Secrets (Settings, Secrets and variables, Actions):
+#   APPLE_TEAM_ID                  10-character team ID (developer.apple.com, Membership)
+#   ASC_KEY_ID, ASC_ISSUER_ID      App Store Connect API key (Users and Access, Integrations)
+#   ASC_KEY_P8                     the .p8 file's contents
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      HAS_P8: ${{ secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - name: Signing available?
+        id: mode
+        run: |
+          if [ -n "$TEAM" ] && [ -n "$KEY_ID" ] && [ -n "$ISSUER" ] && [ "$HAS_P8" = "true" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Apple secrets present: building, signing and uploading to TestFlight."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Apple secrets not set (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8): building for iPhone without signing, no upload."
+          fi
+      - uses: actions/checkout@v4
+      - name: Build the engine for iOS; Swift bindings; XCFramework
+        run: bash scripts/build-apple.sh
+      - name: Generate the Xcode project
+        working-directory: apple/App
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for real iPhones without signing (checks the device build)
+        if: steps.mode.outputs.signed != 'true'
+        working-directory: apple/App
+        run: |
+          set -o pipefail
+          xcodebuild build -project Sentinel.xcodeproj -scheme Sentinel -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Archive, sign and upload to TestFlight
+        if: steps.mode.outputs.signed == 'true'
+        working-directory: apple/App
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$P8" > "$KEY"
+          chmod 600 "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          # Each upload needs a new build number.
+          xcodebuild archive -project Sentinel.xcodeproj -scheme Sentinel -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Sentinel.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            "${AUTH[@]}" 2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>testFlightInternalTestingOnly</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Sentinel.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}" 2>&1 | tee export.log | grep -E "error:|Upload succeeded|EXPORT (SUCCEEDED|FAILED)" || true
+          rm -f "$KEY"
+          grep -q "EXPORT SUCCEEDED" export.log
+          echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight after Apple's processing (usually 5 to 30 minutes)."
+      - name: Keep the build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-logs
+          path: |
+            apple/App/build.log
+            apple/App/archive.log
+            apple/App/export.log
+          if-no-files-found: ignore
