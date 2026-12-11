@@ -66,12 +66,16 @@ const MONEY_CUES: &[&str] = &[
 ];
 
 /// A name in the text. Several words or an acronym: as a phrase in any case. One ordinary
-/// word ("Chase", "Discover"): written with its capital, and either used as a sender
-/// prefix ("Chase:") or in a text about money, so "we will chase up the delivery" or
-/// "Discover our new menu" are not claims to be the bank.
+/// word ("Chase", "Discover"): written with its capital or all in capitals ("CHASE"), and
+/// either used as a sender prefix ("Chase:") or in a text about money, so "we will chase up
+/// the delivery" or "Discover our new menu" are not claims to be the bank.
+///
+/// Two spellings scam texts use to dodge filters also count: a name of several words run
+/// together ("WellsFargo", "WELLSFARGO0", "NavyFederal^gb9f"), at the start of a word, and an
+/// acronym written with dots or spaces ("I.R.S", "U.S.P.S").
 fn name_in_text(parts: &[&str], text_words: &Words, name: &str) -> bool {
     if !has_phrase(text_words, name) {
-        return false;
+        return written_together(text_words, name) || spelled_out(text_words, name);
     }
     let n = words(name);
     let acronym = name.len() <= 5 && name.chars().all(|c| c.is_ascii_uppercase());
@@ -80,11 +84,46 @@ fn name_in_text(parts: &[&str], text_words: &Words, name: &str) -> bool {
     }
     let tokens =
         || parts.iter().flat_map(|p| p.split(|c: char| !c.is_alphanumeric() && c != ':')).filter(|t| !t.is_empty());
-    let exact = |t: &str| t.trim_end_matches(':') == name;
+    let capitals = name.chars().any(|c| c.is_lowercase());
+    let exact = |t: &str| {
+        let t = t.trim_end_matches(':');
+        t == name
+            || (capitals
+                && t.len() == name.len()
+                && t.chars().all(|c| !c.is_lowercase())
+                && t.eq_ignore_ascii_case(name))
+    };
     if !tokens().any(exact) {
         return false;
     }
     tokens().any(|t| exact(t) && t.ends_with(':')) || text_words.iter().any(|w| MONEY_CUES.contains(&w))
+}
+
+/// Shortest run-together name that counts ("wellsfargo"), so short pairs cannot match by chance.
+const MIN_JOINED: usize = 8;
+
+/// A name of two or more words written as one word, at the start of a word of the text.
+fn written_together(text_words: &Words, name: &str) -> bool {
+    let nw = words(name);
+    if nw.len() < 2 {
+        return false;
+    }
+    let joined: String = nw.concat();
+    joined.len() >= MIN_JOINED && text_words.iter().any(|w| w.starts_with(joined.as_str()))
+}
+
+/// An acronym of three to five letters written one letter at a time ("I.R.S", "U S P S").
+fn spelled_out(text_words: &Words, name: &str) -> bool {
+    let letters = name.len();
+    if !(3..=5).contains(&letters) || !name.chars().all(|c| c.is_ascii_uppercase()) || letters > text_words.len() {
+        return false;
+    }
+    let want = name.as_bytes();
+    (0..=text_words.len() - letters).any(|s| {
+        (0..letters).all(|k| {
+            text_words.get(s + k).is_some_and(|w| w.len() == 1 && w.as_bytes()[0] == want[k].to_ascii_lowercase())
+        })
+    })
 }
 
 /// Words that, just before a name, mean the writer is using the institution rather than

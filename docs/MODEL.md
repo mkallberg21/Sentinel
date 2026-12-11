@@ -39,6 +39,27 @@ Real phishing texts the model never saw (**real** data; `docs/real-smishing-repo
 
 None of the phishing texts was held because almost none claims an institution in the US starter registry (five US banks); most are UK and Indian prize, tax-refund, payment-app and bank texts. Missed examples include a Bank of America "re-activate" link (not in the starter registry), Paytm KYC expiry texts, and COVID grant texts. These misses were not used for tuning; fixing them would need a fresh unseen set to measure again.
 
+### Real texts impersonating the institutions in the US starter registry
+
+**Real** data (`docs/real-impersonation-report.json`): the IMC 2025 smishing dataset (Agarwal, Papasavva, Suarez-Tangil and Vasek, "Fishing for Smishing", ACM IMC 2025, doi:10.1145/3730567.3764431, CC BY 4.0), built from texts people reported. `scripts/model/prepare_imc25.py` keeps the English texts that the researchers themselves labelled as impersonating the IRS, USPS, Chase, Wells Fargo, Navy Federal, Capital One or Cash App (Discover had none), each distinct text once: **390 texts**. Measured with `examples/real_impersonation.rs`, as a phone sees them from an unknown US number. The model never trained on them.
+
+A hash of each text puts it in a development half (201) or a held-out half (189). The development half showed three spellings the claim check missed: a one-word name in capitals ("CHASE:"), a name run together ("WellsFargo", "NavyFederal^gb9f") and an acronym with dots ("I.R.S", "U.S.P.S"). The rule was widened for those three only, with tests and friend-text controls in `tests/us_starter.rs`. The held-out half was not looked into; its figures are the estimate.
+
+The researchers replaced links and numbers with placeholders such as `<URL>`. "As published" keeps them, so link and number signals are lost (a lower bound). "Links restored" swaps in a neutral link that is not the institution's and an unregistered number (**modeled**: the link and number are ours, not the scammer's).
+
+| Held-out half (189 texts) | Before the change | After |
+|---|---|---|
+| Recognised as a claim to be that institution, as published | 61.4% | **68.8%** |
+| Flagged (warned or held), as published | 83.1% | **84.7%** |
+| Held, as published | 4.2% | 4.2% |
+| Recognised, links restored (modeled) | 73.0% | 82.0% |
+| Flagged, links restored (modeled) | 93.1% | 93.7% |
+| Held, links restored (modeled) | 52.9% | 59.3% |
+
+Genuine texts were not affected: 0.3% warned and none held on the SMS Spam Collection test half, 0.6% warned and none held on the SMS Phishing Dataset, both unchanged; the worked example passes 62 of 62 and the synthetic held-out rates did not move.
+
+Why few are held as published: holding needs something to act on (a link off the institution's domain, a number that is not its number), and the placeholders removed exactly that. Known gaps from the development half, left as they are: "ChaseBanking" and other names glued to another word, "[Postal Service]" without "U.S.", and the dataset's own noise (two genuine "The IRS will never text you" warnings are labelled as scams). Not measured: genuine texts from these institutions (none with a usable licence was found), so this set gives the catch rate, not the false-alarm rate on real bank alerts.
+
 Synthetic sets (**modeled**, not field data):
 
 | Measure | Word list only | Synthetic-only model | With real texts |

@@ -90,6 +90,13 @@ fn impersonation_of_real_institutions_is_caught() {
         ("IRS", "IRS: you are owed a tax refund of $1,218. Claim it today at irs-refund-claim.com/verify"),
         ("USPS", "USPS: your package is on hold due to an incomplete address. Update it at usps-redelivery.top"),
         ("Cash App", "Cash App: your account is restricted. Verify your identity at cashapp-support-verify.com"),
+        // spellings real scam texts use to slip past filters (IMC 2025 dataset, development half)
+        ("Chase", "CHASE: a new payee has been linked to your account. If not you, visit chase-payee-review.com"),
+        ("Wells Fargo", "WELLSFARGO: your account is suspended. Visit wf-restore-access.net to restore it"),
+        ("Wells Fargo", "FRM:[wellsfargo-Service] MSG: Card locked! Unlock now at wf-unlock-card.com"),
+        ("Navy Federal Credit Union", "NavyFederal^gb9f: we placed a hold on your debit card. Visit nfcu-unlock.top"),
+        ("IRS", "[ I.R.S ] Your tax refund of $573 cannot be processed. Confirm your details at irs-gov-refund.top"),
+        ("USPS", "[U.S.P.S] Your package has a wrong address. Update it at usps-address-fix.top"),
     ];
     for (id, body) in cases {
         let o = check(&mut s, "sms", "+1 202 555 0123", body);
@@ -112,6 +119,12 @@ fn ordinary_mail_and_words_are_left_alone() {
         "Can you pay me back on Cash App for the pizza?",
         "I sent your birthday card by USPS yesterday",
         "Did you file with the IRS yet? Mine is done",
+        // the new spellings: capitals without a sender colon or money talk, a run-together
+        // name or a dotted acronym in a friend's text with nothing to act on
+        "CHASE the dream this weekend!!",
+        "ugh my wellsfargo app keeps logging me out lol",
+        "Did you file with the I.R.S. yet? Mine is done",
+        "Meet me by the U.S.P.S. drop box at 5",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
