@@ -143,6 +143,20 @@ $("vc-report").addEventListener("click", async () => {
   try { await invoke("number_report", { number: $("vc-number").value }); out.textContent = "Reported. Thank you: once enough people report it, Sentinel warns everyone it calls."; }
   catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
 });
+$("qr-go").addEventListener("click", async () => {
+  const out = $("qr-out");
+  out.textContent = "Looking for QR codes...";
+  try {
+    const r = await invoke("scan_screen_qr");
+    out.textContent = r.length ? "" : "No QR code found on screen.";
+    for (const v of r) {
+      const d = document.createElement("div");
+      d.className = "result " + v.level;
+      d.textContent = `${v.target}: ${v.headline}`;
+      out.append(d);
+    }
+  } catch (e) { out.textContent = "Could not read the screen: " + e; }
+});
 $("guard").addEventListener("change", (e) => invoke("set_guard", { on: e.target.checked }));
 $("mode").addEventListener("change", (e) => invoke("set_mode", { mode: e.target.value }));
 $("demo").addEventListener("click", async () => {

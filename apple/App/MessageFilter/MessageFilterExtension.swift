@@ -2,7 +2,7 @@ import IdentityLookup
 import SentinelKit
 
 /// iOS hands texts from unknown senders to this extension before showing them. It runs
-/// the engine offline (the extension has no network and no access to the app's data)
+/// the engine offline (the extension has no network; it can read, not write, the App Group container)
 /// and files the text: junk for impersonation, transaction for proven senders.
 final class MessageFilterExtension: ILMessageFilterExtension {}
 
@@ -13,6 +13,12 @@ extension MessageFilterExtension: ILMessageFilterQueryHandling {
         completion: @escaping (ILMessageFilterQueryResponse) -> Void
     ) {
         let response = ILMessageFilterQueryResponse()
+        // milestone 1 device test: proves this extension can read the App Group container
+        if SharedState.isProbe(queryRequest.messageBody ?? "") {
+            response.action = .junk
+            completion(response)
+            return
+        }
         let category = Sentinel.filterCategory(
             engine: Filter.engine, sender: queryRequest.sender ?? "", body: queryRequest.messageBody ?? "")
         switch category {

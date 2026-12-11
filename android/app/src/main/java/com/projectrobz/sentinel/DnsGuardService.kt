@@ -130,7 +130,7 @@ class DnsGuardService : VpnService() {
         /** The network's own DNS server (what the phone used before Link Guard). */
         fun upstreamDns(c: Context): InetAddress {
             val cm = c.getSystemService(ConnectivityManager::class.java)
-            val lp = cm?.getLinkProperties(cm.activeNetwork)
+            val lp = runCatching { cm?.getLinkProperties(cm.activeNetwork) }.getOrNull()
             return lp?.dnsServers?.firstOrNull { it is java.net.Inet4Address } ?: InetAddress.getByName("8.8.8.8")
         }
 
@@ -140,6 +140,7 @@ class DnsGuardService : VpnService() {
             if (host.isEmpty() || !host.contains('.')) return null
             return try {
                 val o = org.json.JSONObject(app.engine.checkShop(org.json.JSONObject().put("url", "https://$host/").toString()))
+                    .getJSONObject("verdict")
                 if (o.optString("level") == "danger") {
                     val why = o.optJSONArray("why")?.let { a -> (0 until a.length()).joinToString("; ") { a.getString(it) } }
                     Blocked(host, o.optString("headline").ifEmpty { why ?: "Known scam site" })

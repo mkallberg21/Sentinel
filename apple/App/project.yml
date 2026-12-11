@@ -9,6 +9,10 @@ packages:
 targets:
   Sentinel:
     type: application
+    entitlements:
+      path: Sentinel.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.projectrobz.sentinel]
     platform: iOS
     sources: [Sources]
     dependencies:
@@ -33,6 +37,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
   SentinelMessageFilter:
     type: app-extension
+    entitlements:
+      path: MessageFilter.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.projectrobz.sentinel]
     platform: iOS
     sources: [MessageFilter]
     dependencies:
@@ -53,6 +61,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
   SentinelCallDirectory:
     type: app-extension
+    entitlements:
+      path: CallDirectory.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.projectrobz.sentinel]
     platform: iOS
     sources: [CallDirectory]
     dependencies:

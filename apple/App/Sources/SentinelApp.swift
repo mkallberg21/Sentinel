@@ -225,6 +225,10 @@ struct ContentView: View {
                     ForEach(model.enrolled, id: \.self) { id in
                         Button("Unenroll from \(id)") { model.unenroll(id) }.font(.footnote)
                     }
+                    Button("Extension data-sharing probe (device test)") {
+                        let w = SharedState.writeProbe()
+                        model.notice = "Probe word \(w): text \"SENTINEL-PROBE \(w)\" from an unknown number should land in Junk; Settings > Phone > Call Blocking shows Sentinel Caller ID, and +1 202 555 0100 is labelled \"Sentinel probe \(w)\"."
+                    }.font(.footnote)
                     if !model.notice.isEmpty { Text(model.notice).font(.footnote) }
                 }
                 Section("Turn on protection") {

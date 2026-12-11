@@ -11,6 +11,7 @@ mod keystore;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
+mod screenqr;
 mod shopcheck;
 mod verify;
 mod voice;
@@ -182,6 +183,27 @@ fn status(app: State<App>) -> Value {
 fn check(app: State<App>, text: String) -> Result<Value, String> {
     let v = check_text_for_user(&app.engine, text);
     save_state(&app.engine);
+    v
+}
+
+/// QR from screen: find QR codes on the screens and check each one like a pasted item.
+#[tauri::command]
+async fn scan_screen_qr(app: State<'_, App>) -> Result<Vec<Value>, String> {
+    let engine = app.engine.clone();
+    let v = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Value>, String> {
+        let codes = screenqr::scan_screens()?;
+        let mut out = vec![];
+        for c in codes {
+            let mut v = check_text_for_user(&engine, c.clone())?;
+            // show the address for links (the user's own screen); never other contents
+            v["target"] = if looks_like_link(&c) { json!(c) } else { json!("a code that is not a web address") };
+            out.push(v);
+        }
+        save_state(&engine);
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     v
 }
 
@@ -668,6 +690,7 @@ fn main() {
             guardian_unpair,
             shop_report,
             number_report,
+            scan_screen_qr,
             set_relay,
             set_oblivious,
             verify_caller,

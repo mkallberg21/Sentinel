@@ -30,6 +30,7 @@ zeroize = "1"
 ureq = "2"
 cpal = "0.18.2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+rqrr = "0.11.0"
 
 [features]
 # Lets `cargo tauri dev` point the window at a dev server; unused (the UI is static).
@@ -37,3 +38,10 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
 debug = false
+
+[dev-dependencies]
+qrcode = "0.15.0"
+
+# Screen capture for QR from screen (Windows and macOS; Linux would need PipeWire)
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+xcap = "0.10.0"

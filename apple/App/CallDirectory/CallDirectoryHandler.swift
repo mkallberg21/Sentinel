@@ -9,7 +9,11 @@ final class CallDirectoryHandler: CXCallDirectoryProvider {
     override func beginRequest(with context: CXCallDirectoryExtensionContext) {
         context.delegate = self
         if context.isIncremental { context.removeAllIdentificationEntries() }
-        for (number, label) in Sentinel.callDirectoryEntries(engine: Directory.engine) {
+        var entries = Sentinel.callDirectoryEntries(engine: Directory.engine)
+        // milestone 1 device test: proves this extension can read the App Group container
+        if let w = SharedState.readProbe() { entries.append((SharedState.probeNumber, "Sentinel probe \(w)")) }
+        entries.sort { $0.0 < $1.0 }
+        for (number, label) in entries {
             context.addIdentificationEntry(withNextSequentialPhoneNumber: number, label: label)
         }
         context.completeRequest()
