@@ -11,7 +11,8 @@ fn main() {
         let v = serde_json::to_value(&r).unwrap();
         println!(
             "{n}: scams {} caught {} held {}; legitimate {} warned-or-held {} held {:?}",
-            v["scams"], r.caught, r.scams_held, v["legitimate"], r.false_alarms, r.legit_held_ids
+            v["scams"], r.caught, r.scams_held, v["legit"], r.false_alarms, r.legit_held_ids
         );
+        println!("  scams warned, not held: {:?}; missed: {:?}", r.scam_warned_ids, r.missed_ids);
     }
 }

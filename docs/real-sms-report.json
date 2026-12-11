@@ -1,0 +1,86 @@
+{
+  "data": "SMS Spam Collection v.1 (UCI, CC BY 4.0)",
+  "decisions": {
+    "genuine": {
+      "Deliver": 2343,
+      "Warn": 8
+    },
+    "spam": {
+      "Deliver": 50,
+      "Warn": 332
+    }
+  },
+  "genuine": 2351,
+  "genuine_flagged_lines": [
+    {
+      "decision": "Warn",
+      "line": 1099,
+      "why": [
+        "model"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 1261,
+      "why": [
+        "model",
+        "stages [Contact]"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 1401,
+      "why": [
+        "model",
+        "stages [Ask]"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 1404,
+      "why": [
+        "model",
+        "stages [Ask]"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 2435,
+      "why": [
+        "model"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 4763,
+      "why": [
+        "model"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 4916,
+      "why": [
+        "model"
+      ]
+    },
+    {
+      "decision": "Warn",
+      "line": 5047,
+      "why": [
+        "model",
+        "stages [Contact]"
+      ]
+    }
+  ],
+  "genuine_held": 0,
+  "genuine_held_lines": [],
+  "genuine_held_percent": 0.0,
+  "genuine_warned_or_held": 8,
+  "genuine_warned_or_held_percent": 0.3,
+  "half": "test",
+  "mode": "balanced",
+  "registry": "registry/us-starter.json",
+  "spam": 382,
+  "spam_flagged_percent": 86.9
+}

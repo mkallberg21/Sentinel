@@ -45,6 +45,9 @@ pub struct Report {
     /// Scams held outright (not only warned about).
     #[serde(default)]
     pub scams_held: usize,
+    /// Scams warned about but delivered (flagged, not held).
+    #[serde(default)]
+    pub scam_warned_ids: Vec<String>,
     /// Legitimate items held outright: the costliest mistake.
     #[serde(default)]
     pub legit_held_ids: Vec<String>,
@@ -81,6 +84,7 @@ pub fn run_with(library: &str, setup: &dyn Fn(&mut Sentinel, &demo::Fixture)) ->
         missed_ids: vec![],
         false_alarm_ids: vec![],
         scams_held: 0,
+        scam_warned_ids: vec![],
         legit_held_ids: vec![],
         by_category: BTreeMap::new(),
     };
@@ -100,6 +104,8 @@ pub fn run_with(library: &str, setup: &dyn Fn(&mut Sentinel, &demo::Fixture)) ->
             r.scams += 1;
             if held(o.decision) {
                 r.scams_held += 1;
+            } else if hit {
+                r.scam_warned_ids.push(c.id.clone());
             }
             if hit {
                 r.caught += 1;

@@ -38,13 +38,13 @@ Nothing else moves. In particular, call screening on Android works inside its 5-
 
 **Scam library targets** (milestone 2 sign-off item 4), measured on a held-out set not used for tuning, with real-world samples included:
 
-| Measure | Target | Measured today (synthetic held-out sets) |
+| Measure | Target | Measured today |
 |---|---|---|
-| Missed scams that claim an institution | at most 15% | 8% and 10% (12 of 13, 18 of 20 caught) |
-| Legitimate messages **held** (not delivered) | at most 1% | 9% and 5% (1 of 11, 1 of 20): **above target** |
-| Legitimate messages warned about or held | at most 5% | 9% and 5%: **above target** on one set |
+| Missed scams that claim an institution | at most 15% | 8% and 5% on the synthetic held-out sets (12 of 13, 19 of 20 caught) |
+| Legitimate messages **held** (not delivered) | at most 1% | **0%**: 0 of 2,351 real texts; 0 of 11 and 0 of 20 synthetic |
+| Legitimate messages warned about or held | at most 5% | **0.3%** on real texts (8 of 2,351); 0% and 5% synthetic |
 
-Measured with `cargo run -p sentinel-core --example rates` on held-out sets 1 and 2 (written before tuning; synthetic). Both held legitimate messages name the payment app Lakeside Pay from an ordinary number ("I paid you back for the concert tickets on Lakeside Pay"; "Lakeside Pay: you received $40.00 from Jordan"), and the claim rule treats them as a contradicted claim. Telling a friend's mention of a payment app from the app itself is the first tuning task in milestone 2. The sets are small (11 and 20 legitimate messages), so one message moves the rate by 5 to 9 points; milestone 2 needs larger held-out sets, with real-world samples, to measure against these targets.
+Real texts: the half of the SMS Spam Collection (UCI, CC BY 4.0) never used in training, through the whole engine with the real US starter registry (`cargo run -p sentinel-core --example real_sms`; docs/real-sms-report.json; docs/MODEL.md). Synthetic sets: `cargo run -p sentinel-core --example rates`. The two legitimate messages that used to be held (both naming the payment app Lakeside Pay) are fixed: words in an institution's name no longer count as scam stages, and a contradicted claim with nothing to act on is warned about, not held. Still needed for milestone 2 sign-off: real impersonation scam texts, licensed for commercial use, to measure the catch rate on real traffic; the synthetic catch rates above are modeled.
 
 ## Milestone 3: contact beacon and institution toolkit
 

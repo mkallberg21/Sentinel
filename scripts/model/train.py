@@ -1,7 +1,9 @@
 """Train the on-device scam model (logistic regression on hashed words and word pairs).
 
-Inputs: corpus.jsonl (gen_corpus.py) and the tuning library. The held-out sets are never
-read here. Outputs (committed):
+Inputs: corpus.jsonl (gen_corpus.py), the tuning library, and the training half of the SMS
+Spam Collection (real texts; scripts/fetch-sms-collection.sh; path in SENTINEL_SMS). The
+held-out sets and the other half of the SMS collection are never read here. Outputs
+(committed):
   crates/sentinel-core/model/scam-lr.bin      32768 little-endian f32 weights
   crates/sentinel-core/model/params.rs        bias, threshold, version, digest
   crates/sentinel-core/testdata/model-vectors.json   Python/Rust parity vectors
@@ -30,6 +32,35 @@ for l in open(os.path.join(CORE, "testdata", "scam-library.jsonl"), encoding="ut
     c = json.loads(l)
     if c["item"]["channel"] in ("sms", "email") and c["item"].get("body"):
         rows.append({"label": int(c["label"] == "scam"), "family": "library-" + c["category"], "text": item_text(c["item"])})
+
+
+
+def fnv1a32(b):
+    h = 0x811C9DC5
+    for x in b:
+        h = ((h ^ x) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def sms_half(body):
+    """'train' or 'test' by a hash of the text, so a repeated text is always in one half.
+    crates/sentinel-core/examples/real_sms.rs uses the same rule."""
+    return "train" if fnv1a32(body.encode("utf-8")) % 2 == 0 else "test"
+
+
+SMS = os.environ.get("SENTINEL_SMS")
+if not SMS:
+    sys.exit("set SENTINEL_SMS to the SMSSpamCollection file (scripts/fetch-sms-collection.sh)")
+n_sms = {"ham": 0, "spam": 0}
+for line in open(SMS, encoding="utf-8", errors="replace"):
+    label, _, body = line.rstrip("\n").partition("\t")
+    if not body or sms_half(body) != "train":
+        continue
+    n_sms[label] += 1
+    # eight groups per class, so whole-family cross-validation still has real texts in
+    # every fold
+    rows.append({"label": int(label == "spam"), "family": f"real-{label}-{(fnv1a32(body.encode()) >> 8) % 8}", "text": item_text({"body": body})})
+print("real texts in training:", n_sms)
 
 X_idx = [features(r["text"]) for r in rows]
 y = np.array([r["label"] for r in rows])
@@ -82,6 +113,10 @@ with open(os.path.join(CORE, "model", "params.rs"), "w", encoding="utf-8", newli
     f.write(f"pub const TRAINING_ROWS: usize = {len(rows)};\n")
     f.write(f"pub const CV_CATCH_RATE: f32 = {catch!r};\n")
     f.write(f"pub const CV_FALSE_ALARM_RATE: f32 = {fpr!r};\n")
+    f.write(f"/// Real texts (SMS Spam Collection, training half) among the training rows.\n")
+    f.write("#[allow(dead_code)]
+")
+    f.write(f"pub const REAL_TEXTS: usize = {n_sms['ham'] + n_sms['spam']};\n")
 
 samples = [
     "Harbor Financial: unusual activity, call 555-0100 now!",

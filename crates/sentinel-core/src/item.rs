@@ -149,6 +149,21 @@ impl Words {
     pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
         self.spans.iter().map(|&(a, b)| &self.buf[a as usize..b as usize])
     }
+    /// Blank every occurrence of `phrase`, so its words match nothing ("Lakeside Pay"
+    /// must not count as the word "pay").
+    pub fn mask(&mut self, phrase: &str) {
+        let pw = || phrase.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+        let n = pw().count();
+        if n == 0 || n > self.len() {
+            return;
+        }
+        let same = |p: &str, w: &str| p.chars().flat_map(char::to_lowercase).eq(w.chars());
+        for s in 0..=self.len() - n {
+            if pw().enumerate().all(|(k, p)| same(p, self.get(s + k).unwrap_or_default())) {
+                self.spans[s..s + n].fill((0, 0));
+            }
+        }
+    }
     /// The words run together ("Harbor Financial" gives "harborfinancial").
     pub fn concat(&self) -> String {
         self.iter().collect()

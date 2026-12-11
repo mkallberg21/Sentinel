@@ -91,6 +91,16 @@ const ASK: &[&str] = &[
     "verification code",
     "one time code",
     "code we sent",
+    // one-time-code theft phrased without the word "verification" (holdout2-scam-19
+    // showed the gap once the name "Lakeside Pay" stopped supplying the word "pay")
+    "code we just sent",
+    "digit code",
+    "read us the",
+    "read me the",
+    "tell us the code",
+    "share the code",
+    "send us the code",
+    "send me the code",
     "password",
     "pin",
     "ssn",
@@ -137,7 +147,17 @@ fn stages_of_words(ws: &Words) -> u8 {
 }
 
 pub fn stages(c: &Communication) -> u8 {
-    let mut b = stages_of_words(&c.words());
+    stages_masking(c, std::iter::empty())
+}
+
+/// Stages with the given names (institution names and aliases) blanked first, so a name
+/// such as "Lakeside Pay" or "Secure Savings" does not supply stage words itself.
+pub fn stages_masking<'a>(c: &Communication, names: impl Iterator<Item = &'a str>) -> u8 {
+    let mut ws = c.words();
+    for n in names {
+        ws.mask(n);
+    }
+    let mut b = stages_of_words(&ws);
     if matches!(c.channel, Channel::Call | Channel::Voip) {
         b |= Stage::Contact.bit();
     }

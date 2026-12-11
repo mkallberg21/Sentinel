@@ -6,21 +6,43 @@ A logistic regression over hashed words and word pairs (32,768 weights, 128 KB),
 |---|---|
 | `scripts/model/features.py` | Reference tokenizer and feature hashing |
 | `scripts/model/gen_corpus.py` | Synthetic training corpus: 17 scam families, 11 legitimate families, varied writing styles (fixed seed) |
+| `scripts/fetch-sms-collection.sh` | Fetches the SMS Spam Collection (real texts; not committed) |
 | `scripts/model/train.py` | Training, family-held-out cross-validation, threshold, export |
 | `crates/sentinel-core/model/` | Weights and parameters (generated) |
 | `crates/sentinel-core/src/model.rs` | Inference; a test checks tokens, features and scores match the Python code exactly |
+| `crates/sentinel-core/examples/real_sms.rs` | Real texts through the whole engine with the real US starter registry |
 
-## Results (all synthetic; label: modeled, not field data)
+## Training data
 
-| Measure | Word list only | With the model |
+- The synthetic corpus (6,287 rows) and the tuning scam library.
+- **Real texts:** the SMS Spam Collection v.1 (Almeida and Gomez Hidalgo, 2011; UCI Machine Learning Repository, CC BY 4.0), 4,827 genuine and 747 spam texts from real phones, mostly UK and Singapore. It is split in two halves by a hash of the text, so a repeated text is always in one half. The model trains on one half (2,476 genuine, 365 spam); the other half is never read in training and is used only to measure.
+
+## Results
+
+Real texts, the half not used in training (**real** data; `docs/real-sms-report.json`; whole engine, Balanced mode, real US starter registry, each text from an unknown number):
+
+| Measure | Model trained on synthetic text only | Model trained with real texts |
 |---|---|---|
-| Cross-validation, whole message families held out (6,340 rows) | | 66% caught, 2.4% false alarms |
-| Held-out set 1 (24 cases, written before tuning) | 46% caught, 9% false alarms | 92% caught (12 of 13), 9% false alarms (1 of 11) |
-| Held-out set 2 (40 cases, written before the training corpus, commit 91fcd15) | 45% caught, 5% false alarms | 90% caught (18 of 20), 10% false alarms (2 of 20) |
+| Genuine texts warned about or held | 10.2% (all 4,827) | **0.3%** (8 of 2,351) |
+| Genuine texts held | 0% | **0%** |
+| Spam flagged | 57% (all 747) | **87%** (332 of 382) |
 
-Held-out misses: a romance opener and a crypto investment pitch (set 2), and a call with no text (set 1). False alarms on set 2: a car service reminder with a phone number (model), and a payment receipt naming Lakeside Pay from an unregistered long number (claim rule: an unproven claim gets a caution, as designed).
+The spam in this collection is mostly prize, premium-rate and marketing spam, not impersonation, so its rate is context rather than a target. The 8 genuine texts warned about include two copies of a bank's payee alert ("Log in at icicibank.com and enter URN to confirm"), which reads like a scam, and two copies of a job-advert text.
+
+Synthetic sets (**modeled**, not field data):
+
+| Measure | Word list only | Synthetic-only model | With real texts |
+|---|---|---|---|
+| Cross-validation, whole message families held out | | 66% caught, 2.4% false alarms (6,340 rows) | 64% caught, 2.0% false alarms (9,181 rows) |
+| Held-out set 1 (24 cases, written before tuning) | 46% caught, 9% false alarms | 92% caught, 9% false alarms | 92% caught (12 of 13), 0% false alarms (0 of 11) |
+| Held-out set 2 (40 cases, written before the training corpus, commit 91fcd15) | 45% caught, 5% false alarms | 90% caught, 10% false alarms | 95% caught (19 of 20); 1 of 20 legitimate warned, none held |
+
+The held-out false alarms also fell because of two rule fixes in the same change: words inside an institution's name no longer count as scam stages ("Lakeside Pay" is not the word "pay"), and a contradicted claim with nothing to act on (no link, number, request, pressure or pretext) is warned about rather than held in Balanced mode. Adding one-time-code phrases ("read us the 6 digit code") was prompted by held-out set 2 item scam-19, so set 2 is no longer strictly held out for that phrase family.
+
+Held-out misses: a romance opener (set 2) and a call with no text (set 1).
 
 Limits, stated plainly:
-- The same person wrote the training templates and the held-out sets, so these sets are easier than real traffic. The family-held-out cross-validation (66%) is the more cautious figure.
-- Real accuracy needs real labelled messages from a pilot, with consent, measured the same way. That is a milestone 6 item.
+- The real texts are from 2011 and mostly personal chat. They test false alarms on ordinary messages well but contain few real impersonation scams. Real impersonation scam texts with a licence that allows commercial use are still needed to measure the catch rate on real traffic.
+- The same person wrote the synthetic training templates and held-out sets, so those sets are easier than real traffic; the family-held-out cross-validation (64%) is the more cautious figure.
+- Real accuracy on Sentinel's users needs real labelled messages from a pilot, with consent, measured the same way. That is a milestone 6 item.
 - The model has to be retrained when new scam families appear; the weights can be shipped with the signed registry update.

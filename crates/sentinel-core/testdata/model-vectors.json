@@ -1,5 +1,5 @@
 {
- "weights_sha256": "c0054f28f547e4a0b4183ce813253662758e91181fd4ea80e6dac92a6d1a15ca",
+ "weights_sha256": "9810fe7d6f49fbecdc46ae38edd622220e45c7c941a175f10e8f9ef54b765565",
  "vectors": [
   {
    "text": "Harbor Financial: unusual activity, call 555-0100 now!",
@@ -27,7 +27,7 @@
     30508,
     30600
    ],
-   "score": 1.6772923469543457
+   "score": 2.4522385597229004
   },
   {
    "text": "See you at lunch",
@@ -46,7 +46,7 @@
     29009,
     30243
    ],
-   "score": -3.784113794565201
+   "score": -5.100637137889862
   },
   {
    "text": "Pay the $2.99 fee at https://usps-redeliver.example/a?id=1",
@@ -71,7 +71,7 @@
     27376,
     29476
    ],
-   "score": 4.2962422370910645
+   "score": 4.223093509674072
   },
   {
    "text": "Your code is 482913. Do not share it.",
@@ -102,7 +102,7 @@
     28929,
     32435
    ],
-   "score": -5.1965107917785645
+   "score": -5.683012008666992
   },
   {
    "text": "Email me at a.b@mail.example or visit www.site.example",
@@ -130,7 +130,7 @@
     27088,
     27210
    ],
-   "score": 0.13721656799316406
+   "score": -1.9134631156921387
   },
   {
    "text": "  (Weird)  punctuation...  \"quoted\" e.g. U.S. 10:30 1-800-555-0142 B12 \u00e9t\u00e9 caf\u00e9",
@@ -167,7 +167,7 @@
     26332,
     27313
    ],
-   "score": -2.5100018978118896
+   "score": -0.5841398239135742
   },
   {
    "text": "ALL CAPS MESSAGE WITH $1,200.00 AND 4421",
@@ -195,7 +195,7 @@
     30214,
     32687
    ],
-   "score": 0.3749356269836426
+   "score": 0.7430424690246582
   }
  ]
 }

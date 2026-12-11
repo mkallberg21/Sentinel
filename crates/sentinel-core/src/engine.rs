@@ -61,6 +61,10 @@ pub struct Analysis {
     pub beacon: Option<BeaconResult>,
     pub delta: Option<Delta>,
     pub stages: u8,
+    /// Something to act on: a link, a phone number, or a pretext, contact, pressure or
+    /// ask stage. A contradicted claim with nothing to act on is warned about, not held,
+    /// in Balanced mode.
+    pub actionable: bool,
     /// On-device model score (log-odds of a scam) for items with text.
     pub model_score: Option<f32>,
     pub tokens: Tokens,
@@ -509,6 +513,16 @@ impl Sentinel {
         self.chain.record(now, a.tokens.clone(), channel, a.stages, delta.tier);
 
         let mut decision = decide(self.mode, channel, delta.tier, view.risk, a.stages, a.model_score);
+        // A contradicted claim with nothing to act on and no other sign ("Lakeside Pay:
+        // you received $40 from Jordan" from an unknown number): warn, do not hold.
+        if decision == Decision::Quarantine
+            && self.mode == Mode::Balanced
+            && !a.actionable
+            && view.risk < Risk::High
+            && !a.model_score.is_some_and(crate::model::likely_scam)
+        {
+            decision = Decision::Warn;
+        }
         let advisory =
             a.claim.as_ref().and_then(|c| crate::advisory::for_institution(&self.advisories, &c.institution, now));
         if let Some(adv) = advisory {
@@ -692,6 +706,7 @@ fn analyze(
             beacon: None,
             delta: None,
             stages: 0,
+            actionable: true,
             model_score: None,
             tokens: Tokens::default(),
             owned_target: false,
@@ -699,7 +714,12 @@ fn analyze(
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
-    let stage_bits = stage::stages(&c);
+    let names = reg
+        .institutions()
+        .iter()
+        .flat_map(|i| std::iter::once(i.name.as_str()).chain(i.aliases.iter().map(String::as_str)));
+    let stage_bits = stage::stages_masking(&c, names);
+    let actionable = stage_bits != 0 || !link_hosts(&c.body).is_empty() || !phone_numbers(&c.body).is_empty();
     let model_score = match c.channel {
         Channel::Call | Channel::Voip => None,
         _ => Some(crate::model::score_of(&c.parts())),
@@ -740,6 +760,7 @@ fn analyze(
         readable: true,
         channel: Some(c.channel),
         stages: stage_bits,
+        actionable,
         model_score,
         claim,
         proofs,
@@ -807,6 +828,7 @@ fn analyze_action(
         beacon: None,
         delta: Some(delta),
         stages,
+        actionable: true,
         model_score: None,
         tokens,
         owned_target,
