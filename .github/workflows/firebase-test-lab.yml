@@ -106,6 +106,7 @@ jobs:
         id: run
         env:
           PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+          RESULTS_BUCKET: ${{ vars.TEST_LAB_RESULTS_BUCKET }}
           # Optional: a reachable test service. Without these, ServiceOnDeviceTest skips
           # itself (assumeTrue), as it does anywhere without a service. They must be https:
           # the debug build allows cleartext only to the emulator's host, 10.0.2.2.
@@ -117,6 +118,11 @@ jobs:
             d="$(echo "$d" | xargs)"
             [ -n "$d" ] && args+=(--device "$d,locale=en,orientation=portrait")
           done <<< "$(echo "$DEVICES" | tr ';' '\n')"
+          # Our own results bucket (repository variable TEST_LAB_RESULTS_BUCKET). Without it Test
+          # Lab uses a Google-owned default bucket that only project editors can write to.
+          if [ -n "$RESULTS_BUCKET" ]; then
+            args+=(--results-bucket "$RESULTS_BUCKET")
+          fi
           if [ -n "$TEST_RELAY_URL" ] && [ -n "$TEST_OBLIVIOUS_URL" ]; then
             # instrumentation arguments, read by InstrumentationRegistry.getArguments()
             args+=(--environment-variables "sentinelRelay=$TEST_RELAY_URL,sentinelOblivious=$TEST_OBLIVIOUS_URL")
@@ -130,7 +136,7 @@ jobs:
           set -e
           echo "exit=$code" >> "$GITHUB_OUTPUT"
           # gcloud prints the results bucket as a console link: .../storage/browser/BUCKET/DIR/
-          bucket="$(grep -oE 'storage/browser/[^/]+' testlab.log | head -1 | cut -d/ -f3)"
+          bucket="${RESULTS_BUCKET:-$(grep -oE 'storage/browser/[^/]+' testlab.log | head -1 | cut -d/ -f3)}"
           echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
           echo "gcloud exit code $code; results bucket ${bucket:-unknown}"
 
@@ -222,9 +228,10 @@ jobs:
       - name: Run the SentinelKit tests on a real iPhone
         env:
           PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+          RESULTS_BUCKET: ${{ vars.TEST_LAB_RESULTS_BUCKET }}
         run: |
           gcloud firebase test ios run --project "$PROJECT" --test sentinelkit-ios-tests.zip \
-            --device "$DEVICE,locale=en_US,orientation=portrait" --timeout 15m --results-dir "sentinel-ios-$GITHUB_RUN_ID" 2>&1 | tee ios-testlab.log
+            --device "$DEVICE,locale=en_US,orientation=portrait" --timeout 15m --results-dir "sentinel-ios-$GITHUB_RUN_ID"             ${RESULTS_BUCKET:+--results-bucket "$RESULTS_BUCKET"} 2>&1 | tee ios-testlab.log
           exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()

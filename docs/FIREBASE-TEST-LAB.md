@@ -90,3 +90,7 @@ The `ios-devices` job is written but has not run: it needs the Apple Developer a
 
 - Project `sentinel-339f7`; service account `github-test-lab` (Firebase Test Lab Admin, Storage Object Admin); secrets `FIREBASE_PROJECT_ID` and `GCP_SA_KEY` set.
 - `TEST_LAB_ANDROID_DEVICES` = `model=tokay,version=36; model=e1q,version=34; model=caprip,version=31`: Google Pixel 9 (Android 16), Samsung Galaxy S24 (Android 14), Motorola moto g(30) (Android 12, the older phone). All three are physical ARM64 phones in the live Test Lab catalog read on that date; three makers, three Android versions.
+
+## Results bucket
+
+On the free Spark plan Test Lab writes to a default bucket owned by Google, which only accepts uploads from project editors, and even with the Editor role the service account was refused (403 on `storage.objects.create`). On the Blaze plan the project has its own bucket, `sentinel-339f7-test-lab` (US, uniform access, public access blocked, files deleted after 30 days), set in the repository variable `TEST_LAB_RESULTS_BUCKET`; the service account then needs only Firebase Test Lab Admin and Storage Object Admin, and the Editor role can be removed.
