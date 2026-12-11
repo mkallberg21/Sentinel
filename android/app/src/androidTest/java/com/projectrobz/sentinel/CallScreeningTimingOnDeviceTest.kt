@@ -54,18 +54,22 @@ class CallScreeningTimingOnDeviceTest {
     fun lockedMemoryLimitOnThePhone() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val status = JSONObject(uniffi.sentinel_ffi.erasureStatus())
-        var largest = 0
-        for (kb in listOf(1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64)) {
-            val body = "Harbor Financial: your statement is ready. ".repeat(kb * 1024 / 43 + 1).take(kb * 1024)
-            // an item that overflows the arena is refused by the gate (an error here) and held
-            val o = runCatching { JSONObject(e.receive(Items.message("sms", "+1 202 555 0100", body), nowSecs())) }.getOrNull()
-            val verified = o?.optJSONObject("receipt")?.optJSONObject("report")?.optBoolean("verified") == true
-            if (verified && o?.optString("decision") != "hold") largest = kb else break
-        }
+        val limit = e.maxItemBytes().toInt()
+        fun text(n: Int) = "Harbor Financial: your statement is ready. ".repeat(n / 43 + 1).take(n)
+        // the largest text under the limit is checked and erased with read-back
+        val fit = text(limit - 80)
+        val o = JSONObject(e.receive(Items.message("sms", "+1 202 555 0100", fit), nowSecs()))
+        val report = o.getJSONObject("receipt").getJSONObject("report")
+        assertTrue(report.toString(), report.getBoolean("verified"))
+        // a longer one is held without inspection, and the gate keeps working
+        val held = runCatching { e.receive(Items.message("sms", "+1 202 555 0100", text(limit * 2)), nowSecs()) }
+        assertTrue("oversized text is refused", held.isFailure && held.exceptionOrNull().toString().contains("larger than this device"))
+        val after = JSONObject(e.receive(Items.message("sms", "+1 202 555 0100", "See you at six"), nowSecs()))
+        assertTrue(after.getJSONObject("receipt").getJSONObject("report").getBoolean("verified"))
         val line = "locked memory on ${android.os.Build.MODEL} (${android.os.Build.SUPPORTED_ABIS.first()}): " +
             "${status.getJSONObject("lock").getString("detail")}; locked=${status.getJSONObject("lock").getBoolean("locked_in_ram")}; " +
-            "largest text checked and erased with read-back: $largest KB"
+            "largest item checked: $limit bytes (a ${fit.length}-character text used ${report.getLong("high_water")} of " +
+            "${report.getLong("arena_bytes")} locked bytes, erased with read-back); a longer text is held and the gate stays usable"
         android.util.Log.i("SentinelTiming", line)
-        assertTrue(line, largest >= 4)
     }
 }

@@ -45,4 +45,18 @@ object Notifier {
             .build()
         NotificationManagerCompat.from(ctx).notify(next++, n)
     }
+
+    /** A text Sentinel could not check (too long for locked memory, or an engine error). */
+    fun notChecked(ctx: Context) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val why = "It was too long to check safely on this phone. If it asks for money, codes or a call back, use the number on your card."
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Sentinel could not check a text")
+            .setContentText(why)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(why))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
 }

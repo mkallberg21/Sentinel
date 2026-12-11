@@ -170,6 +170,25 @@ Signed by an advisory key the registry lists. Code: `sentinel_core::advisory`; m
 
 Rules on a device: format 1; key listed and not revoked (`unknown-signer`, `revoked-key`); signature (`bad-signature`); serial not lower than the highest accepted (`stale`); `issued_at` at most 10 minutes ahead; each scope is `all`, `institution:<id of a registry institution>` or `brand:<domain>`; `until` after `from` and at most 120 days later; `reason` at most 200 characters (`malformed` otherwise). A new list replaces the old one.
 
+## 7b. Chain event (format 1)
+
+The cross-channel chain (step S6). Chain events exist **only in the device's memory** and are never written to storage, sent, or exported; this section fixes their content so the privacy claim can be checked. Code: `sentinel_core::chain`.
+
+| Field | Type | Rules |
+|---|---|---|
+| `at` | u64 seconds | When the item was checked |
+| `window` | u64 | `at / 3600`: the epoch-key window |
+| `channel` | enum | `call`, `sms`, `email`, `link`, `voip` |
+| `stages` | u8 bit set | bit 0 pretext, bit 1 contact, bit 2 pressure, bit 3 ask |
+| `tier` | enum | the item's impersonation tier (`no-claim`, `proven`, `unproven`, `contradicted`) |
+| `tokens` | list of 16-byte tokens | one per entity in the item, see below |
+
+**Token**: first 16 bytes of `HMAC-SHA256(E_w, "sentinel-chain/v1" | kind | value)`, each part length-prefixed as in section 3, where `kind` is `inst`, `num` or `dom` and `value` is the registry institution id, the number normalized by `registry::normalize_number` (digits with country code), or the lower-case host. Entities taken from an item: the claimed institution, the sender's number or mail domain, numbers in the text, and link hosts.
+
+**Epoch key** `E_w`: 32 random bytes per window `w`, held only in the locked key store. The current and previous windows' keys exist; at each rotation the older key is overwritten and read back as zero, and its events are dropped (crypto-shredding: tokens made with a destroyed key match nothing). At most 256 events are kept (oldest dropped first). Linking: an item joins every event sharing a token computed under that event's window key.
+
+What leaves the chain: only the summary in an outcome (`events`, `channels`, `stages`, `worst_tier`, `risk`). Worked example checks W1 to W4 and S8 cover linking, unlinkability after two windows, and key destruction.
+
 ## 8. Device and app interfaces
 
 These are not signed and carry no format number; they are versioned with the app.
@@ -178,8 +197,13 @@ These are not signed and carry no format number; they are versioned with the app
 - **Browser extension to desktop app** (native messaging, host `com.projectrobz.sentinel`): each message is a 32-bit length in native byte order and that many bytes of JSON, at most 64 KB in. Requests `{"id", "type": "check-link", "url"}` (at most 8 KB, `http` or `https`) and `{"id", "type": "ping"}`. Replies `{"id", "level", "headline", "erased", "institution"}` or `{"id", "error"}`.
 - **Beacon service HTTP API**: `docs/BEACON-SERVICE.md`.
 
-## 9. Not yet specified
+## 9. Other formats and where they are specified
 
-- The zero-knowledge form of the Sender Pass (planned for milestone 5).
-- The guardian alert and threshold-intel report formats (steps S9 and S10 are not built).
-- A binary beacon encoding and its download through the privacy relay (the relay is not built).
+| Format | Version | Specified in |
+|---|---|---|
+| Guardian alert envelope (S9): ECIES to the guardian's key, padded to 640 bytes, no content | 1 | `sentinel_core::guardian`, docs/GUARDIAN.md |
+| Threshold report of a scam store or number (S10): keyed fingerprint, week, reporter signature | 1 | `sentinel_core::shop`, docs/SHOP-CHECK.md |
+| Oblivious HTTP request and response (RFC 9458) | RFC 9458 | `sentinel-oblivious`, docs/OBLIVIOUS-RELAY.md |
+| Enrollment link `sentinel://enroll?v=1&i=<id>&k=<64 hex>` | 1 | `sentinel_core::beacon`, docs/VERIFY-CALLER.md |
+
+Not yet specified: the zero-knowledge form of the Sender Pass (milestone 5) and a binary encoding of the beacon (the JSON form above is used everywhere today).

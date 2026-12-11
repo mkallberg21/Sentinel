@@ -188,6 +188,12 @@ impl SentinelEngine {
         Ok(serde_json::to_string(&o).expect("serializable"))
     }
 
+    /// The largest item (JSON bytes) this device can check in locked memory. Larger items
+    /// are refused as held (56 KB arena on Android: about 1.6 KB; 4 MB on computers).
+    pub fn max_item_bytes(&self) -> u64 {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).max_item_bytes() as u64
+    }
+
     pub fn set_mode(&self, mode_name: String) -> Result<(), SentinelError> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).mode = mode(&mode_name)?;
         Ok(())

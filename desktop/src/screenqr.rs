@@ -4,6 +4,7 @@
 //! and is zeroed straight after; nothing is saved or sent.
 
 /// QR codes in an RGBA picture (`width * height * 4` bytes).
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn find_in_rgba(width: usize, height: usize, rgba: &[u8]) -> Vec<String> {
     if width == 0 || height == 0 || rgba.len() < width * height * 4 {
         return vec![];

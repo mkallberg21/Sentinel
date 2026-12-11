@@ -169,12 +169,31 @@ pub struct VoiceOutcome {
 pub enum EngineError {
     Gate(GateError),
     Registry(Reason),
+    /// The item is too big to inspect inside the locked arena. It is held, not inspected,
+    /// and the gate stays usable (finding F-9).
+    TooLarge {
+        bytes: usize,
+        limit: usize,
+    },
+}
+
+/// Locked-arena bytes an item may need per input byte, measured with
+/// `examples/arena_use.rs` (about 28) plus a margin, and a fixed allowance.
+pub const ARENA_PER_INPUT_BYTE: usize = 32;
+pub const ARENA_FIXED_BYTES: usize = 4096;
+
+/// The largest item (JSON bytes) this device's locked arena can inspect.
+pub fn max_item_bytes(arena_bytes: usize) -> usize {
+    arena_bytes.saturating_sub(ARENA_FIXED_BYTES) / ARENA_PER_INPUT_BYTE
 }
 impl std::fmt::Display for EngineError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Gate(e) => write!(f, "{e}"),
             Self::Registry(r) => write!(f, "registry refused: {r}"),
+            Self::TooLarge { bytes, limit } => {
+                write!(f, "item of {bytes} bytes is larger than this device can check in locked memory ({limit}); held")
+            }
         }
     }
 }
@@ -351,6 +370,24 @@ impl Sentinel {
         })
     }
 
+    /// Refuse an item too big for the locked arena before it is inspected, so it is held
+    /// rather than spilling to unlocked memory (which would poison the gate). The caller's
+    /// buffer is zeroized either way.
+    fn fits(&self, mut raw: Vec<u8>) -> Result<Vec<u8>, EngineError> {
+        let limit = max_item_bytes(self.gate.arena_bytes());
+        if raw.len() > limit {
+            let bytes = raw.len();
+            zeroize::Zeroize::zeroize(&mut raw);
+            return Err(EngineError::TooLarge { bytes, limit });
+        }
+        Ok(raw)
+    }
+
+    /// The largest item this device can check (JSON bytes).
+    pub fn max_item_bytes(&self) -> usize {
+        max_item_bytes(self.gate.arena_bytes())
+    }
+
     fn sign_receipt(&mut self, report: ErasureReport) -> SignedReceipt {
         let sig = self.device_key.sign(SignedReceipt::message(&report));
         let r = SignedReceipt { report, device_key: self.device_key.public.clone(), sig };
@@ -386,6 +423,7 @@ impl Sentinel {
 
     /// Shop Check: score a store page ([`crate::shop::PageFacts`] as JSON) inside the gate.
     pub fn check_shop(&mut self, raw: Vec<u8>, now: u64) -> Result<ShopOutcome, EngineError> {
+        let raw = self.fits(raw)?;
         let intel = &self.shop_intel;
         let settled = self.gate.inspect(raw, |bytes| {
             let reported = |site: &str| {
@@ -417,6 +455,7 @@ impl Sentinel {
     /// S1 to S8 for one incoming item. `raw` is the item as JSON ([`Communication`]); the
     /// caller's buffer is zeroized.
     pub fn receive(&mut self, raw: Vec<u8>, now: u64) -> Result<Outcome, EngineError> {
+        let raw = self.fits(raw)?;
         self.chain.rotate(now);
         let pass_epoch = sentinel_trust::pass::epoch_of(now);
         self.pass_seen.retain(|_, e| *e + 1 >= pass_epoch);
@@ -509,7 +548,7 @@ impl Sentinel {
     /// share a code).
     pub fn check_action(&mut self, action: &Action, now: u64) -> Result<ActionOutcome, EngineError> {
         self.chain.rotate(now);
-        let raw = serde_json::to_vec(action).expect("serializable");
+        let raw = self.fits(serde_json::to_vec(action).expect("serializable"))?;
         let registry = &self.registry;
         let chain = &self.chain;
         let kind = action.kind;

@@ -20,6 +20,8 @@ class SmsReceiver : BroadcastReceiver() {
         val verdict = try {
             Verdict.fromItem(app.receive(Items.message("sms", from, parts.joinToString("") { it.messageBody ?: "" }), nowSecs()))
         } catch (e: Exception) {
+            // too long to check in locked memory (or any engine error): say so, never quote it
+            Notifier.notChecked(context)
             return
         }
         app.record("sms", verdict)
