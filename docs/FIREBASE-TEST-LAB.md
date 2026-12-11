@@ -21,7 +21,7 @@ Each run builds the APKs the same way as the `android` job in `ci.yml` (engine f
 3. **APIs.** In the Google Cloud console for the project, enable the Cloud Testing API and the Cloud Tool Results API.
 4. **Service account.** In IAM and Admin, Service Accounts, create one (for example `sentinel-ci-testlab`) and give it these roles:
    - Firebase Test Lab Admin
-   - Storage Object Viewer (to read the device logs from the results bucket)
+   - Storage Object Admin (to upload the two APKs to the results bucket and read the device logs back; Storage Object Viewer alone fails with "does not have storage.objects.create access")
 
    If the first run reports a permission error, the message names the missing permission; add the role that holds it. Then create a JSON key for the account and download it. Do not commit it.
 5. **GitHub secrets** (repository Settings, Secrets and variables, Actions):
@@ -88,5 +88,5 @@ The `ios-devices` job is written but has not run: it needs the Apple Developer a
 
 ## Current setup (2026-12-11)
 
-- Project `sentinel-339f7`; service account `github-test-lab` (Firebase Test Lab Admin, Storage Object Viewer); secrets `FIREBASE_PROJECT_ID` and `GCP_SA_KEY` set.
+- Project `sentinel-339f7`; service account `github-test-lab` (Firebase Test Lab Admin, Storage Object Admin); secrets `FIREBASE_PROJECT_ID` and `GCP_SA_KEY` set.
 - `TEST_LAB_ANDROID_DEVICES` = `model=tokay,version=36; model=e1q,version=34; model=caprip,version=31`: Google Pixel 9 (Android 16), Samsung Galaxy S24 (Android 14), Motorola moto g(30) (Android 12, the older phone). All three are physical ARM64 phones in the live Test Lab catalog read on that date; three makers, three Android versions.
