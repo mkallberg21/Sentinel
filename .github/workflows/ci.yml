@@ -33,6 +33,16 @@ jobs:
           cargo test -p sentinel-erasure --features fault-injection --release
       - name: Worked example (exits non-zero on any failed check)
         run: cargo run --release -p sentinel-cli -- demo
+      - name: Worked example and fault checks on the AVX2 path (finding F-8; most PCs lack AVX-512)
+        if: runner.arch == 'X64'
+        shell: bash
+        env:
+          SENTINEL_NO_AVX512: "1"
+        run: |
+          cargo test -p sentinel-erasure --release --lib abi_tests
+          for i in $(seq 10); do ./target/release/sentinel demo > avx2-$i.log 2>&1 || { grep -a FAIL -A3 avx2-$i.log; exit 1; }; done
+          echo "worked example on the AVX2 path: 10 of 10 runs passed"
+          cargo run --release -p sentinel-cli --features fault-injection -- faults
       - name: Worked example repeated (finding F-8 is intermittent on Windows)
         shell: bash
         run: |

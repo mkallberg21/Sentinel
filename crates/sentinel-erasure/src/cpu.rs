@@ -38,7 +38,11 @@ mod x86 {
 
     pub fn detect() -> Platform {
         let l7 = __cpuid_count(7, 0);
-        let avx512f = std::arch::is_x86_feature_detected!("avx512f");
+        // SENTINEL_NO_AVX512=1 takes the AVX2 path on an AVX-512 machine, so CI tests the
+        // path most machines use whatever CPU it is given (finding F-8). It can only
+        // choose a narrower clearing path that still clears every vector register in use.
+        let avx512f =
+            std::arch::is_x86_feature_detected!("avx512f") && std::env::var_os("SENTINEL_NO_AVX512").is_none();
         let avx = std::arch::is_x86_feature_detected!("avx");
         Platform {
             arch: "x86_64".into(),
@@ -132,7 +136,17 @@ mod x86 {
 
     #[target_feature(enable = "avx")]
     unsafe fn vzeroall() {
-        asm!("vzeroall", options(nostack, preserves_flags));
+        // Declare every register VZEROALL overwrites. Without this the compiler assumes
+        // they survive, and on Windows x64, where xmm6 to xmm15 must be preserved across
+        // a call, the caller's values in them were silently zeroed (finding F-8).
+        asm!(
+            "vzeroall",
+            out("ymm0") _, out("ymm1") _, out("ymm2") _, out("ymm3") _,
+            out("ymm4") _, out("ymm5") _, out("ymm6") _, out("ymm7") _,
+            out("ymm8") _, out("ymm9") _, out("ymm10") _, out("ymm11") _,
+            out("ymm12") _, out("ymm13") _, out("ymm14") _, out("ymm15") _,
+            options(nostack, preserves_flags)
+        );
     }
 
     /// Clear zmm0..31 and k0..k7, then, in the same asm block so no compiler-generated
@@ -468,5 +482,68 @@ mod tests {
         assert_eq!(&v[..3], &[0xAA; 3]);
         assert_eq!(clear_registers(&pf), 0);
         assert!(scrub_stack(64 * 1024) >= 64 * 1024);
+    }
+}
+
+/// Finding F-8: clearing the registers must not change values the caller keeps in
+/// registers the platform ABI says survive a call (xmm6 to xmm15 on Windows x64, v8 to
+/// v15 on ARM64). Runs every clearing path this CPU supports, with many floating-point
+/// values live across the call so the compiler keeps some in those registers.
+#[cfg(test)]
+mod abi_tests {
+    use super::*;
+
+    #[inline(never)]
+    fn live_across(pf: &Platform) -> f64 {
+        let seed = std::hint::black_box(1.0f64);
+        let v: [f64; 16] = std::array::from_fn(|i| seed * (i as f64 + 1.5));
+        let mut acc = [0.0f64; 16];
+        for round in 0..8 {
+            for i in 0..16 {
+                acc[i] = acc[i] * 0.5 + v[i] * (round as f64 + 1.0);
+            }
+            #[cfg(target_arch = "x86_64")]
+            let _ = x86::clear_registers(pf);
+            #[cfg(target_arch = "aarch64")]
+            let _ = {
+                let _ = pf;
+                arm::clear_registers()
+            };
+        }
+        std::hint::black_box(acc).iter().sum::<f64>() + v.iter().sum::<f64>()
+    }
+
+    fn expected() -> f64 {
+        let v: [f64; 16] = std::array::from_fn(|i| i as f64 + 1.5);
+        let mut acc = [0.0f64; 16];
+        for round in 0..8 {
+            for i in 0..16 {
+                acc[i] = acc[i] * 0.5 + v[i] * (round as f64 + 1.0);
+            }
+        }
+        acc.iter().sum::<f64>() + v.iter().sum::<f64>()
+    }
+
+    #[test]
+    fn clearing_registers_keeps_the_callers_values() {
+        let real = detect();
+        let mut paths = vec![real.clone()];
+        #[cfg(target_arch = "x86_64")]
+        {
+            // the AVX2-only path, which machines without AVX-512 take
+            if real.avx {
+                paths.push(Platform { avx512f: false, ..real.clone() });
+            }
+            paths.push(Platform { avx512f: false, avx: false, ..real.clone() });
+        }
+        for pf in paths {
+            assert_eq!(
+                live_across(&pf),
+                expected(),
+                "values changed by the clearing path avx={} avx512f={}",
+                pf.avx,
+                pf.avx512f
+            );
+        }
     }
 }

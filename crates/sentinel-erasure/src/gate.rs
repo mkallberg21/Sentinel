@@ -234,13 +234,13 @@ impl Gate {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).fault = fault;
     }
 
-    /// Recreate after a refusal (the arena is erased again first).
     /// Size of the locked arena in bytes (4 MB on computers; 56 KB on Android, where an
     /// app may lock only 64 KB).
     pub fn arena_bytes(&self) -> usize {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).arena.len()
     }
 
+    /// Recreate after a refusal (the arena is erased again first).
     pub fn clear_poison(&self) {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), g.arena.len()) };
