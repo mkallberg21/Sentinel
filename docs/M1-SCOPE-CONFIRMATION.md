@@ -32,7 +32,7 @@ Nothing else moves. In particular, call screening on Android works inside its 5-
 | Android app | Call screening; **default SMS app option**; local VPN link checks; QR scanner; warnings with safe routes; Balanced and Fortress | All built except the default SMS app option |
 | Desktop app | Mail client (Outlook and IMAP); browser extension (Chrome, Edge, Firefox); local DNS link checks; QR from screen | IMAP and browser extension built; QR from screen built (Windows, macOS); Outlook sign-in and local DNS link checks not built |
 | Share-to-check | Text, email, link or screenshot | Text and link built; **screenshots** not built |
-| Institution registry | Starter signed registry and update channel | 5 institutions with sourced numbers; signing tool and update channel built; more institutions need a person to read their contact pages |
+| Institution registry | Starter signed registry and update channel | 8 institutions with sourced numbers (5 banks, IRS, USPS, Cash App); signing tool and update channel built; more institutions need a person to read their contact pages |
 | Test suite | Real-world and synthetic samples, rates on every change | Synthetic library runs in CI; real-world samples to add |
 | Google Play submission | Default SMS and call screening | Needs a Play developer account |
 
@@ -80,4 +80,4 @@ Scope as agreed. Status: beacon publisher, enrollment and unenroll, toolkit (per
 | | Name | Signature | Date |
 |---|---|---|---|
 | K6 Labs: submitted | | | |
-| Project ROBZ: accepted | | | |
+| Project ROBZ: accepted | | Signed (signed copy held by Project ROBZ) | 2026-12-11 |

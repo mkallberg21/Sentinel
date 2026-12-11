@@ -4,7 +4,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
-| 1 | Design lock and feasibility tests | 80% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
+| 1 | Design lock and feasibility tests | 85% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
 | 2 | Shared core, Android and desktop | 60% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 65% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
@@ -23,7 +23,7 @@ Last updated with the voice check, voice challenge, institution toolkit hardenin
 | ARM64 erasure test on a phone and an Apple Silicon Mac | 70 | Apple Silicon done: docs/evidence/m1/apple-silicon-erasure.log (62 of 62, zero residue, injected faults refused). Phone pending; emulator shows Android locks 56 KB, which led to F-9 (fixed: oversized items held, gate stays usable) |
 | Data formats with version numbers | 100 | docs/FORMATS.md: registry entry, Sender Pass, beacon, chain event (added), erasure receipt, advisories, each versioned; second implementation in CI. To put in the shared folder |
 | Sentinel threat model | 95 | docs/THREAT-MODEL.md: 25 threats incl. spoofing, replay, relay abuse (T-23), beacon timing (T-21, T-22), lost phones (T-24), voice (T-25); statuses brought up to date. To put in the shared folder |
-| Scope confirmed in writing for milestones 2 to 5 | 80 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets; needs Project ROBZ signature; two items provisional on device tests |
+| Scope confirmed in writing for milestones 2 to 5 | 100 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets. **Signed by Project ROBZ on 2026-12-11** (signed copy held by Project ROBZ); two items stay provisional on device tests |
 
 ## Milestone 2: Shared core, Android and desktop
 
