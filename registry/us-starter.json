@@ -189,6 +189,54 @@
         "page": "https://cash.app/help/us/en-us/6482-contact-support",
         "label": "You may also reach Cash App's support team at 1 (800) 969-1940."
       }
+    },
+    {
+      "id": "bank-of-america",
+      "name": "Bank of America",
+      "aliases": [
+        "BofA",
+        "BankofAmerica",
+        "Bank of America Alert"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "bankofamerica.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 432 1000",
+        "url": "https://www.bankofamerica.com/customer-service/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.bankofamerica.com/security-center/report-suspicious-communications/",
+        "label": "ATM, debit, check & Zelle ® 2 Log into Online Banking or call: 800-432-1000"
+      }
+    },
+    {
+      "id": "pnc",
+      "name": "PNC Bank",
+      "aliases": [
+        "PNC"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "pnc.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 762 2265",
+        "url": "https://www.pnc.com/en/customer-service.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.pnc.com/en/security-privacy.html",
+        "label": "call our toll-free number: 1-888-PNC-BANK(1-888-762-2265)"
+      }
     }
   ]
 }

@@ -257,7 +257,11 @@ def main():
         r = subprocess.run([beacon_svc, "--verify-audit", w("audit.log")], capture_output=True, text=True)
         ok(r.returncode == 0, "the audit log's chain is intact: " + r.stdout.strip())
         text = open(w("audit.log")).read()
-        ok("cust-" not in text and "555" not in text and "sentinel://" not in text, "the audit log holds no customer reference, number or link")
+        # the test's real identifiers in every written form; a bare "555" can occur by chance
+        # in the log's hexadecimal hashes, so it is not searched for on its own
+        digits = "".join(c for c in BANK_NUMBER if c.isdigit())
+        forbidden = ["cust-", "A-7731", "B-2290", "sentinel://", BANK_NUMBER, digits, digits[1:], BANK_NUMBER[3:]]
+        ok(not any(f in text for f in forbidden), "the audit log holds no customer reference, number or link")
 
         json.dump({"results": [{"pass": p, "check": c} for p, c in RESULTS], "device_a": va, "device_b": vb,
                    "institution_saw": seen}, open(w("pilot-test-report.json"), "w"), indent=2)

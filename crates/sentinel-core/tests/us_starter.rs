@@ -90,6 +90,11 @@ fn impersonation_of_real_institutions_is_caught() {
         ("IRS", "IRS: you are owed a tax refund of $1,218. Claim it today at irs-refund-claim.com/verify"),
         ("USPS", "USPS: your package is on hold due to an incomplete address. Update it at usps-redelivery.top"),
         ("Cash App", "Cash App: your account is restricted. Verify your identity at cashapp-support-verify.com"),
+        (
+            "Bank of America",
+            "Bank of America: we declined a $1,450 Zelle transfer. If this was not you, call 1-833-555-0148 now.",
+        ),
+        ("PNC Bank", "PNC Alert: your online banking has been disabled. Restore access at pnc-secure-restore.com"),
         // spellings real scam texts use to slip past filters (IMC 2025 dataset, development half)
         ("Chase", "CHASE: a new payee has been linked to your account. If not you, visit chase-payee-review.com"),
         ("Wells Fargo", "WELLSFARGO: your account is suspended. Visit wf-restore-access.net to restore it"),
@@ -125,6 +130,7 @@ fn ordinary_mail_and_words_are_left_alone() {
         "ugh my wellsfargo app keeps logging me out lol",
         "Did you file with the I.R.S. yet? Mine is done",
         "Meet me by the U.S.P.S. drop box at 5",
+        "Wear the feather boa to the party tonight",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
