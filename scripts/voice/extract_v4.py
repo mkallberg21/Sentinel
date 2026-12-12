@@ -55,12 +55,12 @@ def h(s, mod):
     return int(hashlib.sha256(s.encode()).hexdigest()[:8], 16) % mod
 
 
-def items(root, name):
+def items(root, name, rnd="v4"):
     """(id, path, y, group) for a set."""
     if name in ("train", "dev"):
         out = []
-        for line in open(os.path.join(root, "v4", "manifest.tsv")):
-            cid, split, y, src, gen, path = line.rstrip("\r\n").replace("\\", "/").split("\t")
+        for line in open(os.path.join(root, rnd, "manifest.tsv")):
+            cid, split, y, src, gen, path = line.rstrip("\r\n").replace("\\", "/").split("\t")[:6]
             if split == name:
                 out.append((cid, os.path.join(root, path), int(y), gen if gen != "-" else src))
         return out
@@ -102,8 +102,15 @@ def main():
     ap.add_argument("--kind", choices=["lfb", "ssl"], required=True)
     ap.add_argument("--set", required=True)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--round", default="v4", help="v4 or v5: which manifest the train/dev sets come from, and where features go")
     a = ap.parse_args()
-    its = items(a.root, a.set)
+    its = items(a.root, a.set, a.round)
+    if a.round != "v4" and a.set in ("train", "dev"):  # clips a generator failed on are recorded and left out
+        skipped = set()
+        for f in glob.glob(os.path.join(a.root, a.round, "skipped-*.tsv")):
+            skipped |= {l.split("\t")[0] for l in open(f)}
+        print(f"left out (recorded generator failures): {sum(i[0] in skipped for i in its)}", flush=True)
+        its = [i for i in its if i[0] not in skipped]
     missing = [i for i in its if not os.path.exists(i[1])]
     if missing and a.set in ("train", "dev"):
         # the training and tuning sets are fixed by the manifest; never train on a silent subset
@@ -111,7 +118,7 @@ def main():
     if missing:
         print(f"{len(missing)} clips missing, e.g. {missing[0][1]}; leaving them out", flush=True)
         its = [i for i in its if os.path.exists(i[1])]
-    out = os.path.join(a.root, "v4", "feat")
+    out = os.path.join(a.root, a.round, "feat")
     os.makedirs(out, exist_ok=True)
     nc = 2 if a.set == "train" else 3
     cond = np.array([conds_for(a.set, i[0]) for i in its], np.int8)

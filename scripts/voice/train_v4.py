@@ -91,12 +91,13 @@ def main():
     ap.add_argument("--model", choices=["cnn", "ssl"], required=True)
     ap.add_argument("--epochs", type=int, default=0)
     ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--round", default="v4", help="v4 or v5: where features are read and the model is written")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
     kind = "lfb" if a.model == "cnn" else "ssl"
-    feat = os.path.join(a.root, "v4", "feat")
+    feat = os.path.join(a.root, a.round, "feat")
     tr = np.load(os.path.join(feat, f"{kind}-train.npz"))
     dv = np.load(os.path.join(feat, f"{kind}-dev.npz"))
     Xtr, ytr, gtr = tr["X"], tr["y"].astype(np.float32), groups_of(tr)
@@ -123,7 +124,7 @@ def main():
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs)
     loss_fn = nn.BCEWithLogitsLoss()
     best = (9.0, None, -1)
-    out = os.path.join(a.root, "v4", "models")
+    out = os.path.join(a.root, a.round, "models")
     os.makedirs(out, exist_ok=True)
     T = Xtr.shape[-1]
     for epoch in range(epochs):
