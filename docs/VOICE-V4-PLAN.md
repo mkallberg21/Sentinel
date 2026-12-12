@@ -14,6 +14,8 @@ Why: v3 and a pretrained-model probe were trained on one corpus of real speech (
 
 Vocoded copies are the key change: the same speaker, room and microphone appear on both sides, so the only difference left to learn is the synthesis.
 
+Amendment, before any training (generation measured on this CPU): each real clip gets one vocoded copy, vocoder chosen by hash, Vocos 60%, SpeechT5 HiFi-GAN 35%, BigVGAN 5% (BigVGAN takes about 23 s per clip here, Vocos 0.2 s). SpeechT5 TTS speaker vectors are limited to the seven original CMU ARCTIC speakers (CMU licence, any use). Piper voices used: libritts_r, libritts, vctk, hifi_tts_92, aru (CC BY 4.0), ljspeech, cori (public domain); excluded for their licences: l2arctic, ryan, semaine, hfc (non-commercial), lessac (restricted), jenny (unclear), arctic (some speakers unlicensed). Sizes (`scripts/voice/gen_v4.py manifest`): 31,594 clips; train 7,038 real and 16,654 synthetic; dev 2,309 real and 5,593 synthetic. Text-to-speech clips: 1,500 per generator reading LibriSpeech dev sentences.
+
 Every clip is used clean, through an 8 kHz phone band, and through Opus at 16 kbit/s, applied to both classes alike.
 
 ## Choices made on the dev split only
