@@ -105,6 +105,9 @@ def main():
     a = ap.parse_args()
     its = items(a.root, a.set)
     missing = [i for i in its if not os.path.exists(i[1])]
+    if missing and a.set in ("train", "dev"):
+        # the training and tuning sets are fixed by the manifest; never train on a silent subset
+        raise SystemExit(f"{len(missing)} {a.set} clips missing, e.g. {missing[0][1]}; generate them first")
     if missing:
         print(f"{len(missing)} clips missing, e.g. {missing[0][1]}; leaving them out", flush=True)
         its = [i for i in its if os.path.exists(i[1])]
