@@ -46,8 +46,9 @@ def main():
     pick = rnd.sample(libri, a.n)
     out = os.path.join(a.root, "blind-parler")
     os.makedirs(out, exist_ok=True)
+    DEV = "cuda" if torch.cuda.is_available() else "cpu"
     torch.set_num_threads(max(1, (os.cpu_count() or 4) // 2))
-    model = ParlerTTSForConditionalGeneration.from_pretrained("parler-tts/parler-tts-mini-v1", revision=REVISION).eval()
+    model = ParlerTTSForConditionalGeneration.from_pretrained("parler-tts/parler-tts-mini-v1", revision=REVISION).eval().to(DEV)
     tok = AutoTokenizer.from_pretrained("parler-tts/parler-tts-mini-v1", revision=REVISION)
     sr = model.config.sampling_rate
     # generation is left to right, so stopping at 6.5 s yields the same first 6 s (all the test
@@ -62,8 +63,8 @@ def main():
         if not os.path.exists(wav):
             torch.manual_seed(SEED + i)
             with torch.inference_mode():
-                y = model.generate(input_ids=tok(desc, return_tensors="pt").input_ids,
-                                   prompt_input_ids=tok(trans[uid], return_tensors="pt").input_ids,
+                y = model.generate(input_ids=tok(desc, return_tensors="pt").input_ids.to(DEV),
+                                   prompt_input_ids=tok(trans[uid], return_tensors="pt").input_ids.to(DEV),
                                    do_sample=True, temperature=1.0,
                                    max_new_tokens=max_tokens).cpu().numpy().squeeze()
             y = resample_poly(y.astype(np.float64), 16000, sr) if sr != 16000 else y

@@ -81,13 +81,15 @@ def manifest(root):
 
 def generate(root, worker, of):
     import torch
-    torch.set_num_threads(max(1, (os.cpu_count() or 4) // of))
+    if not torch.cuda.is_available():
+        torch.set_num_threads(max(1, (os.cpu_count() or 4) // of))
     from train import load
 
     import generators as g
 
-    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(root, "v4", "manifest.tsv"))]
-    texts = dict(l.rstrip("\n").split("\t", 1) for l in open(os.path.join(root, "v4", "texts.tsv"), encoding="utf-8"))
+    # paths may be stored with Windows separators; normalise so the same manifest works on Linux
+    rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(root, "v4", "manifest.tsv"))]
+    texts = dict(l.rstrip("\r\n").split("\t", 1) for l in open(os.path.join(root, "v4", "texts.tsv"), encoding="utf-8"))
     real_path = {r[0]: r[5] for r in rows if r[2] == "0"}
     todo = [r for i, r in enumerate(rows) if r[5].startswith("v4") and i % of == worker
             and not os.path.exists(os.path.join(root, r[5]))]

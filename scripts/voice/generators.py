@@ -13,7 +13,8 @@ import numpy as np
 import torch
 from scipy.signal import resample_poly
 
-TOOLS = os.path.join(os.environ["LOCALAPPDATA"], "sentinel-tools")
+TOOLS = os.environ.get("SENTINEL_TOOLS") or os.path.join(os.environ["LOCALAPPDATA"], "sentinel-tools")
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
 REVS = {
     "microsoft/speecht5_tts": "30fcde30f1",
     "microsoft/speecht5_hifigan": "bb6f429406",
@@ -43,24 +44,24 @@ class SpeechT5:
     def __init__(self):
         from transformers import SpeechT5ForTextToSpeech, SpeechT5HifiGan, SpeechT5Processor
         self.proc = SpeechT5Processor.from_pretrained("microsoft/speecht5_tts", revision=REVS["microsoft/speecht5_tts"])
-        self.tts = SpeechT5ForTextToSpeech.from_pretrained("microsoft/speecht5_tts", revision=REVS["microsoft/speecht5_tts"]).eval()
-        self.voc = SpeechT5HifiGan.from_pretrained("microsoft/speecht5_hifigan", revision=REVS["microsoft/speecht5_hifigan"]).eval()
+        self.tts = SpeechT5ForTextToSpeech.from_pretrained("microsoft/speecht5_tts", revision=REVS["microsoft/speecht5_tts"]).eval().to(DEV)
+        self.voc = SpeechT5HifiGan.from_pretrained("microsoft/speecht5_hifigan", revision=REVS["microsoft/speecht5_hifigan"]).eval().to(DEV)
         # speaker x-vectors of the seven original CMU ARCTIC speakers (CMU licence, any use),
         # from Matthijs/cmu-arctic-xvectors revision 5c1297a (MIT)
         self.xvec = np.load(os.path.join(TOOLS, "xvect", "xvectors-cmu7.npy"))
 
     def say(self, text, rng):
         inp = self.proc(text=text[:500], return_tensors="pt")
-        spk = torch.tensor(self.xvec[rng.integers(len(self.xvec))], dtype=torch.float32)[None]
+        spk = torch.tensor(self.xvec[rng.integers(len(self.xvec))], dtype=torch.float32)[None].to(DEV)
         with torch.inference_mode():
-            wav = self.tts.generate_speech(inp["input_ids"][:, :450], spk, vocoder=self.voc)
-        return wav.numpy().astype(np.float32)
+            wav = self.tts.generate_speech(inp["input_ids"][:, :450].to(DEV), spk, vocoder=self.voc)
+        return wav.cpu().numpy().astype(np.float32)
 
     def vocode(self, x16):
         """Copy-synthesis: real 16 kHz audio -> SpeechT5 log-mel -> HiFi-GAN."""
         mel = self.proc(audio_target=x16, sampling_rate=16000, return_tensors="pt")["input_values"]
         with torch.inference_mode():
-            return self.voc(mel[0]).numpy().astype(np.float32)
+            return self.voc(mel[0].to(DEV)).cpu().numpy().astype(np.float32)
 
 
 class BigVGAN:
@@ -75,25 +76,25 @@ class BigVGAN:
         self.m = bigvgan.BigVGAN(self.h, use_cuda_kernel=False)
         self.m.load_state_dict(torch.load(hf_hub_download(r, "bigvgan_generator.pt", revision=REVS[r]), map_location="cpu")["generator"])
         self.m.remove_weight_norm()
-        self.m.eval()
+        self.m.eval().to(DEV)
         self.mel = get_mel_spectrogram
 
     def vocode(self, x16):
         x = torch.from_numpy(from16k(x16, self.h.sampling_rate))[None]
         with torch.inference_mode():
-            y = self.m(self.mel(x, self.h))[0, 0].numpy()
+            y = self.m(self.mel(x, self.h).to(DEV))[0, 0].cpu().numpy()
         return to16k(y, self.h.sampling_rate)
 
 
 class VocosV:
     def __init__(self):
         from vocos import Vocos
-        self.v = Vocos.from_pretrained("charactr/vocos-mel-24khz", revision=REVS["charactr/vocos-mel-24khz"]).eval()
+        self.v = Vocos.from_pretrained("charactr/vocos-mel-24khz", revision=REVS["charactr/vocos-mel-24khz"]).eval().to(DEV)
 
     def vocode(self, x16):
         x = torch.from_numpy(from16k(x16, 24000))[None]
         with torch.inference_mode():
-            y = self.v(x)[0].numpy()
+            y = self.v(x.to(DEV))[0].cpu().numpy()
         return to16k(y, 24000)
 
 

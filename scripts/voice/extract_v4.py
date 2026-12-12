@@ -60,7 +60,7 @@ def items(root, name):
     if name in ("train", "dev"):
         out = []
         for line in open(os.path.join(root, "v4", "manifest.tsv")):
-            cid, split, y, src, gen, path = line.rstrip("\n").split("\t")
+            cid, split, y, src, gen, path = line.rstrip("\r\n").replace("\\", "/").split("\t")
             if split == name:
                 out.append((cid, os.path.join(root, path), int(y), gen if gen != "-" else src))
         return out
@@ -71,7 +71,7 @@ def items(root, name):
     if name == "blind-parler":
         out = []
         for line in open(os.path.join(root, "blind-parler", "pairs.tsv")):
-            uid, real, wav, _ = line.rstrip("\n").split("\t")
+            uid, real, wav, _ = line.rstrip("\r\n").replace("\\", "/").split("\t")
             out += [("real-" + uid, os.path.join(root, real), 0, "librispeech-test"),
                     ("parler-" + uid, os.path.join(root, wav), 1, "parler")]
         return out
@@ -127,8 +127,9 @@ def main():
         from transformers import Wav2Vec2Model
 
         from extract_ssl import REVISION
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
         torch.set_num_threads(os.cpu_count() or 4)
-        m = Wav2Vec2Model.from_pretrained("facebook/wav2vec2-base", revision=REVISION).eval()
+        m = Wav2Vec2Model.from_pretrained("facebook/wav2vec2-base", revision=REVISION).eval().to(dev)
         X = np.zeros((len(its), nc, 13, 768), np.float16)
         with torch.inference_mode():
             for k, (cid, path, _, _) in enumerate(its):
@@ -136,8 +137,8 @@ def main():
                 for j, c in enumerate(cond[k]):
                     x = CONDS[c](x0).astype(np.float32)
                     x = (x - x.mean()) / (x.std() + 1e-7)
-                    hs = m(torch.from_numpy(x)[None], output_hidden_states=True).hidden_states
-                    X[k, j] = torch.stack([t[0].mean(0) for t in hs]).numpy().astype(np.float16)
+                    hs = m(torch.from_numpy(x)[None].to(dev), output_hidden_states=True).hidden_states
+                    X[k, j] = torch.stack([t[0].mean(0) for t in hs]).cpu().numpy().astype(np.float16)
                 if k % 500 == 0:
                     print(f"ssl {a.set}: {k} of {len(its)}, {time.time() - t0:.0f} s", flush=True)
     np.savez(os.path.join(out, f"{a.kind}-{a.set}.npz"), X=X, cond=cond, id=np.array([i[0] for i in its]),

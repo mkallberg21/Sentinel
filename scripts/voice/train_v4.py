@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from train_cnn import Net  # noqa: E402
 
 TARGET_FA = 0.02
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def eer(y, s, w=None):
@@ -73,13 +74,14 @@ def groups_of(d):
 
 def scores(model, X, slot, batch=256):
     model.eval()
+    dev = next(model.parameters()).device
     out = []
     with torch.no_grad():
         for i in range(0, len(X), batch):
             x = torch.from_numpy(X[i : i + batch, slot].astype(np.float32))
             if x.ndim == 3 and x.shape[1] == 60:
                 x = x.unsqueeze(1)
-            out.append(model(x).numpy())
+            out.append(model(x.to(dev)).cpu().numpy())
     return np.concatenate(out).astype(np.float64)
 
 
@@ -109,6 +111,8 @@ def main():
     else:
         model = SSLHead(sample.mean(0), sample.std(0) + 1e-3)
         lr, bs = 1e-3, 128
+    model.to(DEV)
+    print("device", DEV, flush=True)
     print("weights", sum(p.numel() for p in model.parameters()), "train", Xtr.shape, "dev", Xdv.shape, flush=True)
 
     # balanced sampling: every group gets the same share of each label's draws
@@ -135,7 +139,8 @@ def main():
                 x = torch.from_numpy(x).unsqueeze(1)
             else:
                 x = torch.from_numpy(x)
-            y = torch.from_numpy(ytr[idx])
+            y = torch.from_numpy(ytr[idx]).to(DEV)
+            x = x.to(DEV)
             opt.zero_grad()
             loss = loss_fn(model(x), y)
             loss.backward()
@@ -145,7 +150,7 @@ def main():
         dev = [eer(ydv, scores(model, Xdv, c), wdv) for c in range(Xdv.shape[1])]
         print(f"epoch {epoch + 1}: loss {total / per_epoch:.4f} dev balanced EER clean {dev[0]:.4f} phone {dev[1]:.4f} opus {dev[2]:.4f} ({time.time() - t0:.0f} s)", flush=True)
         if np.mean(dev) < best[0]:
-            best = (float(np.mean(dev)), {k: v.clone() for k, v in model.state_dict().items()}, epoch + 1)
+            best = (float(np.mean(dev)), {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, epoch + 1)
     model.load_state_dict(best[1])
     s = [scores(model, Xdv, c) for c in range(Xdv.shape[1])]
     real = np.sort(np.concatenate([x[ydv == 0] for x in s]))[::-1]
