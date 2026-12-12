@@ -69,6 +69,10 @@ Audit of `mkallberg21/Sentinel` at commit c5c70d0 (12 December 2026) against the
 | 99.95% uptime target, documented fail-safe behaviour | Missing | none | SLO, fail-open or fail-closed per institution policy |
 | Per-tenant metrics, tracing, alerting | Missing | none | |
 
+## Decision (12 December 2026)
+
+The client approved building this brief at no extra charge, without a priced change order, after the signed milestones. Order of work: milestone items first; whenever the milestone work is waiting on an outside party (developer accounts, store review, the pilot institution), work moves to this brief, starting with the parts that also serve the institution toolkit: an OpenAPI contract for the institution API, multi-tenancy with branding as configuration (Sentinel by K6 Labs by default, white-label off), and standalone Swift and Kotlin SDK libraries. The agreement asks for scope changes in writing signed by both parties; a short signed note recording this approval is recommended.
+
 ## Summary
 
 Of 43 rows: **Built 0, Partial 16, Missing 27.** The reusable foundations are the signing and replay machinery (`sentinel-trust`), the locked-memory erasure (`sentinel-erasure`), the engine's payment-action holds, the UniFFI bindings behind the Swift and Kotlin wrappers, the beacon service's API-key routing and hash-chained audit log, and the pilot test environment.

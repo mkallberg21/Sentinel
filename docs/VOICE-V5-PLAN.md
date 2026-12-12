@@ -47,3 +47,7 @@ The source counts above were wrong. People's Speech files are ordered by source,
 - Training adds People's Speech files 300, 500, 700 and 800 (more sources); each source contributes at most 60 clips, each AMI speaker at most 150, so no single recording dominates.
 - The blind test uses every People's Speech test file (0 to 8) and every AMI test file (ihm and sdm, 0 to 3). It has 300 clone and real pairs: 150 from People's Speech, spread evenly over its test sources, and 150 from AMI, spread evenly over its test speakers, half headset and half distant microphone. Speakers are fewer than first planned; the report states the exact counts.
 - People's Speech clips shorter than 4 s and AMI clips shorter than 3 s are not used.
+
+## Amendment 2, after building the lists and before any training
+
+A check of the lists found 5 of the 18 AMI training speakers also in dev, because AMI was split by meeting and the same people attend several meetings. AMI is now split by speaker. The same check found no blind-test speaker or source in training or dev (16 AMI speakers, 82 People's Speech sources) and no reference clip scored as real. Before this fix the lists held: train 19,191 real and 35,426 synthetic, dev 5,460 real and 10,468 synthetic; new real sources 522 People's Speech and 18 AMI speakers; blind pairs 150 People's Speech, 75 AMI headset, 75 AMI distant microphone. MeloTTS has 800 clips (640 train, 160 dev) and OpenVoice conversions 5,143. Final counts after the fix are in the v5 report.
