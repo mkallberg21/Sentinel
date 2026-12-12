@@ -35,7 +35,7 @@ Audit of `mkallberg21/Sentinel` at commit c5c70d0 (12 December 2026) against the
 | 5b | Android SDK (Kotlin) | Partial | UniFFI bindings and Kotlin wrappers live inside the app module (`android/settings.gradle.kts` includes only `:app`) | A separate library module (AAR), host-app-neutral API, UI components, headless mode |
 | 5c | Web SDK (TypeScript) | Partial | `clients/js/sentinel-institution.mjs` (JavaScript institution client for the beacon service, server side, with tests); `browser-extension/` (JavaScript, consumer extension) | Member-facing TypeScript SDK, types, UI components |
 | 5d | React Native and Flutter wrappers | Missing | none | Thin wrappers over 5a and 5b |
-| 5e | One versioned API contract (OpenAPI) | Missing | routes exist without a spec: `crates/sentinel-beacon-svc/src/lib.rs` (`/v1/enroll`, `/v1/contacts`, `/v1/pass`, `/v1/unenroll`, `/v1/beacon`), relay service routes | OpenAPI document, versioning policy, generated clients |
+| 5e | One versioned API contract (OpenAPI) | Partial | Institution API: `crates/sentinel-beacon-svc/openapi.json` (OpenAPI 3.1, v1.0.0), checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`; quickstart in `docs/BEACON-SERVICE.md` | The member-facing and risk-decision APIs (they do not exist yet), the relay service's routes, generated clients |
 | 6a | OAuth2 / OIDC SSO handoff from the host app | Missing | OAuth exists only for the desktop mail client's Outlook sign-in (`docs/MAIL.md`) | Token exchange from the bank's session to Sentinel |
 | 6b | Webhooks and event stream | Missing | none | Signed webhooks, retry, event schema |
 | 6c | Server-to-server REST API | Partial | `crates/sentinel-beacon-svc` (per-system API keys limited to their routes, tests in `tests/service.rs`); `crates/sentinel-relay-svc` | Tenant-aware API for risk decisions, receipts, usage |
@@ -75,6 +75,6 @@ The client approved building this brief at no extra charge, without a priced cha
 
 ## Summary
 
-Of 43 rows: **Built 0, Partial 16, Missing 27.** The reusable foundations are the signing and replay machinery (`sentinel-trust`), the locked-memory erasure (`sentinel-erasure`), the engine's payment-action holds, the UniFFI bindings behind the Swift and Kotlin wrappers, the beacon service's API-key routing and hash-chained audit log, and the pilot test environment.
+Of 43 rows: **Built 0, Partial 17, Missing 26** (after the OpenAPI contract for the institution API; 16 and 27 at the first audit). The reusable foundations are the signing and replay machinery (`sentinel-trust`), the locked-memory erasure (`sentinel-erasure`), the engine's payment-action holds, the UniFFI bindings behind the Swift and Kotlin wrappers, the beacon service's API-key routing and hash-chained audit log, and the pilot test environment.
 
 What cannot be finished by code alone: Origence, Q2, Alkami, Jack Henry, NCR / Candescent, Fiserv, Corelation and Symitar documentation and sandbox access; KMS / HSM accounts; a real mid-range phone for the 1 s p95 target; a SOC 2 auditor; a decision on what "eligibility" and "synthetic identity" checks mean and which data they may use.

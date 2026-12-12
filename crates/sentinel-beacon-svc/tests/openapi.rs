@@ -1,0 +1,302 @@
+//! The OpenAPI contract (`openapi.json`) against the running service: the same routes, and
+//! every response (success and each declared error) matches the documented schema.
+//! A small schema checker is used so the contract needs no extra dependency.
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use sentinel_beacon_svc::{router, AppState, Scope, System};
+use sentinel_core::demo;
+use sentinel_trust::sig::KeyPair;
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use tower::ServiceExt;
+
+#[global_allocator]
+static A: sentinel_erasure::DomainAllocator = sentinel_erasure::DomainAllocator;
+
+fn spec() -> Value {
+    serde_json::from_str(include_str!("../openapi.json")).expect("openapi.json parses")
+}
+
+fn clock() -> u64 {
+    demo::T0 + 9 * 60
+}
+
+fn resolve<'a>(spec: &'a Value, s: &'a Value) -> &'a Value {
+    match s.get("$ref").and_then(Value::as_str) {
+        Some(r) => {
+            let path = r.strip_prefix("#/").expect("local ref");
+            let mut v = spec;
+            for part in path.split('/') {
+                v = &v[part];
+            }
+            assert!(!v.is_null(), "unresolved {r}");
+            resolve(spec, v)
+        }
+        None => s,
+    }
+}
+
+/// Check `v` against schema `s`; errors name the JSON path.
+fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
+    let s = resolve(spec, s);
+    if let Some(all) = s.get("allOf").and_then(Value::as_array) {
+        for sub in all {
+            check(spec, sub, v, at, errs);
+        }
+    }
+    if let Some(c) = s.get("const") {
+        if c != v {
+            errs.push(format!("{at}: expected {c}, got {v}"));
+        }
+    }
+    if let Some(e) = s.get("enum").and_then(Value::as_array) {
+        if !e.contains(v) {
+            errs.push(format!("{at}: {v} not in {e:?}"));
+        }
+    }
+    let Some(t) = s.get("type").and_then(Value::as_str) else { return };
+    match t {
+        "object" => {
+            let Some(o) = v.as_object() else {
+                errs.push(format!("{at}: not an object"));
+                return;
+            };
+            let props = s.get("properties").and_then(Value::as_object);
+            for r in s.get("required").and_then(Value::as_array).into_iter().flatten() {
+                if !o.contains_key(r.as_str().unwrap()) {
+                    errs.push(format!("{at}: missing required {r}"));
+                }
+            }
+            for (k, val) in o {
+                match props.and_then(|p| p.get(k)) {
+                    Some(ps) => check(spec, ps, val, &format!("{at}.{k}"), errs),
+                    None if s.get("additionalProperties") == Some(&Value::Bool(false)) => {
+                        errs.push(format!("{at}: undocumented field {k}"))
+                    }
+                    None => {}
+                }
+            }
+        }
+        "string" => {
+            let Some(x) = v.as_str() else {
+                errs.push(format!("{at}: not a string"));
+                return;
+            };
+            let n = x.chars().count() as u64;
+            if s.get("minLength").and_then(Value::as_u64).is_some_and(|m| n < m) {
+                errs.push(format!("{at}: shorter than minLength"));
+            }
+            if s.get("maxLength").and_then(Value::as_u64).is_some_and(|m| n > m) {
+                errs.push(format!("{at}: longer than maxLength"));
+            }
+            if let Some(p) = s.get("pattern").and_then(Value::as_str) {
+                assert_eq!(p, "^[0-9a-f]*$", "the checker knows only the hex pattern");
+                if !x.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+                    errs.push(format!("{at}: not lower-case hex"));
+                }
+            }
+        }
+        "integer" => match v.as_u64().or_else(|| v.as_i64().map(|i| i as u64)) {
+            Some(i) if s.get("minimum").and_then(Value::as_u64).is_some_and(|m| i < m) => {
+                errs.push(format!("{at}: below minimum"))
+            }
+            Some(_) if v.is_i64() || v.is_u64() => {}
+            _ => errs.push(format!("{at}: not an integer")),
+        },
+        "boolean" => {
+            if !v.is_boolean() {
+                errs.push(format!("{at}: not a boolean"));
+            }
+        }
+        other => panic!("checker does not know type {other}"),
+    }
+}
+
+fn assert_matches(spec: &Value, schema: &Value, v: &Value, what: &str) {
+    let mut errs = vec![];
+    check(spec, schema, v, "$", &mut errs);
+    assert!(errs.is_empty(), "{what} does not match the contract: {errs:?}\nvalue: {v}");
+}
+
+/// The routes the router serves, read from its source so a new route without a contract fails.
+fn served_routes() -> BTreeSet<(String, String)> {
+    let src = include_str!("../src/lib.rs");
+    let mut out = BTreeSet::new();
+    for line in src.lines() {
+        let l = line.trim();
+        if let Some(rest) = l.strip_prefix(".route(\"") {
+            let path = &rest[..rest.find('"').unwrap()];
+            let method = if rest.contains("get(") { "get" } else { "post" };
+            out.insert((method.to_string(), path.to_string()));
+        }
+    }
+    out
+}
+
+fn documented_routes(spec: &Value) -> BTreeSet<(String, String)> {
+    let mut out = BTreeSet::new();
+    for (path, ops) in spec["paths"].as_object().unwrap() {
+        for m in ops.as_object().unwrap().keys() {
+            out.insert((m.clone(), path.clone()));
+        }
+    }
+    out
+}
+
+struct Api {
+    app: axum::Router,
+    spec: Value,
+}
+
+impl Api {
+    /// Call an operation; check the status is declared for it and the body matches.
+    async fn call(&self, method: &str, path: &str, key: Option<&str>, body: Value, want: StatusCode) -> Value {
+        let op = &self.spec["paths"][path][method.to_lowercase()];
+        assert!(op.is_object(), "{method} {path} is not in the contract");
+        if method == "POST" && want != StatusCode::UNAUTHORIZED && want != StatusCode::BAD_REQUEST {
+            let schema = &op["requestBody"]["content"]["application/json"]["schema"];
+            assert_matches(&self.spec, schema, &body, &format!("request to {path}"));
+        }
+        let mut r = Request::builder().method(method).uri(path).header("content-type", "application/json");
+        if let Some(k) = key {
+            r = r.header("authorization", format!("Bearer {k}"));
+        }
+        let req = r.body(if method == "GET" { Body::empty() } else { Body::from(body.to_string()) }).unwrap();
+        let resp = self.app.clone().oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(status, want, "{method} {path}");
+        let declared = resolve(&self.spec, &op["responses"][status.as_str()]);
+        assert!(declared.is_object(), "{method} {path} returned {status}, which the contract does not declare");
+        match declared.get("content") {
+            Some(c) if c.get("application/json").is_some() => {
+                let v: Value = serde_json::from_slice(&bytes).expect("JSON body");
+                assert_matches(&self.spec, &c["application/json"]["schema"], &v, &format!("{method} {path} {status}"));
+                v
+            }
+            Some(c) => {
+                let v = Value::String(String::from_utf8(bytes.to_vec()).unwrap());
+                assert_matches(&self.spec, &c["text/plain"]["schema"], &v, &format!("{method} {path} {status}"));
+                v
+            }
+            None => {
+                assert!(bytes.is_empty(), "{method} {path} {status}: the contract says no body");
+                Value::Null
+            }
+        }
+    }
+}
+
+fn key_hash(k: &str) -> String {
+    hex::encode(sentinel_trust::sha256(k))
+}
+
+#[test]
+fn contract_lists_exactly_the_served_routes() {
+    let spec = spec();
+    assert_eq!(spec["openapi"], "3.1.0");
+    assert_eq!(documented_routes(&spec), served_routes(), "routes in openapi.json and src/lib.rs differ");
+    // every operation has an id, and every secured one declares 401, 403 and 429
+    for (path, ops) in spec["paths"].as_object().unwrap() {
+        for (m, op) in ops.as_object().unwrap() {
+            assert!(op["operationId"].is_string(), "{m} {path} has no operationId");
+            if op.get("security").is_none() {
+                for code in ["401", "403", "429"] {
+                    assert!(op["responses"][code].is_object(), "{m} {path} does not declare {code}");
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn every_response_matches_the_contract() {
+    let f = demo::fixture(demo::T0);
+    let key = KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap();
+    let svc = AppState::new("harbor-financial", key, "unused", clock).with_systems(vec![
+        System {
+            name: "desk".into(),
+            key_sha256: key_hash("desk-key"),
+            scopes: vec![Scope::Enroll, Scope::Unenroll],
+            per_minute: 600,
+        },
+        System {
+            name: "dialer".into(),
+            key_sha256: key_hash("dialer-key"),
+            scopes: vec![Scope::Contacts, Scope::Pass],
+            per_minute: 600,
+        },
+        System { name: "slow".into(), key_sha256: key_hash("slow-key"), scopes: vec![Scope::Contacts], per_minute: 1 },
+    ]);
+    let api = Api { app: router(svc), spec: spec() };
+    let ok = StatusCode::OK;
+
+    api.call("GET", "/healthz", None, json!(null), ok).await;
+
+    // enrollment
+    let e = api.call("POST", "/v1/enroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;
+    assert_eq!(e["institution"], "harbor-financial");
+    api.call("POST", "/v1/enroll", Some("desk-key"), json!({"customer_ref": ""}), StatusCode::BAD_REQUEST).await;
+    api.call("POST", "/v1/enroll", Some("desk-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+    api.call("POST", "/v1/enroll", Some("wrong"), json!({"customer_ref": "m-002"}), StatusCode::UNAUTHORIZED).await;
+    api.call("POST", "/v1/enroll", Some("dialer-key"), json!({"customer_ref": "m-002"}), StatusCode::FORBIDDEN).await;
+
+    // contacts and passes
+    let c = api
+        .call(
+            "POST",
+            "/v1/contacts",
+            Some("dialer-key"),
+            json!({"customer_ref": "m-001", "channel": "call", "origin": "+18005550100"}),
+            ok,
+        )
+        .await;
+    assert_eq!(c["recorded"], true);
+    let c = api
+        .call(
+            "POST",
+            "/v1/contacts",
+            Some("dialer-key"),
+            json!({"customer_ref": "m-404", "channel": "sms", "origin": "+18005550100"}),
+            ok,
+        )
+        .await;
+    assert_eq!(c["recorded"], false);
+    api.call(
+        "POST",
+        "/v1/contacts",
+        Some("dialer-key"),
+        json!({"customer_ref": "m-001", "channel": "fax", "origin": "x"}),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    api.call("POST", "/v1/pass", Some("dialer-key"), json!({"customer_ref": "m-001", "channel": "email"}), ok).await;
+    api.call("POST", "/v1/pass", Some("dialer-key"), json!({"address": "member@example.com", "channel": "email"}), ok)
+        .await;
+    api.call(
+        "POST",
+        "/v1/pass",
+        Some("dialer-key"),
+        json!({"customer_ref": "m-404", "channel": "email"}),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
+    api.call("POST", "/v1/pass", Some("dialer-key"), json!({"channel": "email"}), StatusCode::BAD_REQUEST).await;
+
+    // rate limit: the second call in the same minute
+    let body = json!({"customer_ref": "m-001", "channel": "call", "origin": "+18005550100"});
+    api.call("POST", "/v1/contacts", Some("slow-key"), body.clone(), ok).await;
+    api.call("POST", "/v1/contacts", Some("slow-key"), body, StatusCode::TOO_MANY_REQUESTS).await;
+
+    // the public beacon, with the recorded contact in it
+    let b = api.call("GET", "/v1/beacon", None, json!(null), ok).await;
+    assert!(!b["body"]["fingerprints"].as_str().unwrap().is_empty());
+
+    // unenroll
+    let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;
+    assert_eq!(u["removed"], true);
+    let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;
+    assert_eq!(u["removed"], false);
+}

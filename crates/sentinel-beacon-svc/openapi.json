@@ -1,0 +1,521 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sentinel institution API",
+    "version": "1.0.0",
+    "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`.",
+    "contact": {
+      "name": "K6 Labs"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://sentinel.institution.example",
+      "description": "Example; each institution has its own host"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Enrollment",
+      "description": "Pairing a member's Sentinel app with the institution"
+    },
+    {
+      "name": "Contacts",
+      "description": "Telling Sentinel the institution really contacted a member"
+    },
+    {
+      "name": "Beacon",
+      "description": "The signed, public filter that member devices download (through the oblivious relay)"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "summary": "Liveness check",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The service is up",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "const": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enroll": {
+      "post": {
+        "operationId": "enroll",
+        "tags": [
+          "Enrollment"
+        ],
+        "summary": "Start enrollment for a member",
+        "description": "Creates a random pairwise secret for the member and returns it once, inside an enrollment link the member's app scans (QR code or deep link). Scope: `enroll`. Calling it again for the same reference replaces the secret.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Enrollment link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/unenroll": {
+      "post": {
+        "operationId": "unenroll",
+        "tags": [
+          "Enrollment"
+        ],
+        "summary": "Forget a member's pairwise secret",
+        "description": "The institution's contacts are no longer put in the beacon for this member. Scope: `unenroll`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnenrollRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnenrollResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/contacts": {
+      "post": {
+        "operationId": "recordContact",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Record an outbound call, text or email to a member",
+        "description": "Called by the dialer, texting platform or mail platform as the contact is made. The contact enters the next beacon as a fingerprint derived from the member's pairwise secret, so the public beacon reveals neither the member nor the number. Scope: `contacts`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/pass": {
+      "post": {
+        "operationId": "issuePass",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Issue a Sender Pass for one outbound message",
+        "description": "A signed, single-use token the institution attaches to a message; the member's app accepts it once (random nonce) for the stated recipient and channel. Give `customer_ref` for an enrolled member, or `address` for someone not enrolled. Scope: `pass`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pass",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SenderPass"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "`customer_ref` is not enrolled. No body."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/beacon": {
+      "get": {
+        "operationId": "getBeacon",
+        "tags": [
+          "Beacon"
+        ],
+        "summary": "The current signed contact beacon",
+        "description": "Public. Rebuilt at most once a minute. Member devices fetch it through the oblivious relay, so neither the institution nor K6 Labs learns who checked.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Signed beacon",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedBeacon"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "One API key per institution system, limited to scopes: enroll, unenroll, contacts, pass."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Malformed JSON or a field out of range. No body."
+      },
+      "Unauthorized": {
+        "description": "Missing or unknown API key. No body."
+      },
+      "Forbidden": {
+        "description": "The key is valid but not allowed this route. No body."
+      },
+      "TooManyRequests": {
+        "description": "The key's rate per minute is used up (default 600). No body."
+      }
+    },
+    "schemas": {
+      "CustomerRef": {
+        "type": "string",
+        "description": "The institution's own opaque reference for the member. A random reference with no meaning outside the institution keeps hosted copies free of member identity."
+      },
+      "Channel": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "call",
+          "email",
+          "link",
+          "qr",
+          "voip",
+          "chat"
+        ]
+      },
+      "Hex": {
+        "type": "string",
+        "pattern": "^[0-9a-f]*$"
+      },
+      "EnrollRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref"
+        ],
+        "properties": {
+          "customer_ref": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerRef"
+              }
+            ],
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "EnrollResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "institution",
+          "enrollment_uri"
+        ],
+        "properties": {
+          "institution": {
+            "type": "string",
+            "description": "Registry id of the institution"
+          },
+          "enrollment_uri": {
+            "type": "string",
+            "description": "Scanned by the member's Sentinel app. Contains the pairwise secret: show it once, do not store or log it."
+          }
+        }
+      },
+      "UnenrollRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref"
+        ],
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          }
+        }
+      },
+      "UnenrollResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "description": "False when there was nothing to forget"
+          }
+        }
+      },
+      "ContactRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref",
+          "channel",
+          "origin"
+        ],
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "origin": {
+            "type": "string",
+            "description": "The number or email domain the contact comes from"
+          }
+        }
+      },
+      "ContactResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recorded"
+        ],
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "False when the member has not enrolled; nothing is recorded then"
+          }
+        }
+      },
+      "PassRequest": {
+        "type": "object",
+        "required": [
+          "channel"
+        ],
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "address": {
+            "type": "string",
+            "description": "For members who have not enrolled: the address the message goes to"
+          },
+          "channel": {
+            "type": "string",
+            "description": "email, sms, app or call"
+          }
+        }
+      },
+      "SenderPass": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body",
+          "sig"
+        ],
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "format",
+              "institution",
+              "key_id",
+              "epoch",
+              "recipient",
+              "channel",
+              "nonce"
+            ],
+            "properties": {
+              "format": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "institution": {
+                "type": "string"
+              },
+              "key_id": {
+                "type": "string"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recipient": {
+                "$ref": "#/components/schemas/Hex"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "nonce": {
+                "$ref": "#/components/schemas/Hex"
+              }
+            }
+          },
+          "sig": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "SignedBeacon": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body",
+          "sig"
+        ],
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "format",
+              "institution",
+              "key_id",
+              "from_minute",
+              "to_minute",
+              "fingerprints"
+            ],
+            "properties": {
+              "format": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "institution": {
+                "type": "string"
+              },
+              "key_id": {
+                "type": "string"
+              },
+              "from_minute": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to_minute": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fingerprints": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Hex"
+                  }
+                ],
+                "description": "Sorted, unique 32-bit fingerprints, 8 hex characters each, concatenated"
+              }
+            }
+          },
+          "sig": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      }
+    }
+  }
+}

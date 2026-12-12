@@ -24,6 +24,40 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 
 The beacon is rebuilt every minute and immediately after a new contact is recorded. Contacts older than five minutes drop out.
 
+## API contract (OpenAPI)
+
+The full contract is `crates/sentinel-beacon-svc/openapi.json` (OpenAPI 3.1, API version 1.0.0): every route, request and response schema, the scopes each route needs, and every error status. The major version is in the path (`/v1`); within it, fields and routes are only added. `tests/openapi.rs` keeps the contract honest: it fails if a route is served but not documented (or the reverse), and it drives every operation, including each documented error (400, 401, 403, 404, 429), checking each response against the schema. Breaking the contract on purpose (renaming a documented response field) makes it fail with `POST /v1/contacts 200 OK does not match the contract: ["$: undocumented field recorded"]`.
+
+Generate a client in any language from the file with a standard OpenAPI generator; the hand-written clients in `clients/js` and `clients/python` cover the same routes.
+
+## Quickstart
+
+```
+printf 'demo-api-key' > api.key
+sentinel-beacon-svc --institution harbor-financial --key-file harbor.key --api-key-file api.key --listen 127.0.0.1:8799
+```
+
+Real output (12 December 2026; long hex shortened to `<hex>`, status in brackets):
+
+```
+$ curl -X POST $U/v1/enroll -H "Authorization: Bearer demo-api-key" -d '{"customer_ref":"m-7f3a"}'
+{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=1&i=harbor-financial&k=<hex>"} [200]
+
+$ curl -X POST $U/v1/contacts -H "Authorization: Bearer demo-api-key" -d '{"customer_ref":"m-7f3a","channel":"call","origin":"+18005550100"}'
+{"recorded":true} [200]
+
+$ curl -X POST $U/v1/pass -H "Authorization: Bearer demo-api-key" -d '{"customer_ref":"m-7f3a","channel":"email"}'
+{"body":{"format":1,"institution":"harbor-financial","key_id":"<hex>","epoch":2995189,"recipient":"<hex>","channel":"email","nonce":"c55009bc9c9766da135778554db96e04"},"sig":"<hex>"} [200]
+
+$ curl $U/v1/beacon
+{"body":{"format":1,"institution":"harbor-financial","key_id":"<hex>","from_minute":29951891,"to_minute":29951896,"fingerprints":"765d5a40"},"sig":"<hex>"} [200]
+
+$ curl -X POST $U/v1/enroll -d '{}'
+[401]
+```
+
+The beacon holds one fingerprint (`765d5a40`) for the call just recorded: no member reference, number or name. In production, give each system its own key with `--systems-file` (scopes and rate per key) and keep the audit log on (`--audit-log`).
+
 ## What is not production-ready
 
 | Item | This build | Production (milestone 3) |
