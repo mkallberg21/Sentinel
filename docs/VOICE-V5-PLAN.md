@@ -39,3 +39,11 @@ Epochs, learning rate, augmentation strength and the threshold (2% of real dev c
 ## Adoption rule
 
 A v5 model replaces v3 in the desktop app only if, on the blind test in every condition (clean, phone band, Opus), it flags at most 2% of real clips and catches more synthetic clips than v3. It is also reported against the target (at least 80% caught at at most 2% flagged). Otherwise it is reported and not adopted.
+
+## Amendment, after inspecting the downloaded files and before any training or result
+
+The source counts above were wrong. People's Speech files are ordered by source, so one file holds few sources: training files 0, 200, 400 and 600 hold 17, 51, 81 and 127 sources, and test file 0 holds 9. AMI's held-out test meetings have about 20 speakers in all, not 150 (test file 0 has 4). Changes:
+
+- Training adds People's Speech files 300, 500, 700 and 800 (more sources); each source contributes at most 60 clips, each AMI speaker at most 150, so no single recording dominates.
+- The blind test uses every People's Speech test file (0 to 8) and every AMI test file (ihm and sdm, 0 to 3). It has 300 clone and real pairs: 150 from People's Speech, spread evenly over its test sources, and 150 from AMI, spread evenly over its test speakers, half headset and half distant microphone. Speakers are fewer than first planned; the report states the exact counts.
+- People's Speech clips shorter than 4 s and AMI clips shorter than 3 s are not used.
