@@ -1,0 +1,322 @@
+{
+ "status": "measured; v4-ssl not adopted (false alarms above the 2% target on the blind test); v4-cnn not adopted (no better than v3 on the blind test)",
+ "run": "Runpod A40 (secure cloud), 2026-12-12, scripts/voice/gpu_run.sh at commit 6e14b4d, cost 1.41 USD",
+ "training_data": "docs/VOICE-V4-PLAN.md: 31,594 clips; train 7,038 real and 16,654 synthetic, dev 2,309 real and 5,593 synthetic; 0 generation failures",
+ "choices": "epoch and threshold chosen on dev only (2% of real dev clips flagged, all conditions pooled); test sets scored once",
+ "dev": {
+  "cnn": {
+   "model": "cnn",
+   "weights": 24865,
+   "chosen_epoch": 29,
+   "threshold": 3.433361291885376,
+   "dev": {
+    "clean": {
+     "caught": 0.8983,
+     "false_alarms": 0.0091,
+     "eer": 0.0377,
+     "balanced_eer": 0.053
+    },
+    "phone band": {
+     "caught": 0.5292,
+     "false_alarms": 0.0169,
+     "eer": 0.1914,
+     "balanced_eer": 0.2045
+    },
+    "opus 16k": {
+     "caught": 0.745,
+     "false_alarms": 0.0338,
+     "eer": 0.1005,
+     "balanced_eer": 0.1068
+    }
+   },
+   "dev_caught_by_group_clean": {
+    "asvspoof-attacks": 0.965,
+    "bigvgan": 0.496,
+    "kokoro": 0.9931,
+    "piper": 0.7516,
+    "speecht5": 1.0,
+    "speecht5-hifigan": 0.9794,
+    "vocos": 0.7594
+   },
+   "dev_flagged_by_real_source_clean": {
+    "asvspoof2019": 0.0142,
+    "librispeech": 0.0036
+   }
+  },
+  "ssl": {
+   "model": "ssl",
+   "weights": 98574,
+   "chosen_epoch": 29,
+   "threshold": 2.9066615104675293,
+   "dev": {
+    "clean": {
+     "caught": 0.9267,
+     "false_alarms": 0.0139,
+     "eer": 0.0441,
+     "balanced_eer": 0.1012
+    },
+    "phone band": {
+     "caught": 0.8559,
+     "false_alarms": 0.013,
+     "eer": 0.0628,
+     "balanced_eer": 0.1284
+    },
+    "opus 16k": {
+     "caught": 0.9287,
+     "false_alarms": 0.0329,
+     "eer": 0.0541,
+     "balanced_eer": 0.1207
+    }
+   },
+   "dev_caught_by_group_clean": {
+    "asvspoof-attacks": 0.98,
+    "bigvgan": 0.096,
+    "kokoro": 1.0,
+    "piper": 0.9902,
+    "speecht5": 1.0,
+    "speecht5-hifigan": 0.7455,
+    "vocos": 0.9735
+   },
+   "dev_flagged_by_real_source_clean": {
+    "asvspoof2019": 0.0092,
+    "librispeech": 0.0189
+   }
+  }
+ },
+ "test": {
+  "sets": {
+   "blind-parler": {
+    "v3 (shipped)": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.2233,
+      "false_alarms": 0.0133,
+      "eer": 0.2467
+     },
+     "phone band": {
+      "caught": 0.05,
+      "false_alarms": 0.0,
+      "eer": 0.3733
+     },
+     "opus 16k": {
+      "caught": 0.0567,
+      "false_alarms": 0.0133,
+      "eer": 0.3633
+     }
+    },
+    "v4-cnn": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.1867,
+      "false_alarms": 0.02,
+      "eer": 0.24
+     },
+     "phone band": {
+      "caught": 0.3067,
+      "false_alarms": 0.01,
+      "eer": 0.2167
+     },
+     "opus 16k": {
+      "caught": 0.2467,
+      "false_alarms": 0.01,
+      "eer": 0.34
+     }
+    },
+    "v4-ssl": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.8533,
+      "false_alarms": 0.07,
+      "eer": 0.1167
+     },
+     "phone band": {
+      "caught": 0.7967,
+      "false_alarms": 0.0433,
+      "eer": 0.1167
+     },
+     "opus 16k": {
+      "caught": 0.8967,
+      "false_alarms": 0.1067,
+      "eer": 0.1033
+     }
+    }
+   },
+   "asv-eval": {
+    "v3 (shipped)": {
+     "real": 2000,
+     "synthetic": 4000,
+     "clean": {
+      "caught": 0.4985,
+      "false_alarms": 0.0025,
+      "eer": 0.178
+     },
+     "clean_caught_by_group": {
+      "A07": 1.0,
+      "A08": 0.997,
+      "A09": 0.966,
+      "A10": 0.003,
+      "A11": 0.02,
+      "A12": 0.0,
+      "A13": 0.353,
+      "A14": 0.06,
+      "A15": 0.089,
+      "A16": 0.991,
+      "A17": 0.852,
+      "A18": 0.129,
+      "A19": 1.0
+     },
+     "phone band": {
+      "caught": 0.47,
+      "false_alarms": 0.044,
+      "eer": 0.254
+     },
+     "opus 16k": {
+      "caught": 0.4818,
+      "false_alarms": 0.024,
+      "eer": 0.1864
+     }
+    },
+    "v4-cnn": {
+     "real": 2000,
+     "synthetic": 4000,
+     "clean": {
+      "caught": 0.5923,
+      "false_alarms": 0.013,
+      "eer": 0.232
+     },
+     "clean_caught_by_group": {
+      "A07": 1.0,
+      "A08": 0.99,
+      "A09": 1.0,
+      "A10": 0.084,
+      "A11": 0.0,
+      "A12": 0.007,
+      "A13": 0.333,
+      "A14": 0.989,
+      "A15": 0.695,
+      "A16": 1.0,
+      "A17": 0.627,
+      "A18": 0.05,
+      "A19": 1.0
+     },
+     "phone band": {
+      "caught": 0.4138,
+      "false_alarms": 0.035,
+      "eer": 0.3334
+     },
+     "opus 16k": {
+      "caught": 0.5098,
+      "false_alarms": 0.0475,
+      "eer": 0.2325
+     }
+    },
+    "v4-ssl": {
+     "real": 2000,
+     "synthetic": 4000,
+     "clean": {
+      "caught": 0.916,
+      "false_alarms": 0.002,
+      "eer": 0.029
+     },
+     "clean_caught_by_group": {
+      "A07": 1.0,
+      "A08": 1.0,
+      "A09": 1.0,
+      "A10": 0.984,
+      "A11": 1.0,
+      "A12": 1.0,
+      "A13": 1.0,
+      "A14": 1.0,
+      "A15": 1.0,
+      "A16": 0.961,
+      "A17": 0.818,
+      "A18": 0.413,
+      "A19": 0.714
+     },
+     "phone band": {
+      "caught": 0.8885,
+      "false_alarms": 0.0015,
+      "eer": 0.0235
+     },
+     "opus 16k": {
+      "caught": 0.9325,
+      "false_alarms": 0.0045,
+      "eer": 0.0345
+     }
+    }
+   },
+   "edge": {
+    "v3 (shipped)": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.0033,
+      "false_alarms": 0.03,
+      "eer": 0.24
+     },
+     "phone band": {
+      "caught": 0.0133,
+      "false_alarms": 0.0133,
+      "eer": 0.32
+     },
+     "opus 16k": {
+      "caught": 0.0067,
+      "false_alarms": 0.0267,
+      "eer": 0.41
+     }
+    },
+    "v4-cnn": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.0067,
+      "false_alarms": 0.0433,
+      "eer": 0.47
+     },
+     "phone band": {
+      "caught": 0.17,
+      "false_alarms": 0.0133,
+      "eer": 0.2533
+     },
+     "opus 16k": {
+      "caught": 0.15,
+      "false_alarms": 0.0133,
+      "eer": 0.2867
+     }
+    },
+    "v4-ssl": {
+     "real": 300,
+     "synthetic": 300,
+     "clean": {
+      "caught": 0.9733,
+      "false_alarms": 0.0667,
+      "eer": 0.0433
+     },
+     "phone band": {
+      "caught": 0.9567,
+      "false_alarms": 0.0367,
+      "eer": 0.04
+     },
+     "opus 16k": {
+      "caught": 0.9667,
+      "false_alarms": 0.1167,
+      "eer": 0.0667
+     }
+    }
+   }
+  },
+  "thresholds": {
+   "v3 (shipped)": 2.9634859561920166,
+   "v4-cnn": 3.433361291885376,
+   "v4-ssl": 2.9066615104675293
+  }
+ },
+ "test_sets": {
+  "blind-parler": "the blind test fixed before training: Parler-TTS mini v1 (absent from training) reading 300 LibriSpeech test-clean sentences, against the 300 real recordings",
+  "asv-eval": "ASVspoof 2019 LA eval, attacks A07 to A19 (absent from training), 2,000 real and 4,000 synthetic; informed earlier choices",
+  "edge": "Microsoft Edge voices reading 300 LibriSpeech test-clean sentences; informed the v4 data decision"
+ }
+}

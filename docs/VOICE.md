@@ -84,6 +84,36 @@ Every held-out attack is caught at 99% or more except A10 (81%). On this set the
 
 **Neither model works on modern neural voices and ordinary recordings.** v3 lets nearly every Edge voice through. The probe ranks clips better (lower equal error rate) but flags most real audiobook speech, because it learned what ASVspoof 2019's recordings sound like rather than what synthetic speech sounds like (the probe was trained on clean audio only, so its phone and Opus columns are also outside its training conditions). Both models were trained on one corpus of real speech (VCTK recordings) and 2019-era synthesis; the fix is training data from many recording settings and modern generators whose licences allow commercial use, with a second unseen generator kept back as the blind test, because the Edge voices have now informed this decision.
 
+## Model v4 candidates (tried, not adopted yet): measured
+
+Plan, data and blind test fixed before training: `docs/VOICE-V4-PLAN.md`. Run on a rented GPU (Runpod A40, about 2 hours, 1.41 USD) with `scripts/voice/gpu_run.sh`. Two candidates, each with its threshold chosen on dev only (2% of real dev clips flagged); every test set scored once. Report: `docs/voice-model-v4-report.json`. Weights are not committed (not adopted).
+
+- **v4-cnn**: v3's small on-device model (25k weights) retrained on the v4 data.
+- **v4-ssl**: wav2vec2-base (95M weights, frozen) with a small trained head. Too large for the phone budget as is.
+
+Blind test (Parler-TTS, never used in training, reading 300 LibriSpeech test-clean sentences against the 300 real recordings):
+
+| Blind test | v3 caught / real flagged | v4-cnn caught / real flagged | v4-ssl caught / real flagged | v4-ssl equal error rate |
+|---|---|---|---|---|
+| Clean | 22% / 1.3% | 19% / 2.0% | **85% / 7.0%** | 12% |
+| Phone band | 5% / 0% | 31% / 1.0% | **80% / 4.3%** | 12% |
+| Opus 16 kbit/s | 6% / 1.3% | 25% / 1.0% | **90% / 10.7%** | 10% |
+
+Other test sets (both informed earlier decisions, so weaker evidence than the blind test):
+
+| Set, condition | v3 caught / flagged | v4-ssl caught / flagged |
+|---|---|---|
+| ASVspoof 2019 attacks A07 to A19, clean | 50% / 0.25% | 92% / 0.2% |
+| same, phone band | 47% / 4.4% | 89% / 0.15% |
+| same, Opus | 48% / 2.4% | 93% / 0.45% |
+| Microsoft Edge voices, clean | 0.3% / 3.0% | 97% / 6.7% |
+| same, phone band | 1.3% / 1.3% | 96% / 3.7% |
+| same, Opus | 0.7% / 2.7% | 97% / 11.7% |
+
+**What this shows.** v4-ssl meets the 80% catch target on every set and condition, and on ASVspoof meets the 2% false-alarm target too. On ordinary audiobook recordings it flags too much real speech (4 to 12% against the 2% target), so it is not adopted. With 300 real clips per set, 7% means 21 recordings; the 95% interval is roughly 4 to 11%. Its weakest generators on dev are BigVGAN (10% caught) and SpeechT5 HiFi-GAN copies (75%). v4-cnn did not learn to generalise: the small model is not the path to the target on its own.
+
+**Next (v5).** More varied real speech so ordinary recordings stop looking unusual (more speakers, rooms and microphones from commercially licensed corpora); fine-tune the speech model instead of freezing it; more BigVGAN copies; then distil the result into a model small enough for phones. The Parler blind test has now informed a decision, so v5 needs a new unseen generator as its blind test.
+
 ## Not built yet
 
 | Item | Why |
