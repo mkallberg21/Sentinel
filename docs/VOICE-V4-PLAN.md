@@ -1,0 +1,31 @@
+# Voice model v4: plan, data and blind test (committed before any v4 training)
+
+Why: v3 and a pretrained-model probe were trained on one corpus of real speech (VCTK, inside ASVspoof 2019) and 2019-era synthesis. Out of domain, v3 caught 0.3% of modern Edge voices and the probe flagged 63% of real audiobook speech (docs/VOICE.md). Both learned the corpus, not synthesis. v4 changes the data first.
+
+## Training data (all allow commercial use)
+
+| Kind | Source | Licence |
+|---|---|---|
+| Real speech | ASVspoof 2019 bona fide (VCTK speakers, training split) | ODC Attribution |
+| Real speech | LibriSpeech dev-clean and dev-other (audiobooks, speakers disjoint from test-clean) | CC BY 4.0 |
+| Synthetic | ASVspoof 2019 training attacks A01 to A06 | ODC Attribution |
+| Synthetic, vocoded | The real training clips above, re-synthesised from their mel spectrogram by neural vocoders: SpeechT5 HiFi-GAN (microsoft/speecht5_hifigan), BigVGAN v2 (nvidia/bigvgan_v2_22khz_80band_256x), Vocos (charactr/vocos-mel-24khz) | MIT |
+| Synthetic, text to speech | SpeechT5 TTS (microsoft/speecht5_tts, CMU Arctic x-vectors, MIT), Kokoro (hexgrad/Kokoro-82M, Apache 2.0), Piper voices whose model cards name a commercial-use dataset licence | MIT / Apache 2.0 / per voice |
+
+Vocoded copies are the key change: the same speaker, room and microphone appear on both sides, so the only difference left to learn is the synthesis.
+
+Every clip is used clean, through an 8 kHz phone band, and through Opus at 16 kbit/s, applied to both classes alike.
+
+## Choices made on the dev split only
+
+Dev split: held-back speakers of the same training sources (ASVspoof dev, a speaker-disjoint part of LibriSpeech dev). Model size, layer, epochs and the threshold (2% of real dev speech flagged, all conditions pooled) come from dev only.
+
+## Blind test (not used for any choice)
+
+1. **Parler-TTS mini v1** (parler-tts/parler-tts-mini-v1, Apache 2.0), a generator family absent from training, reading LibriSpeech test-clean sentences, against the real LibriSpeech test-clean recordings (CC BY 4.0, speakers absent from training).
+2. The ASVspoof 2019 evaluation split (attacks A07 to A19), reported as before. It has informed three earlier choices, so it is reported but not called blind.
+3. The Microsoft Edge voices test (`scripts/voice/ood_compare.py`). It informed the decision to change the data, so it is reported but not called blind.
+
+## Adoption rule
+
+v4 replaces v3 only if, on the blind test, it beats v3 in every condition, and it is reported against the proposed target (at least 80% of synthetic speech caught with at most 2% of real speech flagged). If it does not meet the target, it is reported as such.
