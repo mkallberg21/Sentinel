@@ -61,14 +61,33 @@ Honesty notes: the held-out set has now informed two choices (trying v2, then v3
 
 How it runs: the Rust port (`crates/sentinel-core/src/voice_cnn.rs`) reads the weights in place (no heap memory of its own, since scoring runs inside the erasure gate) and matches PyTorch to 0.000002 in score and exactly in features on held-out clips (`examples/voice_cnn_parity.rs`; unit test against a stored clip). `tests/voice_gate.rs` scores six-second windows inside the gate on the desktop arena, erased with read-back, with the same score as outside it.
 
-## Out-of-domain test (prepared, not run)
+## Pretrained speech model probe (tried, not adopted)
 
-`scripts/voice/ood_test.py`: LibriSpeech test-clean recordings (CC BY 4.0) against the same sentences read by Microsoft Edge neural text-to-speech voices, a generator family newer than anything in ASVspoof 2019. Expected to be much harder.
+`scripts/voice/extract_ssl.py`, `train_ssl_probe.py`: the pretrained facebook/wav2vec2-base (Apache 2.0, 94 million weights, revision 0b5b8e8), frozen, the mean over time of one layer, and a logistic regression on top, trained on clean training clips only. Layer (3) and threshold (2% of real dev speech flagged) chosen on dev. Report: `docs/voice-ssl-probe-report.json`.
+
+| Held-out eval (attacks A07 to A19), clean | Synthetic caught | Real speech flagged | Equal error rate |
+|---|---|---|---|
+| v3 (shipped) | 49.9% | 0.2% | 17.8% |
+| Probe | 98.3% | 1.95% | 1.8% |
+
+Every held-out attack is caught at 99% or more except A10 (81%). On this set the probe meets the proposed target. The out-of-domain test below shows that this does not carry over to other recordings, so it is **not adopted**. The held-out set has now informed three choices.
+
+## Out-of-domain test: measured
+
+`scripts/voice/ood_compare.py`: 300 LibriSpeech test-clean recordings (audiobooks, CC BY 4.0) against the same 300 sentences read by Microsoft Edge neural text-to-speech voices (47 English voices in turn), 6 seconds each. Neither model was trained or tuned on any of it; each uses its own dev threshold. The generated audio is used for testing only and is not committed. Report: `docs/voice-ood-report.json`.
+
+| Out of domain | v3 caught | v3 real flagged | v3 equal error rate | Probe caught | Probe real flagged | Probe equal error rate |
+|---|---|---|---|---|---|---|
+| Clean | 0.3% | 3.0% | 24% | 99.7% | 62.7% | 13.7% |
+| Phone band | 3.0% | 1.3% | 32% | 100% | 93% | 22% |
+| Opus 16 kbit/s | 0.3% | 2.7% | 41% | 100% | 93% | 17% |
+
+**Neither model works on modern neural voices and ordinary recordings.** v3 lets nearly every Edge voice through. The probe ranks clips better (lower equal error rate) but flags most real audiobook speech, because it learned what ASVspoof 2019's recordings sound like rather than what synthetic speech sounds like (the probe was trained on clean audio only, so its phone and Opus columns are also outside its training conditions). Both models were trained on one corpus of real speech (VCTK recordings) and 2019-era synthesis; the fix is training data from many recording settings and modern generators whose licences allow commercial use, with a second unseen generator kept back as the blind test, because the Edge voices have now informed this decision.
 
 ## Not built yet
 
 | Item | Why |
 |---|---|
-| Rates meeting an agreed target | v3 is the best so far (50% caught at 0.25% flagged, clean). Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
+| Rates meeting an agreed target | v3 is shipped (50% caught at 0.25% flagged, clean, held out; 0.3% of modern Edge voices caught out of domain). A pretrained-model probe met the target on the held-out set but flagged 63% of real audiobook speech out of domain, so it is not adopted. Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
 | A larger model on licensed recordings | Later upgrade in the plan; needs a data licence |
 | Per-app capture (only the calling app, not all system sound) | Windows process loopback and macOS per-app taps; current build hears all output |

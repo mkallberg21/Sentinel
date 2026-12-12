@@ -1,0 +1,104 @@
+{
+  "what": "probe, not shipped: frozen facebook/wav2vec2-base (revision 0b5b8e8), mean-pooled layer, logistic regression",
+  "condition": "clean",
+  "chosen_on_dev": {
+    "layer": 3,
+    "threshold": -0.9542193412780762
+  },
+  "dev": {
+    "eer": 0.001,
+    "caught_at_2pct": 1.0
+  },
+  "eval_held_out": {
+    "eer": 0.0181,
+    "caught": 0.983,
+    "false_alarms": 0.0195,
+    "by_attack": {
+      "A07": 1.0,
+      "A08": 1.0,
+      "A09": 1.0,
+      "A10": 0.812,
+      "A11": 0.997,
+      "A12": 1.0,
+      "A13": 1.0,
+      "A14": 1.0,
+      "A15": 0.993,
+      "A16": 0.997,
+      "A17": 0.997,
+      "A18": 1.0,
+      "A19": 0.989
+    }
+  },
+  "layers_dev": [
+    {
+      "layer": 0,
+      "dev_eer": 0.011,
+      "dev_caught_at_2pct": 0.995
+    },
+    {
+      "layer": 1,
+      "dev_eer": 0.0031,
+      "dev_caught_at_2pct": 0.9996
+    },
+    {
+      "layer": 2,
+      "dev_eer": 0.0017,
+      "dev_caught_at_2pct": 1.0
+    },
+    {
+      "layer": 3,
+      "dev_eer": 0.001,
+      "dev_caught_at_2pct": 1.0
+    },
+    {
+      "layer": 4,
+      "dev_eer": 0.0033,
+      "dev_caught_at_2pct": 1.0
+    },
+    {
+      "layer": 5,
+      "dev_eer": 0.005,
+      "dev_caught_at_2pct": 1.0
+    },
+    {
+      "layer": 6,
+      "dev_eer": 0.01,
+      "dev_caught_at_2pct": 0.9971
+    },
+    {
+      "layer": 7,
+      "dev_eer": 0.0158,
+      "dev_caught_at_2pct": 0.9871
+    },
+    {
+      "layer": 8,
+      "dev_eer": 0.0133,
+      "dev_caught_at_2pct": 0.9921
+    },
+    {
+      "layer": 9,
+      "dev_eer": 0.006,
+      "dev_caught_at_2pct": 0.9975
+    },
+    {
+      "layer": 10,
+      "dev_eer": 0.005,
+      "dev_caught_at_2pct": 0.9996
+    },
+    {
+      "layer": 11,
+      "dev_eer": 0.0125,
+      "dev_caught_at_2pct": 0.9962
+    },
+    {
+      "layer": 12,
+      "dev_eer": 0.0225,
+      "dev_caught_at_2pct": 0.9746
+    }
+  ],
+  "compare_v3_cnn_eval_clean": {
+    "eer": 0.178,
+    "caught": 0.4985,
+    "false_alarms": 0.0025
+  }
+}

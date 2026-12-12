@@ -1,0 +1,50 @@
+{
+ "real": "LibriSpeech test-clean (CC BY 4.0), 300 clips",
+ "synthetic": "Microsoft Edge neural text-to-speech, same sentences, 47 English voices in turn",
+ "seconds_per_clip": 6,
+ "v3": {
+  "threshold_from_dev": 2.9634859561920166
+ },
+ "probe": {
+  "layer_from_dev": 3,
+  "threshold_from_dev": -0.9542193412780762
+ },
+ "conditions": {
+  "clean": {
+   "v3": {
+    "caught": 0.0033,
+    "false_alarms": 0.03,
+    "eer": 0.24
+   },
+   "probe": {
+    "caught": 0.9967,
+    "false_alarms": 0.6267,
+    "eer": 0.1367
+   }
+  },
+  "phone band": {
+   "v3": {
+    "caught": 0.03,
+    "false_alarms": 0.0133,
+    "eer": 0.32
+   },
+   "probe": {
+    "caught": 1.0,
+    "false_alarms": 0.93,
+    "eer": 0.2233
+   }
+  },
+  "opus 16k": {
+   "v3": {
+    "caught": 0.0033,
+    "false_alarms": 0.0267,
+    "eer": 0.4133
+   },
+   "probe": {
+    "caught": 1.0,
+    "false_alarms": 0.9333,
+    "eer": 0.1667
+   }
+  }
+ }
+}
