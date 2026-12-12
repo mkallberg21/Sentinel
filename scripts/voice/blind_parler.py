@@ -50,6 +50,10 @@ def main():
     model = ParlerTTSForConditionalGeneration.from_pretrained("parler-tts/parler-tts-mini-v1", revision=REVISION).eval()
     tok = AutoTokenizer.from_pretrained("parler-tts/parler-tts-mini-v1", revision=REVISION)
     sr = model.config.sampling_rate
+    # generation is left to right, so stopping at 6.5 s yields the same first 6 s (all the test
+    # uses) as voicing the whole sentence, at a fraction of the CPU time
+    fps = getattr(model.config.audio_encoder, "frame_rate", 86)
+    max_tokens = int(6.5 * fps) + model.decoder.config.num_codebooks
     rows = []
     for i, f in enumerate(pick):
         uid = os.path.basename(f)[:-5]
@@ -60,7 +64,8 @@ def main():
             with torch.inference_mode():
                 y = model.generate(input_ids=tok(desc, return_tensors="pt").input_ids,
                                    prompt_input_ids=tok(trans[uid], return_tensors="pt").input_ids,
-                                   do_sample=True, temperature=1.0).cpu().numpy().squeeze()
+                                   do_sample=True, temperature=1.0,
+                                   max_new_tokens=max_tokens).cpu().numpy().squeeze()
             y = resample_poly(y.astype(np.float64), 16000, sr) if sr != 16000 else y
             sf.write(wav + ".tmp.wav", np.clip(y, -1, 1).astype(np.float32), 16000, subtype="PCM_16")
             os.replace(wav + ".tmp.wav", wav)

@@ -31,3 +31,5 @@ Dev split: held-back speakers of the same training sources (ASVspoof dev, a spea
 ## Adoption rule
 
 v4 replaces v3 only if, on the blind test, it beats v3 in every condition, and it is reported against the proposed target (at least 80% of synthetic speech caught with at most 2% of real speech flagged). If it does not meet the target, it is reported as such.
+
+Amendment, before any training or test result: Parler-TTS generation stops at 6.5 s of audio. The test only ever reads the first 6 s of each clip and generation runs left to right, so the clips the test sees are drawn from the same model as before; voicing whole sentences took about 10 minutes per clip on this CPU. The 22 clips already made in full are kept (only their first 6 s are read).
