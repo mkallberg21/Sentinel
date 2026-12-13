@@ -11,8 +11,9 @@ import uniffi.sentinel_ffi.SentinelEngine
  * Milestone 1 feasibility item: Android gives a call screening app 5 seconds. This
  * measures what Sentinel does at ring time (the engine check of the caller, including the
  * contact beacon lookup for an enrolled institution) on the device, and logs the numbers
- * under the tag SentinelTiming for the test report. Beacons are downloaded in the
- * background every minute, so no network request happens while the phone rings.
+ * under the tag SentinelTiming for the test report. This is the engine part only: a stale
+ * beacon is fetched first, on a background thread with a 2.5-second deadline
+ * (BeaconFetcher.fresh, measured in EnergyOnDeviceTest).
  */
 @RunWith(AndroidJUnit4::class)
 class CallScreeningTimingOnDeviceTest {

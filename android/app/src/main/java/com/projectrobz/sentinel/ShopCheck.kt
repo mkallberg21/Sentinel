@@ -52,10 +52,10 @@ object ShopCheck {
 
     @Volatile private var keys: Pair<String, ByteArray>? = null
 
-    private fun bytes(url: String, method: String = "GET", type: String? = null, body: ByteArray? = null, bearer: String? = null): Pair<Int, ByteArray>? = try {
+    private fun bytes(url: String, method: String = "GET", type: String? = null, body: ByteArray? = null, bearer: String? = null, timeoutMs: Int? = null): Pair<Int, ByteArray>? = try {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 5000
-        c.readTimeout = 15000
+        c.connectTimeout = timeoutMs?.coerceAtMost(5000) ?: 5000
+        c.readTimeout = timeoutMs?.coerceAtMost(15000) ?: 15000
         c.requestMethod = method
         bearer?.let { c.setRequestProperty("authorization", "Bearer $it") }
         if (body != null) {
@@ -73,15 +73,16 @@ object ShopCheck {
      * One request to the service: through the oblivious relay when one is set (the
      * service then never sees this phone's address), else directly.
      */
-    fun call(app: Context, method: String, path: String, body: String?, bearer: String? = null): Pair<Int, String>? {
+    /** [timeoutMs] caps connect and read time (beacons at ring time); null keeps the defaults. */
+    fun call(app: Context, method: String, path: String, body: String?, bearer: String? = null, timeoutMs: Int? = null): Pair<Int, String>? {
         val o = oblivious(app)
         if (o.isNotEmpty()) {
             val k = keys?.takeIf { it.first == o }?.second
-                ?: bytes("$o/ohttp-keys")?.takeIf { it.first == 200 }?.second?.also { keys = o to it }
+                ?: bytes("$o/ohttp-keys", timeoutMs = timeoutMs)?.takeIf { it.first == 200 }?.second?.also { keys = o to it }
                 ?: return null
             return try {
                 val req = ObliviousRequest(k, method, path, if (body != null) "application/json" else "", bearer?.let { "Bearer $it" } ?: "", (body ?: "").toByteArray())
-                val (code, enc) = bytes("$o/", "POST", "message/ohttp-req", req.encapsulated()) ?: return null
+                val (code, enc) = bytes("$o/", "POST", "message/ohttp-req", req.encapsulated(), timeoutMs = timeoutMs) ?: return null
                 if (code != 200) return null
                 val r = req.open(enc)
                 r.status.toInt() to String(r.body)
@@ -90,7 +91,7 @@ object ShopCheck {
             }
         }
         val base = relay(app).takeIf { it.isNotEmpty() } ?: return null
-        val (code, b) = bytes("$base$path", method, null, body?.toByteArray(), bearer) ?: return null
+        val (code, b) = bytes("$base$path", method, null, body?.toByteArray(), bearer, timeoutMs) ?: return null
         return code to String(b)
     }
 

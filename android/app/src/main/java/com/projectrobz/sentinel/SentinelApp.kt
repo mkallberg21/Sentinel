@@ -28,7 +28,8 @@ class SentinelApp : Application() {
         Notifier.createChannel(this)
         Guardian.load(this)
         WeeklyReports.load(this)
-        BeaconFetcher.start(this)
+        // no background loop: beacons are fetched when a call, text or app open needs them
+        // (BeaconFetcher), and the weekly report rolls on those same events
     }
 
     /**
@@ -41,6 +42,7 @@ class SentinelApp : Application() {
         if (id !in enrolled) enrolled.add(id)
         val saved = savedEnrollments().filterNot { enrollmentLinkInstitution(it) == id } + uri
         SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
+        BeaconFetcher.freshAsync(this)
         id
     } catch (e: Exception) {
         null

@@ -89,6 +89,7 @@ class ChatNotificationListener : NotificationListenerService() {
         fun check(ctx: Context, pkg: String, from: String, text: String): Verdict? {
             if (!firstTime(pkg, text)) return null
             val app = SentinelApp.get(ctx)
+            BeaconFetcher.fresh(app) // already off the main thread
             val v = runCatching { Verdict.fromItem(app.receive(Items.message("chat", from, text), nowSecs())) }.getOrNull() ?: return null
             app.record("chat", v)
             if (v.decision in setOf("quarantine", "warn")) Notifier.showChat(ctx, v, CHAT_APPS[pkg] ?: "a chat app")

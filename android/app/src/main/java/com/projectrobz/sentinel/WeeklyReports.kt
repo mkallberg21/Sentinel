@@ -37,7 +37,7 @@ object WeeklyReports {
 
     fun onShop(ctx: Context, shopJson: String) = after(ctx, runCatching { t(ctx).onShop(shopJson, nowSecs()) }.getOrDefault(""))
 
-    /** Called every minute, so a quiet week still ends and is sent. */
+    /** Called when the app opens and on Guardian jobs (no timer), so a quiet week still ends and is sent at the next of those. */
     fun roll(ctx: Context) = after(ctx, t(ctx).roll(nowSecs()))
 
     /** This week so far, for the card. */
