@@ -15,6 +15,48 @@ from scipy.signal import resample_poly
 
 TOOLS = os.environ.get("SENTINEL_TOOLS") or os.path.join(os.environ["LOCALAPPDATA"], "sentinel-tools")
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def cpu_quota():
+    """CPUs this process may really use: the cgroup quota on a rented pod, which reports
+    the host's CPU count (96) while allowing about 7.6."""
+    try:
+        q, p = open("/sys/fs/cgroup/cpu.max").read().split()
+        if q != "max":
+            return max(1, int(int(q) / int(p)))
+    except (OSError, ValueError):
+        pass
+    return os.cpu_count() or 4
+
+
+def _cap_onnx_threads():
+    # ONNX Runtime (Kokoro, Piper) starts one spinning thread per reported CPU; on a pod
+    # that is 96 threads fighting over a quota of about 8, which made Kokoro ~10x slower.
+    # Only the thread count changes; the audio is the same.
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        return
+    if getattr(ort.InferenceSession, "_sentinel_capped", False):
+        return
+    base = ort.InferenceSession
+
+    class Capped(base):
+        _sentinel_capped = True
+
+        def __init__(self, path, *a, sess_options=None, **k):
+            if a and isinstance(a[0], ort.SessionOptions):
+                sess_options, a = a[0], a[1:]
+            o = sess_options or ort.SessionOptions()
+            o.intra_op_num_threads = cpu_quota()
+            o.inter_op_num_threads = 1
+            o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            super().__init__(path, *a, sess_options=o, **k)
+
+    ort.InferenceSession = Capped
+
+
+_cap_onnx_threads()
 REVS = {
     "microsoft/speecht5_tts": "30fcde30f1",
     "microsoft/speecht5_hifigan": "bb6f429406",
