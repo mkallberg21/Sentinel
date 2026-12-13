@@ -10,6 +10,7 @@ and that an edited log is detected.
 
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -92,7 +93,9 @@ def main():
     print(v.stdout.strip())
     ok(v.returncode == 0, "audit chain intact")
     text = open(audit).read()
-    ok("customer-123" not in text and "555" not in text and "sentinel://" not in text, "audit log has no customer, number or link")
+    # Hashes and MACs are random hex and may contain "555"; check the other values only.
+    plain = re.sub(r"[0-9a-f]{16,}", "<hex>", text)
+    ok("customer-123" not in plain and "555" not in plain and "sentinel://" not in plain, "audit log has no customer, number or link")
     lines = text.splitlines()
     lines[1] = lines[1].replace('"status":200', '"status":500')
     with open(audit, "w") as f:
