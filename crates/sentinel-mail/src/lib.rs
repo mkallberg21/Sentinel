@@ -33,6 +33,26 @@ pub struct Account {
     pub plain: bool,
     #[serde(default = "default_limit")]
     pub limit: u32,
+    /// The receiving provider's authserv-id (the first word of its Authentication-Results
+    /// header, for example `mx.google.com`). When set, results from any other server are
+    /// ignored. Defaults by host where the provider's id is known ([`default_authserv`]);
+    /// unset for providers that do not put one in the header (Outlook).
+    #[serde(default)]
+    pub authserv_id: Option<String>,
+}
+
+/// The authserv-id a provider's IMAP host is known to use, if any.
+pub fn default_authserv(host: &str) -> Option<String> {
+    match host.to_ascii_lowercase().as_str() {
+        "imap.gmail.com" | "imap.googlemail.com" => Some("mx.google.com".into()),
+        _ => None,
+    }
+}
+
+impl Account {
+    fn authserv(&self) -> Option<String> {
+        self.authserv_id.clone().or_else(|| default_authserv(&self.host))
+    }
 }
 
 impl Drop for Account {
@@ -67,10 +87,22 @@ pub enum Dmarc {
     Unknown,
 }
 
-/// DKIM `d=` domain that passed and the DMARC result, from the topmost
-/// Authentication-Results header (the one the user's own provider added on receipt).
+/// DKIM `d=` domain that passed and the DMARC result, from one Authentication-Results
+/// header value. Use it only on the provider's own header ([`topmost_header`]).
 pub fn auth_results(header: &str) -> (Option<String>, Dmarc) {
+    auth_results_from(header, None)
+}
+
+/// As [`auth_results`], but when `authserv` is given the header must have been written by
+/// that server (its authserv-id, the text before the first `;`), or nothing is trusted.
+pub fn auth_results_from(header: &str, authserv: Option<&str>) -> (Option<String>, Dmarc) {
     let h = header.to_ascii_lowercase();
+    if let Some(want) = authserv {
+        let id = h.split(';').next().unwrap_or("").split_whitespace().next().unwrap_or("");
+        if id != want.to_ascii_lowercase() {
+            return (None, Dmarc::Unknown);
+        }
+    }
     let mut dkim = None;
     let mut dmarc = Dmarc::Unknown;
     for part in h.split(';').map(str::trim) {
@@ -87,6 +119,38 @@ pub fn auth_results(header: &str) -> (Option<String>, Dmarc) {
         }
     }
     (dkim.filter(|d| !d.is_empty()), dmarc)
+}
+
+/// The value of the first (topmost) header named `name` in a raw message, unfolded.
+///
+/// A receiving provider adds its trace headers, including its Authentication-Results, above
+/// the headers the sender wrote, so the topmost one is the provider's own and anything
+/// further down may be forged by the sender. (mail-parser's own lookup returns the
+/// bottom-most header, which is the one a sender controls: review finding SR-01.)
+pub fn topmost_header(raw: &[u8], name: &str) -> Option<String> {
+    let mut found: Option<Vec<u8>> = None;
+    for line in raw.split(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            break; // end of the header block
+        }
+        if line[0] == b' ' || line[0] == b'\t' {
+            if let Some(v) = found.as_mut() {
+                v.push(b' ');
+                v.extend_from_slice(line.trim_ascii());
+            }
+            continue;
+        }
+        if found.is_some() {
+            break; // the matching header has ended
+        }
+        if let Some(i) = line.iter().position(|&b| b == b':') {
+            if line[..i].trim_ascii().eq_ignore_ascii_case(name.as_bytes()) {
+                found = Some(line[i + 1..].trim_ascii().to_vec());
+            }
+        }
+    }
+    found.map(|v| String::from_utf8_lossy(&v).into_owned())
 }
 
 fn strip_html(html: &str) -> String {
@@ -122,6 +186,11 @@ fn strip_html(html: &str) -> String {
 
 /// Build the engine item for one raw message. Returns the item and the sender address.
 pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
+    item_from_raw_with(raw, to, None)
+}
+
+/// As [`item_from_raw`], trusting authentication results only from `authserv` when given.
+pub fn item_from_raw_with(raw: &[u8], to: &str, authserv: Option<&str>) -> Option<(Value, String, String)> {
     let m = MessageParser::default().parse(raw)?;
     let (from, name) = match m.from() {
         Some(Address::List(l)) if !l.is_empty() => {
@@ -129,8 +198,9 @@ pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
         }
         _ => (String::new(), String::new()),
     };
-    let ar = m.header_raw("Authentication-Results").unwrap_or_default();
-    let (dkim, dmarc) = auth_results(ar);
+    // only the provider's own header: the topmost one (SR-01)
+    let ar = topmost_header(raw, "Authentication-Results").unwrap_or_default();
+    let (dkim, dmarc) = auth_results_from(&ar, authserv);
     let mut body = m.body_text(0).map(|t| t.into_owned()).unwrap_or_default();
     if body.trim().is_empty() {
         body = m.body_html(0).map(|h| strip_html(&h)).unwrap_or_default();
@@ -174,12 +244,23 @@ pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
 
 /// Check one raw message with `check` (item JSON in, verdict out).
 pub fn check_raw(
-    mut raw: Vec<u8>,
+    raw: Vec<u8>,
     uid: u32,
     to: &str,
     check: &dyn Fn(String) -> Result<Value, String>,
 ) -> Option<MailVerdict> {
-    let parsed = item_from_raw(&raw, to);
+    check_raw_with(raw, uid, to, None, check)
+}
+
+/// As [`check_raw`], trusting authentication results only from `authserv` when given.
+pub fn check_raw_with(
+    mut raw: Vec<u8>,
+    uid: u32,
+    to: &str,
+    authserv: Option<&str>,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Option<MailVerdict> {
+    let parsed = item_from_raw_with(&raw, to, authserv);
     raw.zeroize();
     let (item, from, date) = parsed?;
     let mut s = item.to_string();
@@ -214,7 +295,13 @@ pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> 
                 let msgs = s.fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
                 for f in msgs.iter() {
                     if let Some(body) = f.body() {
-                        if let Some(v) = check_raw(body.to_vec(), f.uid.unwrap_or(0), &acct.user, check) {
+                        if let Some(v) = check_raw_with(
+                            body.to_vec(),
+                            f.uid.unwrap_or(0),
+                            &acct.user,
+                            acct.authserv().as_deref(),
+                            check,
+                        ) {
                             out.push(v);
                         }
                     }
@@ -281,7 +368,9 @@ pub fn scan_new(
                             continue;
                         }
                         if let Some(body) = f.body() {
-                            if let Some(v) = check_raw(body.to_vec(), uid, &acct.user, check) {
+                            if let Some(v) =
+                                check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check)
+                            {
                                 out.push(v);
                             }
                         }
@@ -335,6 +424,47 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
     }
 
     #[test]
+    fn only_the_topmost_authentication_results_counts() {
+        let raw = b"Authentication-Results: mx.provider.example; dkim=none;
+	dmarc=fail header.from=bank.example
+Received: from x
+Authentication-Results: mx.provider.example; dkim=pass header.d=bank.example; dmarc=pass
+From: a@bank.example
+
+body
+Authentication-Results: in the body; dkim=pass
+";
+        let top = topmost_header(raw, "authentication-results").unwrap();
+        assert_eq!(top, "mx.provider.example; dkim=none; dmarc=fail header.from=bank.example", "first, unfolded");
+        assert_eq!(auth_results(&top), (None, Dmarc::Fail));
+        assert_eq!(topmost_header(raw, "X-Missing"), None);
+        assert_eq!(
+            topmost_header(
+                b"Subject: x
+
+Authentication-Results: body",
+                "Authentication-Results"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn authserv_id_must_match_when_known() {
+        let h = "mx.google.com; dkim=pass header.d=bank.example; dmarc=pass";
+        assert_eq!(auth_results_from(h, Some("mx.google.com")), (Some("bank.example".into()), Dmarc::Pass));
+        assert_eq!(auth_results_from(h, Some("MX.Google.com")).1, Dmarc::Pass);
+        assert_eq!(auth_results_from(h, Some("mx.other.example")), (None, Dmarc::Unknown));
+        assert_eq!(
+            auth_results_from("mx.google.com 1; dmarc=pass", Some("mx.google.com")).1,
+            Dmarc::Pass,
+            "version number"
+        );
+        assert_eq!(default_authserv("IMAP.gmail.com").as_deref(), Some("mx.google.com"));
+        assert_eq!(default_authserv("outlook.office365.com"), None);
+    }
+
+    #[test]
     fn builds_the_item_with_links_from_html() {
         let (item, from, date) = item_from_raw(PHISH, "alex@harbortest.local").unwrap();
         assert_eq!(from, "alerts@harborfinancial-secure.example");
@@ -377,6 +507,7 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
             password: "p".into(),
             plain: true,
             limit: 5,
+            authserv_id: None,
         };
         let check = |_: String| -> Result<Value, String> { unreachable!() };
         assert!(scan(&a, &check).unwrap_err().contains("only allowed"));

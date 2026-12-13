@@ -46,7 +46,7 @@ fn save(s: &Saved) -> Result<(), String> {
 }
 
 fn account(s: &Saved, password: String) -> mail::Account {
-    mail::Account { host: s.host.clone(), port: s.port, user: s.user.clone(), password, plain: false, limit: 25 }
+    mail::Account { host: s.host.clone(), port: s.port, user: s.user.clone(), password, plain: false, limit: 25, authserv_id: None }
 }
 
 /// Whether watching is on, and for which account (server and user name only).
