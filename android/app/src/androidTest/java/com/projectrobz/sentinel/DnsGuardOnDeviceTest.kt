@@ -63,8 +63,15 @@ class DnsGuardOnDeviceTest {
             var waited = 0
             while (!DnsGuardService.active && waited < 50) { Thread.sleep(100); waited++ }
             assertTrue("Link Guard VPN started", DnsGuardService.active)
-            Thread.sleep(1000)
-            val blocked = try { InetAddress.getAllByName("yeti-clearance.shop"); false } catch (e: UnknownHostException) { true }
+            // "active" is set when the tunnel is up; Android can take a moment longer to route
+            // DNS through it, and the name fails to resolve either way (it does not exist), so
+            // retry until the lookup is seen by Link Guard (F-16)
+            var blocked = false
+            for (attempt in 0 until 20) {
+                Thread.sleep(500)
+                blocked = try { InetAddress.getAllByName("yeti-clearance.shop"); false } catch (e: UnknownHostException) { true }
+                if (DnsGuardService.lastBlocked != null) break
+            }
             assertTrue("scam store not resolved", blocked)
             assertEquals("the lookup went through Link Guard and was stopped", "yeti-clearance.shop", DnsGuardService.lastBlocked)
             // ordinary sites still resolve through it (needs the emulator's network)
