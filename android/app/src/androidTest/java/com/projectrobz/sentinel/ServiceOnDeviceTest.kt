@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -42,6 +43,14 @@ class ServiceOnDeviceTest {
         assertEquals("both screens show the same code", code, Guardian.side(app)?.pairingCode())
         assertTrue(all, all.contains("before opening a link"))
         assertFalse("no content reaches the guardian", all.contains("Harbor") || all.contains("unlock"))
+        // the daily summary is a proven range, never exact counts
+        assertTrue("summary sent", Guardian.sendSummary(app))
+        assertNotNull(Guardian.collect(app))
+        val summary = Guardian.alerts.last()
+        android.util.Log.i("SentinelTest", "guardian summary: $summary")
+        assertTrue(summary, summary.startsWith("Today: ") && "checked" !in summary && "warned" !in summary)
+        Guardian.stop(app, guardianRole = false)
+        assertNull("stopping forgets the keys", Guardian.sender(app))
     }
 
     @Test

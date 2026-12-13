@@ -60,6 +60,20 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(next++, n)
     }
 
+    /** A Family Guardian alert on the guardian's phone. The text comes only from the alert's fixed fields. */
+    fun guardian(ctx: Context, text: String) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Family Guardian")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
+
     /** A text Sentinel could not check (too long for locked memory, or an engine error). */
     fun notChecked(ctx: Context) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

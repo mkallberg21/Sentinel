@@ -44,6 +44,7 @@ object Guardian {
         alerts.clear()
         val a = JSONArray(prefs(c).getString("alerts", "[]"))
         for (i in 0 until a.length()) alerts.add(a.getString(i))
+        GuardianJob.sync(c)
     }
 
     private fun saveAlerts(c: Context) {
@@ -57,7 +58,20 @@ object Guardian {
         keep(c, "side", s.stateJson())
         alerts.clear()
         saveAlerts(c)
+        GuardianJob.sync(c)
         return s.pairingUri()
+    }
+
+    /** Stop one role: forget its keys (and, for the guardian, the alerts shown). */
+    fun stop(c: Context, guardianRole: Boolean) {
+        SecureStore.put(c, if (guardianRole) "guardian.side" else "guardian.sender", null)
+        if (guardianRole) {
+            alerts.clear()
+            saveAlerts(c)
+        } else {
+            prefs(c).edit().remove("outbox").apply()
+        }
+        GuardianJob.sync(c)
     }
 
     /** Protect me: accept the guardian's link and tell their device. Returns the code to compare. Off the main thread. */
@@ -66,7 +80,18 @@ object Guardian {
         val code = ShopCheck.call(app, "POST", "/v1/guardian/${s.mailbox()}", s.paired(nowSecs()))?.first
         check(code != null && code in 200..299) { "the service could not be reached ($code)" }
         keep(app, "sender", s.stateJson())
+        GuardianJob.sync(app)
         s.pairingCode()
+    }
+
+    /** Protect me: send today's summary (a proven band, never exact counts) now. Off the main thread. */
+    @Synchronized
+    fun sendSummary(app: SentinelApp): Boolean {
+        val s = sender(app) ?: return false
+        val env = s.summaryNow(nowSecs())
+        keep(app, "sender", s.stateJson())
+        enqueue(app, listOf(env))
+        return flush(app) == 0
     }
 
     /** After an engine outcome: send any alert it calls for. Off the main thread. */
@@ -78,21 +103,40 @@ object Guardian {
         }.getOrDefault(emptyList())
         keep(app, "sender", s.stateJson())
         // queue first, so an alert is not lost when the network is down
+        enqueue(app, envs)
+        flush(app)
+    }
+
+    private fun enqueue(app: SentinelApp, envs: List<String>) {
         val p = prefs(app)
         val out = JSONArray(p.getString("outbox", "[]"))
         envs.forEach { out.put(it) }
+        p.edit().putString("outbox", out.toString()).commit()
+    }
+
+    /** Protect me: post queued alerts. Returns how many are still queued. Off the main thread. */
+    @Synchronized
+    fun flush(app: SentinelApp): Int {
+        val s = sender(app) ?: return 0
+        val p = prefs(app)
+        val out = JSONArray(p.getString("outbox", "[]"))
         val left = JSONArray()
         for (i in 0 until out.length()) {
             val code = ShopCheck.call(app, "POST", "/v1/guardian/${s.mailbox()}", out.getString(i))?.first
             if (code == null || code !in 200..299) left.put(out.getString(i))
         }
         p.edit().putString("outbox", JSONArray((0 until left.length()).map { left.getString(it) }.takeLast(20)).toString()).apply()
+        return minOf(left.length(), 20)
     }
 
     /** Guardian: collect new alerts. Off the main thread. Returns how many arrived, or null when unreachable. */
     @Synchronized
-    fun collect(app: SentinelApp): Int? {
-        val side = side(app) ?: return 0
+    fun collect(app: SentinelApp): Int? = collectTexts(app)?.size
+
+    /** Guardian: collect new alerts and return their texts, or null when unreachable. Off the main thread. */
+    @Synchronized
+    fun collectTexts(app: SentinelApp): List<String>? {
+        val side = side(app) ?: return emptyList()
         val (code, body) = ShopCheck.call(app, "GET", "/v1/guardian", null, side.readToken()) ?: return null
         if (code != 200) return null
         val list = JSONArray(body)
@@ -102,6 +146,6 @@ object Guardian {
         keep(app, "side", side.stateJson())
         alerts.addAll(texts)
         saveAlerts(app)
-        return texts.size
+        return texts
     }
 }
