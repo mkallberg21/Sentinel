@@ -7,6 +7,11 @@
 //! | `POST /v1/pass` | institution mail or messaging system (API key) | issue a Sender Pass for one message |
 //! | `POST /v1/unenroll` | institution (API key) | forget a customer's pairwise secret |
 //! | `GET /v1/beacon` | anyone, through the oblivious relay | the latest signed beacon (fingerprints only) |
+//! | `GET /v1/branding` | the institution's app (SDK screens), hosted pages, emails | the branding members see: Sentinel by K6 Labs unless this tenant has white label on ([`sentinel_branding`]) |
+//!
+//! One process can serve several institutions as separate tenants ([`tenants`]), each
+//! under `/t/{tenant}/` with its own signing key, API keys, rate limits, audit log,
+//! customer secrets and branding.
 //!
 //! Each institution system (dialer, texting, mail, enrollment desk) gets its own API key
 //! limited to the routes it needs ([`System`]), and its own rate limit. Every authenticated
@@ -34,6 +39,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub mod audit;
+pub mod tenants;
 
 /// What an API key may do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -78,6 +84,8 @@ pub struct Inner {
     systems: Vec<(System, [u8; 32])>,
     buckets: HashMap<String, Bucket>,
     audit: Option<audit::AuditLog>,
+    /// The tenant's branding file, read on every request so a change applies at once.
+    branding_file: Option<std::path::PathBuf>,
     clock: fn() -> u64,
 }
 
@@ -107,6 +115,7 @@ impl AppState {
             systems: vec![],
             buckets: HashMap::new(),
             audit: None,
+            branding_file: None,
             clock,
         })))
         .with_systems(vec![System {
@@ -136,6 +145,32 @@ impl AppState {
     pub fn with_audit(self, log: audit::AuditLog) -> Self {
         self.lock().audit = Some(log);
         self
+    }
+
+    /// Read this tenant's branding from `path` (a [`sentinel_branding::TenantBranding`]).
+    pub fn with_branding(self, path: std::path::PathBuf) -> Self {
+        self.lock().branding_file = Some(path);
+        self
+    }
+
+    /// The branding members see now. A file that is missing, unreadable or invalid gives
+    /// Sentinel's default branding (and a message on stderr), never a half-applied one.
+    pub fn branding(&self) -> sentinel_branding::Effective {
+        let path = self.lock().branding_file.clone();
+        let Some(path) = path else { return sentinel_branding::effective(&Default::default()) };
+        let read = std::fs::read_to_string(&path)
+            .map_err(|e| vec![e.to_string()])
+            .and_then(|t| {
+                serde_json::from_str::<sentinel_branding::TenantBranding>(&t).map_err(|e| vec![e.to_string()])
+            })
+            .and_then(|t| t.validate().map(|_| t));
+        match read {
+            Ok(t) => sentinel_branding::effective(&t),
+            Err(p) => {
+                eprintln!("branding file {} not used: {}", path.display(), p.join("; "));
+                sentinel_branding::effective(&Default::default())
+            }
+        }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -344,6 +379,10 @@ async fn beacon(State(s): State<AppState>) -> Json<SignedBeacon> {
     Json(s.refresh())
 }
 
+async fn branding(State(s): State<AppState>) -> Json<sentinel_branding::Effective> {
+    Json(s.branding())
+}
+
 pub fn router(s: AppState) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
@@ -352,5 +391,6 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/pass", post(pass))
         .route("/v1/unenroll", post(unenroll))
         .route("/v1/beacon", get(beacon))
+        .route("/v1/branding", get(branding))
         .with_state(s)
 }

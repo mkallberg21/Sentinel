@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi", "crates/sentinel-beacon-svc", "crates/sentinel-relay-svc", "crates/sentinel-oblivious", "crates/sentinel-mail", "crates/sentinel-watchtower"]
+members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi", "crates/sentinel-beacon-svc", "crates/sentinel-relay-svc", "crates/sentinel-oblivious", "crates/sentinel-mail", "crates/sentinel-watchtower", "crates/sentinel-zk", "crates/sentinel-branding"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,8 @@ sentinel-erasure = { path = "crates/sentinel-erasure" }
 sentinel-core = { path = "crates/sentinel-core" }
 sentinel-oblivious = { path = "crates/sentinel-oblivious" }
 sentinel-mail = { path = "crates/sentinel-mail" }
+sentinel-zk = { path = "crates/sentinel-zk" }
+sentinel-branding = { path = "crates/sentinel-branding" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -30,4 +32,14 @@ debug = false
 
 # Post-quantum signing is slow unoptimized; keep the tests quick.
 [profile.dev.package.fips204]
+opt-level = 3
+
+# Guardian count proofs (Bulletproofs) take seconds unoptimized and milliseconds optimized.
+[profile.dev.package.curve25519-dalek]
+opt-level = 3
+[profile.dev.package.bulletproofs]
+opt-level = 3
+[profile.dev.package.merlin]
+opt-level = 3
+[profile.dev.package.sentinel-zk]
 opt-level = 3

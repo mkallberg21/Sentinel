@@ -1,0 +1,20 @@
+[
+  {
+    "id": "harbor-financial",
+    "institution": "harbor-financial",
+    "key_file": "harbor.key",
+    "systems_file": "harbor-systems.json",
+    "audit_log": "harbor-audit.log",
+    "audit_key_file": "harbor-audit.key",
+    "branding_file": "harbor-branding.json"
+  },
+  {
+    "id": "lakeside-cu",
+    "institution": "lakeside-cu",
+    "key_file": "lakeside.key",
+    "systems_file": "lakeside-systems.json",
+    "audit_log": "lakeside-audit.log",
+    "audit_key_file": "lakeside-audit.key",
+    "branding_file": "lakeside-branding.json"
+  }
+]

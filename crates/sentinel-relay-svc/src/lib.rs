@@ -41,7 +41,8 @@ use std::sync::{Arc, Mutex};
 
 pub const MAX_QUEUED: usize = 200;
 pub const KEEP_SECS: u64 = 14 * 86_400;
-const MAX_BODY: usize = 4096;
+/// A sealed alert (hex) plus the envelope fields.
+const MAX_BODY: usize = (PADDED + 16) * 2 + 1024;
 
 /// Mailbox id to queued (arrival time, sealed alert).
 type Mailboxes = HashMap<String, VecDeque<(u64, Envelope)>>;

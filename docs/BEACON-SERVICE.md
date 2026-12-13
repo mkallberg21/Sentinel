@@ -26,7 +26,7 @@ The beacon is rebuilt every minute and immediately after a new contact is record
 
 ## API contract (OpenAPI)
 
-The full contract is `crates/sentinel-beacon-svc/openapi.json` (OpenAPI 3.1, API version 1.0.0): every route, request and response schema, the scopes each route needs, and every error status. The major version is in the path (`/v1`); within it, fields and routes are only added. `tests/openapi.rs` keeps the contract honest: it fails if a route is served but not documented (or the reverse), and it drives every operation, including each documented error (400, 401, 403, 404, 429), checking each response against the schema. Breaking the contract on purpose (renaming a documented response field) makes it fail with `POST /v1/contacts 200 OK does not match the contract: ["$: undocumented field recorded"]`.
+The full contract is `crates/sentinel-beacon-svc/openapi.json` (OpenAPI 3.1, API version 1.1.0, which added `GET /v1/branding`): every route, request and response schema, the scopes each route needs, and every error status. The major version is in the path (`/v1`); within it, fields and routes are only added. `tests/openapi.rs` keeps the contract honest: it fails if a route is served but not documented (or the reverse), and it drives every operation, including each documented error (400, 401, 403, 404, 429), checking each response against the schema. Breaking the contract on purpose (renaming a documented response field) makes it fail with `POST /v1/contacts 200 OK does not match the contract: ["$: undocumented field recorded"]`.
 
 Generate a client in any language from the file with a standard OpenAPI generator; the hand-written clients in `clients/js` and `clients/python` cover the same routes.
 
@@ -57,6 +57,33 @@ $ curl -X POST $U/v1/enroll -d '{}'
 ```
 
 The beacon holds one fingerprint (`765d5a40`) for the call just recorded: no member reference, number or name. In production, give each system its own key with `--systems-file` (scopes and rate per key) and keep the audit log on (`--audit-log`).
+
+
+## Several institutions in one service (tenants), and branding as configuration
+
+`--tenants-file` serves several institutions from one process, each under `/t/{tenant}/` with the routes above (`crates/sentinel-beacon-svc/src/tenants.rs`). Each tenant has its own signing key, API keys and rate limits, audit log and audit key, customer secrets, beacon and branding. An API key is checked only against its own tenant's keys, so another institution's key is unknown (401) and lands in that tenant's audit log only. Loading refuses an API key, key file, audit log or audit key shared by two tenants, and refuses invalid branding, before anything is served. Production keeps each tenant's signing key in its own HSM key (not built).
+
+Branding (`crates/sentinel-branding`): product name, company, logo, colours, font, support links, hosted-page domain, email sender name and the member-facing strings per language all come from the tenant's branding file, never from code. The default is Sentinel by K6 Labs, and `white_label_enabled` is off unless the file sets it. While it is off members see Sentinel's branding with "Offered by" the institution; when it is on, the tenant's branding replaces Sentinel's completely (the test checks that the words Sentinel and K6 appear nowhere in the response). `GET /t/{tenant}/v1/branding` reads the file on every request, so turning white label on or off needs no code change, release or restart; a broken edit falls back to Sentinel's branding rather than a half-applied one. Branding is refused unless colours give at least 4.5:1 contrast (WCAG AA) for text, links are https, and every language has every required string. A white-label tenant must give its own support link.
+
+Sandbox (`crates/sentinel-beacon-svc/sandbox/`): Harbor Financial with white label off and a sample white-label tenant, Lakeside Credit Union ("Lakeside Shield"); both are fictional, and their sandbox API keys are `harbor-sandbox-key` and `lakeside-sandbox-key`. Real output (12 December 2026, long hex shortened):
+
+```
+$ sentinel-beacon-svc --tenants-file sandbox/tenants.json --listen 127.0.0.1:8799
+tenant harbor-financial (institution harbor-financial): branding Sentinel by K6 Labs
+tenant lakeside-cu (institution lakeside-cu): branding Lakeside Shield, white label
+
+$ curl -X POST $U/t/harbor-financial/v1/enroll -H "Authorization: Bearer harbor-sandbox-key" -d '{"customer_ref":"m-7f3a"}'
+{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=1&i=harbor-financial&k=<hex>"} [200]
+$ curl -X POST $U/t/lakeside-cu/v1/enroll -H "Authorization: Bearer harbor-sandbox-key" -d '{"customer_ref":"m-7f3a"}'
+[401]
+
+GET /t/harbor-financial/v1/branding: white_label false, display_name "Sentinel by K6 Labs", offered_by "Harbor Financial", primary #164e8c
+GET /t/lakeside-cu/v1/branding:      white_label true,  display_name "Lakeside Shield", offered_by null, primary #0b6e4f
+```
+
+Tests: `cargo test -p sentinel-branding` (default valid, white label only when on, unusable branding refused, WCAG contrast, unknown fields refused) and `cargo test -p sentinel-beacon-svc --test tenants` (keys, secrets, beacons and audit logs kept apart; branding per tenant; switching without a restart; shared keys and bad branding refused at load).
+
+Not built yet: the apps reading `/v1/branding` (today the phone and desktop screens still carry Sentinel's names in their code), branded weekly emails and hosted pages, a parent account over several institutions (credit union service organisations), per-tenant HSM keys.
 
 ## What is not production-ready
 

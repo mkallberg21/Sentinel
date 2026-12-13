@@ -28,6 +28,14 @@ struct Args {
     /// Check an audit log's chain and exit (0 intact, 1 broken).
     #[arg(long)]
     verify_audit: Option<String>,
+    /// The tenant's branding (sentinel_branding::TenantBranding JSON). Omit for Sentinel by K6 Labs.
+    #[arg(long)]
+    branding_file: Option<String>,
+    /// Serve several institutions, each under /t/{tenant}/ with its own keys, systems,
+    /// audit log and branding (JSON list; see sandbox/tenants.json). Replaces the
+    /// single-institution options.
+    #[arg(long)]
+    tenants_file: Option<String>,
     /// Development state file (customer secrets). Omit to keep state in memory only.
     #[arg(long)]
     state: Option<String>,
@@ -49,6 +57,29 @@ async fn main() {
                 std::process::exit(1);
             }
         }
+    }
+    if let Some(f) = &a.tenants_file {
+        let tenants = match sentinel_beacon_svc::tenants::load(std::path::Path::new(f), now) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        };
+        for t in &tenants {
+            let b = t.state.branding();
+            println!(
+                "tenant {} (institution {}): branding {}{}",
+                t.id,
+                t.institution,
+                b.branding.display_name,
+                if b.white_label { ", white label" } else { "" }
+            );
+        }
+        let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
+        println!("listening on {}", a.listen);
+        axum::serve(l, sentinel_beacon_svc::tenants::router(&tenants)).await.expect("serve");
+        return;
     }
     let institution = a.institution.clone().expect("--institution");
     let key_file = a.key_file.clone().expect("--key-file");
@@ -92,6 +123,10 @@ async fn main() {
         };
         s = s.with_audit(sentinel_beacon_svc::audit::AuditLog::open(std::path::Path::new(p), k).expect("audit log"));
         println!("audit log {p}");
+    }
+    if let Some(b) = &a.branding_file {
+        s = s.with_branding(b.into());
+        println!("branding: {}", s.branding().branding.display_name);
     }
     if let Some(p) = &a.state {
         if let Ok(t) = std::fs::read_to_string(p) {

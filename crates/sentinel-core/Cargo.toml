@@ -12,6 +12,7 @@ fault-injection = ["sentinel-erasure/fault-injection"]
 [dependencies]
 sentinel-trust.workspace = true
 sentinel-erasure.workspace = true
+sentinel-zk.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 hex.workspace = true

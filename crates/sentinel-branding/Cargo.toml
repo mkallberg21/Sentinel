@@ -1,0 +1,13 @@
+[package]
+name = "sentinel-branding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Member-facing branding as per-tenant configuration (Sentinel by K6 Labs by default, white label off)"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

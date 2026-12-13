@@ -1,0 +1,38 @@
+{
+  "white_label_enabled": true,
+  "branding": {
+    "product_name": "Lakeside Shield",
+    "company": "Lakeside Credit Union",
+    "display_name": "Lakeside Shield",
+    "logo_url": "https://lakeside.example/brand/shield.svg",
+    "colors": {
+      "primary": "#0b6e4f",
+      "on_primary": "#ffffff",
+      "background": "#fbfaf7",
+      "text": "#1c1917"
+    },
+    "font_family": "Georgia, serif",
+    "support": {
+      "url": "https://lakeside.example/help",
+      "phone": null,
+      "email": "help@lakeside.example"
+    },
+    "hosted_domain": "shield.lakeside.example",
+    "email_from_name": "Lakeside Shield",
+    "default_locale": "en",
+    "copy": {
+      "en": {
+        "tagline": "Lakeside Shield checks who is really contacting you.",
+        "alert_title": "This may be a scam",
+        "safe_route_prompt": "Call us at the number on the back of your card, or open the Lakeside app.",
+        "verified_title": "Verified by Lakeside"
+      },
+      "es": {
+        "tagline": "Lakeside Shield comprueba quién le contacta de verdad.",
+        "alert_title": "Esto puede ser una estafa",
+        "safe_route_prompt": "Llámenos al número que figura en su tarjeta o abra la app de Lakeside.",
+        "verified_title": "Verificado por Lakeside"
+      }
+    }
+  }
+}

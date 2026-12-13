@@ -10,6 +10,7 @@ Source: `mkallberg21/ROBZ`, branch `pqc-scoping`, commit `0cca9ad` (December 9, 
 | `crates/sentinel-trust/src/pq.rs` | `crates/robz-core/src/pq.rs` | Domain separation strings; hex check moved into this crate |
 | `crates/sentinel-trust/src/sig.rs` | `crates/robz-core/src/sig.rs`, `crates/robz-stmt/src/sig.rs` | Signing and verification both on p256 0.14 (ROBZ keeps 0.13 for its zkVM); certificate type not taken |
 | `crates/sentinel-trust/src/lib.rs` (`canon`, `h256`, `canonical_hex`) | `crates/robz-stmt/src/lib.rs`, `crates/robz-stmt/src/sig.rs` | `hmac256` and `Reason` added |
+| `crates/sentinel-zk/src/lib.rs` (copied later, from commit `19a5928`) | `crates/robz-zk/src/lib.rs` | Pedersen and Bulletproofs scheme only (the STARK backend and the ROBZ statements were not taken); domain strings changed to `sentinel-zk`, so a proof made for one product never verifies in the other. Used for the guardian's proven daily band (`guardian.rs`) |
 
 Patterns reused without copying code: the signed registry with revocation (ROBZ `registry.rs`, `rootkey.rs`), the measured erasure routine (ROBZ `erasure.rs`, `domain.rs`), and fail-closed gating with reason codes.
 

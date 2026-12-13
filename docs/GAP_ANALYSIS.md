@@ -46,8 +46,8 @@ Audit of `mkallberg21/Sentinel` at commit c5c70d0 (12 December 2026) against the
 
 | # | Capability | Status | Evidence (paths) | What is missing |
 |---|---|---|---|---|
-| 7 | Branding as per-tenant configuration, `white_label_enabled` flag (default false) | Missing | product name, colours and copy are written into each app's UI code (e.g. `android/app/src/main/java/com/projectrobz/sentinel/MainActivity.kt`, `desktop/ui/index.html`) and into weekly-report emails (`crates/sentinel-relay-svc`) | Branding schema, default Sentinel by K6 Labs config, runtime loading in SDK UI, emails, hosted pages and receipt display metadata; sample white-label tenant |
-| 8a | Strict tenant isolation (data, keys, config, audit) | Missing | the beacon service serves one institution per instance with its own key file and audit log (`crates/sentinel-beacon-svc/src/{lib.rs,audit.rs}`) | Tenant model across every service |
+| 7 | Branding as per-tenant configuration, `white_label_enabled` flag (default false) | Partial | `crates/sentinel-branding` (schema, Sentinel by K6 Labs default, white label off unless set, WCAG contrast and completeness checks), served per tenant at `GET /t/{tenant}/v1/branding` and read on every request (`crates/sentinel-beacon-svc/src/lib.rs`); sample white-label tenant in `crates/sentinel-beacon-svc/sandbox/`; tests `crates/sentinel-beacon-svc/tests/tenants.rs` | The phone and desktop screens, weekly emails and hosted pages still carry Sentinel's names in code and do not yet read the branding; receipt display metadata |
+| 8a | Strict tenant isolation (data, keys, config, audit) | Partial | institution service: one process, one state per tenant (signing key, API keys, rate limits, audit log, customer secrets, beacon, branding), keys checked only within their tenant, shared keys or logs refused at load (`crates/sentinel-beacon-svc/src/tenants.rs`, `tests/tenants.rs`) | The relay and report services, a database with per-tenant encryption keys, hosted deployment |
 | 8b | Per-tenant signing keys in KMS / HSM | Missing | keys are hex files on disk; HSM is planned, not built (`docs/BEACON-SERVICE.md` table, line 31) | KMS / HSM integration and rotation |
 | 8c | CUSO / aggregator parent account over many institutions | Missing | none | Parent-child tenant hierarchy |
 | 9 | Metering, plan templates, revenue share, usage export, invoice summary | Missing | none (the weekly report counts scams per member and is not billing: `docs/WEEKLY-REPORT.md`) | Metering service, plan configs, exports, sample invoices |
@@ -65,7 +65,7 @@ Audit of `mkallberg21/Sentinel` at commit c5c70d0 (12 December 2026) against the
 | Encryption at rest | Partial | device side: `docs/SECRETS-AT-REST.md`; service side: not built | Service storage encryption |
 | KMS / HSM key rotation | Partial | registry key epochs and offline revocation (`crates/sentinel-trust/src/registry.rs`); no KMS / HSM | KMS / HSM |
 | No secrets in code or logs | Partial | release signing key from env only (`android/app/build.gradle.kts`); audit log stores a keyed hash of customer references, not the reference (`crates/sentinel-beacon-svc/src/audit.rs`) | Secret scanning in CI, log redaction policy for new services |
-| Tenant-scoped, tamper-evident audit log | Partial | hash-chained audit log with edit and removal detection and tests (`crates/sentinel-beacon-svc/src/audit.rs`) | Per-tenant chains, export, external anchoring |
+| Tenant-scoped, tamper-evident audit log | Partial | hash-chained audit log with edit and removal detection and tests (`crates/sentinel-beacon-svc/src/audit.rs`); one chain per tenant, refused if shared (`src/tenants.rs`) | Export, external anchoring |
 | 99.95% uptime target, documented fail-safe behaviour | Missing | none | SLO, fail-open or fail-closed per institution policy |
 | Per-tenant metrics, tracing, alerting | Missing | none | |
 
@@ -75,6 +75,6 @@ The client approved building this brief at no extra charge, without a priced cha
 
 ## Summary
 
-Of 43 rows: **Built 0, Partial 17, Missing 26** (after the OpenAPI contract for the institution API; 16 and 27 at the first audit). The reusable foundations are the signing and replay machinery (`sentinel-trust`), the locked-memory erasure (`sentinel-erasure`), the engine's payment-action holds, the UniFFI bindings behind the Swift and Kotlin wrappers, the beacon service's API-key routing and hash-chained audit log, and the pilot test environment.
+Of 43 rows: **Built 0, Partial 19, Missing 24** (after the OpenAPI contract, branding as configuration and tenant isolation in the institution service; 16 and 27 at the first audit). The reusable foundations are the signing and replay machinery (`sentinel-trust`), the locked-memory erasure (`sentinel-erasure`), the engine's payment-action holds, the UniFFI bindings behind the Swift and Kotlin wrappers, the beacon service's API-key routing and hash-chained audit log, and the pilot test environment.
 
 What cannot be finished by code alone: Origence, Q2, Alkami, Jack Henry, NCR / Candescent, Fiserv, Corelation and Symitar documentation and sandbox access; KMS / HSM accounts; a real mid-range phone for the 1 s p95 target; a SOC 2 auditor; a decision on what "eligibility" and "synthetic identity" checks mean and which data they may use.

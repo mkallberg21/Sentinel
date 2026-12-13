@@ -1,0 +1,133 @@
+//! Several institutions in one service, kept apart.
+//!
+//! A tenants file lists each institution with its own signing key file, systems file (API
+//! keys, routes, rates), audit log and key, and branding file. Each tenant gets its own
+//! [`AppState`] and is served under `/t/{tenant}/` with the same routes as a
+//! single-institution service. Isolation is by construction:
+//!
+//! - an API key is checked only against its own tenant's systems, so a key from one
+//!   institution is unknown (401) on another's routes and is logged in that tenant's
+//!   audit log only;
+//! - customer secrets, contacts, beacons and rate counters live in the tenant's state;
+//! - loading refuses an API key, signing key file, audit log or audit key shared by two
+//!   tenants, and refuses invalid branding before anything is served.
+//!
+//! Paths in the tenants file are relative to the file's folder.
+
+use crate::{audit, AppState, System};
+use axum::Router;
+use sentinel_trust::sig::KeyPair;
+use serde::Deserialize;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TenantConfig {
+    /// Used in the path (`/t/{id}/`): lower-case letters, digits and hyphens.
+    pub id: String,
+    /// Registry id of the institution, for example harbor-financial.
+    pub institution: String,
+    /// Signing key as hex (development; created if missing). Production: an HSM per tenant.
+    pub key_file: String,
+    pub systems_file: String,
+    pub audit_log: Option<String>,
+    pub audit_key_file: Option<String>,
+    pub branding_file: Option<String>,
+}
+
+pub struct Tenant {
+    pub id: String,
+    pub institution: String,
+    pub state: AppState,
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 63 && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+}
+
+fn random32() -> [u8; 32] {
+    let mut k = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+    k
+}
+
+/// Load and check every tenant. Any problem stops the whole load, naming the tenant.
+pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let at = |p: &str| -> PathBuf { dir.join(p) };
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let configs: Vec<TenantConfig> = serde_json::from_str(&text).map_err(|e| format!("tenants file: {e}"))?;
+    if configs.is_empty() {
+        return Err("tenants file lists no tenants".into());
+    }
+    let (mut ids, mut api_keys, mut files) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut out = Vec::new();
+    for c in configs {
+        let fail = |m: String| format!("tenant {}: {m}", c.id);
+        if !valid_id(&c.id) || !ids.insert(c.id.clone()) {
+            return Err(fail("id must be unique, lower-case letters, digits and hyphens".into()));
+        }
+        for f in [Some(&c.key_file), c.audit_log.as_ref(), c.audit_key_file.as_ref()].into_iter().flatten() {
+            let p = at(f);
+            if !files.insert(std::fs::canonicalize(&p).unwrap_or(p)) {
+                return Err(fail(format!("{f} is used by another tenant")));
+            }
+        }
+        let key = match std::fs::read_to_string(at(&c.key_file)) {
+            Ok(h) => {
+                KeyPair::from_secret_hex(h.trim()).ok_or_else(|| fail("key file does not hold a valid key".into()))?
+            }
+            Err(_) => {
+                let k = KeyPair::generate();
+                std::fs::write(at(&c.key_file), k.secret_hex_dev_only()).map_err(|e| fail(e.to_string()))?;
+                k
+            }
+        };
+        let systems: Vec<System> = serde_json::from_str(
+            &std::fs::read_to_string(at(&c.systems_file)).map_err(|e| fail(format!("systems file: {e}")))?,
+        )
+        .map_err(|e| fail(format!("systems file: {e}")))?;
+        if systems.is_empty() {
+            return Err(fail("no systems (API keys)".into()));
+        }
+        for s in &systems {
+            if !api_keys.insert(s.key_sha256.to_ascii_lowercase()) {
+                return Err(fail(format!("API key of system {} is also used elsewhere", s.name)));
+            }
+        }
+        // no shared key: only the systems file's keys work
+        let mut st = AppState::new(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
+        if let Some(log) = &c.audit_log {
+            let kf = c.audit_key_file.as_ref().ok_or_else(|| fail("audit_log needs audit_key_file".into()))?;
+            let k = match std::fs::read_to_string(at(kf)) {
+                Ok(h) => <[u8; 32]>::try_from(hex::decode(h.trim()).map_err(|e| fail(e.to_string()))?)
+                    .map_err(|_| fail("audit key must be 32 bytes".into()))?,
+                Err(_) => {
+                    let k = random32();
+                    std::fs::write(at(kf), hex::encode(k)).map_err(|e| fail(e.to_string()))?;
+                    k
+                }
+            };
+            st = st.with_audit(audit::AuditLog::open(&at(log), k).map_err(|e| fail(format!("audit log: {e:?}")))?);
+        }
+        if let Some(b) = &c.branding_file {
+            let t: sentinel_branding::TenantBranding =
+                serde_json::from_str(&std::fs::read_to_string(at(b)).map_err(|e| fail(format!("branding file: {e}")))?)
+                    .map_err(|e| fail(format!("branding file: {e}")))?;
+            t.validate().map_err(|p| fail(format!("branding: {}", p.join("; "))))?;
+            st = st.with_branding(at(b));
+        }
+        out.push(Tenant { id: c.id, institution: c.institution, state: st });
+    }
+    Ok(out)
+}
+
+/// Every tenant's routes under `/t/{tenant}/`, plus `/healthz`.
+pub fn router(tenants: &[Tenant]) -> Router {
+    let mut r = Router::new().route("/healthz", axum::routing::get(|| async { "ok" }));
+    for t in tenants {
+        r = r.nest(&format!("/t/{}", t.id), crate::router(t.state.clone()));
+    }
+    r
+}

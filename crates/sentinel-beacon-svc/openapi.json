@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
     "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`.",
     "contact": {
@@ -32,6 +32,10 @@
     {
       "name": "Beacon",
       "description": "The signed, public filter that member devices download (through the oblivious relay)"
+    },
+    {
+      "name": "Branding",
+      "description": "Member-facing branding as configuration"
     }
   ],
   "paths": {
@@ -250,6 +254,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignedBeacon"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/branding": {
+      "get": {
+        "operationId": "getBranding",
+        "tags": [
+          "Branding"
+        ],
+        "summary": "The branding members see for this institution",
+        "description": "Public. Sentinel by K6 Labs by default (white label off). In a multi-tenant service every route, this one included, is under /t/{tenant}/.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Branding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
                 }
               }
             }
@@ -513,6 +540,154 @@
           },
           "sig": {
             "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "Branding": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What member-facing surfaces show (SDK screens, emails, hosted pages, receipt display metadata). Sentinel by K6 Labs unless this tenant's configuration has white label on, in which case the tenant's branding replaces Sentinel's completely. Read at request time: a configuration change applies without a release.",
+        "required": [
+          "white_label",
+          "product_name",
+          "company",
+          "display_name",
+          "logo_url",
+          "colors",
+          "font_family",
+          "support",
+          "hosted_domain",
+          "email_from_name",
+          "default_locale",
+          "copy",
+          "offered_by"
+        ],
+        "properties": {
+          "white_label": {
+            "type": "boolean"
+          },
+          "product_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "company": {
+            "type": "string",
+            "minLength": 1
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "https link"
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "primary",
+              "on_primary",
+              "background",
+              "text"
+            ],
+            "description": "#RRGGBB; text on background and on_primary on primary have at least 4.5:1 contrast",
+            "properties": {
+              "primary": {
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 7
+              },
+              "on_primary": {
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 7
+              },
+              "background": {
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 7
+              },
+              "text": {
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 7
+              }
+            }
+          },
+          "font_family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "support": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url",
+              "phone",
+              "email"
+            ],
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "hosted_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_from_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default_locale": {
+            "type": "string",
+            "minLength": 2
+          },
+          "copy": {
+            "type": "object",
+            "description": "Locale (e.g. en, es) to its strings; every locale has tagline, alert_title, safe_route_prompt and verified_title.",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "tagline",
+                "alert_title",
+                "safe_route_prompt",
+                "verified_title"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "offered_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown as 'Offered by ...' under Sentinel's branding while white label is off; null when on."
           }
         }
       }

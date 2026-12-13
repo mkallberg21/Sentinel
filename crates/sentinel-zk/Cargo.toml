@@ -1,0 +1,21 @@
+[package]
+name = "sentinel-zk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Zero-knowledge predicate proofs over committed integers (Pedersen, Bulletproofs), from the Project ROBZ proof engine"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+rand.workspace = true
+zeroize.workspace = true
+sha2.workspace = true
+bulletproofs = "5"
+curve25519-dalek = { version = "4", features = ["rand_core", "digest"] }
+merlin = "3"
+# Transitive dependency of bulletproofs. `no_cc` replaces its C optimizer barrier with a Rust
+# one so the build needs no C compiler (as in ROBZ).
+clear_on_drop = { version = "0.2", features = ["no_cc"] }

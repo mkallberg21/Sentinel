@@ -11,6 +11,7 @@ name = "sentinel-beacon-svc"
 path = "src/main.rs"
 
 [dependencies]
+sentinel-branding.workspace = true
 sentinel-core.workspace = true
 sentinel-trust.workspace = true
 serde.workspace = true

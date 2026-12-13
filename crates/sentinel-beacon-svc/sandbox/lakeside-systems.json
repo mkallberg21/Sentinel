@@ -1,0 +1,13 @@
+[
+  {
+    "name": "sandbox-all",
+    "key_sha256": "df50da35b1c20b94bb7f381f09007158ef90d9f11c7927743cb118cf959b7f1f",
+    "scopes": [
+      "enroll",
+      "unenroll",
+      "contacts",
+      "pass"
+    ],
+    "per_minute": 600
+  }
+]

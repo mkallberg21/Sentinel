@@ -16,8 +16,17 @@
 //! read alerts, tell their kinds apart, or post as the device, and only the guardian
 //! (who holds the read secret behind the mailbox id) can collect them.
 //!
-//! Not built yet (milestone 5): zero-knowledge proofs of the weekly counts using the ROBZ
-//! proof engine. Counts in a summary are signed by the device, not proven.
+//! The daily summary is tier-only. The device keeps exact counts to itself and sends a
+//! band ([`Band`]: none, 1 to 4, 5 to 19, 20 or more) of scam attempts it stopped or paused,
+//! with a zero-knowledge proof (Pedersen commitments and Bulletproofs range proofs, the ROBZ
+//! proof engine copied into `sentinel-zk`) that two hidden whole counts, stopped and paused,
+//! each below 65,536, add up to a number inside that band. The proof is bound to the mailbox,
+//! sequence number and minute, and its digest is covered by the device's signature, so it
+//! cannot be moved to another alert. The guardian refuses a summary whose proof fails.
+//!
+//! What the proof does not do: show that the counts are true. The protected device does the
+//! counting and is trusted to count honestly; the proof keeps the exact numbers from the
+//! guardian and makes the band provably consistent with committed counts.
 
 use crate::chain::Risk;
 use crate::engine::{ActionKind, ActionOutcome, Decision, Intervention, Outcome};
@@ -29,15 +38,18 @@ use rand::rngs::OsRng;
 use rand::RngCore;
 use sentinel_trust::sig::{self, KeyPair, PublicKey};
 use sentinel_trust::Reason;
+use sentinel_zk::{Circuit, Lin, Witness};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-pub const FORMAT: u32 = 1;
+/// 2: summaries carry a proven band instead of exact counts.
+pub const FORMAT: u32 = 2;
 pub const URI_PREFIX: &str = "sentinel-guardian:1?";
 /// Every sealed alert has exactly this many plaintext bytes, so its size reveals nothing.
-pub const PADDED: usize = 640;
+pub const PADDED: usize = 4096;
 const SIG_DOMAIN: &str = "sentinel-guardian-alert/v1|";
 const KDF_INFO: &str = "sentinel-guardian-seal/v1|";
+const PROOF_DOMAIN: &str = "sentinel-guardian-count/v1|";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -48,11 +60,65 @@ pub enum AlertKind {
     HighRiskChain,
     /// The user was about to act (open a link, call, pay, share a code) and Sentinel held it.
     ActionHeld,
-    /// Counts for the past day.
+    /// A band of scam attempts stopped or paused in the past day, with a proof.
     DailySummary,
 }
 
-/// Per-day counts. Signed by the device, not proven (see module notes).
+/// How many scam attempts were stopped or paused in a day, as a band.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Band {
+    None,
+    /// 1 to 4.
+    Few,
+    /// 5 to 19.
+    Several,
+    /// 20 or more.
+    Many,
+}
+
+/// Largest count a proof covers (16-bit range proofs); larger counts are capped.
+const COUNT_MAX: u64 = u16::MAX as u64;
+
+impl Band {
+    pub fn of(blocked: u64) -> Self {
+        match blocked {
+            0 => Band::None,
+            1..=4 => Band::Few,
+            5..=19 => Band::Several,
+            _ => Band::Many,
+        }
+    }
+
+    fn bounds(self) -> (i64, i64) {
+        match self {
+            Band::None => (0, 0),
+            Band::Few => (1, 4),
+            Band::Several => (5, 19),
+            Band::Many => (20, 2 * COUNT_MAX as i64),
+        }
+    }
+}
+
+/// The public statement: hidden `stopped` and `held`, each in [0, 2^16), with
+/// `lo <= stopped + held <= hi` for the band.
+fn count_circuit(band: Band) -> Circuit {
+    let mut c = Circuit::default();
+    let s = c.var("stopped");
+    let h = c.var("held");
+    c.range("stopped<2^16", Lin::var(s), 16);
+    c.range("held<2^16", Lin::var(h), 16);
+    let (lo, hi) = band.bounds();
+    c.range(format!("blocked>={lo}"), Lin::new(vec![(s, 1), (h, 1)], -lo), 32);
+    c.range(format!("blocked<={hi}"), Lin::new(vec![(s, -1), (h, -1)], hi), 32);
+    c
+}
+
+fn proof_context(mailbox: &str, b: &AlertBody) -> Vec<u8> {
+    format!("{PROOF_DOMAIN}{mailbox}|{}|{}", b.seq, b.minute).into_bytes()
+}
+
+/// Per-day counts, kept on the protected device. Only a proven band leaves it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Counts {
@@ -78,7 +144,8 @@ pub struct AlertBody {
     pub action: Option<ActionKind>,
     /// How many channels (call, text, email) the chain spans.
     pub channels: u8,
-    pub counts: Option<Counts>,
+    /// Daily summaries only: the band of attempts stopped or paused.
+    pub blocked: Option<Band>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -88,6 +155,9 @@ struct Sealed {
     /// Present only in `Paired`; later alerts are checked against the pinned key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     device: Option<PublicKey>,
+    /// Daily summaries only: the zero-knowledge proof for the band.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    proof: Option<sentinel_zk::Proof>,
     sig: String,
 }
 
@@ -163,8 +233,13 @@ fn seal(guardian_pk: &p256::PublicKey, mailbox: &str, sealed: &Sealed) -> Envelo
     Envelope { format: FORMAT, mailbox: mailbox.into(), eph: hex::encode(eph_pub), ct: hex::encode(ct) }
 }
 
-fn body_message(b: &AlertBody) -> String {
-    format!("{SIG_DOMAIN}{}", sentinel_trust::canon(b))
+fn body_message(b: &AlertBody, proof: Option<&sentinel_zk::Proof>) -> String {
+    let mut m = format!("{SIG_DOMAIN}{}", sentinel_trust::canon(b));
+    if let Some(p) = proof {
+        m.push_str("|proof=");
+        m.push_str(&hex::encode(sentinel_trust::sha256(sentinel_trust::canon(p))));
+    }
+    m
 }
 
 // ------------------------------------------------------------------ guardian side
@@ -258,8 +333,17 @@ impl GuardianInbox {
             (Some(pinned), AlertKind::Paired, Some(d)) if d == pinned => pinned.clone(),
             _ => return Err(Reason::UnknownSigner),
         };
-        if !sig::verify(&key, body_message(&sealed.body), &sealed.sig) {
+        if !sig::verify(&key, body_message(&sealed.body, sealed.proof.as_ref()), &sealed.sig) {
             return Err(Reason::BadSignature);
+        }
+        // a summary must carry a band and a proof that verifies; nothing else may carry either
+        match (sealed.body.kind, sealed.body.blocked, &sealed.proof) {
+            (AlertKind::DailySummary, Some(band), Some(p)) => {
+                sentinel_zk::verify(&count_circuit(band), p, &proof_context(&env.mailbox, &sealed.body))
+                    .map_err(|_| Reason::BadSignature)?;
+            }
+            (AlertKind::DailySummary, _, _) | (_, Some(_), _) | (_, _, Some(_)) => return Err(Reason::Malformed),
+            _ => {}
         }
         if self.last_seq.is_some_and(|s| sealed.body.seq <= s) {
             return Err(Reason::Replayed);
@@ -291,13 +375,12 @@ pub fn describe(a: &AlertBody) -> String {
                 None => "an action",
             }
         ),
-        AlertKind::DailySummary => {
-            let c = a.counts.unwrap_or_default();
-            format!(
-                "Today: {} checked, {} warned, {} stopped, {} paused before acting.",
-                c.checked, c.warned, c.stopped, c.held
-            )
-        }
+        AlertKind::DailySummary => match a.blocked {
+            Some(Band::None) | None => "Today: no scam attempts needed stopping.".into(),
+            Some(Band::Few) => "Today: Sentinel stopped or paused 1 to 4 scam attempts.".into(),
+            Some(Band::Several) => "Today: Sentinel stopped or paused 5 to 19 scam attempts.".into(),
+            Some(Band::Many) => "Today: Sentinel stopped or paused 20 or more scam attempts.".into(),
+        },
     }
 }
 
@@ -373,11 +456,29 @@ impl GuardianLink {
         pairing_code(&self.device().public, &self.guardian)
     }
 
-    fn send(&mut self, mut body: AlertBody, with_key: bool) -> Envelope {
+    fn send(&mut self, body: AlertBody, with_key: bool) -> Envelope {
+        self.send_proven(body, with_key, None)
+    }
+
+    /// Send, attaching a band proof for `counts` when given.
+    fn send_proven(&mut self, mut body: AlertBody, with_key: bool, counts: Option<Counts>) -> Envelope {
         self.seq += 1;
         body.seq = self.seq;
+        let proof = counts.map(|c| {
+            let (s, h) = ((c.stopped as u64).min(COUNT_MAX), (c.held as u64).min(COUNT_MAX));
+            let band = Band::of(s + h);
+            body.blocked = Some(band);
+            let w = Witness { values: vec![s, h] };
+            sentinel_zk::prove(&count_circuit(band), &w, &proof_context(&self.mailbox, &body))
+                .expect("counts fit the band")
+        });
         let dev = self.device();
-        let sealed = Sealed { sig: dev.sign(body_message(&body)), device: with_key.then(|| dev.public.clone()), body };
+        let sealed = Sealed {
+            sig: dev.sign(body_message(&body, proof.as_ref())),
+            device: with_key.then(|| dev.public.clone()),
+            proof,
+            body,
+        };
         let gk = p256::PublicKey::from_sec1_bytes(&hex::decode(&self.guardian).expect("hex")).expect("checked");
         seal(&gk, &self.mailbox, &sealed)
     }
@@ -392,7 +493,7 @@ impl GuardianLink {
             stage: None,
             action: None,
             channels: 0,
-            counts: None,
+            blocked: None,
         }
     }
 
@@ -409,14 +510,11 @@ impl GuardianLink {
         if day == self.day {
             return None;
         }
-        let summary = (self.counts != Counts::default()).then(|| {
-            let mut b = Self::body(AlertKind::DailySummary, self.day * 86_400 + 86_340);
-            b.counts = Some(self.counts);
-            b
-        });
+        let summary = (self.counts != Counts::default())
+            .then(|| (Self::body(AlertKind::DailySummary, self.day * 86_400 + 86_340), self.counts));
         self.day = day;
         self.counts = Counts::default();
-        summary.map(|b| self.send(b, false))
+        summary.map(|(b, c)| self.send_proven(b, false, Some(c)))
     }
 
     /// Record an incoming item. Returns the envelopes to post: yesterday's summary when the
@@ -458,9 +556,8 @@ impl GuardianLink {
 
     /// Send the summary for the day so far (for a "send now" button or end of day).
     pub fn summary_now(&mut self, now: u64) -> Envelope {
-        let mut b = Self::body(AlertKind::DailySummary, now);
-        b.counts = Some(self.counts);
-        self.send(b, false)
+        let c = self.counts;
+        self.send_proven(Self::body(AlertKind::DailySummary, now), false, Some(c))
     }
 }
 
@@ -482,13 +579,102 @@ mod tests {
         let (mut g, mut d) = pair();
         d.counts = Counts { checked: 9, warned: 2, stopped: 3, held: 1 };
         let a = g.open(&d.summary_now(1_000_090)).unwrap();
-        assert_eq!(a.counts, Some(Counts { checked: 9, warned: 2, stopped: 3, held: 1 }));
+        assert_eq!(a.blocked, Some(Band::Few), "3 stopped + 1 paused is in 1 to 4");
         assert_eq!(a.minute, 1_000_080);
-        assert!(describe(&a).contains("9 checked"));
+        assert_eq!(describe(&a), "Today: Sentinel stopped or paused 1 to 4 scam attempts.");
+    }
+
+    /// Sign and seal a hand-made summary, as a misbehaving device could.
+    fn forge(d: &mut GuardianLink, mut body: AlertBody, proof: Option<sentinel_zk::Proof>) -> Envelope {
+        d.seq += 1;
+        body.seq = d.seq;
+        let dev = d.device();
+        let sealed = Sealed { sig: dev.sign(body_message(&body, proof.as_ref())), device: None, proof, body };
+        let gk = p256::PublicKey::from_sec1_bytes(&hex::decode(&d.guardian).unwrap()).unwrap();
+        seal(&gk, &d.mailbox, &sealed)
+    }
+
+    fn summary_body(d: &GuardianLink, band: Band, now: u64) -> AlertBody {
+        let mut b = GuardianLink::body(AlertKind::DailySummary, now);
+        b.seq = d.seq + 1;
+        b.blocked = Some(band);
+        b
+    }
+
+    #[test]
+    fn summaries_carry_only_a_proven_band() {
+        let (mut g, mut d) = pair();
+        for (stopped, held, band) in [
+            (0, 0, Band::None),
+            (1, 0, Band::Few),
+            (3, 1, Band::Few),
+            (4, 1, Band::Several),
+            (19, 0, Band::Several),
+            (15, 5, Band::Many),
+            (70_000, 70_000, Band::Many),
+        ] {
+            d.counts = Counts { checked: 500, warned: 7, stopped, held };
+            let a = g.open(&d.summary_now(2_000_000)).unwrap();
+            assert_eq!(a.blocked, Some(band), "{stopped}+{held}");
+            let json = serde_json::to_string(&a).unwrap();
+            for leak in ["500", "checked", "warned", "\"counts\""] {
+                assert!(!json.contains(leak), "the guardian sees {leak}: {json}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_band_the_counts_do_not_fit_is_refused() {
+        let (mut g, mut d) = pair();
+        // 10 attempts cannot be proven to be in 1 to 4
+        let body = summary_body(&d, Band::Few, 3_000_000);
+        let ten = Witness { values: vec![10, 0] };
+        assert!(sentinel_zk::prove(&count_circuit(Band::Few), &ten, &proof_context(&d.mailbox, &body)).is_err());
+        // a true proof for 5 to 19, relabelled as 1 to 4 and signed, still fails
+        let p = sentinel_zk::prove(&count_circuit(Band::Several), &ten, &proof_context(&d.mailbox, &body)).unwrap();
+        assert_eq!(g.open(&forge(&mut d, body, Some(p))), Err(Reason::BadSignature));
+    }
+
+    #[test]
+    fn a_proof_cannot_be_moved_to_another_alert() {
+        let (mut g, mut d) = pair();
+        let first = summary_body(&d, Band::Few, 4_000_000);
+        let w = Witness { values: vec![2, 0] };
+        let p = sentinel_zk::prove(&count_circuit(Band::Few), &w, &proof_context(&d.mailbox, &first)).unwrap();
+        assert!(g.open(&forge(&mut d, first, Some(p.clone()))).is_ok());
+        let later = summary_body(&d, Band::Few, 4_086_400);
+        assert_eq!(g.open(&forge(&mut d, later, Some(p))), Err(Reason::BadSignature));
+    }
+
+    #[test]
+    fn proofs_appear_only_on_summaries() {
+        let (mut g, mut d) = pair();
+        let no_proof = summary_body(&d, Band::None, 5_000_000);
+        assert_eq!(g.open(&forge(&mut d, no_proof, None)), Err(Reason::Malformed));
+        let mut chain = GuardianLink::body(AlertKind::HighRiskChain, 5_000_060);
+        chain.blocked = Some(Band::Few);
+        assert_eq!(g.open(&forge(&mut d, chain, None)), Err(Reason::Malformed));
     }
 
     #[test]
     fn every_envelope_has_the_same_size() {
+        // the largest alert (a summary with its proof) leaves room in the padded size
+        let (_, mut d) = pair();
+        d.counts = Counts { checked: u32::MAX, warned: u32::MAX, stopped: u32::MAX, held: u32::MAX };
+        let mut body = GuardianLink::body(AlertKind::DailySummary, u64::MAX / 2);
+        body.seq = u64::MAX;
+        body.blocked = Some(Band::Many);
+        let w = Witness { values: vec![COUNT_MAX, COUNT_MAX] };
+        let t = std::time::Instant::now();
+        let proof = sentinel_zk::prove(&count_circuit(Band::Many), &w, &proof_context(&d.mailbox, &body)).unwrap();
+        let proved = t.elapsed();
+        let t = std::time::Instant::now();
+        sentinel_zk::verify(&count_circuit(Band::Many), &proof, &proof_context(&d.mailbox, &body)).unwrap();
+        let verified = t.elapsed();
+        let sealed = Sealed { sig: d.device().sign("x"), device: Some(d.device().public), proof: Some(proof), body };
+        let len = serde_json::to_vec(&sealed).unwrap().len();
+        eprintln!("largest alert {len} of {PADDED} bytes; proof made in {proved:?}, checked in {verified:?}");
+        assert!(len + 512 <= PADDED, "{len}");
         let (_, mut d) = pair();
         let a = d.paired(1);
         let b = d.summary_now(2);
@@ -521,7 +707,7 @@ mod tests {
 
     #[test]
     fn unknown_fields_are_refused() {
-        let s = r#"{"format":1,"seq":1,"kind":"daily-summary","minute":0,"risk":null,"stage":null,"action":null,"channels":0,"counts":null,"note":"hi"}"#;
+        let s = r#"{"format":2,"seq":1,"kind":"daily-summary","minute":0,"risk":null,"stage":null,"action":null,"channels":0,"blocked":null,"note":"hi"}"#;
         assert!(serde_json::from_str::<AlertBody>(s).is_err());
     }
 

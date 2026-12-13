@@ -56,7 +56,20 @@ fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
             errs.push(format!("{at}: {v} not in {e:?}"));
         }
     }
-    let Some(t) = s.get("type").and_then(Value::as_str) else { return };
+    // a type list such as ["string", "null"] allows null
+    let t = match s.get("type") {
+        Some(Value::String(t)) => t.as_str(),
+        Some(Value::Array(ts)) => {
+            if v.is_null() && ts.iter().any(|x| x == "null") {
+                return;
+            }
+            match ts.iter().filter_map(Value::as_str).find(|x| *x != "null") {
+                Some(t) => t,
+                None => return,
+            }
+        }
+        _ => return,
+    };
     match t {
         "object" => {
             let Some(o) = v.as_object() else {
@@ -72,10 +85,11 @@ fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
             for (k, val) in o {
                 match props.and_then(|p| p.get(k)) {
                     Some(ps) => check(spec, ps, val, &format!("{at}.{k}"), errs),
-                    None if s.get("additionalProperties") == Some(&Value::Bool(false)) => {
-                        errs.push(format!("{at}: undocumented field {k}"))
-                    }
-                    None => {}
+                    None => match s.get("additionalProperties") {
+                        Some(Value::Bool(false)) => errs.push(format!("{at}: undocumented field {k}")),
+                        Some(ap) if ap.is_object() => check(spec, ap, val, &format!("{at}.{k}"), errs),
+                        _ => {}
+                    },
                 }
             }
         }
@@ -108,6 +122,11 @@ fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
         "boolean" => {
             if !v.is_boolean() {
                 errs.push(format!("{at}: not a boolean"));
+            }
+        }
+        "null" => {
+            if !v.is_null() {
+                errs.push(format!("{at}: not null"));
             }
         }
         other => panic!("checker does not know type {other}"),
@@ -293,6 +312,10 @@ async fn every_response_matches_the_contract() {
     // the public beacon, with the recorded contact in it
     let b = api.call("GET", "/v1/beacon", None, json!(null), ok).await;
     assert!(!b["body"]["fingerprints"].as_str().unwrap().is_empty());
+
+    // branding: Sentinel by K6 Labs unless the tenant's configuration turns white label on
+    let br = api.call("GET", "/v1/branding", None, json!(null), ok).await;
+    assert_eq!((br["white_label"].as_bool(), br["display_name"].as_str()), (Some(false), Some("Sentinel by K6 Labs")));
 
     // unenroll
     let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;
