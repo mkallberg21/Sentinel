@@ -67,10 +67,17 @@ def opus(x, bitrate=16000):
                 out.append(g.to_ndarray().reshape(-1))
     y = np.concatenate(out).astype(np.float64) / 32768.0
     # PyAV's AudioResampler keeps FFmpeg filter-graph threads (sized to the visible CPUs) until
-    # the garbage collector frees it; without this, DataLoader workers on a 96-CPU host grew to
-    # hundreds of threads each and hit the pod's thread limit. Output is unchanged (checked).
-    __import__("gc").collect()
+    # a full garbage collection frees it; without one, DataLoader workers on a 96-CPU host grew
+    # to hundreds of threads each and hit the pod's thread limit. A full collection on every
+    # call doubled the epoch time, so collect every 4th call (output is unchanged, checked).
+    global _opus_calls
+    _opus_calls += 1
+    if _opus_calls % 4 == 0:
+        __import__("gc").collect()
     return y[: len(x)]
+
+
+_opus_calls = 0
 
 
 CONDITIONS = {"clean": lambda x: x, "phone band": phone_band, "opus 16k": opus}
