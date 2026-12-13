@@ -162,9 +162,18 @@ impl SentinelEngine {
     /// Verify caller: was that call really from the institution? `claimed` is the name the
     /// caller gave (may be empty). Fetch fresh beacons first (`beacon_urls`, `add_beacon`).
     /// The call joins the scam chain.
-    pub fn verify_caller(&self, number: String, claimed: String, now: u64) -> Result<CallerVerdict, SentinelError> {
+    pub fn verify_caller(
+        &self,
+        mut number: String,
+        mut claimed: String,
+        now: u64,
+    ) -> Result<CallerVerdict, SentinelError> {
         let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let (v, o) = s.verify_caller(&number, &claimed, now).map_err(engine_err)?;
+        let r = s.verify_caller(&number, &claimed, now);
+        // the caller's number and name: overwrite this copy (review SR-08)
+        zeroize::Zeroize::zeroize(&mut number);
+        zeroize::Zeroize::zeroize(&mut claimed);
+        let (v, o) = r.map_err(engine_err)?;
         Ok(CallerVerdict {
             check_json: serde_json::to_string(&v).expect("serializable"),
             outcome_json: serde_json::to_string(&o).expect("serializable"),
@@ -172,8 +181,11 @@ impl SentinelEngine {
     }
 
     /// S7 for an action the user is about to take. Returns the outcome as JSON.
-    pub fn check_action(&self, action_json: String, now: u64) -> Result<String, SentinelError> {
-        let a: Action = serde_json::from_str(&action_json).map_err(bad)?;
+    pub fn check_action(&self, mut action_json: String, now: u64) -> Result<String, SentinelError> {
+        let a = serde_json::from_str::<Action>(&action_json);
+        // the link, number or payee: overwrite this copy (review SR-08); `Action` wipes its own
+        zeroize::Zeroize::zeroize(&mut action_json);
+        let a = a.map_err(bad)?;
         let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let o = s.check_action(&a, now).map_err(engine_err)?;
         Ok(serde_json::to_string(&o).expect("serializable"))

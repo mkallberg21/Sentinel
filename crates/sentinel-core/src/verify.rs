@@ -102,7 +102,7 @@ impl Sentinel {
         claimed: &str,
         now: u64,
     ) -> Result<(CallerCheck, Outcome), EngineError> {
-        let c = Communication {
+        let mut c = Communication {
             channel: Channel::Call,
             from: number.trim().into(),
             to: String::new(),
@@ -111,7 +111,11 @@ impl Sentinel {
             body: String::new(),
             evidence: Evidence::default(),
         };
-        let o = self.receive(serde_json::to_vec(&c).expect("serializable"), now)?;
+        let raw = crate::engine::to_json_unmoved(&c, c.from.len() + c.display_name.len());
+        // the number and the name the caller gave: overwrite them (review SR-08)
+        zeroize::Zeroize::zeroize(&mut c.from);
+        zeroize::Zeroize::zeroize(&mut c.display_name);
+        let o = self.receive(raw, now)?;
         Ok((CallerCheck::from_outcome(&o), o))
     }
 }

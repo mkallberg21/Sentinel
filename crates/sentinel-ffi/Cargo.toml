@@ -25,6 +25,7 @@ mail = ["dep:sentinel-mail"]
 sentinel-core.workspace = true
 sentinel-oblivious.workspace = true
 sentinel-mail = { workspace = true, optional = true }
+zeroize.workspace = true
 sentinel-erasure.workspace = true
 sentinel-trust.workspace = true
 serde.workspace = true
