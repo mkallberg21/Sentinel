@@ -388,6 +388,40 @@ pub fn code_word_matches(stored_json: String, heard: String) -> bool {
     serde_json::from_str::<sentinel_core::challenge::CodeWord>(&stored_json).map(|c| c.matches(&heard)).unwrap_or(false)
 }
 
+/// Safety scan of this device: `snapshot_json` is a `sentinel_shield::Snapshot` the app
+/// collected (device facts only, no content); returns the report JSON (level, score,
+/// scam_in_progress, findings worst first, not_checked).
+#[uniffi::export]
+pub fn shield_scan(snapshot_json: String) -> Result<String, SentinelError> {
+    sentinel_shield::scan_json(&snapshot_json).map_err(|detail| SentinelError::BadInput { detail })
+}
+
+/// Android package ids of remote-access tools, to look up with the package manager.
+#[uniffi::export]
+pub fn remote_access_android_ids() -> Vec<String> {
+    sentinel_shield::catalog::android_ids().map(String::from).collect()
+}
+
+/// The five hash characters a password breach check sends (`GET /v1/breach/range/{prefix}`
+/// on the Sentinel service, through the oblivious relay). The password itself never leaves.
+#[uniffi::export]
+pub fn breach_prefix(password: String) -> String {
+    let mut password = password;
+    let p = sentinel_shield::breach::PasswordQuery::new(&password).prefix;
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut password);
+    p
+}
+
+/// How often the password appears in breaches, matched on the device against the range
+/// the service returned, with a plain-language verdict: `{"times": n, "verdict": "..."}`.
+#[uniffi::export]
+pub fn breach_check(password: String, range: String) -> String {
+    let mut password = password;
+    let times = sentinel_shield::breach::PasswordQuery::new(&password).times_seen(&range);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut password);
+    serde_json::json!({"times": times, "verdict": sentinel_shield::breach::verdict(times)}).to_string()
+}
+
 /// The registrable domain of a web address (what domain-age lookups and reports use).
 #[uniffi::export]
 pub fn site_of(url: String) -> Option<String> {

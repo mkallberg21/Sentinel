@@ -37,6 +37,10 @@ class SentinelCallScreeningService : CallScreeningService() {
             else -> {}
         }
         respondToCall(details, r.build())
+        // Device safety: a remote-access tool in control while a call rings is the setup for
+        // the remote-access scam. Uses only installed apps, never the number or the call itself.
+        val remote = try { DeviceScan.remoteControlNow(this) } catch (e: Exception) { emptyList() }
+        if (remote.isNotEmpty()) Notifier.remoteAccessDuringCall(this, remote)
         if (verdict != null) {
             app.record("call", verdict)
             if (verdict.decision in setOf("warn", "block", "deliver-verified")) Notifier.show(this, verdict)

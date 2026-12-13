@@ -27,6 +27,7 @@ rand.workspace = true
 hex.workspace = true
 sentinel-trust.workspace = true
 ureq = "2"
+sentinel-shield.workspace = true
 sentinel-oblivious.workspace = true
 tower = { version = "0.5", features = ["util"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }

@@ -4,6 +4,9 @@ use sentinel_relay_svc::{now, router, Relay};
 #[derive(Parser)]
 #[command(name = "sentinel-relay-svc", about = "Guardian alert relay")]
 struct Args {
+    /// Where breach ranges are fetched for `/v1/breach/range/{prefix}` (empty turns the route off).
+    #[arg(long, default_value = "https://api.pwnedpasswords.com")]
+    breach_upstream: String,
     #[arg(long, default_value = "127.0.0.1:8788")]
     listen: String,
     /// How many different mature reporters, on as many networks, must report a store.
@@ -91,6 +94,9 @@ async fn main() {
             serde_json::from_str(&std::fs::read_to_string(f).expect("read beacon sources"))
                 .expect("beacon sources JSON");
         app = sentinel_relay_svc::with_beacon_proxy(app, m);
+    }
+    if !a.breach_upstream.is_empty() {
+        app = sentinel_relay_svc::with_breach_proxy(app, a.breach_upstream.clone());
     }
     if let Some(f) = &a.report_state_file {
         use sentinel_relay_svc::report::{with_reports, Mailer, Reports};
