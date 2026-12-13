@@ -27,9 +27,12 @@ def main():
     limit = int(sys.argv[2]) if len(sys.argv) > 2 else 0  # smoke test on the pod: first n rows
     from zonos.conditioning import make_cond_dict
     from zonos.model import Zonos
+    from zonos.speaker_cloning import SpeakerEmbeddingLDA
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     m = Zonos.from_pretrained(WEIGHTS[0], revision=WEIGHTS[1], device=dev)
     m.requires_grad_(False).eval()
+    # built on the CPU: under a CUDA device context Zonos's mel filterbank mixes devices and fails
+    spk_model = SpeakerEmbeddingLDA(device="cpu")
     rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(root, "v6", "blind", "pairs.tsv"), encoding="utf-8")]
     if limit:
         rows = rows[:limit]
@@ -45,7 +48,8 @@ def main():
         words = " ".join(text.split()[:20])
         try:
             wav, sr = sf.read(os.path.join(root, ref), dtype="float32", always_2d=True)
-            spk_emb = m.make_speaker_embedding(torch.from_numpy(wav.T.copy()), sr)
+            _, spk_emb = spk_model(torch.from_numpy(wav.T.copy()), sr)
+            spk_emb = spk_emb.unsqueeze(0).to(dev, torch.bfloat16)
             cond = m.prepare_conditioning(make_cond_dict(text=words, speaker=spk_emb, language="en-us"))
             codes = m.generate(cond, max_new_tokens=86 * 12, progress_bar=False)
             y = m.autoencoder.decode(codes).cpu()[0].float().numpy()

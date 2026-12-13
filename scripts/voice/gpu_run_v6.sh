@@ -60,8 +60,11 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   $W/melo-venv/bin/pip install -q "huggingface_hub>=2.4,<3" >> $L 2>&1 || die "melo hub"
   $W/melo-venv/bin/python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('cmudict', quiet=True)" >> $L 2>&1
   # Zonos (blind test) in its own environment
-  python -m venv $W/zonos-venv
-  $W/zonos-venv/bin/pip install -q "zonos @ git+https://github.com/Zyphra/Zonos.git@$ZONOS" soundfile scipy >> $L 2>&1 || die "zonos install"
+  # pinned clone, editable (a git+https install leaves out zonos.backbone); on the image's torch 2.8
+  [ -d $W/Zonos/.git ] || git clone -q https://github.com/Zyphra/Zonos.git $W/Zonos || die "zonos clone"
+  git -C $W/Zonos checkout -q $ZONOS || die "zonos checkout"
+  python -m venv --system-site-packages $W/zonos-venv
+  $W/zonos-venv/bin/pip install -q --no-deps -e $W/Zonos >> $L 2>&1 &&     $W/zonos-venv/bin/pip install -q "inflect>=7.5.0" "kanjize>=1.5.0" "phonemizer>=3.3.0" sudachidict-full sudachipy >> $L 2>&1 || die "zonos install"
 fi
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | tee -a $L
 
