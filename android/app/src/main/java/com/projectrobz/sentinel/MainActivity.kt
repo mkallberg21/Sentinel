@@ -98,6 +98,14 @@ class MainActivity : ComponentActivity() {
         intent.data = null
     }
 
+    /** The app opened: refresh beacons if stale and let a finished week roll, off the main thread. */
+    override fun onResume() {
+        super.onResume()
+        val app = SentinelApp.get(this)
+        BeaconFetcher.freshAsync(app)
+        kotlin.concurrent.thread { runCatching { WeeklyReports.roll(app) } }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleEnrollment(intent)

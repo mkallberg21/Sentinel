@@ -23,6 +23,7 @@ class GuardianJob : JobService() {
             val texts = Guardian.collectTexts(app)
             texts?.forEach { Notifier.guardian(app, it) }
             Guardian.flush(app)
+            runCatching { WeeklyReports.roll(app) }
             jobFinished(params, texts == null)
         }
         return true

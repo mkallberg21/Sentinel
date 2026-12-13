@@ -274,4 +274,4 @@ jobs:
           disable-animations: true
           disk-size: 2048M
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -14; exit $code
+          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797 -Pandroid.testInstrumentationRunnerArguments.energyGate=1 -Pandroid.testInstrumentationRunnerArguments.energyIdleMinutes=2; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I SentinelEnergy:I | tail -20; exit $code
