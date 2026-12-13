@@ -116,6 +116,35 @@ def main():
 
     n = unread()
     check(n == len(MESSAGES), f"read-only: {n} of {len(MESSAGES)} still unread")
+
+    # new-mail watching: the first poll only sets the starting point; the next sees exactly
+    # the mail delivered since; a third sees nothing
+    def poll(cursor):
+        e = dict(env)
+        if cursor:
+            e["SENTINEL_MAIL_CURSOR"] = json.dumps(cursor)
+        q = subprocess.run([EXE, "--mail-new"], env=e, capture_output=True, text=True, timeout=120)
+        if q.returncode != 0:
+            sys.exit(f"mail-new failed ({q.returncode}): {q.stderr}")
+        return json.loads(q.stdout), q.stdout
+
+    first, _ = poll(None)
+    check(first["verdicts"] == [], f"first poll sets the starting point ({len(first['verdicts'])} reported)")
+    NEW = [MESSAGES[0], MESSAGES[4]]  # an impersonation and a friend
+    with smtplib.SMTP("127.0.0.1", 3025) as s:
+        for i, (frm, name, subj, body, d, dk, dm, _) in enumerate(NEW):
+            raw = (AR.format(dk=dk, d=d, dm=dm) + f"From: {name} <{frm}>\r\nTo: {USER}\r\nSubject: {subj}\r\n"
+                   f"Date: Wed, 09 Dec 2026 15:0{i}:00 -0600\r\nMessage-ID: <e2e-new-{i}@test>\r\n\r\n{body}\r\n")
+            s.sendmail(frm, [USER], raw.encode())
+    time.sleep(1)
+    second, out2 = poll(first["cursor"])
+    levels = sorted(v["level"] for v in second["verdicts"])
+    check(levels == ["danger", "ok"], f"second poll checks only the 2 new messages: {levels}")
+    check(not any(m[2] in out2 or m[3][:30] in out2 for m in NEW), "new-mail output never contains a subject or body")
+    third, _ = poll(second["cursor"])
+    check(third["verdicts"] == [], f"third poll finds nothing new ({len(third['verdicts'])})")
+    n = unread()
+    check(n == len(MESSAGES) + len(NEW), f"read-only: {n} of {len(MESSAGES) + len(NEW)} still unread after watching")
     print("mail end-to-end passed" if fails == 0 else f"{fails} check(s) failed")
     sys.exit(1 if fails else 0)
 

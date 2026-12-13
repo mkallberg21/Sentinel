@@ -237,6 +237,76 @@ pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> 
     Ok(out)
 }
 
+/// Where new-mail watching left off: the mailbox's UIDVALIDITY and the next UID expected.
+/// Saved by the app between polls; holds no content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cursor {
+    pub uid_validity: u32,
+    pub uid_next: u32,
+}
+
+/// Messages that arrived in INBOX since `since` (read-only), each checked, newest first,
+/// and the cursor for the next poll. The first poll (`since` is `None`) and a poll after
+/// the server renumbered the mailbox (UIDVALIDITY changed) only set the cursor: mail that
+/// was already there is for [`scan`], not for new-mail alerts. At most `limit` messages
+/// are checked per poll; older ones in a burst are skipped, not queued.
+pub fn scan_new(
+    acct: &Account,
+    since: Option<Cursor>,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Result<(Vec<MailVerdict>, Cursor), String> {
+    let local = matches!(acct.host.as_str(), "localhost" | "127.0.0.1" | "::1");
+    if acct.plain && !local {
+        return Err("plain IMAP is only allowed to this computer; use TLS (port 993)".into());
+    }
+    let addr = (acct.host.as_str(), acct.port);
+    let mut out = Vec::new();
+    let cursor;
+    macro_rules! run {
+        ($client:expr) => {{
+            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
+            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
+            let now = Cursor {
+                uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
+                uid_next: mb.uid_next.ok_or("the server gave no UIDNEXT")?,
+            };
+            match since {
+                Some(c) if c.uid_validity == now.uid_validity && now.uid_next > c.uid_next => {
+                    let first = c.uid_next.max(now.uid_next.saturating_sub(acct.limit.max(1)));
+                    let msgs = s.uid_fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
+                    for f in msgs.iter() {
+                        // "n:*" also returns the newest message when n is past the end
+                        let uid = f.uid.unwrap_or(0);
+                        if uid < first {
+                            continue;
+                        }
+                        if let Some(body) = f.body() {
+                            if let Some(v) = check_raw(body.to_vec(), uid, &acct.user, check) {
+                                out.push(v);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            cursor = now;
+            let _ = s.logout();
+        }};
+    }
+    if acct.plain {
+        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
+        let mut c = imap::Client::new(tcp);
+        c.read_greeting().map_err(|e| e.to_string())?;
+        run!(c);
+    } else {
+        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
+        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
+        run!(c);
+    }
+    out.sort_by_key(|v| std::cmp::Reverse(v.uid));
+    Ok((out, cursor))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

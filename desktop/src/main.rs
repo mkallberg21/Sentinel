@@ -8,6 +8,7 @@
 
 mod guardian;
 mod keystore;
+mod mailwatch;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
@@ -344,17 +345,42 @@ fn set_mode(app: State<App>, mode: String) -> Result<(), String> {
 async fn mail_scan(app: State<'_, App>, account: mail::Account) -> Result<Vec<mail::MailVerdict>, String> {
     let engine = app.engine.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let r = mail::scan(&account, &|item| {
-            let out = engine.receive(item, now()).map_err(|e| e.to_string())?;
-            guardian::after(&out, None, now());
-            weekly::item(&engine, &out, "email");
-            summarize(&out)
-        });
+        let r = mail::scan(&account, &|item| check_mail_item(&engine, item));
         save_state(&engine);
         r
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// One email through the engine, the Family Guardian and the weekly tally.
+fn check_mail_item(engine: &SentinelEngine, item: String) -> Result<Value, String> {
+    let out = engine.receive(item, now()).map_err(|e| e.to_string())?;
+    guardian::after(&out, None, now());
+    weekly::item(engine, &out, "email");
+    summarize(&out)
+}
+
+/// Watch for new mail: test the sign-in, keep the password in the OS key store.
+#[tauri::command]
+async fn mail_watch_start(host: String, port: Option<u16>, user: String, password: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        mailwatch::start(host, port.unwrap_or(993), user, password)?;
+        Ok(mailwatch::status())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn mail_watch_stop() -> Value {
+    mailwatch::stop();
+    mailwatch::status()
+}
+
+#[tauri::command]
+fn mail_watch_status() -> Value {
+    mailwatch::status()
 }
 
 #[tauri::command]
@@ -563,7 +589,14 @@ fn guardian_check(relay: &str) -> i32 {
     ok &= step("the scam text is stopped", v["level"] == "danger");
     let v = check_text_for_user(&engine, "https://harbor-unlock.example/pay".into()).unwrap_or(Value::Null);
     ok &= step("opening its link is paused", v["level"] == "danger");
-    let got = guardian::collect().unwrap_or_default();
+    // the daily summary carries only a band with a zero-knowledge proof; the guardian's
+    // device checks the proof when it opens the alert
+    let sent = guardian::send_summary(now());
+    let mut got = guardian::collect().unwrap_or_default();
+    ok &= step("the daily summary is sent", sent.is_ok());
+    if got.iter().all(|a| a["kind"] != "daily-summary") {
+        got.extend(guardian::collect().unwrap_or_default());
+    }
     let texts: Vec<String> = got.iter().map(|a| a["text"].as_str().unwrap_or("").to_string()).collect();
     for t in &texts {
         println!("     guardian sees: {t}");
@@ -574,6 +607,12 @@ fn guardian_check(relay: &str) -> i32 {
         code.as_ref().ok().map(String::as_str) == st["guardian"]["code"].as_str(),
     );
     ok &= step("the guardian is told a link was paused", texts.iter().any(|t| t.contains("before opening a link")));
+    // one text stopped and one link paused: the band is 1 to 4, and its proof was accepted
+    ok &= step(
+        "the summary shows only a proven band (1 to 4), never counts",
+        texts.iter().any(|t| t == "Today: Sentinel stopped or paused 1 to 4 scam attempts.")
+            && got.iter().all(|a| a["kind"] != "refused"),
+    );
     let leaks = ["Harbor", "harbor", "500", "unlock", "http", "555"];
     ok &= step(
         "no content, numbers, names or links reach the guardian",
@@ -707,6 +746,29 @@ fn main() {
             }
         }
     }
+    if args.iter().any(|a| a == "--mail-new") {
+        // New-mail watching, one poll: account JSON in SENTINEL_MAIL_ACCOUNT, the cursor
+        // from the previous poll (if any) in SENTINEL_MAIL_CURSOR. Prints verdicts and cursor.
+        let acct: Option<mail::Account> =
+            std::env::var("SENTINEL_MAIL_ACCOUNT").ok().and_then(|j| serde_json::from_str(&j).ok());
+        let Some(acct) = acct else {
+            eprintln!("set SENTINEL_MAIL_ACCOUNT");
+            std::process::exit(2)
+        };
+        let since: Option<mail::Cursor> =
+            std::env::var("SENTINEL_MAIL_CURSOR").ok().and_then(|j| serde_json::from_str(&j).ok());
+        let engine = SentinelEngine::sample("balanced".into(), now()).expect("engine");
+        match mail::scan_new(&acct, since, &|item| check_item(&engine, item)) {
+            Ok((v, c)) => {
+                println!("{}", json!({"verdicts": v, "cursor": c}));
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+    }
     if let Some(i) = args.iter().position(|a| a == "--weekly-check") {
         let service = args.get(i + 1).cloned().unwrap_or_else(|| "http://127.0.0.1:8793".into());
         let outbox = args.get(i + 2).cloned().unwrap_or_else(|| "outbox".into());
@@ -780,6 +842,7 @@ fn main() {
     }
     let guard = Arc::new(AtomicBool::new(false));
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .manage(App {
             engine: engine.clone(),
             enrolled: Mutex::new(restored),
@@ -796,6 +859,9 @@ fn main() {
             browser_protection,
             install_browser_protection,
             mail_scan,
+            mail_watch_start,
+            mail_watch_stop,
+            mail_watch_status,
             guardian_status,
             guardian_pair,
             guardian_create,
@@ -821,6 +887,7 @@ fn main() {
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);
+            mailwatch::spawn(app.handle().clone(), engine.clone());
             // the weekly report: end the week on time even when nothing was checked
             std::thread::spawn(|| loop {
                 weekly::roll();

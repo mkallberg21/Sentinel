@@ -283,3 +283,40 @@ weeklyRefresh();
 setInterval(weeklyRefresh, 30000);
 listen("link-guard", (ev) => { show($("guard-banner"), ev.payload); refresh(); weeklyRefresh(); });
 refresh();
+// New-mail watching: the app checks every two minutes and notifies on impersonations.
+function mailItem(m) {
+  const li = document.createElement("li");
+  li.className = m.level;
+  const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = LABEL[m.level] || m.level;
+  const who = document.createElement("span"); who.className = "who"; who.textContent = m.from || "(no sender)";
+  const what = document.createElement("span"); what.className = "what";
+  what.textContent = `${m.headline}${m.date ? " · " + new Date(m.date).toLocaleString() : ""}`;
+  li.append(tag, who, what);
+  return li;
+}
+function watchShow(s) {
+  $("m-watch").textContent = s.watching ? "Stop watching" : "Watch for new mail";
+  $("m-watch-out").textContent = s.watching
+    ? `Watching ${s.user}: new mail is checked every 2 minutes; impersonations raise a notification. The password is kept in this computer's key store.`
+    : "";
+}
+$("m-watch").addEventListener("click", async () => {
+  const s = await invoke("mail_watch_status");
+  if (s.watching) { watchShow(await invoke("mail_watch_stop")); return; }
+  const host = $("m-host").value.trim(), user = $("m-user").value.trim(), pw = $("m-pass").value;
+  if (!host || !user || !pw) { $("m-watch-out").textContent = "Enter the server, your address and an app password."; return; }
+  $("m-watch").disabled = true;
+  $("m-watch-out").textContent = "Signing in...";
+  try { watchShow(await invoke("mail_watch_start", { host, user, password: pw })); $("m-pass").value = ""; }
+  catch (e) { $("m-watch-out").textContent = "Could not start: " + e; }
+  finally { $("m-watch").disabled = false; }
+});
+listen("mail-new", (ev) => {
+  const list = ev.payload || [];
+  $("m-list").prepend(...list.map(mailItem));
+  const bad = list.filter((m) => m.level === "danger").length;
+  $("m-out").textContent = `${list.length} new checked, ${bad} impersonating`;
+  refresh(); weeklyRefresh();
+});
+listen("mail-watch-error", (ev) => { $("m-watch-out").textContent = "Last check failed: " + ev.payload; });
+invoke("mail_watch_status").then(watchShow);
