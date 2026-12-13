@@ -15,6 +15,10 @@ S=$W/sentinel/scripts/voice
 NP=$(awk '{ if ($1 == "max") print 8; else printf "%d", $1 / $2 }' /sys/fs/cgroup/cpu.max 2>/dev/null)
 [ "${NP:-0}" -ge 1 ] 2>/dev/null || NP=4
 export OMP_NUM_THREADS=2
+# The pod allows 5120 threads (pids.max) but shows 96 CPUs, and libraries that ignore
+# OMP_NUM_THREADS size their pools to 96 in every process and DataLoader worker: the first
+# v5 fine-tune died with "can't start new thread" after 4 epochs. Cap them all.
+export MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 NUMBA_NUM_THREADS=2 RAYON_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false
 
 if [ "${SKIP_SETUP:-0}" != 1 ]; then
   step "unpack"
@@ -56,10 +60,15 @@ fi
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | tee -a $L
 python -c "import sys; sys.path.insert(0, '$W/tools/BigVGAN'); import bigvgan" || die "bigvgan import"
 
-step "blind-test clips (Chatterbox clones, Parler) in the background"
-( $W/cb-venv/bin/python $S/blind_chatterbox.py $R > $W/chatterbox.log 2>&1 || echo FAIL > $W/chatterbox.fail
-  $W/parler-venv/bin/python $S/blind_parler.py $R --n 300 > $W/parler.log 2>&1 || echo FAIL > $W/parler.fail ) &
-B=$!
+B=""
+if tail -n 1 $W/chatterbox.log 2>/dev/null | grep -q '^done' && tail -n 1 $W/parler.log 2>/dev/null | grep -q '^done'; then
+  step "blind-test clips already made (restart)"
+else
+  step "blind-test clips (Chatterbox clones, Parler) in the background"
+  ( $W/cb-venv/bin/python $S/blind_chatterbox.py $R > $W/chatterbox.log 2>&1 || echo FAIL > $W/chatterbox.fail
+    $W/parler-venv/bin/python $S/blind_parler.py $R --n 300 > $W/parler.log 2>&1 || echo FAIL > $W/parler.fail ) &
+  B=$!
+fi
 
 step "training clips"
 python $S/gen_v4.py generate $R --worker 0 --of 1 > $W/gen-v4.log 2>&1 || die "gen v4 (see gen-v4.log)"
@@ -77,7 +86,7 @@ for s in train dev; do python $S/extract_v4.py $R --kind ssl --set $s --round v5
 python $S/train_v4.py $R --model ssl --round v5 --threads $NP > $W/train-v5-frozen.log 2>&1 || die "v5-frozen"
 grep -h -E '"chosen_epoch"|"threshold"' $W/train-ft-base.log $W/train-ft-xlsr.log $W/train-v5-frozen.log >> $L
 
-wait $B
+[ -n "$B" ] && wait $B
 [ -f $W/chatterbox.fail ] && die "blind clones (see chatterbox.log)"
 [ -f $W/parler.fail ] && die "parler (see parler.log)"
 step "blind clips: $(tail -n 1 $W/chatterbox.log); $(tail -n 1 $W/parler.log)"

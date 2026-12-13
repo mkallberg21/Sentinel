@@ -66,6 +66,10 @@ def opus(x, bitrate=16000):
             for g in rs.resample(f):
                 out.append(g.to_ndarray().reshape(-1))
     y = np.concatenate(out).astype(np.float64) / 32768.0
+    # PyAV's AudioResampler keeps FFmpeg filter-graph threads (sized to the visible CPUs) until
+    # the garbage collector frees it; without this, DataLoader workers on a 96-CPU host grew to
+    # hundreds of threads each and hit the pod's thread limit. Output is unchanged (checked).
+    __import__("gc").collect()
     return y[: len(x)]
 
 

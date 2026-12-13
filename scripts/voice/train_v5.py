@@ -151,6 +151,14 @@ def dev_scores(model, loader, dev):
     return s.reshape(-1, 3)  # [clip, condition]
 
 
+def pids_now():
+    """Threads and processes in this container (cgroup pids.current), or '?' where unavailable."""
+    try:
+        return open("/sys/fs/cgroup/pids.current").read().strip()
+    except OSError:
+        return "?"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
@@ -194,8 +202,10 @@ def main():
     sampler = torch.utils.data.WeightedRandomSampler(torch.tensor(balance(ytr, gtr)), num_samples=len(tr), replacement=True)
     train_loader = torch.utils.data.DataLoader(TrainSet(a.root, [(r[5], int(r[2])) for r in tr]), batch_size=a.batch,
                                                sampler=sampler, num_workers=a.workers, drop_last=True, persistent_workers=True)
+    # persistent: new dev workers every epoch, on top of the training workers, helped exhaust the
+    # pod's thread limit in the first v5 run
     dev_loader = torch.utils.data.DataLoader(DevSet(a.root, [(r[5], int(r[2])) for r in dv]), batch_size=a.batch * 2,
-                                             num_workers=a.workers)
+                                             num_workers=a.workers, persistent_workers=a.workers > 0)
     head = [p for n, p in model.named_parameters() if n.startswith("head")]
     body = [p for n, p in model.named_parameters() if not n.startswith("head") and p.requires_grad]
     opt = torch.optim.AdamW([{"params": body, "lr": a.lr}, {"params": head, "lr": 1e-3}], weight_decay=1e-2)
@@ -223,7 +233,7 @@ def main():
         s = dev_scores(model, dev_loader, dev)
         bal = [eer(ydv, s[:, c], wdv) for c in range(3)]
         print(f"epoch {epoch + 1}: loss {total / max(n, 1):.4f} dev balanced EER clean {bal[0]:.4f} phone {bal[1]:.4f} "
-              f"opus {bal[2]:.4f} ({time.time() - t0:.0f} s)", flush=True)
+              f"opus {bal[2]:.4f} ({time.time() - t0:.0f} s; threads in use {pids_now()})", flush=True)
         if np.mean(bal) < best[0]:
             best = (float(np.mean(bal)), {k: v.detach().cpu().to(torch.float16) for k, v in model.state_dict().items()},
                     epoch + 1, s)
