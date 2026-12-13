@@ -42,7 +42,7 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   for p in $pids; do wait $p || die "download"; done
   step "install"
   apt-get update -qq >> $L 2>&1 && apt-get install -y -qq espeak-ng >> $L 2>&1 || die "espeak-ng"
-  pip install -q --break-system-packages "transformers==5.27.1" soundfile av scipy scikit-learn "vocos==0.1.0" librosa \
+  pip install -q --break-system-packages "transformers==5.27.1" soundfile "av==18.1.1" scipy scikit-learn "vocos==0.1.0" librosa \
     sentencepiece matplotlib pyarrow "kokoro-onnx==0.6.1" "piper-tts==1.9.1" >> $L 2>&1 || die "pip"
   [ -d $W/tools/BigVGAN/.git ] || git clone -q https://github.com/NVIDIA/BigVGAN.git $W/tools/BigVGAN || die "bigvgan clone"
   git -C $W/tools/BigVGAN checkout -q 7d2b454564a6c7d014227f635b7423881f14bdac || die "bigvgan checkout"

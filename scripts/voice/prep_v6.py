@@ -44,7 +44,11 @@ def short(orig):
 
 def decode(b):
     """Any format the corpus uses (MLS is published compressed), to 16 kHz mono."""
-    with av.open(io.BytesIO(b), metadata_errors="ignore") as c:
+    try:  # some files carry non-UTF-8 tags; PyAV 19 dropped metadata_errors
+        c = av.open(io.BytesIO(b), metadata_errors="ignore")
+    except TypeError:
+        c = av.open(io.BytesIO(b), metadata_encoding="latin-1")
+    with c:
         st = c.streams.audio[0]
         sr, ch = st.rate, st.channels
         frames = [f.to_ndarray() for f in c.decode(audio=0)]
