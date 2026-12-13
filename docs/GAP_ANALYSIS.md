@@ -65,7 +65,7 @@ Audit of `mkallberg21/Sentinel` at commit c5c70d0 (12 December 2026) against the
 | Encryption at rest | Partial | device side: `docs/SECRETS-AT-REST.md`; service side: not built | Service storage encryption |
 | KMS / HSM key rotation | Partial | registry key epochs and offline revocation (`crates/sentinel-trust/src/registry.rs`); no KMS / HSM | KMS / HSM |
 | No secrets in code or logs | Partial | release signing key from env only (`android/app/build.gradle.kts`); audit log stores a keyed hash of customer references, not the reference (`crates/sentinel-beacon-svc/src/audit.rs`) | Secret scanning in CI, log redaction policy for new services |
-| Tenant-scoped, tamper-evident audit log | Partial | hash-chained audit log with edit and removal detection and tests (`crates/sentinel-beacon-svc/src/audit.rs`); one chain per tenant, refused if shared (`src/tenants.rs`) | Export, external anchoring |
+| Tenant-scoped, tamper-evident audit log | Partial | hash-chained audit log that detects edits by someone who does not recompute the chain, not truncation or a rewrite by the file's holder (F-13), with tests (`crates/sentinel-beacon-svc/src/audit.rs`); one chain per tenant, refused if shared (`src/tenants.rs`) | Export, external anchoring |
 | 99.95% uptime target, documented fail-safe behaviour | Missing | none | SLO, fail-open or fail-closed per institution policy |
 | Per-tenant metrics, tracing, alerting | Missing | none | |
 

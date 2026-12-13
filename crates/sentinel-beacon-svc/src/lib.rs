@@ -86,6 +86,9 @@ pub struct Inner {
     audit: Option<audit::AuditLog>,
     /// The tenant's branding file, read on every request so a change applies at once.
     branding_file: Option<std::path::PathBuf>,
+    /// The last branding read from that file that was valid; served while the file is
+    /// missing, unreadable or invalid, so a white-label tenant never falls back to Sentinel's.
+    branding_last_good: Option<sentinel_branding::TenantBranding>,
     clock: fn() -> u64,
 }
 
@@ -116,6 +119,7 @@ impl AppState {
             buckets: HashMap::new(),
             audit: None,
             branding_file: None,
+            branding_last_good: None,
             clock,
         })))
         .with_systems(vec![System {
@@ -150,11 +154,14 @@ impl AppState {
     /// Read this tenant's branding from `path` (a [`sentinel_branding::TenantBranding`]).
     pub fn with_branding(self, path: std::path::PathBuf) -> Self {
         self.lock().branding_file = Some(path);
+        let _ = self.branding(); // remember it as the last valid branding now
         self
     }
 
-    /// The branding members see now. A file that is missing, unreadable or invalid gives
-    /// Sentinel's default branding (and a message on stderr), never a half-applied one.
+    /// The branding members see now. A file that is missing, unreadable or invalid is not
+    /// used (a message goes to stderr): the last valid branding stays in effect, so a
+    /// white-label tenant is never shown Sentinel's branding by a bad edit or a disk error
+    /// (review SR-06). Only a file that was never valid gives Sentinel's default.
     pub fn branding(&self) -> sentinel_branding::Effective {
         let path = self.lock().branding_file.clone();
         let Some(path) = path else { return sentinel_branding::effective(&Default::default()) };
@@ -165,10 +172,18 @@ impl AppState {
             })
             .and_then(|t| t.validate().map(|_| t));
         match read {
-            Ok(t) => sentinel_branding::effective(&t),
+            Ok(t) => {
+                let e = sentinel_branding::effective(&t);
+                self.lock().branding_last_good = Some(t);
+                e
+            }
             Err(p) => {
-                eprintln!("branding file {} not used: {}", path.display(), p.join("; "));
-                sentinel_branding::effective(&Default::default())
+                eprintln!(
+                    "branding file {} not used, keeping the last valid branding: {}",
+                    path.display(),
+                    p.join("; ")
+                );
+                sentinel_branding::effective(&self.lock().branding_last_good.clone().unwrap_or_default())
             }
         }
     }
@@ -286,9 +301,13 @@ pub struct PassReq {
 }
 
 /// Authentication is checked before the body is parsed, so an unauthenticated caller
-/// learns nothing about the request format.
-fn parse<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T, StatusCode> {
-    serde_json::from_slice(b).map_err(|_| StatusCode::BAD_REQUEST)
+/// learns nothing about the request format. A body that does not parse is answered 400 and
+/// written to the audit log as 400 (it used to go unlogged).
+fn parse<T: serde::de::DeserializeOwned>(s: &AppState, who: &str, scope: Scope, b: &[u8]) -> Result<T, StatusCode> {
+    serde_json::from_slice(b).map_err(|_| {
+        log(s, who, scope, None, StatusCode::BAD_REQUEST);
+        StatusCode::BAD_REQUEST
+    })
 }
 
 async fn enroll(
@@ -297,7 +316,7 @@ async fn enroll(
     body: axum::body::Bytes,
 ) -> Result<Json<EnrollResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Enroll)?;
-    let r: EnrollReq = parse(&body)?;
+    let r: EnrollReq = parse(&s, &who, Scope::Enroll, &body)?;
     if r.customer_ref.is_empty() || r.customer_ref.len() > 128 {
         log(&s, &who, Scope::Enroll, None, StatusCode::BAD_REQUEST);
         return Err(StatusCode::BAD_REQUEST);
@@ -317,7 +336,7 @@ async fn contact(
     body: axum::body::Bytes,
 ) -> Result<Json<ContactResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Contacts)?;
-    let r: ContactReq = parse(&body)?;
+    let r: ContactReq = parse(&s, &who, Scope::Contacts, &body)?;
     log(&s, &who, Scope::Contacts, Some(&r.customer_ref), StatusCode::OK);
     let mut g = s.lock();
     let t = (g.clock)();
@@ -336,19 +355,23 @@ async fn pass(
     body: axum::body::Bytes,
 ) -> Result<Json<SenderPass>, StatusCode> {
     let who = authorize(&s, &h, Scope::Pass)?;
-    let r: PassReq = parse(&body)?;
-    log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), StatusCode::OK);
-    let g = s.lock();
-    let t = (g.clock)();
-    let p = match (&r.customer_ref, &r.address) {
-        (Some(c), _) => {
-            let k = g.customers.get(c).ok_or(StatusCode::NOT_FOUND)?;
-            SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Enrolled(k.as_ref()), &r.channel, t)
+    let r: PassReq = parse(&s, &who, Scope::Pass, &body)?;
+    let p = {
+        let g = s.lock();
+        let t = (g.clock)();
+        match (&r.customer_ref, &r.address) {
+            (Some(c), _) => g.customers.get(c).ok_or(StatusCode::NOT_FOUND).map(|k| {
+                SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Enrolled(k.as_ref()), &r.channel, t)
+            }),
+            (None, Some(a)) => {
+                Ok(SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Address(a), &r.channel, t))
+            }
+            (None, None) => Err(StatusCode::BAD_REQUEST),
         }
-        (None, Some(a)) => SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Address(a), &r.channel, t),
-        (None, None) => return Err(StatusCode::BAD_REQUEST),
     };
-    Ok(Json(p))
+    // the status the caller gets, not the status before the outcome was known (review SR-10)
+    log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), p.as_ref().map_or_else(|e| *e, |_| StatusCode::OK));
+    p.map(Json)
 }
 
 #[derive(Deserialize)]
@@ -369,7 +392,7 @@ async fn unenroll(
     body: axum::body::Bytes,
 ) -> Result<Json<UnenrollResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Unenroll)?;
-    let r: UnenrollReq = parse(&body)?;
+    let r: UnenrollReq = parse(&s, &who, Scope::Unenroll, &body)?;
     log(&s, &who, Scope::Unenroll, Some(&r.customer_ref), StatusCode::OK);
     let removed = s.lock().customers.remove(&r.customer_ref).is_some();
     Ok(Json(UnenrollResp { removed }))

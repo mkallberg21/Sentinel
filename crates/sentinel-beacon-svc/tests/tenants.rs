@@ -141,10 +141,27 @@ async fn branding_follows_each_tenants_configuration() {
         (Some(false), Some("Sentinel by K6 Labs"))
     );
 
-    // a broken edit falls back to Sentinel's branding, never a half-applied one
-    std::fs::write(&f, r#"{"white_label_enabled": true}"#).unwrap();
-    let (s, lake) = call(&app, "GET", "/t/lakeside-cu/v1/branding", None, Value::Null).await;
-    assert_eq!((s, lake["display_name"].as_str()), (StatusCode::OK, Some("Sentinel by K6 Labs")));
+    // white label back on, then a broken edit, an empty file and a missing file: the last
+    // valid branding stays, never Sentinel's (review SR-06: this used to fail open)
+    cfg["white_label_enabled"] = json!(true);
+    std::fs::write(&f, cfg.to_string()).unwrap();
+    assert_eq!(
+        call(&app, "GET", "/t/lakeside-cu/v1/branding", None, Value::Null).await.1["display_name"],
+        "Lakeside Shield"
+    );
+    for broken in [Some(r#"{"white_label_enabled": true}"#), Some(""), None] {
+        match broken {
+            Some(t) => std::fs::write(&f, t).unwrap(),
+            None => std::fs::remove_file(&f).unwrap(),
+        }
+        let (s, lake) = call(&app, "GET", "/t/lakeside-cu/v1/branding", None, Value::Null).await;
+        assert_eq!(
+            (s, lake["white_label"].as_bool(), lake["display_name"].as_str()),
+            (StatusCode::OK, Some(true), Some("Lakeside Shield")),
+            "{broken:?}"
+        );
+        assert!(!lake.to_string().contains("Sentinel"), "{lake}");
+    }
 }
 
 #[test]
@@ -166,6 +183,38 @@ fn loading_refuses_shared_keys_and_bad_branding() {
     c[1]["audit_log"] = json!("harbor-audit.log");
     std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
     assert!(tenants::load(&t, clock).err().unwrap().contains("used by another tenant"));
+
+    // first start: two tenants name one key file, audit log and audit key that do not
+    // exist yet, spelled differently (review SR-05)
+    let mut c = cfg.clone();
+    c[0]["key_file"] = json!("new-key.hex");
+    c[1]["key_file"] = json!("sub/../new-key.hex");
+    std::fs::create_dir_all(d.join("sub")).unwrap();
+    std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
+    let e = tenants::load(&t, clock).err().unwrap();
+    assert!(e.contains("lakeside-cu") && e.contains("used by another tenant"), "{e}");
+    assert!(!d.join("new-key.hex").exists() || std::fs::remove_file(d.join("new-key.hex")).is_ok());
+
+    // two key files holding one key (a copy or a link)
+    let mut c = cfg.clone();
+    std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
+    tenants::load(&t, clock).unwrap(); // creates both tenants' key files
+    let harbor_key = d.join(c[0]["key_file"].as_str().unwrap());
+    std::fs::copy(&harbor_key, d.join("copied-key.hex")).unwrap();
+    c[1]["key_file"] = json!("copied-key.hex");
+    std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
+    let e = tenants::load(&t, clock).err().unwrap();
+    assert!(e.contains("same as another tenant"), "{e}");
+
+    // another tenant's branding file, or the same institution twice (review SR-11, SR-12)
+    let mut c = cfg.clone();
+    c[0]["branding_file"] = c[1]["branding_file"].clone();
+    std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
+    assert!(tenants::load(&t, clock).err().unwrap().contains("used by another tenant"));
+    let mut c = cfg.clone();
+    c[1]["institution"] = c[0]["institution"].clone();
+    std::fs::write(&t, serde_json::to_string(&c).unwrap()).unwrap();
+    assert!(tenants::load(&t, clock).err().unwrap().contains("already served by another tenant"));
 
     // unreadable white-label colours
     let mut b: Value =
