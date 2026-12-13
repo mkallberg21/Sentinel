@@ -41,6 +41,8 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   $W/melo-venv/bin/pip install -q --no-deps -e $W/MeloTTS >> $L 2>&1 && \
     $W/melo-venv/bin/pip install -q txtsplit cached_path num2words unidic_lite mecab-python3 pykakasi fugashi g2p_en anyascii \
       jamo "gruut[de,es,fr]" g2pkk eng_to_ipa inflect unidecode pypinyin cn2an jieba langid loguru >> $L 2>&1 || die "melo install"
+  # the system transformers (5.x) needs huggingface_hub 2.4 or later; MeloTTS uses it only for its BERT text model
+  $W/melo-venv/bin/pip install -q "huggingface_hub>=2.4,<3" >> $L 2>&1 || die "melo hub"
   $W/melo-venv/bin/python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True); nltk.download('cmudict', quiet=True)" >> $L 2>&1
   # Chatterbox (blind test) in its own environment: it pins torch 2.6
   python -m venv $W/cb-venv

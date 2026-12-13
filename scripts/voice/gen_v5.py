@@ -42,7 +42,19 @@ class OpenVoiceVC:
 
     def __init__(self):
         from huggingface_hub import snapshot_download
+        from openvoice import api
         from openvoice.api import ToneColorConverter
+        # At the pinned commit, ToneColorConverter reads enable_watermark and then passes it on
+        # to OpenVoiceBaseClass, which rejects it. Let the base class ignore it so the plan's
+        # "no watermark" setting takes effect (the audio is not otherwise changed).
+        if not getattr(api.OpenVoiceBaseClass.__init__, "_sentinel", False):
+            base_init = api.OpenVoiceBaseClass.__init__
+
+            def init(self, *a, enable_watermark=True, **k):
+                base_init(self, *a, **k)
+
+            init._sentinel = True
+            api.OpenVoiceBaseClass.__init__ = init
         repo, rev = PINS["openvoice_ckpt"]
         d = snapshot_download(repo, revision=rev, allow_patterns=["converter/*"])
         self.c = ToneColorConverter(os.path.join(d, "converter", "config.json"), device=dev(), enable_watermark=False)
