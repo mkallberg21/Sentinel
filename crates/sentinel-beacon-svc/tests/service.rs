@@ -203,7 +203,8 @@ async fn each_system_gets_only_its_routes_its_rate_and_an_audit_trail() {
         .iter()
         .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["status"].as_u64().unwrap())
         .collect();
-    assert_eq!(statuses, vec![403, 200, 200, 200, 429, 200, 403]);
+    // the first entry is the old shared key, refused as unknown (logged since review SR-14)
+    assert_eq!(statuses, vec![401, 403, 200, 200, 200, 429, 200, 403]);
 }
 
 /// Review finding SR-10: the audit log recorded 200 for a pass request answered 404, and

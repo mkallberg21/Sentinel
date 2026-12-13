@@ -101,9 +101,16 @@ async fn tenants_are_kept_apart() {
     let (ha, la) = (read("harbor-audit.log"), read("lakeside-audit.log"));
     assert_eq!(
         (ha.lines().count(), la.lines().count()),
-        (2, 1),
-        "harbor: enroll + contact; lakeside: enroll\n{ha}\n{la}"
+        (3, 2),
+        "harbor: enroll + the other tenant's key refused + contact; lakeside: its refusal + enroll\n{ha}\n{la}"
     );
+    // the other tenant's key shows only as an unknown key in the log of the tenant it was
+    // tried on: neither tenant's log names the other's systems
+    for log in [&ha, &la] {
+        let refused =
+            log.lines().filter(|l| l.contains("\"system\":\"(unknown key)\"") && l.contains("\"status\":401"));
+        assert_eq!(refused.count(), 1, "{log}");
+    }
     assert!(!ha.contains("member-1") && !la.contains("member-1"), "member references are keyed hashes");
     for f in ["harbor-audit.log", "lakeside-audit.log"] {
         assert!(sentinel_beacon_svc::audit::verify(&d.join(f)).is_ok(), "{f} chain intact");
@@ -224,4 +231,36 @@ fn loading_refuses_shared_keys_and_bad_branding() {
     std::fs::write(&t, serde_json::to_string(&cfg).unwrap()).unwrap();
     let e = tenants::load(&t, clock).err().unwrap();
     assert!(e.contains("lakeside-cu") && e.contains("contrast"), "{e}");
+}
+
+/// Review finding SR-14: unknown keys were never limited or audited (2,000 guesses, all
+/// 401, no audit line). Now guessing is capped per tenant per minute and shows in the log,
+/// while the tenant's real key keeps working.
+#[tokio::test]
+async fn guessing_api_keys_is_limited_and_audited() {
+    let d = sandbox("guess");
+    let ts = tenants::load(&d.join("tenants.json"), clock).unwrap();
+    let app = tenants::router(&ts);
+    let who = json!({"customer_ref": "cust-1"});
+    let mut codes = std::collections::BTreeMap::new();
+    for i in 0..200 {
+        let (s, _) =
+            call(&app, "POST", "/t/harbor-financial/v1/enroll", Some(&format!("guess-{i}")), who.clone()).await;
+        *codes.entry(s.as_u16()).or_insert(0) += 1;
+    }
+    let limit = sentinel_beacon_svc::FAILED_KEYS_PER_MINUTE as usize;
+    assert_eq!(codes.get(&401).copied(), Some(limit), "{codes:?}");
+    assert_eq!(codes.get(&429).copied(), Some(200 - limit), "{codes:?}");
+    // the real key still works during the guessing
+    assert_eq!(call(&app, "POST", "/t/harbor-financial/v1/enroll", Some(HARBOR), who.clone()).await.0, StatusCode::OK);
+    // two audit lines for the guessing (first refusal, limit reached), then the real call
+    let lines = ts[0].state.0.lock().unwrap().audit_lines();
+    let unknown: Vec<&String> = lines.iter().filter(|l| l.contains("(unknown key)")).collect();
+    assert_eq!(unknown.len(), 2, "{lines:?}");
+    assert!(unknown[0].contains("\"status\":401") && unknown[1].contains("\"status\":429"), "{unknown:?}");
+    // the other tenant is not affected by guessing against this one
+    assert_eq!(
+        call(&app, "POST", "/t/lakeside-cu/v1/enroll", Some("guess-x"), who.clone()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
 }

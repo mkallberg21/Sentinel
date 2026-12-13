@@ -219,14 +219,43 @@ impl AppState {
     }
 }
 
+/// Failed API keys allowed per tenant per minute before every unknown key gets 429 for the
+/// rest of the minute. Valid keys are not affected: they are matched first.
+pub const FAILED_KEYS_PER_MINUTE: u32 = 30;
+/// Name used in the audit log for calls with a missing or unknown key.
+const UNKNOWN: &str = "(unknown key)";
+
+/// A call with a missing or unknown key: counted against the tenant's per-minute limit, and
+/// written to the audit log once when the minute's first one arrives and once when the
+/// limit is reached, so guessing is visible without letting a guesser fill the log
+/// (review SR-14).
+fn refuse_unknown(g: &mut Inner, scope: Scope) -> StatusCode {
+    let t = (g.clock)();
+    let b = g.buckets.entry(UNKNOWN.into()).or_insert(Bucket { minute: t / 60, used: 0 });
+    if b.minute != t / 60 {
+        *b = Bucket { minute: t / 60, used: 0 };
+    }
+    b.used = b.used.saturating_add(1);
+    let (used, code) = (
+        b.used,
+        if b.used > FAILED_KEYS_PER_MINUTE { StatusCode::TOO_MANY_REQUESTS } else { StatusCode::UNAUTHORIZED },
+    );
+    if used == 1 || used == FAILED_KEYS_PER_MINUTE + 1 {
+        if let Some(a) = g.audit.as_mut() {
+            a.record(t, UNKNOWN, scope, None, code.as_u16());
+        }
+    }
+    code
+}
+
 /// Which system is calling, if its key is valid and allowed `scope`; and whether it is
-/// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many.
+/// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many
+/// (for a system over its rate, or for unknown keys over [`FAILED_KEYS_PER_MINUTE`]).
 fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, StatusCode> {
-    let token = h
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let token = h.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(token) = token else {
+        return Err(refuse_unknown(&mut s.lock(), scope));
+    };
     let given = sentinel_trust::sha256(token);
     let mut g = s.lock();
     // compare with every key, without an early exit
@@ -236,7 +265,9 @@ fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, Status
             found = Some(sys.clone());
         }
     }
-    let sys = found.ok_or(StatusCode::UNAUTHORIZED)?;
+    let Some(sys) = found else {
+        return Err(refuse_unknown(&mut g, scope));
+    };
     let t = (g.clock)();
     let result = if !sys.scopes.contains(&scope) {
         Err(StatusCode::FORBIDDEN)
