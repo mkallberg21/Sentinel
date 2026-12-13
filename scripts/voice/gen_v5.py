@@ -109,12 +109,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
     ap.add_argument("--gens", required=True)
+    ap.add_argument("--round", default="v5", help="v5, or v6 (whose manifest holds the v5 rows too)")
     a = ap.parse_args()
     gens = a.gens.split(",")
-    rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(a.root, "v5", "manifest.tsv"))]
-    texts = dict(l.rstrip("\r\n").split("\t", 1) for l in open(os.path.join(a.root, "v5", "texts.tsv"), encoding="utf-8"))
+    rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(a.root, a.round, "manifest.tsv"))]
+    texts = dict(l.rstrip("\r\n").split("\t", 1) for l in open(os.path.join(a.root, a.round, "texts.tsv"), encoding="utf-8"))
     path_of = {r[0]: r[5] for r in rows}
-    todo = [r for r in rows if r[5].startswith("v5/audio") and r[4] in gens and not os.path.exists(os.path.join(a.root, r[5]))]
+    todo = [r for r in rows if r[5].startswith(("v5/audio", "v6/audio")) and r[4] in gens and not os.path.exists(os.path.join(a.root, r[5]))]
     todo.sort(key=lambda r: gens.index(r[4]))
     print(f"{len(todo)} clips to make for {gens}", flush=True)
     model, current, t0 = None, None, time.time()
@@ -145,7 +146,7 @@ def main():
             print(f"{n} of {len(todo)} ({gen}), {time.time() - t0:.0f} s", flush=True)
     left = [r for r in todo if not os.path.exists(os.path.join(a.root, r[5]))]
     if left:  # recorded, so training can leave exactly these out and report them
-        with open(os.path.join(a.root, "v5", f"skipped-{'-'.join(gens)}.tsv"), "w", newline="\n") as f:
+        with open(os.path.join(a.root, a.round, f"skipped-{'-'.join(gens)}.tsv"), "w", newline="\n") as f:
             for r in left:
                 f.write(f"{r[0]}\t{r[4]}\n")
     print(f"done, {time.time() - t0:.0f} s, {len(left)} skipped of {len(todo)}", flush=True)

@@ -1,6 +1,6 @@
-# Voice model v6: plan, data and blind test (DRAFT for approval; to be committed before any v6 training)
+# Voice model v6: plan, data and blind test (committed before any v6 training)
 
-Status: **planned**. Nothing here has been run. The GPU run needs the owner's approval of the budget below.
+Status: **approved** by the owner (budget up to 15 USD) on 13 December 2026. Amendments below were fixed after building and smoke-testing the scripts on the PC, before any training or result.
 
 ## Why
 
@@ -66,3 +66,25 @@ The watcher downloads the results and deletes the pod itself; the run is confirm
 
 - Approve the budget, up to 15 USD.
 - Accept that the blind real clips are still not real phone calls (GAP above), or fund a licensed telephone corpus or consented pilot recordings.
+
+## Amendment, after building the scripts and before any training or result
+
+Scripts: `scripts/voice/channels.py`, `prep_v6.py`, `train_v6.py`, `blind_zonos.py`, `eval_v6.py`, `gpu_run_v6.sh` (and `gen_v5.py --round v6`).
+
+- **Common Voice is not used.** Its Hugging Face dataset now holds no audio (2 files), so it was dropped.
+- **Sources pinned.** VoxPopuli English (facebook/voxpopuli at 42f0187, CC0): training files 0 and 15 of 30, and the test file. MLS English (parler-tts/mls_eng at faf6604, CC BY 4.0): 12 training files spread evenly (0, 118, 236 and so on to 1298 of 1416), and the test file. MLS audio is LibriVox recordings, already compressed as published.
+- **Counts.** At most 30 clips per speaker and 6,000 per corpus. One speaker in five goes to dev. Clips are 3 to 6 s and have 4 to 40 words. Each new real clip gets one vocoded copy, using the v5 mix (BigVGAN 30%, SpeechT5 HiFi-GAN 30%, Vocos 40%). No new text-to-speech is added; the synthetic side keeps the v5 recipe.
+- **Blind test.**
+  - 600 pairs: 300 from VoxPopuli and 300 from MLS. The speakers come from each corpus's test split.
+  - Any test speaker who also appears in the training files used is dropped and counted. On the PC smoke data (VoxPopuli validation standing in for training), that was 16 VoxPopuli speakers.
+  - Clones come from Zonos v0.1 transformer: code at bc40d98 (Apache 2.0), weights at 9d8331f. Its speaker-embedding model (Zyphra/Zonos-v0.1-speaker-embedding) is fetched by the library without a pin; it was at 9fe3dbd when this was written.
+- **Channels.**
+  - AMR and GSM encoders are not in PyAV's FFmpeg, so they are not simulated. This remains a GAP with the real phone calls.
+  - G.711 mu-law and packet loss (20 ms packets, previous packet repeated at half level) are written in numpy.
+  - G.722 (HD voice) comes from FFmpeg and is used in training only.
+  - Training draws per clip: clean 25%, Opus 15%, G.722 10%, phone band 15%, G.711 20%, G.711 with 1 to 5% loss 15%. That makes narrow-band half of the training draws.
+  - Scored conditions, dev and test: clean, phone band, Opus 16 kbit/s, G.711, and G.711 with 3% loss.
+- **Band rule.** A clip is narrow-band when under 0.01% of its energy is above 4.6 kHz. On 70 VoxPopuli and MLS clips on the PC, phone-band and G.711 audio held at most 0.0002% there, and clean and Opus audio at least 0.08%. A first rule (0.1% above 4 kHz) put 7% of phone-band clips in the wide band, so it was changed before any training.
+- **Other sets.** The Chatterbox and Parler clips from v5 were not kept, so they are not rescored. ASVspoof 2019 eval and the Edge voices are reported, not blind. The v5 ft-xlsr model is also scored, with its single threshold, for comparison under the new channels.
+- **Order.** XLS-R is trained first, because it is the likelier candidate.
+- **Smoke tests on the PC (CPU, a few clips, not results).** These covered data preparation on the real parquet files, one training epoch with wav2vec2-base, the dev report, scoring and loading a v5 model.
