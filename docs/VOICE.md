@@ -114,10 +114,41 @@ Other test sets (both informed earlier decisions, so weaker evidence than the bl
 
 **Next (v5).** More varied real speech so ordinary recordings stop looking unusual (more speakers, rooms and microphones from commercially licensed corpora); fine-tune the speech model instead of freezing it; more BigVGAN copies; then distil the result into a model small enough for phones. The Parler blind test has now informed a decision, so v5 needs a new unseen generator as its blind test.
 
+## Model v5 candidates (none adopted): measured, every test set scored once
+
+Plan, data, blind test and adoption rule fixed before training: `docs/VOICE-V5-PLAN.md`. Run on a rented GPU (Runpod A40, 13 December 2026, about 12 hours and about 7 USD, including four restarts for faults found on the pod and about an hour idle after it finished) with `scripts/voice/gpu_run_v5.sh`. Thresholds chosen on dev only. Report: `docs/voice-model-v5-report.json`. Weights are not committed (not adopted).
+
+- **v5-frozen**: wav2vec2-base, frozen, with a small trained head (v4-ssl retrained on v5 data).
+- **ft-base**: wav2vec2-base fine-tuned end to end (94M weights, 189 MB).
+- **ft-xlsr**: XLS-R 300M fine-tuned end to end (315M weights, 631 MB).
+
+Each cell: synthetic clips caught / real clips flagged. Target: at least 80% caught at no more than 2% flagged.
+
+| Test set | Condition | v3 (shipped) | v5-frozen | ft-base | ft-xlsr |
+|---|---|---|---|---|---|
+| **Blind: Chatterbox clones of held-out people (300 clones, 300 real)** | clean | 29.3% / 1.7% | 43.3% / 6.0% | 80.7% / 6.0% | 98.7% / 3.3% |
+|  | phone band | 2.3% / 5.3% | 28.7% / 4.7% | 82.0% / 11.7% | 98.3% / 16.0% |
+|  | opus 16k | 11.7% / 1.3% | 29.3% / 8.7% | 72.0% / 6.0% | 97.7% / 9.7% |
+| Parler against LibriSpeech (v4 blind test; informed v5 choices) | clean | 22.3% / 1.3% | 87.3% / 5.3% | 87.3% / 1.3% | 96.0% / 0.3% |
+|  | phone band | 5.0% / 0.0% | 77.0% / 5.0% | 86.7% / 4.3% | 95.3% / 0.7% |
+|  | opus 16k | 5.7% / 1.3% | 88.7% / 9.7% | 83.3% / 3.3% | 95.7% / 1.3% |
+| ASVspoof 2019 attacks A07 to A19 (6,000) | clean | 49.9% / 0.2% | 94.5% / 0.2% | 93.5% / 0.1% | 96.8% / 0.0% |
+|  | phone band | 47.0% / 4.4% | 91.8% / 0.4% | 93.1% / 0.0% | 98.3% / 0.0% |
+|  | opus 16k | 48.2% / 2.4% | 95.5% / 0.5% | 93.0% / 0.3% | 97.9% / 0.0% |
+| Microsoft Edge voices against real speech (600) | clean | 0.3% / 3.0% | 99.3% / 3.0% | 100.0% / 3.0% | 99.3% / 0.7% |
+|  | phone band | 1.3% / 1.3% | 99.3% / 4.3% | 100.0% / 6.0% | 100.0% / 2.0% |
+|  | opus 16k | 0.7% / 2.7% | 98.3% / 8.7% | 100.0% / 3.7% | 99.7% / 2.0% |
+
+**Adoption rule** (plan): a v5 model replaces v3 only if, on the blind test in every condition, it flags at most 2% of real clips and catches more than v3. **No candidate passes.** The best, ft-xlsr, catches 98% of the unseen voice clones but flags 3.3% of real clips clean, 16% in the phone band and 9.7% after Opus. With 300 real clips, 16% is 48 recordings. v3 stays in the desktop app.
+
+**What this shows.** Fine-tuning closed the catch gap: ft-xlsr meets the target on every set that informed earlier choices (95 to 100% caught at 0 to 2% flagged), and catches 98% of a cloning system it never saw. The remaining problem is real speech that does not sound like the training data: the blind real clips are meeting recordings (AMI) and public speech (People's Speech), and band-limiting them to phone quality makes them look synthetic to the model. Next: more real speech recorded in rooms and over phone lines in training, and a threshold rule checked per condition; then distilling, since even ft-base (94M weights) is far above the phone budget. The Chatterbox blind test has now informed a decision, so the next round needs a new unseen generator and speakers.
+
+**Faults found on the pod, fixed in the scripts** (each cost a restart, none changed the data): ONNX Runtime started 96 threads against about 8 CPUs (Kokoro 8 times slower); OpenVoice at the pinned commit rejected its own watermark argument; MeloTTS needed a newer huggingface_hub; PyAV's resampler kept FFmpeg threads alive until garbage collection, which exhausted the pod's thread limit after 4 epochs.
+
 ## Not built yet
 
 | Item | Why |
 |---|---|
-| Rates meeting an agreed target | v3 is shipped (50% caught at 0.25% flagged, clean, held out; 0.3% of modern Edge voices caught out of domain). A pretrained-model probe met the target on the held-out set but flagged 63% of real audiobook speech out of domain, so it is not adopted. Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
+| Rates meeting an agreed target | v3 is shipped (50% caught at 0.25% flagged, clean, held out; 0.3% of modern Edge voices caught out of domain). v5 fine-tuned candidates catch 95 to 100% but flag 3 to 16% of real clips on the blind test (above), so none is adopted yet. A pretrained-model probe met the target on the held-out set but flagged 63% of real audiobook speech out of domain, so it is not adopted. Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
 | A larger model on licensed recordings | Later upgrade in the plan; needs a data licence |
 | Per-app capture (only the calling app, not all system sound) | Windows process loopback and macOS per-app taps; current build hears all output |
