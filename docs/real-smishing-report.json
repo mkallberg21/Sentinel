@@ -6,7 +6,8 @@
       "Warn": 3
     },
     "smishing": {
-      "Deliver": 34,
+      "Deliver": 33,
+      "Quarantine": 1,
       "Warn": 242
     },
     "spam": {
@@ -48,11 +49,10 @@
   "mode": "balanced",
   "registry": "registry/us-starter.json",
   "smishing": 276,
-  "smishing_flagged": 242,
-  "smishing_flagged_percent": 87.7,
-  "smishing_held_percent": 0.0,
+  "smishing_flagged": 243,
+  "smishing_flagged_percent": 88.0,
+  "smishing_held_percent": 0.4,
   "smishing_missed_lines": [
-    3,
     20,
     36,
     55,

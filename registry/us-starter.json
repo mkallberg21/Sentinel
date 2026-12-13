@@ -1,6 +1,6 @@
 {
   "about": "Starter registry of real US institutions. Each safe-route number is printed, with the label quoted here, on the institution's own contact page, fetched on the date given (scripts/contact-numbers.py, or contact-numbers-rendered.py for pages that load numbers with JavaScript). Domains are the institutions' own web addresses; a subdomain matches. 'numbers' (what they call and text from) and short codes are left empty: the institutions do not publish complete lists, and a wrong entry would vouch for a scammer. None of these institutions has enrolled; there are no keys or beacons. Re-verify before every signed release.",
-  "fetched": "2026-12-11",
+  "fetched": "2026-12-11 (TD Bank and Charles Schwab: 2026-12-12)",
   "institutions": [
     {
       "id": "chase",
@@ -236,6 +236,54 @@
       "source": {
         "page": "https://www.pnc.com/en/security-privacy.html",
         "label": "call our toll-free number: 1-888-PNC-BANK(1-888-762-2265)"
+      }
+    },
+    {
+      "id": "td-bank",
+      "name": "TD Bank",
+      "aliases": [
+        "TD Bank N.A."
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "td.com",
+        "tdbank.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 751 9000",
+        "url": "https://www.td.com/us/en/personal-banking/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.td.com/us/en/personal-banking/contact-us",
+        "label": "Or call customer support, available 24/7 1-888-751-9000"
+      }
+    },
+    {
+      "id": "charles-schwab",
+      "name": "Charles Schwab",
+      "aliases": [
+        "Schwab",
+        "Charles Schwab & Co."
+      ],
+      "kind": "brokerage",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "schwab.com"
+      ],
+      "safe_route": {
+        "phone": "+1 877 519 1403",
+        "url": "https://www.schwab.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.schwab.com/contact-us",
+        "label": "Reach out to Charles Schwab customer service by phone, chat, or visit your local branch. Choose your preferred method. Call 877-519-1403"
       }
     }
   ]

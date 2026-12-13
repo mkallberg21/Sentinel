@@ -95,6 +95,11 @@ fn impersonation_of_real_institutions_is_caught() {
             "Bank of America: we declined a $1,450 Zelle transfer. If this was not you, call 1-833-555-0148 now.",
         ),
         ("PNC Bank", "PNC Alert: your online banking has been disabled. Restore access at pnc-secure-restore.com"),
+        ("TD Bank", "TD Bank: your debit card has been suspended. Verify your details at td-card-verify.com today."),
+        (
+            "Charles Schwab",
+            "Schwab Alert: a $3,200 withdrawal is pending. If this was not you, call 1-855-555-0161 immediately.",
+        ),
         // spellings real scam texts use to slip past filters (IMC 2025 dataset, development half)
         ("Chase", "CHASE: a new payee has been linked to your account. If not you, visit chase-payee-review.com"),
         ("Wells Fargo", "WELLSFARGO: your account is suspended. Visit wf-restore-access.net to restore it"),
@@ -131,6 +136,9 @@ fn ordinary_mail_and_words_are_left_alone() {
         "Did you file with the I.R.S. yet? Mine is done",
         "Meet me by the U.S.P.S. drop box at 5",
         "Wear the feather boa to the party tonight",
+        // the two brands added from their pages on 12 December 2026
+        "I moved my old 401k to Schwab last year, it was easy",
+        "The TD Bank on Main Street has a free coffee bar now",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

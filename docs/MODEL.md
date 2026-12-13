@@ -33,11 +33,11 @@ Real phishing texts the model never saw (**real** data; `docs/real-smishing-repo
 
 | Measure | Result |
 |---|---|
-| Phishing ("smishing") texts flagged | **88%** (242 of 276), all as warnings |
+| Phishing ("smishing") texts flagged | **88%** (243 of 276): 242 warnings, 1 held |
 | Genuine texts warned about or held | 0.6% (3 of 463), none held |
 | Spam flagged | 76% (108 of 143) |
 
-None of the phishing texts was held because almost none claims an institution in the US starter registry (five US banks); most are UK and Indian prize, tax-refund, payment-app and bank texts. Missed examples include a Bank of America "re-activate" link (not in the starter registry), Paytm KYC expiry texts, and COVID grant texts. These misses were not used for tuning; fixing them would need a fresh unseen set to measure again.
+Only one phishing text is held: a Bank of America "re-activate" text, missed before Bank of America joined the starter registry and held since (measured again on 13 December 2026; adding TD Bank and Charles Schwab changed no other result). Almost no other text claims an institution in the US starter registry; most are UK and Indian prize, tax-refund, payment-app and bank texts. Missed examples include Paytm KYC expiry texts, and COVID grant texts. These misses were not used for tuning; fixing them would need a fresh unseen set to measure again.
 
 ### Real texts impersonating the institutions in the US starter registry
 
