@@ -58,9 +58,39 @@ pub fn android_tool(package: &str) -> Option<&'static Tool> {
 
 /// The tool a desktop process name belongs to (any case, with or without `.exe` or a path).
 pub fn desktop_tool(process: &str) -> Option<&'static Tool> {
+    let base = base_name(process);
+    REMOTE_ACCESS.iter().find(|t| t.desktop.contains(&base.as_str()))
+}
+
+fn base_name(process: &str) -> String {
     let base = process.rsplit(['/', '\\']).next().unwrap_or(process).to_ascii_lowercase();
-    let base = base.strip_suffix(".exe").unwrap_or(&base);
-    REMOTE_ACCESS.iter().find(|t| t.desktop.contains(&base))
+    base.strip_suffix(".exe").map(str::to_string).unwrap_or(base)
+}
+
+/// A remote-access tool added after the app was built, from a signed registry release
+/// (`sentinel_trust::registry::RemoteTool`, checked for shape when the release verified).
+#[derive(Clone, Debug, Default)]
+pub struct AddedTool {
+    pub name: String,
+    pub android: Vec<String>,
+    pub desktop: Vec<String>,
+}
+
+/// The name of the tool an Android package id belongs to: built-in list first, then `added`.
+pub fn android_name<'a>(package: &str, added: &'a [AddedTool]) -> Option<&'a str> {
+    if let Some(t) = android_tool(package) {
+        return Some(t.name);
+    }
+    added.iter().find(|t| t.android.iter().any(|a| a == package)).map(|t| t.name.as_str())
+}
+
+/// The name of the tool a desktop process belongs to: built-in list first, then `added`.
+pub fn desktop_name<'a>(process: &str, added: &'a [AddedTool]) -> Option<&'a str> {
+    if let Some(t) = desktop_tool(process) {
+        return Some(t.name);
+    }
+    let base = base_name(process);
+    added.iter().find(|t| t.desktop.contains(&base)).map(|t| t.name.as_str())
 }
 
 /// Every Android package id in the catalogue, for the app's package-visibility `<queries>`

@@ -74,3 +74,15 @@ Last updated with guardian range proofs and Android guardian screens, desktop ne
 ## Milestone 6: Audit, pilot and launch
 
 All items 0.
+
+## Beyond the milestones: device safety
+
+Added in response to the competitive brief (docs/GAP-PLAN.md). It is not part of the milestone price, so the percentages above leave it out.
+
+| Item | State | Evidence or what is missing |
+|---|---|---|
+| Device safety scan (remote access, banking-malware permissions, root, screen lock, updates, malware protection, firewall, disk encryption) | Built: shared core, desktop, Android, iPhone code | docs/SHIELD.md. Real run on a Windows PC, plus the Android emulator in CI (162 to 217 ms). The iPhone code passes CI tests on macOS but has not run on a phone |
+| Scam-in-progress alarm (remote access or screen sharing during a call) | Built | Android at ring time; desktop when the call voice check starts; iPhone by scan |
+| Password leak check (k-anonymity through the service and the relay) | Built | Relay test: one upstream request per prefix, no device headers |
+| Remote-access list updated by a signed registry release | Built | `registry_release_adds_remote_access_tools` |
+| Email breach alerts, insurance, identity restoration | Not built | Need a paid data licence or partners |

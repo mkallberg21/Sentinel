@@ -19,6 +19,7 @@ The executive brief of 13 December 2026 listed where Sentinel loses today. This 
 
 Done in this round: warnings at the moment of the scam (Android at ring time, desktop when the call voice check starts) and iPhone device safety (screen sharing during a call, passcode, jailbreak signs).
 
-1. Signed remote-access catalogue updates, so new tools are added without an app release.
-2. Voice v6 data and training plan, for approval before any GPU spend.
-3. Email address breach alerts, if a breach data licence is bought.
+Also done: signed remote-access catalogue updates (a registry release adds tools without an app release).
+
+1. Voice v6 data and training plan, for approval before any GPU spend.
+2. Email address breach alerts, if a breach data licence is bought.

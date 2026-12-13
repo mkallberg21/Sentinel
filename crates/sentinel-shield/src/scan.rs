@@ -116,22 +116,27 @@ fn f(id: &'static str, severity: Severity, title: impl Into<String>, why: &'stat
 
 const RA_WHY: &str = "Scammers posing as your bank, a delivery firm or tech support ask you to install these so they can watch your codes arrive and move your money themselves.";
 
-/// Run every rule over one snapshot.
+/// Run every rule over one snapshot, with the built-in remote-access list.
 pub fn scan(s: &Snapshot) -> Report {
+    scan_with(s, &[])
+}
+
+/// Run every rule over one snapshot. `added` holds remote-access tools from a signed
+/// registry release (newer than the app); they are matched after the built-in list.
+pub fn scan_with(s: &Snapshot, added: &[catalog::AddedTool]) -> Report {
     let mut out = Vec::new();
     let mut not_checked = Vec::new();
     let in_call = s.call_active == Some(true);
 
     // remote access: installed (Android catalogue) or running (desktop processes)
-    let mut ra_running: Vec<&str> =
-        s.processes.iter().filter_map(|p| catalog::desktop_tool(p)).map(|t| t.name).collect();
+    let mut ra_running: Vec<&str> = s.processes.iter().filter_map(|p| catalog::desktop_name(p, added)).collect();
     let mut ra_installed: Vec<&str> = Vec::new();
     for a in &s.apps {
-        if let Some(t) = catalog::android_tool(&a.id) {
+        if let Some(name) = catalog::android_name(&a.id, added) {
             if a.running {
-                ra_running.push(t.name);
+                ra_running.push(name);
             } else {
-                ra_installed.push(t.name);
+                ra_installed.push(name);
             }
         }
     }
@@ -187,7 +192,7 @@ pub fn scan(s: &Snapshot) -> Report {
     }
 
     // apps with powers banking malware uses (Android)
-    for a in s.apps.iter().filter(|a| a.sideloaded && catalog::android_tool(&a.id).is_none()) {
+    for a in s.apps.iter().filter(|a| a.sideloaded && catalog::android_name(&a.id, added).is_none()) {
         let name = if a.label.is_empty() { a.id.as_str() } else { a.label.as_str() };
         let reads_codes = a.reads_sms || a.notification_listener;
         if a.accessibility && (reads_codes || a.overlay) {
@@ -357,6 +362,11 @@ pub fn scan(s: &Snapshot) -> Report {
 
 /// [`scan`] over snapshot JSON, returning report JSON (the FFI surface).
 pub fn scan_json(snapshot: &str) -> Result<String, String> {
+    scan_json_with(snapshot, &[])
+}
+
+/// [`scan_json`] with remote-access tools added by a signed registry release.
+pub fn scan_json_with(snapshot: &str, added: &[catalog::AddedTool]) -> Result<String, String> {
     let s: Snapshot = serde_json::from_str(snapshot).map_err(|e| format!("snapshot: {e}"))?;
-    serde_json::to_string(&scan(&s)).map_err(|e| e.to_string())
+    serde_json::to_string(&scan_with(&s, added)).map_err(|e| e.to_string())
 }

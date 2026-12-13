@@ -28,6 +28,20 @@ Every finding says what it is, why it matters and what to do, in plain words. Fa
 
 **Password breach check.** The password is hashed on the device and only the first 5 of 40 hex characters are sent (k-anonymity), to `GET /v1/breach/range/{prefix}` on the Sentinel service, which fetches the Pwned Passwords range with padding on and caches it for an hour. Through the oblivious relay the breach service sees only the Sentinel service, and the Sentinel service never sees which device asked. The match is made on the device.
 
+## Adding a remote-access tool without an app release
+
+A registry release can add tools to the built-in list (`remote_access` in the source file; docs/REGISTRY-RELEASES.md):
+
+```json
+"remote_access": [{"name": "NewDesk", "android": ["com.newdesk.host"], "desktop": ["newdesk-agent"]}]
+```
+
+The tools are covered by the registry root's signature, so nobody else can add or change one, and devices refuse a release that is older than the one they have. Each device checks the shape before using it: a plain name, at least one id, lower-case package and program names with no `.exe`, at most 300 tools (`remote_access_tools_are_signed_shape_checked_and_optional`). A release can only add tools; the built-in list cannot be removed this way. Older releases without the field sign and verify exactly as before.
+
+Android limit: Android shows an app only the apps its manifest asks about. An added tool is therefore seen once it holds an accessibility service (the manifest asks to see those), which is when it can control the phone, but not while it is merely installed; the next app release adds it to the manifest.
+
+Tests: `registry_release_adds_remote_access_tools` (crates/sentinel-ffi: a tool added by a signed release raises the scam alarm on desktop and is listed for Android; a release from another key changes nothing), `tools_added_by_a_registry_release_are_caught` (crates/sentinel-shield), and the CLI release test (signs a source with a tool, refuses a badly formed one).
+
 ## Privacy
 
 - The scan reads facts about the device (settings, which apps hold which powers, running program names), never messages, files, contacts or browsing. The snapshot format refuses unknown fields, so no field can carry content (`json_surface_refuses_unknown_fields`).
@@ -97,5 +111,4 @@ Report:
 | iPhone on a real phone | Needs the Apple Developer account. iOS does not let an app list other apps or processes, so remote-access tools cannot be named there; screen sharing during a call is the signal instead |
 | Hardware-backed device integrity | Play Integrity and App Attest (review finding SR-09), which need the Google Play and Apple accounts |
 | Open Wi-Fi detection | Android needs location permission to read the network's security type on some versions; decide whether it is worth the prompt |
-| Signed catalogue updates | Ship the remote-access catalogue as a signed list like the registry, so new tools are added without an app release |
 | Known-malware app list | A licensed feed of malicious app ids, or a partner (the scan already flags the behaviour) |

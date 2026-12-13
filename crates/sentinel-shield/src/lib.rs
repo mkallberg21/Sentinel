@@ -16,4 +16,4 @@ pub mod scan;
 /// Re-exported so apps can overwrite a password after checking it without their own dependency.
 pub use zeroize;
 
-pub use scan::{scan, scan_json, App, Finding, Level, Report, Severity, Snapshot};
+pub use scan::{scan, scan_json, scan_json_with, scan_with, App, Finding, Level, Report, Severity, Snapshot};

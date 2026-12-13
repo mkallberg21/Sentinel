@@ -216,3 +216,33 @@ fn android_manifest_queries_every_catalogued_app() {
         assert!(manifest.contains(&format!("<package android:name=\"{id}\" />")), "{id} missing from <queries>");
     }
 }
+
+/// Tools added by a signed registry release are caught like built-in ones, on both
+/// platforms, and the built-in list still wins for its own ids.
+#[test]
+fn tools_added_by_a_registry_release_are_caught() {
+    use sentinel_shield::catalog::AddedTool;
+    let added = vec![AddedTool {
+        name: "NewDesk".into(),
+        android: vec!["com.newdesk.host".into()],
+        desktop: vec!["newdesk-agent".into()],
+    }];
+    let desktop: Snapshot = serde_json::from_str(
+        r#"{"platform":"windows","call_active":true,"processes":["C:/Program Files/NewDesk/NewDesk-Agent.exe"]}"#,
+    )
+    .unwrap();
+    assert!(!sentinel_shield::scan(&desktop).scam_in_progress, "unknown before the release");
+    let r = sentinel_shield::scan_with(&desktop, &added);
+    assert!(r.scam_in_progress);
+    assert!(r.findings[0].title.starts_with("NewDesk is running while you are on a call"));
+
+    let phone: Snapshot = serde_json::from_str(
+        r#"{"platform":"android","apps":[{"id":"com.newdesk.host","label":"NewDesk","sideloaded":true,"accessibility":true,"overlay":true},{"id":"com.anydesk.anydeskandroid","label":"AnyDesk"}]}"#,
+    )
+    .unwrap();
+    let r = sentinel_shield::scan_with(&phone, &added);
+    let installed = r.findings.iter().find(|f| f.id == "remote_access_installed").unwrap();
+    assert_eq!(installed.title, "Remote-access app installed: AnyDesk, NewDesk");
+    // a catalogued tool is reported as remote access, not also as a sideloaded spy app
+    assert!(!r.findings.iter().any(|f| f.title.contains("NewDesk") && f.id != "remote_access_installed"));
+}

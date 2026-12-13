@@ -24,8 +24,9 @@ public enum DeviceSafety {
     }
 
     /// The report for a snapshot (level, score, scam_in_progress, findings, not_checked).
-    public static func report(_ snapshot: String) throws -> [String: Any] {
-        let r = try shieldScan(snapshotJson: snapshot)
+    /// With an engine, remote-access tools added by its verified registry release count too.
+    public static func report(_ snapshot: String, engine: SentinelEngine? = nil) throws -> [String: Any] {
+        let r = try engine.map { try $0.shieldScan(snapshotJson: snapshot) } ?? shieldScan(snapshotJson: snapshot)
         return try JSONSerialization.jsonObject(with: Data(r.utf8)) as! [String: Any]
     }
 
@@ -56,10 +57,10 @@ public enum DeviceSafety {
 
     /// Collect this iPhone's facts and scan. Call on the main thread (screen capture state).
     @MainActor
-    public static func scan() throws -> [String: Any] {
+    public static func scan(engine: SentinelEngine? = nil) throws -> [String: Any] {
         let inCall = calls.calls.contains { !$0.hasEnded }
         let s = snapshot(screenLock: passcodeSet(), jailbroken: jailbroken(), screenShared: UIScreen.main.isCaptured, callActive: inCall)
-        return try report(s)
+        return try report(s, engine: engine)
     }
     #endif
 

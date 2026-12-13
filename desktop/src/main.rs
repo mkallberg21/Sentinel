@@ -175,8 +175,9 @@ fn summarize(out: &str) -> Result<Value, String> {
 
 /// Device safety scan (runs programs that take a second or two, so off the main thread).
 #[tauri::command]
-async fn device_scan() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(devicescan::scan).await.map_err(|e| e.to_string())?
+async fn device_scan(app: State<'_, App>) -> Result<Value, String> {
+    let engine = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || devicescan::scan(&engine)).await.map_err(|e| e.to_string())?
 }
 
 /// Has this password appeared in a data breach (k-anonymity through the service).
@@ -280,9 +281,9 @@ fn voice_listen(app: State<'_, App>, handle: tauri::AppHandle, on: bool) -> Resu
     let (engine, flag) = (app.engine.clone(), app.voice.clone());
     // A call is in progress: check once whether someone may be controlling this computer
     // (remote-access tool running). One check when the call starts, no polling.
-    let h2 = handle.clone();
+    let (h2, e2) = (handle.clone(), engine.clone());
     std::thread::spawn(move || {
-        if let Ok(r) = devicescan::scan_during_call() {
+        if let Ok(r) = devicescan::scan_during_call(&e2) {
             if r["scam_in_progress"] == true {
                 let _ = h2.emit("shield-alert", &r);
             }
@@ -820,7 +821,7 @@ fn main() {
     if args.iter().any(|a| a == "--device-scan") {
         // Prints this computer's snapshot and safety report as JSON.
         let snap = devicescan::snapshot();
-        match devicescan::scan() {
+        match devicescan::scan(&start_engine()) {
             Ok(r) => {
                 println!("{}", serde_json::to_string_pretty(&json!({"snapshot": snap, "report": r})).unwrap());
                 std::process::exit(0)

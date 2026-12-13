@@ -2,6 +2,7 @@
 //! firewall, disk encryption, last update) and hands them to the shared scanner. Nothing about
 //! files, messages or browsing is read, and nothing leaves the computer.
 
+use sentinel_ffi::SentinelEngine;
 use serde_json::{json, Value};
 use std::process::Command;
 
@@ -129,18 +130,19 @@ pub fn snapshot() -> Value {
 }
 
 /// Scan this computer; returns the report JSON value.
-pub fn scan() -> Result<Value, String> {
-    report(snapshot())
+/// Remote-access tools come from the built-in list plus the engine's verified registry.
+pub fn scan(engine: &SentinelEngine) -> Result<Value, String> {
+    report(engine, snapshot())
 }
 
 /// Scan while the user is on a call (the call voice check is on): only the running programs
 /// matter here, so the slower system checks are skipped.
-pub fn scan_during_call() -> Result<Value, String> {
-    report(json!({"platform": platform(), "processes": processes(), "call_active": true}))
+pub fn scan_during_call(engine: &SentinelEngine) -> Result<Value, String> {
+    report(engine, json!({"platform": platform(), "processes": processes(), "call_active": true}))
 }
 
-fn report(snapshot: Value) -> Result<Value, String> {
-    let report = sentinel_ffi::shield_scan(snapshot.to_string()).map_err(|e| e.to_string())?;
+fn report(engine: &SentinelEngine, snapshot: Value) -> Result<Value, String> {
+    let report = engine.shield_scan(snapshot.to_string()).map_err(|e| e.to_string())?;
     serde_json::from_str(&report).map_err(|e| e.to_string())
 }
 

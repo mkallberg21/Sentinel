@@ -130,7 +130,7 @@ final class Model: ObservableObject {
     @MainActor
     func scanDevice() {
         do {
-            let r = try DeviceSafety.scan()
+            let r = try DeviceSafety.scan(engine: engine)
             let heads = ["protected": "No problems found.", "check": "A few things are worth fixing.", "at_risk": "Something here is commonly used against people.", "danger": "Act now."]
             let lead = (r["scam_in_progress"] as? Bool) == true ? "Possible scam in progress. " : ""
             var lines = ["\(lead)\(heads[r["level"] as? String ?? ""] ?? "") Safety score \(r["score"] as? Int ?? 0) of 100."]

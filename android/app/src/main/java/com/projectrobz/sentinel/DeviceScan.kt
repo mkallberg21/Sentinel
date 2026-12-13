@@ -16,8 +16,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.sentinel_ffi.breachCheck
 import uniffi.sentinel_ffi.breachPrefix
-import uniffi.sentinel_ffi.remoteAccessAndroidIds
-import uniffi.sentinel_ffi.shieldScan
 import java.io.File
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -50,8 +48,17 @@ object DeviceScan {
         var readsSms = false
     }
 
+    /**
+     * Remote-access tool ids: built in, plus any the current signed registry release adds.
+     * Added tools that are not in the manifest's `<queries>` are still seen once they hold an
+     * accessibility service (the manifest asks to see those apps), which is when they can
+     * control the phone; merely installed, they stay invisible until the next app release.
+     */
+    private fun remoteIds(c: Context): Set<String> = (c.applicationContext as SentinelApp).engine.remoteAccessAndroidIds().toSet()
+
     fun snapshot(c: Context): JSONObject {
         val pm = c.packageManager
+        val remote = remoteIds(c)
         val facts = HashMap<String, AppFacts>()
         fun of(p: String) = facts.getOrPut(p) { AppFacts(p) }
 
@@ -64,7 +71,7 @@ object DeviceScan {
         c.getSystemService(DevicePolicyManager::class.java)?.activeAdmins?.forEach { of(it.packageName).deviceAdmin = true }
         pm.queryBroadcastReceivers(Intent("android.provider.Telephony.SMS_RECEIVED"), 0)
             .forEach { of(it.activityInfo.packageName).readsSms = pm.checkPermission("android.permission.RECEIVE_SMS", it.activityInfo.packageName) == PackageManager.PERMISSION_GRANTED }
-        for (id in remoteAccessAndroidIds()) {
+        for (id in remote) {
             if (installed(pm, id)) of(id)
         }
         facts.remove(c.packageName)
@@ -78,7 +85,7 @@ object DeviceScan {
                 if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(f.id).installingPackageName
                 else @Suppress("DEPRECATION") pm.getInstallerPackageName(f.id)
             } catch (e: Exception) { null }
-            val catalogued = f.id in remoteAccessAndroidIds()
+            val catalogued = f.id in remote
             apps.put(JSONObject()
                 .put("id", f.id)
                 .put("label", pm.getApplicationLabel(info).toString())
@@ -110,7 +117,7 @@ object DeviceScan {
      * is on), by name. One system call, cheap enough for the call screening deadline.
      */
     fun remoteControlNow(c: Context): List<String> {
-        val ids = remoteAccessAndroidIds().toSet()
+        val ids = remoteIds(c)
         val am = c.getSystemService(AccessibilityManager::class.java) ?: return emptyList()
         return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .map { it.resolveInfo.serviceInfo.packageName }
@@ -120,7 +127,7 @@ object DeviceScan {
     }
 
     /** Scan this phone. Call off the main thread. */
-    fun scan(c: Context): JSONObject = JSONObject(shieldScan(snapshot(c).toString()))
+    fun scan(c: Context): JSONObject = JSONObject((c.applicationContext as SentinelApp).engine.shieldScan(snapshot(c).toString()))
 
     /** Has this password been in a data breach? Only 5 hash characters are sent. Off the main thread. */
     fun passwordCheck(app: Context, password: String): String {

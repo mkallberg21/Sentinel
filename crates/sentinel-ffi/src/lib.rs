@@ -68,6 +68,22 @@ pub struct SentinelEngine {
     inner: Mutex<Sentinel>,
 }
 
+impl SentinelEngine {
+    /// Remote-access tools the current verified registry release adds.
+    fn added_remote_tools(&self) -> Vec<sentinel_shield::catalog::AddedTool> {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        s.registry()
+            .remote_access()
+            .iter()
+            .map(|t| sentinel_shield::catalog::AddedTool {
+                name: t.name.clone(),
+                android: t.android.clone(),
+                desktop: t.desktop.clone(),
+            })
+            .collect()
+    }
+}
+
 #[uniffi::export]
 impl SentinelEngine {
     /// `root_json` is the pinned registry root public key, `registry_json` a signed registry.
@@ -225,6 +241,24 @@ impl SentinelEngine {
     /// Institutions this device is enrolled with.
     pub fn enrolled(&self) -> Vec<String> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).enrolled()
+    }
+
+    /// Device safety scan using the built-in remote-access list plus any tools the current
+    /// verified registry release adds (see [`shield_scan`]).
+    pub fn shield_scan(&self, snapshot_json: String) -> Result<String, SentinelError> {
+        let added = self.added_remote_tools();
+        sentinel_shield::scan_json_with(&snapshot_json, &added).map_err(|detail| SentinelError::BadInput { detail })
+    }
+
+    /// Android package ids of remote-access tools: built-in and registry-added.
+    pub fn remote_access_android_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = sentinel_shield::catalog::android_ids().map(String::from).collect();
+        for t in self.added_remote_tools() {
+            ids.extend(t.android);
+        }
+        ids.sort();
+        ids.dedup();
+        ids
     }
 
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
