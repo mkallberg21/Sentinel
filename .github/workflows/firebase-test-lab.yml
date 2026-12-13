@@ -28,6 +28,12 @@ on:
           TEST_LAB_IOS_DEVICE. IDs come from: gcloud firebase test ios models list --filter=form=PHYSICAL
         required: false
         default: ""
+      energy_only:
+        description: >-
+          "true" runs only the energy measurement (EnergyOnDeviceTest, docs/energy/) with a
+          10-minute idle period, instead of every instrumented test
+        required: false
+        default: "false"
 
 # one Test Lab run at a time, so a burst of pushes cannot use up the day's free runs
 concurrency:
@@ -112,6 +118,7 @@ jobs:
           # the debug build allows cleartext only to the emulator's host, 10.0.2.2.
           TEST_RELAY_URL: ${{ secrets.TEST_RELAY_URL }}
           TEST_OBLIVIOUS_URL: ${{ secrets.TEST_OBLIVIOUS_URL }}
+          ENERGY_ONLY: ${{ github.event.inputs.energy_only }}
         run: |
           args=()
           while IFS= read -r d; do
@@ -123,15 +130,23 @@ jobs:
           if [ -n "$RESULTS_BUCKET" ]; then
             args+=(--results-bucket "$RESULTS_BUCKET")
           fi
+          envs=""
           if [ -n "$TEST_RELAY_URL" ] && [ -n "$TEST_OBLIVIOUS_URL" ]; then
             # instrumentation arguments, read by InstrumentationRegistry.getArguments()
-            args+=(--environment-variables "sentinelRelay=$TEST_RELAY_URL,sentinelOblivious=$TEST_OBLIVIOUS_URL")
+            envs="sentinelRelay=$TEST_RELAY_URL,sentinelOblivious=$TEST_OBLIVIOUS_URL"
           fi
+          timeout=15m
+          if [ "$ENERGY_ONLY" = "true" ]; then
+            args+=(--test-targets "class com.projectrobz.sentinel.EnergyOnDeviceTest")
+            envs="${envs:+$envs,}energyIdleMinutes=10"
+            timeout=25m
+          fi
+          [ -n "$envs" ] && args+=(--environment-variables "$envs")
           set +e
           gcloud firebase test android run --project "$PROJECT" --type instrumentation \
             --app android/app/build/outputs/apk/debug/app-debug.apk \
             --test android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
-            --timeout 15m --results-dir "sentinel-$GITHUB_RUN_ID" "${args[@]}" 2>&1 | tee testlab.log
+            --timeout "$timeout" --results-dir "sentinel-$GITHUB_RUN_ID" "${args[@]}" 2>&1 | tee testlab.log
           code=${PIPESTATUS[0]}
           set -e
           echo "exit=$code" >> "$GITHUB_OUTPUT"
@@ -150,7 +165,7 @@ jobs:
           for f in $(gsutil ls "gs://$BUCKET/sentinel-$GITHUB_RUN_ID/**/logcat"); do
             device="$(basename "$(dirname "$f")")"
             gsutil -q cp "$f" "evidence/$device-logcat.txt"
-            grep -aE '(SentinelTest|SentinelTiming)' "evidence/$device-logcat.txt" > "evidence/$device-sentinel.txt" || true
+            grep -aE '(SentinelTest|SentinelTiming|SentinelEnergy)' "evidence/$device-logcat.txt" > "evidence/$device-sentinel.txt" || true
             echo "::group::$device"
             cat "evidence/$device-sentinel.txt"
             echo "::endgroup::"

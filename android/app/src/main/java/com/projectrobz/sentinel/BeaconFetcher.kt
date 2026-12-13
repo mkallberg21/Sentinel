@@ -18,6 +18,9 @@ object BeaconFetcher {
     private val pool = Executors.newSingleThreadScheduledExecutor()
     @Volatile var lastResult: String = "not fetched yet"
         private set
+    /** Fetch rounds since the process started (energy measurement, docs/energy/). */
+    @Volatile var rounds: Long = 0
+        private set
 
     fun start(app: SentinelApp) {
         pool.scheduleWithFixedDelay({ fetchAll(app); runCatching { WeeklyReports.roll(app) } }, 0, 60, TimeUnit.SECONDS)
@@ -26,6 +29,7 @@ object BeaconFetcher {
     /** Fetch now (also used by Verify caller). Call off the main thread. */
     @Synchronized
     fun fetchAll(app: SentinelApp) {
+        rounds++
         val urls = JSONObject(app.engine.beaconUrls())
         var ok = 0
         var failed = 0
