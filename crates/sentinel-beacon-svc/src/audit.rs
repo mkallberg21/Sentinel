@@ -5,6 +5,12 @@
 //! audit key, without listing customer references). Each line carries the SHA-256 of the
 //! line before it, so deleting or editing a line breaks the chain from that point
 //! ([`verify`]). Secrets, enrollment links, numbers and addresses are never written.
+//!
+//! Limits (review SR-10): the chain shows edits by someone who changes a line but does not
+//! recompute the lines after it. Whoever holds the file can still remove the newest lines
+//! or write a whole new chain, and [`verify`] cannot tell. Making the log evidence against
+//! its own holder needs entries or periodic checkpoints signed by a key the holder does not
+//! have (an HSM), or checkpoints sent to an outside party. Not built.
 
 use crate::Scope;
 use serde::{Deserialize, Serialize};
