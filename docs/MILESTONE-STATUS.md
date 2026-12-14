@@ -91,3 +91,15 @@ Added in response to the competitive brief (docs/GAP-PLAN.md). It is not part of
 | Password leak check (k-anonymity through the service and the relay) | Built | Relay test: one upstream request per prefix, no device headers |
 | Remote-access list updated by a signed registry release | Built | `registry_release_adds_remote_access_tools` |
 | Email breach alerts, insurance, identity restoration | Not built | Need a paid data licence or partners |
+
+## Beyond the milestones: billing
+
+Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.
+
+| Item | State | Evidence or what is missing |
+|---|---|---|
+| Desktop subscriptions through Stripe (checkout, signed webhook, subscription token checked offline, manage or cancel link) | Built on the service and core; tested against a fake Stripe | `crates/sentinel-relay-svc/tests/billing.rs`. Not yet run against a Stripe sandbox (needs the Stripe account) |
+| Desktop app screens (subscribe, status, manage) | Not built | Needs the price, trial and free-versus-paid decisions |
+| Android Google Play Billing | Not built | Needs the Play Console account and products |
+| iPhone StoreKit | Not built | Needs the Apple Developer account and products |
+| Sales tax | Not set up | Stripe Tax with registrations; the stores handle tax for store purchases |

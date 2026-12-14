@@ -227,6 +227,7 @@ mod tests {
             }],
             revoked: vec![],
             advisory_keys: vec![],
+            billing_keys: vec![],
             remote_access: vec![],
         };
         SignedRegistry::sign(&root, body).verify(&root.public(), 1, None).unwrap()

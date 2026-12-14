@@ -53,6 +53,12 @@ struct Args {
     /// Sender address for report emails (must be verified with the mail provider).
     #[arg(long, default_value = "Sentinel <reports@projectrobz.com>")]
     report_from: String,
+    /// Desktop subscriptions through Stripe (docs/BILLING.md): a JSON file with
+    /// `api_key_file` (restricted key), `webhook_secret_file`, `signing_key_file` (created if
+    /// missing; list its public key in the registry with `--billing-key`), `prices`
+    /// (plan to Stripe Price id), `success_url`, `cancel_url` and `state_file`.
+    #[arg(long)]
+    billing_config: Option<String>,
     /// Addresses or CIDR ranges of the TLS proxy in front of this service (comma-separated).
     /// Requests from them are attributed to the address in their X-Forwarded-For header.
     #[arg(long, default_value = "")]
@@ -117,6 +123,10 @@ async fn main() {
         println!("weekly reports: {} subscriptions", r.subscriptions());
         app = with_reports(app, r);
     }
+    if let Some(f) = &a.billing_config {
+        app = sentinel_relay_svc::billing::with_billing(app, billing_from(f));
+        println!("billing: on");
+    }
     if let Some(p) = &a.ohttp_seed_file {
         let hex = std::fs::read_to_string(p).unwrap_or_else(|_| {
             use rand::RngCore;
@@ -136,4 +146,37 @@ async fn main() {
     }
     // the client address is used only to group reports by network (see intel.rs)
     axum::serve(l, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
+}
+
+/// Read the billing configuration (docs/BILLING.md). Secrets come from their own files so the
+/// configuration itself can be shared.
+fn billing_from(path: &str) -> sentinel_relay_svc::billing::Billing {
+    use sentinel_relay_svc::billing::{Billing, BillingConfig};
+    let c: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).expect("read billing config"))
+        .expect("billing config JSON");
+    let s = |k: &str| c[k].as_str().unwrap_or_else(|| panic!("billing config: {k}")).to_string();
+    let secret = |k: &str| std::fs::read_to_string(s(k)).unwrap_or_else(|_| panic!("read {k}")).trim().to_string();
+    let key_file = s("signing_key_file");
+    let key = match std::fs::read_to_string(&key_file) {
+        Ok(t) => sentinel_trust::sig::KeyPair::from_secret_hex(t.trim()).expect("billing signing key"),
+        Err(_) => {
+            let k = sentinel_trust::sig::KeyPair::generate();
+            std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write billing signing key");
+            std::fs::write(format!("{key_file}.pub.json"), serde_json::to_string_pretty(&k.public).unwrap())
+                .expect("write billing public key");
+            k
+        }
+    };
+    let prices = serde_json::from_value(c["prices"].clone()).expect("billing config: prices");
+    Billing::new(BillingConfig {
+        api_key: secret("api_key_file"),
+        webhook_secret: secret("webhook_secret_file"),
+        prices,
+        success_url: s("success_url"),
+        cancel_url: s("cancel_url"),
+        stripe_base: c["stripe_base"].as_str().unwrap_or("https://api.stripe.com").to_string(),
+        key: std::sync::Arc::new(key),
+        state_file: Some(s("state_file").into()),
+        clock: now,
+    })
 }

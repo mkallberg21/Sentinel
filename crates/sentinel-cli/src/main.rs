@@ -99,6 +99,9 @@ enum RegistryCmd {
         /// Advisory signing keys (public key JSON files) to list.
         #[arg(long)]
         advisory_key: Vec<String>,
+        /// Subscription-signing keys (public key JSON files) to list (docs/BILLING.md).
+        #[arg(long)]
+        billing_key: Vec<String>,
         /// Key ids to revoke.
         #[arg(long)]
         revoke: Vec<String>,
@@ -128,7 +131,7 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
             std::fs::write(&pub_path, serde_json::to_string_pretty(&k.public()).unwrap()).map_err(|e| e.to_string())?;
             Ok(format!("root key written to {out} (secret: keep offline) and {pub_path} (build into the apps)"))
         }
-        RegistryCmd::Sign { root_key, source, serial, days, advisory_key, revoke, out } => {
+        RegistryCmd::Sign { root_key, source, serial, days, advisory_key, billing_key, revoke, out } => {
             let root = HybridKeyPair::from_dev_string(read(&root_key)?.trim()).ok_or("not a root key file")?;
             let src: serde_json::Value = serde_json::from_str(&read(&source)?).map_err(|e| e.to_string())?;
             let institutions: Vec<Institution> =
@@ -136,6 +139,10 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
             let mut advisory_keys = vec![];
             for f in &advisory_key {
                 advisory_keys.push(serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?);
+            }
+            let mut billing_keys = vec![];
+            for f in &billing_key {
+                billing_keys.push(serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?);
             }
             // optional: remote-access tools added since the apps were built (device safety)
             let remote_access: Vec<sentinel_trust::registry::RemoteTool> = match src.get("remote_access") {
@@ -155,6 +162,7 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 revoked,
                 advisory_keys,
                 remote_access,
+                billing_keys,
             };
             let signed = SignedRegistry::sign(&root, body);
             // check it the way a device will before writing it
