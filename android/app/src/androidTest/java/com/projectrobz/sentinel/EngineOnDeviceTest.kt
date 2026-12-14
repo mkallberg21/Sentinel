@@ -92,7 +92,7 @@ class EngineOnDeviceTest {
         val spoofed = Verdict.fromItem(e.receive(Items.message("call", "+1 800 555 0142", "", null, stirFailed = true), nowSecs()))
         assertEquals("Harbor Financial", spoofed.institution)
         assertTrue(spoofed.reasons.toString(), spoofed.reasons.contains("carrier-says-spoofed"))
-        val signed = Verdict.fromItem(e.receive(Items.message("call", "+1 800 555 0142", "", "A"), nowSecs() + 1))
+        val signed = Verdict.fromItem(e.receive(Items.message("call", "+1 800 555 0142", "", "A"), nowSecs() + 1u))
         assertEquals("deliver-verified", signed.decision)
     }
 
