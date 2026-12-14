@@ -30,6 +30,8 @@ final class Model: ObservableObject {
     @Published var protectedBy: String = ""
     @Published var shopNote: String = ""
     @Published var callerAnswer: String = ""
+    @Published var deviceNote: String = ""
+    @Published var passwordNote: String = ""
     @Published var mail: [[String: Any]] = []
     @Published var mailNote: String = ""
 
@@ -125,6 +127,31 @@ final class Model: ObservableObject {
         }
     }
 
+    @MainActor
+    func scanDevice() {
+        do {
+            let r = try DeviceSafety.scan(engine: engine)
+            let heads = ["protected": "No problems found.", "check": "A few things are worth fixing.", "at_risk": "Something here is commonly used against people.", "danger": "Act now."]
+            let lead = (r["scam_in_progress"] as? Bool) == true ? "Possible scam in progress. " : ""
+            var lines = ["\(lead)\(heads[r["level"] as? String ?? ""] ?? "") Safety score \(r["score"] as? Int ?? 0) of 100."]
+            for f in r["findings"] as? [[String: Any]] ?? [] {
+                lines.append("\(f["title"] as? String ?? ""). \(f["why"] as? String ?? "") What to do: \(f["fix"] as? String ?? "")")
+            }
+            if let nc = r["not_checked"] as? [String], !nc.isEmpty { lines.append("Could not check: \(nc.joined(separator: ", ")).") }
+            deviceNote = lines.joined(separator: "\n\n")
+        } catch {
+            deviceNote = "Could not scan: \(error)"
+        }
+    }
+
+    func checkPassword(_ password: String) {
+        let svc = service
+        passwordNote = "Checking..."
+        Task {
+            do { passwordNote = try await DeviceSafety.passwordCheck(password, service: svc) } catch { passwordNote = "Could not check: \(error)" }
+        }
+    }
+
     func scanMail(host: String, user: String, password: String) {
         if !host.isEmpty && !user.isEmpty { service.mailAccount = .init(host: host, user: user) }
         if !password.isEmpty { service.setMailPassword(password) }
@@ -214,6 +241,7 @@ struct ContentView: View {
     @State private var mailHost = ""
     @State private var mailUser = ""
     @State private var mailPassword = ""
+    @State private var leakPassword = ""
 
     var body: some View {
         NavigationStack {
@@ -248,6 +276,15 @@ struct ContentView: View {
                     Button("Verify") { model.verifyCaller(callerNumber, callerName) }
                         .disabled(callerNumber.filter(\.isNumber).count < 5)
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
+                }
+                Section("Device safety") {
+                    Text("Checks whether your screen is being shared or recorded during a call (how remote-access scams work on iPhone), whether a passcode is set, and signs of a jailbreak. Nothing leaves the phone.").font(.footnote)
+                    Button("Scan this iPhone") { model.scanDevice() }
+                    if !model.deviceNote.isEmpty { Text(model.deviceNote).font(.footnote) }
+                    SecureField("Password to check for leaks", text: $leakPassword)
+                    Button("Check password") { let p = leakPassword; leakPassword = ""; model.checkPassword(p) }.disabled(leakPassword.isEmpty)
+                    if !model.passwordNote.isEmpty { Text(model.passwordNote).bold() }
+                    Text("Only the first 5 of 40 characters of a scrambled form of the password are sent; the match is made on this phone.").font(.footnote)
                 }
                 Section("Inbox Check") {
                     Text("Checks your newest email for impersonation, read-only. Only the sender, date and verdict are shown.").font(.footnote)

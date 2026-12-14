@@ -13,6 +13,38 @@
     <!-- Contact beacon downloads (S5). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Device safety (DeviceScan): tells the app when its own screen is recorded or shared
+         (Android 15+), so a scam in progress can be spotted. Normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+
+    <!-- Device safety: the apps the scan may look at, instead of a "see all apps" permission.
+         Remote-access tools (sentinel-shield catalog.rs; a test keeps this list in step) and
+         apps offering the powers banking malware uses. -->
+    <queries>
+        <package android:name="com.anydesk.anydeskandroid" />
+        <package android:name="com.teamviewer.quicksupport.market" />
+        <package android:name="com.teamviewer.host.market" />
+        <package android:name="com.carriez.flutter_hbb" />
+        <package android:name="com.sand.airdroid" />
+        <package android:name="com.sand.airdroidbiz" />
+        <package android:name="com.splashtop.sos" />
+        <package android:name="com.zoho.assist.agent" />
+        <package android:name="com.logmein.rescuemobile" />
+        <package android:name="com.realvnc.server" />
+        <package android:name="com.screenconnect.androidclient" />
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
+        <intent>
+            <action android:name="android.service.notification.NotificationListenerService" />
+        </intent>
+        <intent>
+            <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+        </intent>
+        <intent>
+            <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+        </intent>
+    </queries>
 
     <application
         android:name=".SentinelApp"

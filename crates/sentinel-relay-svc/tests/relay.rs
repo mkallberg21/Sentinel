@@ -419,3 +419,51 @@ async fn beacons_and_registry_through_the_oblivious_gateway() {
     s.update_registry(&reg, demo::T0).expect("same serial accepted");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Password breach check through the oblivious gateway: the device sends 5 hash characters,
+/// the breach service sees only this service (no device header) and is asked once per prefix
+/// per hour, padding is requested, and the device matches the full hash itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn breach_ranges_through_the_oblivious_gateway() {
+    use axum::extract::Path;
+    use sentinel_shield::breach::PasswordQuery;
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>> = Default::default();
+    let seen2 = seen.clone();
+    let upstream = axum::Router::new().route(
+        "/range/{prefix}",
+        axum::routing::get(move |Path(p): Path<String>, h: axum::http::HeaderMap| {
+            let seen = seen2.clone();
+            async move {
+                let keys = format!("{:?} padding={:?}", h.keys().collect::<Vec<_>>(), h.get("add-padding"));
+                seen.lock().unwrap().push((p, keys));
+                "0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:52256179\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD9:0"
+            }
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, upstream).await.unwrap() });
+
+    let app = sentinel_relay_svc::with_breach_proxy(router(Relay::new(moving2)), format!("http://{addr}/"));
+    let gw = std::sync::Arc::new(sentinel_oblivious::Gateway::from_seed(1, &[4u8; 32]).unwrap());
+    let app = sentinel_relay_svc::gateway::with_gateway(app, gw, None);
+    let (_, keys) = call(&app, Request::get("/ohttp-keys").body(Body::empty()).unwrap()).await;
+
+    let q = PasswordQuery::new("password");
+    let path = format!("/v1/breach/range/{}", q.prefix);
+    let (st, b) = oblivious(&app, &keys, "GET", &path, "", None).await;
+    assert_eq!(st, 200);
+    assert_eq!(q.times_seen(std::str::from_utf8(&b).unwrap()), 52_256_179);
+    let _ = oblivious(&app, &keys, "GET", &path, "", None).await;
+    {
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1, "cached: the breach service is asked once per prefix");
+        assert_eq!(seen[0].0, "5BAA6");
+        let h = seen[0].1.to_lowercase();
+        assert!(h.contains("padding=some(\"true\")"), "{h}");
+        assert!(!h.contains("sentinel-network") && !h.contains("forwarded") && !h.contains("cookie"), "{h}");
+    }
+    for bad in ["5baa6", "5BAA", "5BAA61", "ZZZZZ"] {
+        assert_eq!(oblivious(&app, &keys, "GET", &format!("/v1/breach/range/{bad}"), "", None).await.0, 400, "{bad}");
+    }
+}

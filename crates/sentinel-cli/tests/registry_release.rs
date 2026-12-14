@@ -40,5 +40,21 @@ fn release_cycle() {
     let (ok, out) = run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("edited.json")]);
     assert!(!ok && out.contains("BadSignature"), "{out}");
     assert!(!run(&["registry", "keygen", "--out", &p("root.key")]).0, "root key not overwritten");
+
+    // a release can add remote-access tools for device safety; a badly formed one is refused
+    let mut s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(src).unwrap()).unwrap();
+    s["remote_access"] =
+        serde_json::json!([{"name": "NewDesk", "android": ["com.newdesk.host"], "desktop": ["newdesk-agent"]}]);
+    std::fs::write(p("src-ra.json"), s.to_string()).unwrap();
+    let sign = |source: &str, out: &str| {
+        run(&["registry", "sign", "--root-key", &p("root.key"), "--source", source, "--serial", "4", "--out", out])
+    };
+    let (ok, out) = sign(&p("src-ra.json"), &p("reg-ra.json"));
+    assert!(ok && out.contains("and 1 added remote-access tools"), "{out}");
+    assert!(run(&["registry", "verify", "--root", &p("root.key.pub.json"), &p("reg-ra.json")]).0);
+    s["remote_access"] = serde_json::json!([{"name": "Bad", "desktop": ["Bad Tool.exe"]}]);
+    std::fs::write(p("src-bad.json"), s.to_string()).unwrap();
+    let (ok, out) = sign(&p("src-bad.json"), &p("reg-bad.json"));
+    assert!(!ok && out.contains("Malformed"), "{out}");
     let _ = std::fs::remove_dir_all(&d);
 }

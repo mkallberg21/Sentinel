@@ -137,6 +137,11 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
             for f in &advisory_key {
                 advisory_keys.push(serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?);
             }
+            // optional: remote-access tools added since the apps were built (device safety)
+            let remote_access: Vec<sentinel_trust::registry::RemoteTool> = match src.get("remote_access") {
+                Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("remote_access: {e}"))?,
+                None => vec![],
+            };
             let mut revoked = revoke;
             revoked.sort();
             revoked.dedup();
@@ -149,12 +154,17 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 institutions,
                 revoked,
                 advisory_keys,
+                remote_access,
             };
             let signed = SignedRegistry::sign(&root, body);
             // check it the way a device will before writing it
             signed.verify(&root.public(), t, None).map_err(|r| format!("refused by the device check: {r:?}"))?;
             std::fs::write(&out, serde_json::to_string_pretty(&signed).unwrap()).map_err(|e| e.to_string())?;
-            Ok(format!("registry serial {serial} with {} institutions signed to {out}", signed.body.institutions.len()))
+            Ok(format!(
+                "registry serial {serial} with {} institutions and {} added remote-access tools signed to {out}",
+                signed.body.institutions.len(),
+                signed.body.remote_access.len()
+            ))
         }
         RegistryCmd::Verify { root, registry } => {
             let root: HybridPublic = serde_json::from_str(&read(&root)?).map_err(|e| e.to_string())?;

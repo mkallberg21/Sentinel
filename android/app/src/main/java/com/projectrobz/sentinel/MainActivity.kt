@@ -103,6 +103,24 @@ class MainActivity : ComponentActivity() {
         handleEnrollment(intent)
     }
 
+    /** Android 15+: whether this app's screen is being recorded or shared (device safety). */
+    private val screenRecording = java.util.function.Consumer<Int> { state ->
+        DeviceScan.screenShared = state == android.view.WindowManager.SCREEN_RECORDING_STATE_VISIBLE
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            val now = windowManager.addScreenRecordingCallback(mainExecutor, screenRecording)
+            DeviceScan.screenShared = now == android.view.WindowManager.SCREEN_RECORDING_STATE_VISIBLE
+        }
+    }
+
+    override fun onStop() {
+        if (android.os.Build.VERSION.SDK_INT >= 35) windowManager.removeScreenRecordingCallback(screenRecording)
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -254,6 +272,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
             }) { Text("Save") }
         }
         if (relayNote.isNotEmpty()) Text(relayNote, style = MaterialTheme.typography.bodySmall)
+
+        DeviceSafetyCard(app)
 
         VerifyCallerCard(app)
 

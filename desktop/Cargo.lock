@@ -4907,11 +4907,11 @@ dependencies = [
  "sentinel-core",
  "sentinel-erasure",
  "sentinel-oblivious",
+ "sentinel-shield",
  "sentinel-trust",
  "serde",
  "serde_json",
  "uniffi",
- "zeroize",
 ]
 
 [[package]]
@@ -4933,6 +4933,17 @@ version = "0.1.0"
 dependencies = [
  "bhttp",
  "ohttp",
+]
+
+[[package]]
+name = "sentinel-shield"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "zeroize",
 ]
 
 [[package]]

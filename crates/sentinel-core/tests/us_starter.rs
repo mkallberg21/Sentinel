@@ -28,6 +28,7 @@ fn engine() -> Sentinel {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            remote_access: vec![],
         },
     );
     Sentinel::new(root.public(), &reg, NOW, Mode::Balanced).unwrap()

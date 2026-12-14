@@ -65,6 +65,7 @@ fn restart_keeps_rollback_and_replay_protection() {
             institutions: demo::institutions(&f.harbor_key),
             revoked: vec![],
             advisory_keys: vec![],
+            remote_access: vec![],
         },
     );
     let mut s = Sentinel::new(f.root.public(), &f.registry, now, Mode::Balanced).unwrap();
