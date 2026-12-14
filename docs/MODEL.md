@@ -65,12 +65,12 @@ Synthetic sets (**modeled**, not field data):
 | Measure | Word list only | Synthetic-only model | With real texts |
 |---|---|---|---|
 | Cross-validation, whole message families held out | | 66% caught, 2.4% false alarms (6,340 rows) | 64% caught, 2.0% false alarms (9,181 rows) |
-| Held-out set 1 (24 cases, written before tuning) | 46% caught, 9% false alarms | 92% caught, 9% false alarms | 92% caught (12 of 13), 0% false alarms (0 of 11) |
+| Held-out set 1 (24 cases, written before tuning) | 46% caught, 9% false alarms | 92% caught, 9% false alarms | 92% caught (12 of 13), 0% false alarms (0 of 11); 100% (13 of 13) since F-17, see below |
 | Held-out set 2 (40 cases, written before the training corpus, commit 91fcd15) | 45% caught, 5% false alarms | 90% caught, 10% false alarms | 95% caught (19 of 20); 1 of 20 legitimate warned, none held |
 
 The held-out false alarms also fell because of two rule fixes in the same change: words inside an institution's name no longer count as scam stages ("Lakeside Pay" is not the word "pay"), and a contradicted claim with nothing to act on (no link, number, request, pressure or pretext) is warned about rather than held in Balanced mode. Adding one-time-code phrases ("read us the 6 digit code") was prompted by held-out set 2 item scam-19, so set 2 is no longer strictly held out for that phrase family.
 
-Held-out misses: a romance opener (set 2) and a call with no text (set 1).
+Held-out misses: a romance opener (set 2) and a call with no text (set 1). The set 1 call shows the fictional Lakeside Pay's published customer number; since F-17 (calls on an institution's published number are claims, found on the real US registry and not on this set) it is warned as unproven, so set 1 is now 13 of 13 caught, still 0 of 11 false alarms. Set 2 and the library are unchanged (19 of 20; 34 of 34). Measured with `cargo run --release -p sentinel-core --example rates` before and after the change.
 
 Limits, stated plainly:
 - The real genuine texts are from 2011 and mostly personal chat. The real phishing texts (276) are mostly UK and Indian and rarely name a US institution, so they measure the scam detector, not the claim check against the US registry. US impersonation texts would measure that.
