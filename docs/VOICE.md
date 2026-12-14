@@ -145,10 +145,41 @@ Each cell: synthetic clips caught / real clips flagged. Target: at least 80% cau
 
 **Faults found on the pod, fixed in the scripts** (each cost a restart, none changed the data): ONNX Runtime started 96 threads against about 8 CPUs (Kokoro 8 times slower); OpenVoice at the pinned commit rejected its own watermark argument; MeloTTS needed a newer huggingface_hub; PyAV's resampler kept FFmpeg threads alive until garbage collection, which exhausted the pod's thread limit after 4 epochs.
 
+## Model v6 candidates (none adopted): measured, every test set scored once
+
+Plan, data, blind test and adoption rule fixed before training: `docs/VOICE-V6-PLAN.md` (committed before the run, with its amendments). Run on a rented GPU (Runpod A40, 13 to 14 December 2026, about 8 hours and about 4.85 USD, including two restarts for setup faults before any training) with `scripts/voice/gpu_run_v6.sh`. New in v6: real speech recorded in rooms and over phone lines (VoxPopuli, CC0; Multilingual LibriSpeech, CC BY 4.0) in training, two more phone conditions (G.711, and G.711 with 3% packet loss), and two thresholds per model, one for wide-band and one for narrow-band audio, each set on dev only so that 2% of that band's real dev clips are flagged. The band is measured from the audio alone (share of energy above 4.6 kHz under 1e-4 is narrow). Report: `docs/voice-model-v6-report.json`. Weights are not committed (not adopted).
+
+- **ft-base**: wav2vec2-base fine-tuned end to end (epoch 6 chosen on dev).
+- **ft-xlsr**: XLS-R 300M fine-tuned end to end (epoch 5 chosen on dev).
+
+Each cell: synthetic clips caught / real clips flagged. Target: at least 80% caught at no more than 2% flagged. v5 ft-xlsr is scored on the same sets for comparison.
+
+| Test set | Condition | v3 (shipped) | v5 ft-xlsr | v6 ft-base | v6 ft-xlsr |
+|---|---|---|---|---|---|
+| **Blind: Zonos clones of held-out VoxPopuli and MLS speakers (600 clones, 600 real)** | clean | 4.7% / 10.8% | 56.8% / 2.7% | 62.5% / 3.7% | 47.3% / 2.5% |
+|  | phone band | 4.7% / 3.5% | 73.8% / 4.5% | 63.7% / 3.2% | 58.8% / 1.3% |
+|  | opus 16k | 4.2% / 8.2% | 61.3% / 6.0% | 60.0% / 7.2% | 49.7% / 2.5% |
+|  | g711 | 2.8% / 1.0% | 73.3% / 4.2% | 58.8% / 3.2% | 52.3% / 1.3% |
+|  | g711 3% loss | 1.8% / 0.8% | 93.2% / 13.8% | 58.0% / 2.7% | 55.0% / 2.0% |
+| ASVspoof 2019 attacks A07 to A19 (6,000) | clean | 49.9% / 0.2% | 96.8% / 0.0% | 94.6% / 0.1% | 97.9% / 0.0% |
+|  | phone band | 47.0% / 4.4% | 98.3% / 0.0% | 93.1% / 0.0% | 98.2% / 0.0% |
+|  | opus 16k | 48.2% / 2.4% | 97.9% / 0.0% | 94.3% / 0.2% | 98.3% / 0.1% |
+|  | g711 | 47.8% / 5.3% | 98.4% / 0.0% | 93.6% / 0.1% | 98.0% / 0.0% |
+|  | g711 3% loss | 47.0% / 5.5% | 99.6% / 5.1% | 94.4% / 0.2% | 99.0% / 0.1% |
+| Microsoft Edge voices against real speech (600) | clean | 0.3% / 3.0% | 99.3% / 0.7% | 97.7% / 1.7% | 98.0% / 0.3% |
+|  | phone band | 1.3% / 1.3% | 100.0% / 2.0% | 99.0% / 5.0% | 99.0% / 1.0% |
+|  | opus 16k | 0.7% / 2.7% | 99.7% / 2.0% | 98.7% / 4.0% | 98.7% / 1.0% |
+|  | g711 | 1.7% / 1.3% | 99.7% / 1.0% | 95.3% / 4.3% | 97.3% / 0.7% |
+|  | g711 3% loss | 1.7% / 1.3% | 100.0% / 11.0% | 95.0% / 4.0% | 98.7% / 0.7% |
+
+**Adoption rule** (plan): a v6 model replaces v3 only if, on the blind test in every condition, it flags at most 2% of real clips and catches more than v3. **No candidate passes.** v6 ft-xlsr flags at most 2% in the phone band, G.711 and G.711 with loss, but 15 of 600 real clips (2.5%) clean and 15 of 600 (2.5%) after Opus; the 2% limit is 12 clips. v6 ft-base flags 2.7 to 7.2%. The thresholds were set on dev before the test and are not moved after it: doing so would tune on the test. v3 stays in the desktop app.
+
+**What this shows.** The v6 change worked on its own target: on the same blind set, v5 ft-xlsr flags 2.7 to 13.8% of real speech, v6 ft-xlsr 1.3 to 2.5%, and v6 ft-xlsr is the best candidate so far on ASVspoof (98 to 99% caught at 0 to 0.1% flagged) and on Edge voices (97 to 99% at 0.3 to 1.0%). But it catches only 47 to 59% of Zonos clones, a cloning system it never saw, against 98% of Chatterbox clones for v5 (a different blind set, so not a like-for-like comparison). So the false-alarm problem is close to closed and the open problem is generalising to new cloning systems at that false-alarm level. Next: more and newer cloning systems in training (Zonos itself may now be used, since this blind test has informed a decision), and a new unseen generator and new speakers for the v7 blind test. With 600 real clips, 2.5% is 15 recordings; the 95% interval is roughly 1.4 to 4.1%.
+
 ## Not built yet
 
 | Item | Why |
 |---|---|
-| Rates meeting an agreed target | v3 is shipped (50% caught at 0.25% flagged, clean, held out; 0.3% of modern Edge voices caught out of domain). v5 fine-tuned candidates catch 95 to 100% but flag 3 to 16% of real clips on the blind test (above), so none is adopted yet. A pretrained-model probe met the target on the held-out set but flagged 63% of real audiobook speech out of domain, so it is not adopted. Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
+| Rates meeting an agreed target | v3 is shipped (50% caught at 0.25% flagged, clean, held out; 0.3% of modern Edge voices caught out of domain). v5 fine-tuned candidates catch 95 to 100% but flag 3 to 16% of real clips on the blind test (above), so none is adopted yet. v6 (more real room and phone-line speech, per-band thresholds) brings real clips flagged on its blind test down to 1.3 to 2.5% but catches only 47 to 59% of an unseen cloning system, so none is adopted either. A pretrained-model probe met the target on the held-out set but flagged 63% of real audiobook speech out of domain, so it is not adopted. Next: more varied synthetic speech in training (newer neural voices, licensed for commercial use) and a larger model on a rented GPU, as the plan budgets; target proposed in docs/M1-SCOPE-CONFIRMATION.md |
 | A larger model on licensed recordings | Later upgrade in the plan; needs a data licence |
 | Per-app capture (only the calling app, not all system sound) | Windows process loopback and macOS per-app taps; current build hears all output |
