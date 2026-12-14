@@ -15,10 +15,16 @@ struct Saved {
     /// Oblivious relay in front of the service (RFC 9458); empty to talk to it directly.
     #[serde(default)]
     oblivious: String,
-    /// This computer's user is protected: the sealing side's state.
+    /// This computer's user is protected: the sealing side's state. Only here when the OS
+    /// key store is unavailable (or written by an older build); normally in the key store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     sender: Option<String>,
-    /// This computer is a guardian's device.
+    /// This computer is a guardian's device (same rule as `sender`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     side: Option<String>,
+    /// The pairing keys are in the OS key store, not in this file.
+    #[serde(default)]
+    in_key_store: bool,
     /// Envelopes not yet accepted by the relay.
     outbox: Vec<String>,
     /// The latest alerts shown to the guardian (text only, at most 50).
@@ -37,13 +43,36 @@ fn path() -> std::path::PathBuf {
     crate::state_path().with_file_name("guardian.json")
 }
 
-/// Holds private keys in this development build; production keeps them in the OS key store.
-fn save(l: &Live) {
+const SENDER_KEY: &str = "guardian:sender";
+const SIDE_KEY: &str = "guardian:side";
+
+/// Put one role's state in the OS key store, or remove it when that role is not paired.
+fn store(name: &str, state: Option<&str>) -> bool {
+    match state {
+        Some(v) => crate::keystore::put(name, v).is_ok() && crate::keystore::get(name).as_deref() == Some(v),
+        None => {
+            crate::keystore::delete(name);
+            true
+        }
+    }
+}
+
+/// The pairing keys go to the OS key store (docs/SECRETS-AT-REST.md); the file keeps the
+/// relay address, the outbox of sealed envelopes and the alert texts shown. Where the
+/// system has no key store (a Linux desktop without a keyring), the keys stay in the file
+/// and the status says so.
+fn save(l: &mut Live) {
+    let sender = l.sender.as_ref().map(|x| x.state_json());
+    let side = l.side.as_ref().map(|x| x.state_json());
+    let in_store = store(SENDER_KEY, sender.as_deref()) && store(SIDE_KEY, side.as_deref());
+    l.saved.in_key_store = in_store;
+    let (sender, side) = if in_store { (None, None) } else { (sender, side) };
     let mut s = Saved {
         relay: l.saved.relay.clone(),
         oblivious: l.saved.oblivious.clone(),
-        sender: l.sender.as_ref().map(|x| x.state_json()),
-        side: l.side.as_ref().map(|x| x.state_json()),
+        sender,
+        side,
+        in_key_store: in_store,
         outbox: l.saved.outbox.clone(),
         shown: l.saved.shown.clone(),
     };
@@ -67,13 +96,27 @@ fn save(l: &Live) {
 fn with<R>(f: impl FnOnce(&mut Live) -> R) -> R {
     let mut g = LIVE.lock().unwrap_or_else(|e| e.into_inner());
     let l = g.get_or_insert_with(|| {
-        let saved: Saved =
+        let mut saved: Saved =
             std::fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        Live {
-            sender: saved.sender.clone().and_then(|s| GuardianSender::from_state(s).ok()),
-            side: saved.side.clone().and_then(|s| GuardianSide::from_state(s).ok()),
+        let from_file = saved.sender.is_some() || saved.side.is_some();
+        let (sender, side) = if from_file {
+            (saved.sender.take(), saved.side.take())
+        } else if saved.in_key_store {
+            (crate::keystore::get(SENDER_KEY), crate::keystore::get(SIDE_KEY))
+        } else {
+            (None, None)
+        };
+        let mut l = Live {
+            sender: sender.and_then(|s| GuardianSender::from_state(s).ok()),
+            side: side.and_then(|s| GuardianSide::from_state(s).ok()),
             saved,
+        };
+        if from_file {
+            // keys an older build (or a system without a key store) left in the file:
+            // move them into the key store if there is one now
+            save(&mut l);
         }
+        l
     });
     f(l)
 }
@@ -166,6 +209,7 @@ pub fn status() -> Value {
             "oblivious": l.saved.oblivious,
             "protected": l.sender.as_ref().map(|s| json!({"code": s.pairing_code(), "waiting": l.saved.outbox.len()})),
             "guardian": l.side.as_ref().map(|s| json!({"uri": s.pairing_uri(), "code": s.pairing_code()})),
+            "keys_in_os_key_store": l.saved.in_key_store,
             "shown": l.saved.shown,
         })
     })
@@ -259,6 +303,25 @@ pub fn unpair(role: &str) {
         }
         save(l);
     })
+}
+
+/// For `--guardian-check`: the saved file as an older build wrote it (keys included).
+pub fn state_for_check() -> Value {
+    with(|l| {
+        json!({
+            "relay": l.saved.relay,
+            "oblivious": l.saved.oblivious,
+            "sender": l.sender.as_ref().map(|x| x.state_json()),
+            "side": l.side.as_ref().map(|x| x.state_json()),
+            "outbox": l.saved.outbox,
+            "shown": l.saved.shown,
+        })
+    })
+}
+
+/// For `--guardian-check`: forget the loaded state so the next call reads it from disk.
+pub fn reload_for_check() {
+    *LIVE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]

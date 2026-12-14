@@ -12,6 +12,8 @@ public final class SentinelService {
     public let engine: SentinelEngine?
     private var keys: (String, Data)?
     private var list: String?
+    private let outboxLock = NSLock()
+    private var flushing = false
 
     public init(engine: SentinelEngine?, defaults: UserDefaults = .standard, secrets: KeychainStore = KeychainStore()) {
         self.engine = engine
@@ -287,6 +289,29 @@ public final class SentinelService {
         return (try JSONSerialization.jsonObject(with: Data(v.checkJson.utf8)) as? [String: Any]) ?? [:]
     }
 
+    // MARK: Voice challenge (docs/VOICE.md)
+
+    /// A fresh phrase to ask an unknown caller to repeat.
+    public func challengePhrase() -> String { voiceChallengePhrase() }
+
+    public var codeWordIsSet: Bool { secret("sentinel.code-word") != nil }
+
+    /// Keep the family code word as a slow, salted hash in the Keychain (never the word).
+    /// False if it is shorter than 4 letters. Slow by design: call off the main thread.
+    public func setCodeWord(_ word: String) -> Bool {
+        guard let stored = try? codeWordNew(word: word) else { return false }
+        keep("sentinel.code-word", stored)
+        return true
+    }
+
+    /// Does what the caller said match? Nil when no code word is set. Slow by design.
+    public func checkCodeWord(_ heard: String) -> Bool? {
+        guard let stored = secret("sentinel.code-word") else { return nil }
+        return codeWordMatches(storedJson: stored, heard: heard)
+    }
+
+    public func clearCodeWord() { keep("sentinel.code-word", nil) }
+
     // MARK: Family Guardian
 
     public var guardianSide: GuardianSide? {
@@ -328,14 +353,71 @@ public final class SentinelService {
             envs = (try? s.onItem(outcomeJson: outcomeJson, now: Sentinel.now())) ?? []
         }
         guardianSender = s
-        for e in envs { _ = try? await ok("POST", "/v1/guardian/\(s.mailbox())", body: e) }
+        // queue first, so an alert is not lost when the network is down
+        enqueue(envs)
+        await flushGuardianOutbox()
     }
 
-    public func sendGuardianSummary() async throws {
-        guard let s = guardianSender else { return }
+    /// Protect me: today's summary (a proven band, never counts). True once the service took it.
+    @discardableResult
+    public func sendGuardianSummary() async -> Bool {
+        guard let s = guardianSender else { return false }
         let e = s.summaryNow(now: Sentinel.now())
         guardianSender = s
-        _ = try await ok("POST", "/v1/guardian/\(s.mailbox())", body: e)
+        enqueue([e])
+        return await flushGuardianOutbox() == 0
+    }
+
+    /// Sealed alerts not yet accepted by the service (they carry no content; at most 20 kept).
+    public var guardianOutbox: [String] {
+        get { defaults.stringArray(forKey: "sentinel.guardian.outbox") ?? [] }
+        set { defaults.set(Array(newValue.suffix(20)), forKey: "sentinel.guardian.outbox") }
+    }
+
+    private func enqueue(_ envs: [String]) {
+        outboxLock.lock()
+        defer { outboxLock.unlock() }
+        guardianOutbox = guardianOutbox + envs
+    }
+
+    /// Protect me: post queued alerts in order, stopping at the first that fails. Returns how
+    /// many are still queued. Called after each alert, on pairing and when the app opens.
+    @discardableResult
+    public func flushGuardianOutbox() async -> Int {
+        guard let s = guardianSender else { return 0 }
+        outboxLock.lock()
+        if flushing {
+            outboxLock.unlock()
+            return guardianOutbox.count
+        }
+        flushing = true
+        outboxLock.unlock()
+        defer {
+            outboxLock.lock()
+            flushing = false
+            outboxLock.unlock()
+        }
+        while let e = guardianOutbox.first {
+            guard (try? await ok("POST", "/v1/guardian/\(s.mailbox())", body: e)) != nil else { break }
+            outboxLock.lock()
+            var q = guardianOutbox
+            if q.first == e { q.removeFirst() }
+            guardianOutbox = q
+            outboxLock.unlock()
+        }
+        return guardianOutbox.count
+    }
+
+    /// Stop one role: forget its keys (and, for Protect me, the queued alerts; for the
+    /// guardian, the alerts shown).
+    public func stopGuardian(guardianRole: Bool) {
+        if guardianRole {
+            guardianSide = nil
+            guardianAlerts = []
+        } else {
+            guardianSender = nil
+            guardianOutbox = []
+        }
     }
 
     /// Collect new alerts; returns their texts (built only from the alerts' fixed fields).

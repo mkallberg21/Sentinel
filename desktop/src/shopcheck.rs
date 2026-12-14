@@ -82,16 +82,33 @@ pub fn refresh_intel(engine: &SentinelEngine) -> Result<u32, String> {
     engine.set_shop_intel(list).map_err(|e| e.to_string())
 }
 
-fn reporter_secret() -> String {
+const REPORTER_KEY: &str = "reporter-key";
+
+/// This computer's scam-store reporter key, kept in the OS key store
+/// (docs/SECRETS-AT-REST.md). A key an older build left in `reporter.key` is moved there on
+/// first use. Without a key store (a Linux desktop with no keyring) it stays in the file.
+pub(crate) fn reporter_secret() -> String {
     let p = crate::state_path().with_file_name("reporter.key");
-    if let Ok(s) = std::fs::read_to_string(&p) {
-        return s.trim().to_string();
+    let kept = |v: &str| {
+        crate::keystore::put(REPORTER_KEY, v).is_ok() && crate::keystore::get(REPORTER_KEY).as_deref() == Some(v)
+    };
+    if let Ok(old) = std::fs::read_to_string(&p) {
+        let old = old.trim().to_string();
+        if kept(&old) {
+            let _ = std::fs::remove_file(&p);
+        }
+        return old;
+    }
+    if let Some(s) = crate::keystore::get(REPORTER_KEY) {
+        return s;
     }
     let s = new_reporter_secret();
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
+    if !kept(&s) {
+        if let Some(d) = p.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(&p, &s);
     }
-    let _ = std::fs::write(&p, &s);
     s
 }
 

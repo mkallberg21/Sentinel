@@ -277,6 +277,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
 
         VerifyCallerCard(app)
 
+        CallerChallengeCard(app)
+
         GuardianCard(app)
 
         WeeklyReportCard(app)

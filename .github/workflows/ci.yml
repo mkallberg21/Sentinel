@@ -138,6 +138,16 @@ jobs:
           for i in $(seq 30); do curl -sf http://127.0.0.1:8788/healthz && break; sleep 1; done
           export XDG_DATA_HOME="$RUNNER_TEMP/guardian-check"
           desktop/target/release/sentinel-desktop --guardian-check http://127.0.0.1:8788
+      - name: Family Guardian end to end with keys in the OS key store (Windows Credential Manager)
+        if: runner.os == 'Windows'
+        working-directory: .
+        shell: bash
+        run: |
+          cargo build --release -p sentinel-relay-svc
+          ./target/release/sentinel-relay-svc --listen 127.0.0.1:8788 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8788/healthz && break; sleep 1; done
+          G="$RUNNER_TEMP/guardian-check"; mkdir -p "$G"
+          LOCALAPPDATA="$(cygpath -w "$G")" desktop/target/release/sentinel-desktop.exe --guardian-check http://127.0.0.1:8788
       - name: Shop Check reports end to end (relay over HTTP)
         if: runner.os == 'Linux'
         working-directory: .

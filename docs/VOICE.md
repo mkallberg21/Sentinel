@@ -9,7 +9,7 @@ Milestone 5: "A first synthetic voice model trained on public research datasets 
 - **Call rule**: the call is flagged after two windows in a row score as synthetic, so one odd window (music, a cough, line noise) does not warn on its own.
 - **Voice challenge** (with Fortress mode): Sentinel shows a fresh random phrase ("amber, tractor, 47, violin") to ask the caller to repeat; a recording cannot contain it, and the reply is scored. **Family code word**: agreed in person, kept only as a salted, slow hash in the OS key store; the user types what the caller said and Sentinel says whether it matches.
 
-Phones: Android and iOS do not let an app hear call audio, so the voice check is desktop only. The code word and the challenge phrase work on any platform as prompts for the user.
+Phones: Android and iOS do not let an app hear call audio, so the voice check is desktop only. The code word and the challenge phrase are in all three apps as prompts for the user ("Challenge a caller" on Android and iPhone; code word in the Android Keystore-encrypted store and the iPhone Keychain, as a salted hash only; tests `CallerChallengeOnDeviceTest` and `testCodeWordIsKeptAsAHashInTheKeychain`). On the phones the reply is not scored, because the app cannot hear the call.
 
 ## Data
 

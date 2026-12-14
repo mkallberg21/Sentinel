@@ -5,11 +5,14 @@ import SwiftUI
 @main
 struct SentinelApp: App {
     @StateObject private var model = Model()
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
                 .onOpenURL { url in model.enroll(url.absoluteString) }
         }
+        // alerts that could not be sent go when the app is opened again (no background task)
+        .onChange(of: phase) { p in if p == .active { model.flushGuardian() } }
     }
 }
 
@@ -28,6 +31,11 @@ final class Model: ObservableObject {
     @Published var guardianCode: String = ""
     @Published var guardianAlerts: [String] = []
     @Published var protectedBy: String = ""
+    @Published var paired: Bool = false
+    @Published var waiting: Int = 0
+    @Published var phrase: String = ""
+    @Published var codeWordSet: Bool = false
+    @Published var codeWordNote: String = ""
     @Published var shopNote: String = ""
     @Published var callerAnswer: String = ""
     @Published var deviceNote: String = ""
@@ -44,9 +52,76 @@ final class Model: ObservableObject {
             guardianLink = s.pairingUri()
             guardianCode = s.pairingCode() ?? ""
         }
-        if let s = service.guardianSender { protectedBy = "Paired. Code \(s.pairingCode())" }
+        if let s = service.guardianSender {
+            protectedBy = "Paired. Code \(s.pairingCode())"
+            paired = true
+        }
+        codeWordSet = service.codeWordIsSet
         let svc = service
         Task { _ = try? await svc.refreshShopLists() }
+        flushGuardian()
+    }
+
+    /// Protect me: send alerts that could not go earlier (no network). Called when the app opens.
+    func flushGuardian() {
+        let svc = service
+        Task {
+            waiting = await svc.flushGuardianOutbox()
+        }
+    }
+
+    func sendSummary() {
+        let svc = service
+        Task {
+            let sent = await svc.sendGuardianSummary()
+            waiting = svc.guardianOutbox.count
+            protectedBy = sent ? "Today's summary was sent." : "Saved; it will be sent when the service can be reached."
+        }
+    }
+
+    func stopProtection() {
+        service.stopGuardian(guardianRole: false)
+        paired = false
+        waiting = 0
+        protectedBy = "Stopped. Your guardian gets no more alerts."
+    }
+
+    func setCodeWord(_ w: String) {
+        let svc = service
+        Task.detached {
+            let ok = svc.setCodeWord(w)
+            await MainActor.run {
+                self.codeWordSet = ok
+                self.codeWordNote = ok ? "Saved." : "Use at least 4 letters."
+            }
+        }
+    }
+
+    func checkCodeWord(_ heard: String) {
+        let svc = service
+        Task.detached {
+            let m = svc.checkCodeWord(heard)
+            await MainActor.run {
+                switch m {
+                case .some(true): self.codeWordNote = "That matches your family code word."
+                case .some(false): self.codeWordNote = "That is not your family code word. Hang up and call them back on a number you know."
+                case .none: self.codeWordNote = "No code word is set."
+                }
+            }
+        }
+    }
+
+    func clearCodeWord() {
+        service.clearCodeWord()
+        codeWordSet = false
+        codeWordNote = "Code word removed."
+    }
+
+    func stopGuardian() {
+        service.stopGuardian(guardianRole: true)
+        guardianLink = ""
+        guardianCode = ""
+        guardianAlerts = []
     }
 
     var status: String {
@@ -192,6 +267,8 @@ final class Model: ObservableObject {
             do {
                 let code = try await svc.pairWithGuardian(link.trimmingCharacters(in: .whitespacesAndNewlines))
                 protectedBy = "Paired. Code \(code): check it matches their screen."
+                paired = true
+                waiting = await svc.flushGuardianOutbox()
             } catch {
                 protectedBy = "That link was not accepted: \(error)"
             }
@@ -242,6 +319,8 @@ struct ContentView: View {
     @State private var mailUser = ""
     @State private var mailPassword = ""
     @State private var leakPassword = ""
+    @State private var codeWord = ""
+    @State private var heard = ""
 
     var body: some View {
         NavigationStack {
@@ -277,6 +356,20 @@ struct ContentView: View {
                         .disabled(callerNumber.filter(\.isNumber).count < 5)
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
                 }
+                Section("Challenge a caller") {
+                    Text("If a caller says they are family in trouble, or from your bank, ask them to repeat a fresh phrase, or ask for your family code word. A cloned voice reading a script struggles with both.").font(.footnote)
+                    Button(model.phrase.isEmpty ? "Show a phrase to repeat" : "New phrase") { model.phrase = model.service.challengePhrase() }
+                    if !model.phrase.isEmpty { Text("Ask them to say: \(model.phrase)").bold() }
+                    if !model.codeWordSet {
+                        SecureField("Family code word (agree on it in person)", text: $codeWord)
+                        Button("Save code word") { let w = codeWord; codeWord = ""; model.setCodeWord(w) }.disabled(codeWord.isEmpty)
+                    } else {
+                        TextField("What the caller said", text: $heard).textInputAutocapitalization(.never)
+                        Button("Check") { let h = heard; heard = ""; model.checkCodeWord(h) }.disabled(heard.isEmpty)
+                        Button("Remove code word", role: .destructive) { model.clearCodeWord() }
+                    }
+                    if !model.codeWordNote.isEmpty { Text(model.codeWordNote).font(.footnote) }
+                }
                 Section("Device safety") {
                     Text("Checks whether your screen is being shared or recorded during a call (how remote-access scams work on iPhone), whether a passcode is set, and signs of a jailbreak. Nothing leaves the phone.").font(.footnote)
                     Button("Scan this iPhone") { model.scanDevice() }
@@ -309,10 +402,19 @@ struct ContentView: View {
                 Section("Family Guardian") {
                     Text("Someone you trust is told when a high-risk scam reaches you. They never see the message, the number or who it claimed to be.").font(.footnote)
                     TextField("Guardian's pairing link", text: $pairLink).textInputAutocapitalization(.never)
-                    Button("Protect me") { let l = pairLink; pairLink = ""; model.pair(l) }.disabled(pairLink.isEmpty)
+                    Button(model.paired ? "Pair with a new guardian" : "Protect me") { let l = pairLink; pairLink = ""; model.pair(l) }.disabled(pairLink.isEmpty)
                     if !model.protectedBy.isEmpty { Text(model.protectedBy).font(.footnote) }
+                    if model.paired {
+                        if model.waiting > 0 {
+                            Text("\(model.waiting) alert(s) waiting to be sent.").font(.footnote)
+                            Button("Try again now") { model.flushGuardian() }
+                        }
+                        Button("Send today's summary") { model.sendSummary() }
+                        Button("Stop protection", role: .destructive) { model.stopProtection() }
+                    }
                     Button(model.guardianLink.isEmpty ? "I look after someone" : "Start a new pairing") { model.becomeGuardian() }
                     if !model.guardianLink.isEmpty {
+                        Button("Stop looking after them", role: .destructive) { model.stopGuardian() }
                         if let i = qrImage(model.guardianLink) { i.resizable().scaledToFit().frame(maxWidth: 220) }
                         ShareLink(item: model.guardianLink) { Text("Share the pairing link") }
                         if !model.guardianCode.isEmpty { Text("Code \(model.guardianCode). It should match their screen.") }
