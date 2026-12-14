@@ -1,0 +1,827 @@
+{
+ "thresholds": {
+  "v3 (shipped)": 2.9634859561920166,
+  "v4-ssl": 2.9066615104675293,
+  "v5-frozen": 1.4774730205535889,
+  "ft-base": 1.3359375,
+  "ft-xlsr": -5.3125
+ },
+ "sets": {
+  "blind-v5": {
+   "real": 300,
+   "synthetic": 300,
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.2933,
+     "false_alarms": 0.0167,
+     "eer": 0.17
+    },
+    "phone band": {
+     "caught": 0.0233,
+     "false_alarms": 0.0533,
+     "eer": 0.47
+    },
+    "opus 16k": {
+     "caught": 0.1167,
+     "false_alarms": 0.0133,
+     "eer": 0.2633
+    },
+    "clean_by_group": {
+     "ami-ihm": {
+      "caught": 0.413,
+      "false_alarms": 0.0
+     },
+     "ami-sdm": {
+      "caught": 0.227,
+      "false_alarms": 0.0
+     },
+     "peoples": {
+      "caught": 0.267,
+      "false_alarms": 0.033
+     }
+    }
+   },
+   "v4-ssl": {
+    "clean": {
+     "caught": 0.47,
+     "false_alarms": 0.5433,
+     "eer": 0.5367
+    },
+    "phone band": {
+     "caught": 0.3667,
+     "false_alarms": 0.43,
+     "eer": 0.5467
+    },
+    "opus 16k": {
+     "caught": 0.4533,
+     "false_alarms": 0.6433,
+     "eer": 0.5933
+    },
+    "clean_by_group": {
+     "ami-ihm": {
+      "caught": 0.693,
+      "false_alarms": 0.24
+     },
+     "ami-sdm": {
+      "caught": 0.333,
+      "false_alarms": 0.627
+     },
+     "peoples": {
+      "caught": 0.427,
+      "false_alarms": 0.653
+     }
+    }
+   },
+   "v5-frozen": {
+    "clean": {
+     "caught": 0.4333,
+     "false_alarms": 0.06,
+     "eer": 0.2867
+    },
+    "phone band": {
+     "caught": 0.2867,
+     "false_alarms": 0.0467,
+     "eer": 0.3433
+    },
+    "opus 16k": {
+     "caught": 0.2933,
+     "false_alarms": 0.0867,
+     "eer": 0.3633
+    },
+    "clean_by_group": {
+     "ami-ihm": {
+      "caught": 0.613,
+      "false_alarms": 0.04
+     },
+     "ami-sdm": {
+      "caught": 0.267,
+      "false_alarms": 0.0
+     },
+     "peoples": {
+      "caught": 0.427,
+      "false_alarms": 0.1
+     }
+    }
+   },
+   "ft-base": {
+    "clean": {
+     "caught": 0.8067,
+     "false_alarms": 0.06,
+     "eer": 0.1267
+    },
+    "phone band": {
+     "caught": 0.82,
+     "false_alarms": 0.1167,
+     "eer": 0.15
+    },
+    "opus 16k": {
+     "caught": 0.72,
+     "false_alarms": 0.06,
+     "eer": 0.1833
+    },
+    "clean_by_group": {
+     "ami-ihm": {
+      "caught": 0.56,
+      "false_alarms": 0.0
+     },
+     "ami-sdm": {
+      "caught": 0.84,
+      "false_alarms": 0.04
+     },
+     "peoples": {
+      "caught": 0.913,
+      "false_alarms": 0.1
+     }
+    }
+   },
+   "ft-xlsr": {
+    "clean": {
+     "caught": 0.9867,
+     "false_alarms": 0.0333,
+     "eer": 0.02
+    },
+    "phone band": {
+     "caught": 0.9833,
+     "false_alarms": 0.16,
+     "eer": 0.05
+    },
+    "opus 16k": {
+     "caught": 0.9767,
+     "false_alarms": 0.0967,
+     "eer": 0.0367
+    },
+    "clean_by_group": {
+     "ami-ihm": {
+      "caught": 0.973,
+      "false_alarms": 0.0
+     },
+     "ami-sdm": {
+      "caught": 0.987,
+      "false_alarms": 0.053
+     },
+     "peoples": {
+      "caught": 0.993,
+      "false_alarms": 0.04
+     }
+    }
+   }
+  },
+  "blind-parler": {
+   "real": 300,
+   "synthetic": 300,
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.2233,
+     "false_alarms": 0.0133,
+     "eer": 0.2467
+    },
+    "phone band": {
+     "caught": 0.05,
+     "false_alarms": 0.0,
+     "eer": 0.3767
+    },
+    "opus 16k": {
+     "caught": 0.0567,
+     "false_alarms": 0.0133,
+     "eer": 0.36
+    },
+    "clean_by_group": {
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.013
+     },
+     "parler": {
+      "caught": 0.223,
+      "false_alarms": null
+     }
+    }
+   },
+   "v4-ssl": {
+    "clean": {
+     "caught": 0.8533,
+     "false_alarms": 0.07,
+     "eer": 0.1167
+    },
+    "phone band": {
+     "caught": 0.7967,
+     "false_alarms": 0.0433,
+     "eer": 0.1167
+    },
+    "opus 16k": {
+     "caught": 0.8967,
+     "false_alarms": 0.1067,
+     "eer": 0.1033
+    },
+    "clean_by_group": {
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.07
+     },
+     "parler": {
+      "caught": 0.853,
+      "false_alarms": null
+     }
+    }
+   },
+   "v5-frozen": {
+    "clean": {
+     "caught": 0.8733,
+     "false_alarms": 0.0533,
+     "eer": 0.0933
+    },
+    "phone band": {
+     "caught": 0.77,
+     "false_alarms": 0.05,
+     "eer": 0.13
+    },
+    "opus 16k": {
+     "caught": 0.8867,
+     "false_alarms": 0.0967,
+     "eer": 0.11
+    },
+    "clean_by_group": {
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.053
+     },
+     "parler": {
+      "caught": 0.873,
+      "false_alarms": null
+     }
+    }
+   },
+   "ft-base": {
+    "clean": {
+     "caught": 0.8733,
+     "false_alarms": 0.0133,
+     "eer": 0.0467
+    },
+    "phone band": {
+     "caught": 0.8667,
+     "false_alarms": 0.0433,
+     "eer": 0.0767
+    },
+    "opus 16k": {
+     "caught": 0.8333,
+     "false_alarms": 0.0333,
+     "eer": 0.08
+    },
+    "clean_by_group": {
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.013
+     },
+     "parler": {
+      "caught": 0.873,
+      "false_alarms": null
+     }
+    }
+   },
+   "ft-xlsr": {
+    "clean": {
+     "caught": 0.96,
+     "false_alarms": 0.0033,
+     "eer": 0.01
+    },
+    "phone band": {
+     "caught": 0.9533,
+     "false_alarms": 0.0067,
+     "eer": 0.0167
+    },
+    "opus 16k": {
+     "caught": 0.9567,
+     "false_alarms": 0.0133,
+     "eer": 0.0267
+    },
+    "clean_by_group": {
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.003
+     },
+     "parler": {
+      "caught": 0.96,
+      "false_alarms": null
+     }
+    }
+   }
+  },
+  "asv-eval": {
+   "real": 2000,
+   "synthetic": 4000,
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.4985,
+     "false_alarms": 0.0025,
+     "eer": 0.178
+    },
+    "phone band": {
+     "caught": 0.47,
+     "false_alarms": 0.044,
+     "eer": 0.254
+    },
+    "opus 16k": {
+     "caught": 0.482,
+     "false_alarms": 0.024,
+     "eer": 0.1864
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.003
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A08": {
+      "caught": 0.997,
+      "false_alarms": null
+     },
+     "A09": {
+      "caught": 0.966,
+      "false_alarms": null
+     },
+     "A10": {
+      "caught": 0.003,
+      "false_alarms": null
+     },
+     "A11": {
+      "caught": 0.02,
+      "false_alarms": null
+     },
+     "A12": {
+      "caught": 0.0,
+      "false_alarms": null
+     },
+     "A13": {
+      "caught": 0.353,
+      "false_alarms": null
+     },
+     "A14": {
+      "caught": 0.06,
+      "false_alarms": null
+     },
+     "A15": {
+      "caught": 0.089,
+      "false_alarms": null
+     },
+     "A16": {
+      "caught": 0.991,
+      "false_alarms": null
+     },
+     "A17": {
+      "caught": 0.852,
+      "false_alarms": null
+     },
+     "A18": {
+      "caught": 0.129,
+      "false_alarms": null
+     },
+     "A19": {
+      "caught": 1.0,
+      "false_alarms": null
+     }
+    }
+   },
+   "v4-ssl": {
+    "clean": {
+     "caught": 0.916,
+     "false_alarms": 0.002,
+     "eer": 0.029
+    },
+    "phone band": {
+     "caught": 0.8885,
+     "false_alarms": 0.0015,
+     "eer": 0.0235
+    },
+    "opus 16k": {
+     "caught": 0.9325,
+     "false_alarms": 0.0045,
+     "eer": 0.0345
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.002
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A08": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A10": {
+      "caught": 0.984,
+      "false_alarms": null
+     },
+     "A11": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A12": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A14": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A15": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A16": {
+      "caught": 0.961,
+      "false_alarms": null
+     },
+     "A17": {
+      "caught": 0.818,
+      "false_alarms": null
+     },
+     "A18": {
+      "caught": 0.413,
+      "false_alarms": null
+     },
+     "A19": {
+      "caught": 0.714,
+      "false_alarms": null
+     }
+    }
+   },
+   "v5-frozen": {
+    "clean": {
+     "caught": 0.945,
+     "false_alarms": 0.002,
+     "eer": 0.017
+    },
+    "phone band": {
+     "caught": 0.9175,
+     "false_alarms": 0.0035,
+     "eer": 0.0155
+    },
+    "opus 16k": {
+     "caught": 0.955,
+     "false_alarms": 0.0055,
+     "eer": 0.022
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.002
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A08": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A10": {
+      "caught": 0.972,
+      "false_alarms": null
+     },
+     "A11": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A12": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A14": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A15": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A16": {
+      "caught": 0.973,
+      "false_alarms": null
+     },
+     "A17": {
+      "caught": 0.894,
+      "false_alarms": null
+     },
+     "A18": {
+      "caught": 0.604,
+      "false_alarms": null
+     },
+     "A19": {
+      "caught": 0.832,
+      "false_alarms": null
+     }
+    }
+   },
+   "ft-base": {
+    "clean": {
+     "caught": 0.9345,
+     "false_alarms": 0.001,
+     "eer": 0.0185
+    },
+    "phone band": {
+     "caught": 0.9307,
+     "false_alarms": 0.0,
+     "eer": 0.0255
+    },
+    "opus 16k": {
+     "caught": 0.9295,
+     "false_alarms": 0.003,
+     "eer": 0.0219
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.001
+     },
+     "A07": {
+      "caught": 0.99,
+      "false_alarms": null
+     },
+     "A08": {
+      "caught": 0.99,
+      "false_alarms": null
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A10": {
+      "caught": 0.619,
+      "false_alarms": null
+     },
+     "A11": {
+      "caught": 0.997,
+      "false_alarms": null
+     },
+     "A12": {
+      "caught": 0.993,
+      "false_alarms": null
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A14": {
+      "caught": 0.993,
+      "false_alarms": null
+     },
+     "A15": {
+      "caught": 0.974,
+      "false_alarms": null
+     },
+     "A16": {
+      "caught": 0.931,
+      "false_alarms": null
+     },
+     "A17": {
+      "caught": 0.979,
+      "false_alarms": null
+     },
+     "A18": {
+      "caught": 0.759,
+      "false_alarms": null
+     },
+     "A19": {
+      "caught": 0.936,
+      "false_alarms": null
+     }
+    }
+   },
+   "ft-xlsr": {
+    "clean": {
+     "caught": 0.9675,
+     "false_alarms": 0.0,
+     "eer": 0.004
+    },
+    "phone band": {
+     "caught": 0.9828,
+     "false_alarms": 0.0,
+     "eer": 0.0035
+    },
+    "opus 16k": {
+     "caught": 0.9785,
+     "false_alarms": 0.0,
+     "eer": 0.0039
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.0
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A08": {
+      "caught": 0.986,
+      "false_alarms": null
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A10": {
+      "caught": 0.669,
+      "false_alarms": null
+     },
+     "A11": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A12": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A14": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "A15": {
+      "caught": 0.993,
+      "false_alarms": null
+     },
+     "A16": {
+      "caught": 0.994,
+      "false_alarms": null
+     },
+     "A17": {
+      "caught": 0.985,
+      "false_alarms": null
+     },
+     "A18": {
+      "caught": 0.98,
+      "false_alarms": null
+     },
+     "A19": {
+      "caught": 0.982,
+      "false_alarms": null
+     }
+    }
+   }
+  },
+  "edge": {
+   "real": 300,
+   "synthetic": 300,
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.0033,
+     "false_alarms": 0.03,
+     "eer": 0.24
+    },
+    "phone band": {
+     "caught": 0.0133,
+     "false_alarms": 0.0133,
+     "eer": 0.32
+    },
+    "opus 16k": {
+     "caught": 0.0067,
+     "false_alarms": 0.0267,
+     "eer": 0.41
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.003,
+      "false_alarms": null
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.03
+     }
+    }
+   },
+   "v4-ssl": {
+    "clean": {
+     "caught": 0.9733,
+     "false_alarms": 0.0667,
+     "eer": 0.0433
+    },
+    "phone band": {
+     "caught": 0.9567,
+     "false_alarms": 0.0367,
+     "eer": 0.04
+    },
+    "opus 16k": {
+     "caught": 0.9667,
+     "false_alarms": 0.1167,
+     "eer": 0.0667
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.973,
+      "false_alarms": null
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.067
+     }
+    }
+   },
+   "v5-frozen": {
+    "clean": {
+     "caught": 0.9933,
+     "false_alarms": 0.03,
+     "eer": 0.0167
+    },
+    "phone band": {
+     "caught": 0.9933,
+     "false_alarms": 0.0433,
+     "eer": 0.0233
+    },
+    "opus 16k": {
+     "caught": 0.9833,
+     "false_alarms": 0.0867,
+     "eer": 0.04
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.993,
+      "false_alarms": null
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.03
+     }
+    }
+   },
+   "ft-base": {
+    "clean": {
+     "caught": 1.0,
+     "false_alarms": 0.03,
+     "eer": 0.0133
+    },
+    "phone band": {
+     "caught": 1.0,
+     "false_alarms": 0.06,
+     "eer": 0.02
+    },
+    "opus 16k": {
+     "caught": 1.0,
+     "false_alarms": 0.0367,
+     "eer": 0.0167
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 1.0,
+      "false_alarms": null
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.03
+     }
+    }
+   },
+   "ft-xlsr": {
+    "clean": {
+     "caught": 0.9933,
+     "false_alarms": 0.0067,
+     "eer": 0.0067
+    },
+    "phone band": {
+     "caught": 1.0,
+     "false_alarms": 0.02,
+     "eer": 0.0033
+    },
+    "opus 16k": {
+     "caught": 0.9967,
+     "false_alarms": 0.02,
+     "eer": 0.0067
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.993,
+      "false_alarms": null
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.007
+     }
+    }
+   }
+  }
+ }
+}
