@@ -285,6 +285,76 @@
         "page": "https://www.schwab.com/contact-us",
         "label": "Reach out to Charles Schwab customer service by phone, chat, or visit your local branch. Choose your preferred method. Call 877-519-1403"
       }
+    },
+    {
+      "id": "medicare",
+      "name": "Medicare",
+      "aliases": [
+        "Medicare.gov"
+      ],
+      "kind": "government",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "medicare.gov"
+      ],
+      "safe_route": {
+        "phone": "+1 800 633 4227",
+        "url": "https://www.medicare.gov/talk-to-someone"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.medicare.gov/talk-to-someone",
+        "label": "1-800-MEDICARE ( 1-800-633-4227"
+      }
+    },
+    {
+      "id": "ssa",
+      "name": "Social Security Administration",
+      "aliases": [
+        "Social Security",
+        "SSA"
+      ],
+      "kind": "government",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ssa.gov"
+      ],
+      "safe_route": {
+        "phone": "+1 800 772 1213",
+        "url": "https://www.ssa.gov/agency/contact/phone.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ssa.gov/agency/contact/phone.html",
+        "label": "You can call us at 1-800-772-1213"
+      }
+    },
+    {
+      "id": "truist",
+      "name": "Truist",
+      "aliases": [
+        "Truist Bank"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "truist.com"
+      ],
+      "safe_route": {
+        "phone": "+1 844 487 8478",
+        "url": "https://www.truist.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.truist.com/contact",
+        "label": "If you have an immediate need, dial 844-4TRUIST ( 844-487-8478"
+      }
     }
   ]
 }

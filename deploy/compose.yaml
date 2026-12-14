@@ -1,0 +1,145 @@
+# Sentinel hosting (docs/OPERATIONS.md). Three roles, chosen with profiles, because they
+# must not all run on one host in production:
+#
+#   service    the Sentinel service: registry, beacon proxy, OHTTP gateway, intel, guardian
+#              relay, weekly reports. Run by K6 Labs / Project ROBZ.
+#   oblivious  the oblivious relay. Its privacy value comes from a DIFFERENT operator from
+#              the service; on the service's own host it only demonstrates the setup.
+#   beacon     an institution's beacon service, for an institution that has us host it.
+#
+# Each role sits behind Caddy, which obtains and renews TLS certificates automatically.
+#   SERVICE_DOMAIN=api.example.com docker compose --profile service up -d
+#
+# The containers write their keys and state to named volumes. Back them up
+# (docs/OPERATIONS.md, "Backups"); losing gateway.seed rotates the OHTTP key, losing
+# report-state.json loses weekly-report subscriptions.
+
+x-sentinel: &sentinel
+  image: ${SENTINEL_IMAGE:-sentinel-services:latest}
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  networks: [edge]
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  service:
+    <<: *sentinel
+    profiles: [service]
+    command:
+      - sentinel-relay-svc
+      - --listen=0.0.0.0:8788
+      - --registry-file=/config/registry.json
+      - --beacon-sources=/config/beacon-sources.json
+      - --ohttp-seed-file=/data/gateway.seed
+      - --relay-secret-file=/config/relay.secret
+      - --report-state-file=/data/report-state.json
+      - --report-public-url=https://${SERVICE_DOMAIN:?set SERVICE_DOMAIN}
+      - --postmark-token-file=/config/postmark.token
+      - --intel-threshold=${INTEL_THRESHOLD:-3}
+      # Caddy is the only peer on the edge network; its X-Forwarded-For is trusted
+      - --trusted-proxy=172.30.0.0/24
+    volumes:
+      - service-data:/data
+      - ./config/service:/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8788/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  service-tls:
+    image: caddy:2
+    networks: [edge]
+    profiles: [service]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${SERVICE_DOMAIN:-localhost}
+      UPSTREAM: service:8788
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - service-caddy:/data
+    depends_on: [service]
+
+  oblivious:
+    <<: *sentinel
+    profiles: [oblivious]
+    command:
+      - sentinel-oblivious-relay
+      - --listen=0.0.0.0:8790
+      - --gateway=https://${SERVICE_DOMAIN:?set SERVICE_DOMAIN}
+      - --secret-file=/config/relay.secret
+      - --trusted-proxy=172.30.0.0/24
+    volumes:
+      - ./config/oblivious:/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8790/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  oblivious-tls:
+    image: caddy:2
+    networks: [edge]
+    profiles: [oblivious]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${OBLIVIOUS_DOMAIN:-localhost}
+      UPSTREAM: oblivious:8790
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - oblivious-caddy:/data
+    depends_on: [oblivious]
+
+  beacon:
+    <<: *sentinel
+    profiles: [beacon]
+    command:
+      - sentinel-beacon-svc
+      - --listen=0.0.0.0:8787
+      - --tenants-file=/config/tenants.json
+    volumes:
+      - beacon-data:/data
+      - ./config/beacon:/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  beacon-tls:
+    image: caddy:2
+    networks: [edge]
+    profiles: [beacon]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${BEACON_DOMAIN:-localhost}
+      UPSTREAM: beacon:8787
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - beacon-caddy:/data
+    depends_on: [beacon]
+
+# Fixed range, so the services can trust exactly this network's proxy (--trusted-proxy).
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  service-data:
+  service-caddy:
+  oblivious-caddy:
+  beacon-data:
+  beacon-caddy:

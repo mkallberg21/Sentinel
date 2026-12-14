@@ -9,7 +9,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 3 | Contact beacon and institution toolkit | 75% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 65% | 0 of 3 |
-| 6 | Audit, pilot and launch | 0% | 0 of 3 |
+| 6 | Audit, pilot and launch | 5% | 0 of 3 |
 
 Overall, weighting each milestone by its share of the fixed price: about 63% of milestones 1 to 5.
 
@@ -73,7 +73,12 @@ Last updated with guardian range proofs and Android guardian screens, desktop ne
 
 ## Milestone 6: Audit, pilot and launch
 
-All items 0.
+| Item | Score | Evidence or what is missing |
+|---|---|---|
+| Independent audits (cryptography, app security) | 0 | Needs audit firms hired by Project ROBZ. Internal adversarial review done (docs/FINDINGS.md) |
+| Pilot with real customers | 0 | Needs the pilot institution |
+| Launch: Google Play, App Store, desktop download, subscriptions | 0 | Needs the store accounts; subscription billing not built |
+| Operations: hosting, monitoring, support, registry updates | 30 | docs/OPERATIONS.md: one image for the service, oblivious relay and beacon service, compose file with TLS (Caddy), non-root read-only containers, registry update and incident steps; tested in CI (`deploy` job: image build, pilot test environment with the image's binaries, stack behind TLS). Found and fixed before hosting: behind a TLS proxy every device counted as one network, so scam stores could never reach the intel threshold (`--trusted-proxy`). Missing: a host and domains, an independent relay operator, monitoring and on-call, HSM, a load test, support process |
 
 ## Beyond the milestones: device safety
 

@@ -36,6 +36,7 @@ use std::collections::{HashMap, VecDeque};
 pub mod billing;
 pub mod gateway;
 pub mod intel;
+pub mod proxy;
 pub mod report;
 pub use intel::Intel;
 use std::sync::{Arc, Mutex};

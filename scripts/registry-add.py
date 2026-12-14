@@ -16,15 +16,26 @@ sys.path.insert(0, "scripts")
 from importlib import import_module
 
 cn = import_module("contact-numbers")
+rendered = import_module("contact-numbers-rendered")
 
 ADD = [
-    # id, name, aliases, kind, domains, page, label regex (must end at the number)
+    # id, name, aliases, kind, domains, page, label regex (must end at the number);
+    # a page URL starting "render:" is read in a headless browser (numbers filled in by script)
     ("td-bank", "TD Bank", ["TD Bank N.A."], "bank", ["td.com", "tdbank.com"],
      "https://www.td.com/us/en/personal-banking/contact-us",
      r"Or call customer support, available 24/7 1-8\d\d-\d{3}-\d{4}"),
     ("charles-schwab", "Charles Schwab", ["Schwab", "Charles Schwab & Co."], "brokerage", ["schwab.com"],
      "https://www.schwab.com/contact-us",
      r"Reach out to Charles Schwab customer service by phone, chat, or visit your local branch\. Choose your preferred method\. Call 8\d\d-\d{3}-\d{4}"),
+    ("medicare", "Medicare", ["Medicare.gov"], "government", ["medicare.gov"],
+     "https://www.medicare.gov/talk-to-someone",
+     r"1-800-MEDICARE \( 1-800-\d{3}-\d{4}"),
+    ("ssa", "Social Security Administration", ["Social Security", "SSA"], "government", ["ssa.gov"],
+     "render:https://www.ssa.gov/agency/contact/phone.html",
+     r"You can call us at 1-800-\d{3}-\d{4}"),
+    ("truist", "Truist", ["Truist Bank"], "bank", ["truist.com"],
+     "render:https://www.truist.com/contact",
+     r"If you have an immediate need, dial 844-4TRUIST \( 8\d\d-\d{3}-\d{4}"),
 ]
 
 
@@ -42,8 +53,12 @@ def main():
         if iid in have:
             print(f"{iid}: already present")
             continue
-        req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
-        text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
+        if page.startswith("render:"):
+            page = page[len("render:"):]
+            text = cn.text_of(rendered.render(page))
+        else:
+            req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
+            text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
         m = re.search(pat, text)
         if not m:
             print(f"{iid}: label not found on {page}; left out")
