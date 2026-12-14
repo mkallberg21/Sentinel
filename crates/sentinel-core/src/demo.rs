@@ -76,6 +76,7 @@ pub fn fixture(now: u64) -> Fixture {
         institutions: institutions(&harbor_key),
         revoked: vec![],
         advisory_keys: vec![advisory_key.public.clone()],
+        remote_access: vec![],
     };
     let registry = SignedRegistry::sign(&root, body);
     Fixture { root, harbor_key, advisory_key, registry }

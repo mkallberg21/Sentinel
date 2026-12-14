@@ -74,6 +74,24 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(next++, n)
     }
 
+    /**
+     * A call is ringing while a remote-access app can control the phone: the remote-access
+     * scam. Names the app (the user's own device), never the caller.
+     */
+    fun remoteAccessDuringCall(ctx: Context, apps: List<String>) {
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val why = "${apps.joinToString(", ")} can control this phone. If this caller asks you to open it, share your screen or read out a code, hang up: no real bank, government office or tech company does that. Then turn off its access in Settings, Accessibility."
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Careful: someone may be able to control this phone")
+            .setContentText(why)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(why))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(next++, n)
+    }
+
     /** A text Sentinel could not check (too long for locked memory, or an engine error). */
     fun notChecked(ctx: Context) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

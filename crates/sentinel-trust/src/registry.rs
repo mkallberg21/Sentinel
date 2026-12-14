@@ -72,6 +72,45 @@ pub struct RegistryBody {
     /// of the signed form) when empty, so older registries verify unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub advisory_keys: Vec<PublicKey>,
+    /// Remote-access tools added since the apps were built (device safety). Devices add
+    /// these to their built-in list; a release can add tools but not remove built-in ones.
+    /// Absent (and not part of the signed form) when empty, so older registries verify.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remote_access: Vec<RemoteTool>,
+}
+
+/// A remote-access tool: something that lets another person see or control the device.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoteTool {
+    pub name: String,
+    /// Android package ids of the part that is controlled from elsewhere.
+    #[serde(default)]
+    pub android: Vec<String>,
+    /// Desktop process names, lower case, without `.exe`.
+    #[serde(default)]
+    pub desktop: Vec<String>,
+}
+
+/// Most remote-access tools a release may carry (the built-in list has 17).
+pub const MAX_REMOTE_TOOLS: usize = 300;
+
+impl RemoteTool {
+    /// A plain name, at least one id, and ids that look like package or program names
+    /// (so a release cannot smuggle odd text into the app's lookups).
+    fn well_formed(&self) -> bool {
+        let id = |x: &String, extra: &[char]| {
+            !x.is_empty()
+                && x.len() <= 120
+                && x.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_' || extra.contains(&c))
+        };
+        let name_ok =
+            !self.name.trim().is_empty() && self.name.chars().count() <= 60 && !self.name.chars().any(char::is_control);
+        let android_ok = self.android.iter().all(|a| id(a, &[]) && a.contains('.'));
+        let desktop_ok = self.desktop.iter().all(|d| id(d, &['-']) && !d.ends_with(".exe"));
+        name_ok && android_ok && desktop_ok && !(self.android.is_empty() && self.desktop.is_empty())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,6 +153,9 @@ impl SignedRegistry {
         if !sorted || !unique {
             return Err(Reason::Malformed);
         }
+        if b.remote_access.len() > MAX_REMOTE_TOOLS || !b.remote_access.iter().all(RemoteTool::well_formed) {
+            return Err(Reason::Malformed);
+        }
         Ok(Registry { body: b.clone() })
     }
 }
@@ -149,6 +191,11 @@ impl Registry {
     pub fn serial(&self) -> u64 {
         self.body.serial
     }
+    /// Remote-access tools this release adds to the built-in list.
+    pub fn remote_access(&self) -> &[RemoteTool] {
+        &self.body.remote_access
+    }
+
     pub fn institutions(&self) -> &[Institution] {
         &self.body.institutions
     }
@@ -220,7 +267,54 @@ pub(crate) mod tests {
             }],
             revoked: vec![],
             advisory_keys: vec![],
+            remote_access: vec![],
         }
+    }
+
+    #[test]
+    fn remote_access_tools_are_signed_shape_checked_and_optional() {
+        let root = HybridKeyPair::generate();
+        let k = KeyPair::generate();
+        let tool = |name: &str, android: &[&str], desktop: &[&str]| RemoteTool {
+            name: name.into(),
+            android: android.iter().map(|s| s.to_string()).collect(),
+            desktop: desktop.iter().map(|s| s.to_string()).collect(),
+        };
+        // without the field the signed form is exactly what older devices sign and verify
+        let plain = sample(&k, 1);
+        assert!(!crate::canon(&plain).contains("remote_access"));
+        // with it, the tools are covered by the signature
+        let mut body = sample(&k, 2);
+        body.remote_access = vec![tool("NewDesk", &["com.newdesk.host"], &["newdesk", "newdesk-agent"])];
+        let s = SignedRegistry::sign(&root, body.clone());
+        let r = s.verify(&root.public(), 2_000, None).unwrap();
+        assert_eq!(r.remote_access()[0].desktop, ["newdesk", "newdesk-agent"]);
+        let mut edited = s.clone();
+        edited.body.remote_access[0].android[0] = "com.attacker.app".into();
+        assert_eq!(edited.verify(&root.public(), 2_000, None).unwrap_err(), Reason::BadSignature);
+        // odd shapes are refused even when signed
+        for bad in [
+            tool("", &["com.a.b"], &[]),
+            tool("NoIds", &[], &[]),
+            tool("Upper", &["Com.A.B"], &[]),
+            tool("NoDot", &["comab"], &[]),
+            tool("Exe", &[], &["tool.exe"]),
+            tool("Space", &[], &["two words"]),
+            tool("Line\nbreak", &["com.a.b"], &[]),
+        ] {
+            let mut b = sample(&k, 3);
+            b.remote_access = vec![bad.clone()];
+            assert_eq!(
+                SignedRegistry::sign(&root, b).verify(&root.public(), 2_000, None).unwrap_err(),
+                Reason::Malformed,
+                "{bad:?}"
+            );
+        }
+        let mut b = sample(&k, 4);
+        b.remote_access = vec![tool("Many", &["com.a.b"], &[]); MAX_REMOTE_TOOLS + 1];
+        assert_eq!(SignedRegistry::sign(&root, b).verify(&root.public(), 2_000, None).unwrap_err(), Reason::Malformed);
+        // unknown fields in a tool are refused when parsing
+        assert!(serde_json::from_str::<RemoteTool>(r#"{"name":"X","android":["a.b"],"note":"hi"}"#).is_err());
     }
 
     #[test]

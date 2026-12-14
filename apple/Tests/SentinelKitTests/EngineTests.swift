@@ -18,6 +18,18 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s["arch"] as? String, "aarch64")
     }
 
+    /// Screen sharing during a call is the iPhone form of the remote-access scam.
+    func testDeviceSafetyScreenSharedDuringACall() throws {
+        let r = try DeviceSafety.report(DeviceSafety.snapshot(screenLock: true, jailbroken: false, screenShared: true, callActive: true))
+        XCTAssertEqual(r["scam_in_progress"] as? Bool, true)
+        XCTAssertEqual(r["level"] as? String, "danger")
+        let calm = try DeviceSafety.report(DeviceSafety.snapshot(screenLock: true, jailbroken: false, screenShared: false, callActive: true))
+        XCTAssertEqual(calm["level"] as? String, "protected")
+        // what iOS cannot tell an app is listed, not judged
+        XCTAssertEqual(calm["not_checked"] as? [String], ["security updates"])
+        XCTAssertEqual(breachPrefix(password: "password"), "5BAA6")
+    }
+
     func testImpersonatingTextIsQuarantined() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let out = try e.receive(

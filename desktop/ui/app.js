@@ -69,6 +69,59 @@ $("enroll").addEventListener("click", async () => {
   catch (e) { const m = String(e); alert(m.startsWith("Enrolled with") ? m : "That enrollment link was not accepted."); }
   refresh();
 });
+const SHIELD_CLASS = { protected: "verified", check: "caution", at_risk: "danger", danger: "danger" };
+const SHIELD_HEAD = {
+  protected: "No problems found.",
+  check: "A few things are worth fixing.",
+  at_risk: "Something here is commonly used against people.",
+  danger: "Act now.",
+};
+listen("shield-alert", (e) => {
+  const b = $("guard-banner");
+  const f = (e.payload.findings || [])[0];
+  b.className = "banner danger";
+  b.textContent = "Possible scam in progress. " + (f ? f.title + ". " + f.fix : "Hang up and call your bank on the number on your card.");
+  window.scrollTo(0, 0);
+});
+$("shield-go").addEventListener("click", async () => {
+  const out = $("shield-out");
+  out.className = "result";
+  out.textContent = "Scanning...";
+  try {
+    const r = await invoke("device_scan");
+    out.className = "result " + (SHIELD_CLASS[r.level] || "caution");
+    out.textContent = (r.scam_in_progress ? "Possible scam in progress. " : "") + SHIELD_HEAD[r.level] + " Safety score " + r.score + " of 100.";
+    const ul = document.createElement("ul");
+    ul.className = "why";
+    for (const f of r.findings) {
+      const li = document.createElement("li");
+      const t = document.createElement("strong");
+      t.textContent = f.title + ". ";
+      li.append(t, f.why + " ", document.createElement("br"), "What to do: " + f.fix);
+      ul.append(li);
+    }
+    if (r.findings.length) out.append(ul);
+    if (r.not_checked.length) {
+      const n = document.createElement("span");
+      n.className = "small";
+      n.textContent = "Could not check: " + r.not_checked.join(", ") + ".";
+      out.append(n);
+    }
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
+$("pw-go").addEventListener("click", async () => {
+  const out = $("pw-out");
+  const pw = $("pw-in").value;
+  $("pw-in").value = "";
+  if (!pw) return;
+  out.className = "result";
+  out.textContent = "Checking...";
+  try {
+    const r = await invoke("password_check", { password: pw });
+    out.className = "result " + (r.times > 0 ? "danger" : "verified");
+    out.textContent = r.verdict;
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
 $("vc-go").addEventListener("click", async () => {
   const out = $("vc-out");
   out.className = "result";

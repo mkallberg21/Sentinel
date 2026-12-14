@@ -28,6 +28,7 @@ sentinel-mail = { workspace = true, optional = true }
 zeroize.workspace = true
 sentinel-erasure.workspace = true
 sentinel-trust.workspace = true
+sentinel-shield.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 hex.workspace = true

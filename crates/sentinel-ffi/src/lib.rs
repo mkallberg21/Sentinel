@@ -68,6 +68,22 @@ pub struct SentinelEngine {
     inner: Mutex<Sentinel>,
 }
 
+impl SentinelEngine {
+    /// Remote-access tools the current verified registry release adds.
+    fn added_remote_tools(&self) -> Vec<sentinel_shield::catalog::AddedTool> {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        s.registry()
+            .remote_access()
+            .iter()
+            .map(|t| sentinel_shield::catalog::AddedTool {
+                name: t.name.clone(),
+                android: t.android.clone(),
+                desktop: t.desktop.clone(),
+            })
+            .collect()
+    }
+}
+
 #[uniffi::export]
 impl SentinelEngine {
     /// `root_json` is the pinned registry root public key, `registry_json` a signed registry.
@@ -239,6 +255,24 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).enrolled()
     }
 
+    /// Device safety scan using the built-in remote-access list plus any tools the current
+    /// verified registry release adds (see [`shield_scan`]).
+    pub fn shield_scan(&self, snapshot_json: String) -> Result<String, SentinelError> {
+        let added = self.added_remote_tools();
+        sentinel_shield::scan_json_with(&snapshot_json, &added).map_err(|detail| SentinelError::BadInput { detail })
+    }
+
+    /// Android package ids of remote-access tools: built-in and registry-added.
+    pub fn remote_access_android_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = sentinel_shield::catalog::android_ids().map(String::from).collect();
+        for t in self.added_remote_tools() {
+            ids.extend(t.android);
+        }
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
     pub fn beacon_urls(&self) -> String {
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -398,6 +432,40 @@ pub fn code_word_new(word: String) -> Result<String, SentinelError> {
 #[uniffi::export]
 pub fn code_word_matches(stored_json: String, heard: String) -> bool {
     serde_json::from_str::<sentinel_core::challenge::CodeWord>(&stored_json).map(|c| c.matches(&heard)).unwrap_or(false)
+}
+
+/// Safety scan of this device: `snapshot_json` is a `sentinel_shield::Snapshot` the app
+/// collected (device facts only, no content); returns the report JSON (level, score,
+/// scam_in_progress, findings worst first, not_checked).
+#[uniffi::export]
+pub fn shield_scan(snapshot_json: String) -> Result<String, SentinelError> {
+    sentinel_shield::scan_json(&snapshot_json).map_err(|detail| SentinelError::BadInput { detail })
+}
+
+/// Android package ids of remote-access tools, to look up with the package manager.
+#[uniffi::export]
+pub fn remote_access_android_ids() -> Vec<String> {
+    sentinel_shield::catalog::android_ids().map(String::from).collect()
+}
+
+/// The five hash characters a password breach check sends (`GET /v1/breach/range/{prefix}`
+/// on the Sentinel service, through the oblivious relay). The password itself never leaves.
+#[uniffi::export]
+pub fn breach_prefix(password: String) -> String {
+    let mut password = password;
+    let p = sentinel_shield::breach::PasswordQuery::new(&password).prefix;
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut password);
+    p
+}
+
+/// How often the password appears in breaches, matched on the device against the range
+/// the service returned, with a plain-language verdict: `{"times": n, "verdict": "..."}`.
+#[uniffi::export]
+pub fn breach_check(password: String, range: String) -> String {
+    let mut password = password;
+    let times = sentinel_shield::breach::PasswordQuery::new(&password).times_seen(&range);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut password);
+    serde_json::json!({"times": times, "verdict": sentinel_shield::breach::verdict(times)}).to_string()
 }
 
 /// The registrable domain of a web address (what domain-age lookups and reports use).

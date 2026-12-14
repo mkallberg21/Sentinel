@@ -13,6 +13,7 @@ sentinel registry verify --root root.key.pub.json registry-1.json
 
 - `keygen` writes the secret (hybrid P-256 and ML-DSA) and `root.key.pub.json`, the public key the apps are built with. It refuses to overwrite an existing key.
 - `sign` reads the `institutions` list (the source file's other fields, such as where each number came from, stay out of the signed release), lists the advisory keys and revoked key ids, sets `issued_at` now and `expires_at` after `--days`, and checks the result the way a device will before writing it.
+- An optional `remote_access` list in the source adds remote-access tools for device safety (docs/SHIELD.md); `sign` reports how many it added and refuses badly formed ones.
 - `verify` is the device check: signature, format, expiry. An edited release fails with `BadSignature`.
 
 Test: `crates/sentinel-cli/tests/registry_release.rs` signs the real US starter list, verifies it, and refuses an edited copy and a second keygen over the same file.

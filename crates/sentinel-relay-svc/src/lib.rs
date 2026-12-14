@@ -188,6 +188,60 @@ pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Route
     app.merge(Router::new().route("/v1/beacon/{institution}", get(serve)))
 }
 
+type RangeCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;
+
+/// Prefixes kept in the breach range cache before it is cleared (each answer is about 30 KB).
+const BREACH_CACHE_MAX: usize = 2048;
+
+/// `GET /v1/breach/range/{prefix}`: the Pwned Passwords range for a five-character hash
+/// prefix, fetched by this service from `upstream` (normally `https://api.pwnedpasswords.com`)
+/// with padding on, and cached for an hour. Reached through the oblivious relay, so the breach
+/// service sees only this service, and this service never sees which device asked; the device
+/// sent only 5 of the 40 hash characters and matches the rest itself.
+pub fn with_breach_proxy(app: Router, upstream: String) -> Router {
+    let cache: RangeCache = Arc::new(Mutex::new(HashMap::new()));
+    let upstream = Arc::new(upstream.trim_end_matches('/').to_string());
+    let serve = move |Path(prefix): Path<String>| {
+        let (cache, upstream) = (cache.clone(), upstream.clone());
+        async move {
+            if !sentinel_shield::breach::valid_prefix(&prefix) {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            if let Some((at, body)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&prefix) {
+                if at.elapsed() < std::time::Duration::from_secs(3600) {
+                    return ([("content-type", "text/plain")], body.clone()).into_response();
+                }
+            }
+            let url = format!("{upstream}/range/{prefix}");
+            let fetched = tokio::task::spawn_blocking(move || -> Result<String, String> {
+                let r = ureq::get(&url)
+                    .set("Add-Padding", "true")
+                    .set("User-Agent", "Sentinel-breach-check")
+                    .timeout(std::time::Duration::from_secs(8))
+                    .call()
+                    .map_err(|e| e.to_string())?;
+                let mut s = String::new();
+                use std::io::Read;
+                r.into_reader().take(2 << 20).read_to_string(&mut s).map_err(|e| e.to_string())?;
+                Ok(s)
+            })
+            .await;
+            match fetched {
+                Ok(Ok(body)) => {
+                    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
+                    if c.len() >= BREACH_CACHE_MAX {
+                        c.clear();
+                    }
+                    c.insert(prefix, (std::time::Instant::now(), body.clone()));
+                    ([("content-type", "text/plain")], body).into_response()
+                }
+                _ => StatusCode::BAD_GATEWAY.into_response(),
+            }
+        }
+    };
+    app.merge(Router::new().route("/v1/breach/range/{prefix}", get(serve)))
+}
+
 pub fn router(r: Relay) -> Router {
     Router::new()
         .route("/v1/guardian/{mailbox}", post(post_alert))
