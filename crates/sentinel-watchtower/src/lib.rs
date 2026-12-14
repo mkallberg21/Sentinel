@@ -165,6 +165,7 @@ fn test_registry(institutions: &[Institution], now: u64) -> (HybridKeyPair, KeyP
             institutions: institutions.to_vec(),
             revoked: vec![],
             advisory_keys: vec![key.public.clone()],
+            billing_keys: vec![],
             remote_access: vec![],
         },
     );
