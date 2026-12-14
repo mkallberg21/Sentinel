@@ -2,6 +2,9 @@
 
 Status: **approved** by the owner (budget up to 15 USD) on 13 December 2026. Amendments below were fixed after building and smoke-testing the scripts on the PC, before any training or result.
 
+
+**Result (14 December 2026):** run and scored once; no candidate passes the adoption rule, v3 stays. See docs/VOICE.md and docs/voice-model-v6-report.json.
+
 ## Why
 
 v5's best candidate (ft-xlsr) caught 98% of voice clones it had never seen, so catching is no longer the problem. It was not adopted because it flagged too much real speech on the blind test: 3.3% clean, 16% through an 8 kHz phone band and 9.7% after Opus, against the 2% rule (docs/VOICE.md). The real blind clips were meeting recordings (AMI) and public speech (People's Speech), and band-limiting them made them look synthetic to the model. v6 attacks the false alarms only. It keeps the v5 recipe for the synthetic side.

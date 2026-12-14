@@ -96,6 +96,7 @@ fn main() {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            remote_access: vec![],
         },
     );
     let text = std::fs::read_to_string(&data).expect("data");

@@ -2208,10 +2208,12 @@ dependencies = [
  "sentinel-erasure",
  "sentinel-mail",
  "sentinel-oblivious",
+ "sentinel-shield",
  "sentinel-trust",
  "serde",
  "serde_json",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]
@@ -2222,6 +2224,8 @@ dependencies = [
  "imap",
  "mail-parser",
  "native-tls",
+ "sentinel-core",
+ "sentinel-erasure",
  "serde",
  "serde_json",
  "zeroize",
@@ -2247,6 +2251,7 @@ dependencies = [
  "sentinel-core",
  "sentinel-erasure",
  "sentinel-oblivious",
+ "sentinel-shield",
  "sentinel-trust",
  "serde",
  "serde_json",
@@ -2254,6 +2259,17 @@ dependencies = [
  "tower",
  "ureq",
  "zip",
+]
+
+[[package]]
+name = "sentinel-shield"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "zeroize",
 ]
 
 [[package]]
@@ -2371,6 +2387,17 @@ checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
  "base16ct",
  "serde",
+]
+
+[[package]]
+name = "sha1"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest 0.10.7",
 ]
 
 [[package]]

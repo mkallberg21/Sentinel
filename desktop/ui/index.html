@@ -27,6 +27,17 @@
   </label>
 </section>
 
+<section class="card" id="shield-card">
+  <h2>Device safety</h2>
+  <p class="muted">Checks this computer for what scammers rely on: remote-access programs someone may be using to control it, malware protection or the firewall switched off, an unencrypted disk and old updates. Only facts about the computer are read; nothing leaves it.</p>
+  <div class="row"><button id="shield-go">Scan this computer</button></div>
+  <div id="shield-out" class="hidden"></div>
+  <h3>Has a password leaked?</h3>
+  <p class="muted">Checks known data breaches without revealing the password: only the first 5 of 40 characters of a scrambled form of it are sent, through your Sentinel service, and the match is made here.</p>
+  <div class="row"><input id="pw-in" type="password" autocomplete="off" placeholder="Password to check"><button id="pw-go">Check</button></div>
+  <div id="pw-out" class="result hidden"></div>
+</section>
+
 <div id="guard-banner" class="banner hidden"></div>
 
 <section class="card">

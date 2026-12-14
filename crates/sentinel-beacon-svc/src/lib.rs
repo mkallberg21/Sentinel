@@ -86,6 +86,9 @@ pub struct Inner {
     audit: Option<audit::AuditLog>,
     /// The tenant's branding file, read on every request so a change applies at once.
     branding_file: Option<std::path::PathBuf>,
+    /// The last branding read from that file that was valid; served while the file is
+    /// missing, unreadable or invalid, so a white-label tenant never falls back to Sentinel's.
+    branding_last_good: Option<sentinel_branding::TenantBranding>,
     clock: fn() -> u64,
 }
 
@@ -116,6 +119,7 @@ impl AppState {
             buckets: HashMap::new(),
             audit: None,
             branding_file: None,
+            branding_last_good: None,
             clock,
         })))
         .with_systems(vec![System {
@@ -150,11 +154,14 @@ impl AppState {
     /// Read this tenant's branding from `path` (a [`sentinel_branding::TenantBranding`]).
     pub fn with_branding(self, path: std::path::PathBuf) -> Self {
         self.lock().branding_file = Some(path);
+        let _ = self.branding(); // remember it as the last valid branding now
         self
     }
 
-    /// The branding members see now. A file that is missing, unreadable or invalid gives
-    /// Sentinel's default branding (and a message on stderr), never a half-applied one.
+    /// The branding members see now. A file that is missing, unreadable or invalid is not
+    /// used (a message goes to stderr): the last valid branding stays in effect, so a
+    /// white-label tenant is never shown Sentinel's branding by a bad edit or a disk error
+    /// (review SR-06). Only a file that was never valid gives Sentinel's default.
     pub fn branding(&self) -> sentinel_branding::Effective {
         let path = self.lock().branding_file.clone();
         let Some(path) = path else { return sentinel_branding::effective(&Default::default()) };
@@ -165,10 +172,18 @@ impl AppState {
             })
             .and_then(|t| t.validate().map(|_| t));
         match read {
-            Ok(t) => sentinel_branding::effective(&t),
+            Ok(t) => {
+                let e = sentinel_branding::effective(&t);
+                self.lock().branding_last_good = Some(t);
+                e
+            }
             Err(p) => {
-                eprintln!("branding file {} not used: {}", path.display(), p.join("; "));
-                sentinel_branding::effective(&Default::default())
+                eprintln!(
+                    "branding file {} not used, keeping the last valid branding: {}",
+                    path.display(),
+                    p.join("; ")
+                );
+                sentinel_branding::effective(&self.lock().branding_last_good.clone().unwrap_or_default())
             }
         }
     }
@@ -204,14 +219,43 @@ impl AppState {
     }
 }
 
+/// Failed API keys allowed per tenant per minute before every unknown key gets 429 for the
+/// rest of the minute. Valid keys are not affected: they are matched first.
+pub const FAILED_KEYS_PER_MINUTE: u32 = 30;
+/// Name used in the audit log for calls with a missing or unknown key.
+const UNKNOWN: &str = "(unknown key)";
+
+/// A call with a missing or unknown key: counted against the tenant's per-minute limit, and
+/// written to the audit log once when the minute's first one arrives and once when the
+/// limit is reached, so guessing is visible without letting a guesser fill the log
+/// (review SR-14).
+fn refuse_unknown(g: &mut Inner, scope: Scope) -> StatusCode {
+    let t = (g.clock)();
+    let b = g.buckets.entry(UNKNOWN.into()).or_insert(Bucket { minute: t / 60, used: 0 });
+    if b.minute != t / 60 {
+        *b = Bucket { minute: t / 60, used: 0 };
+    }
+    b.used = b.used.saturating_add(1);
+    let (used, code) = (
+        b.used,
+        if b.used > FAILED_KEYS_PER_MINUTE { StatusCode::TOO_MANY_REQUESTS } else { StatusCode::UNAUTHORIZED },
+    );
+    if used == 1 || used == FAILED_KEYS_PER_MINUTE + 1 {
+        if let Some(a) = g.audit.as_mut() {
+            a.record(t, UNKNOWN, scope, None, code.as_u16());
+        }
+    }
+    code
+}
+
 /// Which system is calling, if its key is valid and allowed `scope`; and whether it is
-/// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many.
+/// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many
+/// (for a system over its rate, or for unknown keys over [`FAILED_KEYS_PER_MINUTE`]).
 fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, StatusCode> {
-    let token = h
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let token = h.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(token) = token else {
+        return Err(refuse_unknown(&mut s.lock(), scope));
+    };
     let given = sentinel_trust::sha256(token);
     let mut g = s.lock();
     // compare with every key, without an early exit
@@ -221,7 +265,9 @@ fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, Status
             found = Some(sys.clone());
         }
     }
-    let sys = found.ok_or(StatusCode::UNAUTHORIZED)?;
+    let Some(sys) = found else {
+        return Err(refuse_unknown(&mut g, scope));
+    };
     let t = (g.clock)();
     let result = if !sys.scopes.contains(&scope) {
         Err(StatusCode::FORBIDDEN)
@@ -286,9 +332,13 @@ pub struct PassReq {
 }
 
 /// Authentication is checked before the body is parsed, so an unauthenticated caller
-/// learns nothing about the request format.
-fn parse<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T, StatusCode> {
-    serde_json::from_slice(b).map_err(|_| StatusCode::BAD_REQUEST)
+/// learns nothing about the request format. A body that does not parse is answered 400 and
+/// written to the audit log as 400 (it used to go unlogged).
+fn parse<T: serde::de::DeserializeOwned>(s: &AppState, who: &str, scope: Scope, b: &[u8]) -> Result<T, StatusCode> {
+    serde_json::from_slice(b).map_err(|_| {
+        log(s, who, scope, None, StatusCode::BAD_REQUEST);
+        StatusCode::BAD_REQUEST
+    })
 }
 
 async fn enroll(
@@ -297,7 +347,7 @@ async fn enroll(
     body: axum::body::Bytes,
 ) -> Result<Json<EnrollResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Enroll)?;
-    let r: EnrollReq = parse(&body)?;
+    let r: EnrollReq = parse(&s, &who, Scope::Enroll, &body)?;
     if r.customer_ref.is_empty() || r.customer_ref.len() > 128 {
         log(&s, &who, Scope::Enroll, None, StatusCode::BAD_REQUEST);
         return Err(StatusCode::BAD_REQUEST);
@@ -317,7 +367,7 @@ async fn contact(
     body: axum::body::Bytes,
 ) -> Result<Json<ContactResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Contacts)?;
-    let r: ContactReq = parse(&body)?;
+    let r: ContactReq = parse(&s, &who, Scope::Contacts, &body)?;
     log(&s, &who, Scope::Contacts, Some(&r.customer_ref), StatusCode::OK);
     let mut g = s.lock();
     let t = (g.clock)();
@@ -336,19 +386,23 @@ async fn pass(
     body: axum::body::Bytes,
 ) -> Result<Json<SenderPass>, StatusCode> {
     let who = authorize(&s, &h, Scope::Pass)?;
-    let r: PassReq = parse(&body)?;
-    log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), StatusCode::OK);
-    let g = s.lock();
-    let t = (g.clock)();
-    let p = match (&r.customer_ref, &r.address) {
-        (Some(c), _) => {
-            let k = g.customers.get(c).ok_or(StatusCode::NOT_FOUND)?;
-            SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Enrolled(k.as_ref()), &r.channel, t)
+    let r: PassReq = parse(&s, &who, Scope::Pass, &body)?;
+    let p = {
+        let g = s.lock();
+        let t = (g.clock)();
+        match (&r.customer_ref, &r.address) {
+            (Some(c), _) => g.customers.get(c).ok_or(StatusCode::NOT_FOUND).map(|k| {
+                SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Enrolled(k.as_ref()), &r.channel, t)
+            }),
+            (None, Some(a)) => {
+                Ok(SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Address(a), &r.channel, t))
+            }
+            (None, None) => Err(StatusCode::BAD_REQUEST),
         }
-        (None, Some(a)) => SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Address(a), &r.channel, t),
-        (None, None) => return Err(StatusCode::BAD_REQUEST),
     };
-    Ok(Json(p))
+    // the status the caller gets, not the status before the outcome was known (review SR-10)
+    log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), p.as_ref().map_or_else(|e| *e, |_| StatusCode::OK));
+    p.map(Json)
 }
 
 #[derive(Deserialize)]
@@ -369,7 +423,7 @@ async fn unenroll(
     body: axum::body::Bytes,
 ) -> Result<Json<UnenrollResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Unenroll)?;
-    let r: UnenrollReq = parse(&body)?;
+    let r: UnenrollReq = parse(&s, &who, Scope::Unenroll, &body)?;
     log(&s, &who, Scope::Unenroll, Some(&r.customer_ref), StatusCode::OK);
     let removed = s.lock().customers.remove(&r.customer_ref).is_some();
     Ok(Json(UnenrollResp { removed }))

@@ -9,8 +9,12 @@
 //!   institution is unknown (401) on another's routes and is logged in that tenant's
 //!   audit log only;
 //! - customer secrets, contacts, beacons and rate counters live in the tenant's state;
-//! - loading refuses an API key, signing key file, audit log or audit key shared by two
-//!   tenants, and refuses invalid branding before anything is served.
+//! - loading refuses an API key, signing key, signing key file, audit log, audit key,
+//!   systems file or branding file shared by two tenants, two tenants claiming one
+//!   institution, and invalid branding, before anything is served. Files are compared by
+//!   their normalised path even before they exist (first start), and keys are compared after
+//!   loading, so links or two spellings of one path cannot share them (review SR-05, SR-11,
+//!   SR-12).
 //!
 //! Paths in the tenants file are relative to the file's folder.
 
@@ -46,6 +50,32 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 63 && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
+/// A path normalised without needing the file to exist: absolute, `.` and `..` resolved,
+/// the existing parent folder canonicalised (links resolved), and lower-cased on Windows,
+/// where file names are case-insensitive.
+fn normalise(p: &Path) -> PathBuf {
+    let abs = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+    let mut out = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    let out = match (out.parent(), out.file_name()) {
+        (Some(dir), Some(name)) => std::fs::canonicalize(dir).map(|d| d.join(name)).unwrap_or(out.clone()),
+        _ => out,
+    };
+    if cfg!(windows) {
+        PathBuf::from(out.to_string_lossy().to_lowercase())
+    } else {
+        out
+    }
+}
+
 fn random32() -> [u8; 32] {
     let mut k = [0u8; 32];
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
@@ -62,15 +92,25 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         return Err("tenants file lists no tenants".into());
     }
     let (mut ids, mut api_keys, mut files) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let (mut institutions, mut key_ids, mut audit_keys) = (HashSet::new(), HashSet::new(), HashSet::new());
     let mut out = Vec::new();
     for c in configs {
         let fail = |m: String| format!("tenant {}: {m}", c.id);
         if !valid_id(&c.id) || !ids.insert(c.id.clone()) {
             return Err(fail("id must be unique, lower-case letters, digits and hyphens".into()));
         }
-        for f in [Some(&c.key_file), c.audit_log.as_ref(), c.audit_key_file.as_ref()].into_iter().flatten() {
-            let p = at(f);
-            if !files.insert(std::fs::canonicalize(&p).unwrap_or(p)) {
+        if !institutions.insert(c.institution.clone()) {
+            return Err(fail(format!("institution {} is already served by another tenant", c.institution)));
+        }
+        let shared = [
+            Some(&c.key_file),
+            Some(&c.systems_file),
+            c.audit_log.as_ref(),
+            c.audit_key_file.as_ref(),
+            c.branding_file.as_ref(),
+        ];
+        for f in shared.into_iter().flatten() {
+            if !files.insert(normalise(&at(f))) {
                 return Err(fail(format!("{f} is used by another tenant")));
             }
         }
@@ -96,6 +136,9 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                 return Err(fail(format!("API key of system {} is also used elsewhere", s.name)));
             }
         }
+        if !key_ids.insert(key.id().to_string()) {
+            return Err(fail("signing key is the same as another tenant's".into()));
+        }
         // no shared key: only the systems file's keys work
         let mut st = AppState::new(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
         if let Some(log) = &c.audit_log {
@@ -109,6 +152,9 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                     k
                 }
             };
+            if !audit_keys.insert(k) {
+                return Err(fail("audit key is the same as another tenant's".into()));
+            }
             st = st.with_audit(audit::AuditLog::open(&at(log), k).map_err(|e| fail(format!("audit log: {e:?}")))?);
         }
         if let Some(b) = &c.branding_file {

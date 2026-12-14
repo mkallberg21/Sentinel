@@ -93,9 +93,24 @@ def main():
     print(v.stdout.strip())
     ok(v.returncode == 0, "audit chain intact")
     text = open(audit).read()
-    # Hashes and MACs are random hex and may contain "555"; check the other values only.
-    plain = re.sub(r"[0-9a-f]{16,}", "<hex>", text)
-    ok("customer-123" not in plain and "555" not in plain and "sentinel://" not in plain, "audit log has no customer, number or link")
+    # Structural check: walk every JSON value; integers (timestamps, sequence numbers) are
+    # skipped, and the number is matched by its own digits in any formatting, so random hex
+    # or a timestamp containing "555" cannot fail the run (finding F-10).
+    def strings(v):
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                yield k
+                yield from strings(x)
+        elif isinstance(v, list):
+            for x in v:
+                yield from strings(x)
+    vals = [s for line in text.splitlines() if line.strip() for s in strings(json.loads(line))]
+    plain = [s for s in vals if not re.fullmatch(r"[0-9a-fA-F]{16,}", s)]
+    leaks = [s for s in plain if "customer-123" in s or "sentinel://" in s
+             or "8005550142" in re.sub(r"\D", "", s) or "5550142" in re.sub(r"\D", "", s)]
+    ok(vals and not leaks, f"audit log has no customer, number or link ({len(vals)} values checked)")
     lines = text.splitlines()
     lines[1] = lines[1].replace('"status":200', '"status":500')
     with open(audit, "w") as f:

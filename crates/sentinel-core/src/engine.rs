@@ -138,6 +138,23 @@ pub struct Action {
     pub target: String,
 }
 
+/// The target is the user's link, number or payee: overwrite it when the action is freed
+/// (review SR-08).
+impl Drop for Action {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.target);
+    }
+}
+
+/// JSON of `v` in a buffer sized up front, so it is never reallocated (a reallocation frees
+/// a partial copy without overwriting it). `text_len` is the length of the strings in `v`;
+/// JSON escaping can make each byte at most 6 bytes long.
+pub(crate) fn to_json_unmoved<T: Serialize>(v: &T, text_len: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text_len.saturating_mul(6).saturating_add(512));
+    serde_json::to_writer(&mut out, v).expect("serializable");
+    out
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Intervention {
@@ -565,7 +582,7 @@ impl Sentinel {
     /// share a code).
     pub fn check_action(&mut self, action: &Action, now: u64) -> Result<ActionOutcome, EngineError> {
         self.chain.rotate(now);
-        let raw = self.fits(serde_json::to_vec(action).expect("serializable"))?;
+        let raw = self.fits(to_json_unmoved(action, action.target.len()))?;
         let registry = &self.registry;
         let chain = &self.chain;
         let kind = action.kind;
@@ -784,7 +801,7 @@ fn analyze_action(
     chain: &Chain,
     now: u64,
 ) -> (Analysis, Vec<(String, Tokens)>) {
-    let target = serde_json::from_slice::<Action>(bytes).map(|a| a.target).unwrap_or_default();
+    let target = serde_json::from_slice::<Action>(bytes).map(|mut a| std::mem::take(&mut a.target)).unwrap_or_default();
     let channel = if kind == ActionKind::CallNumber { Channel::Call } else { Channel::Link };
     let c = Communication {
         channel,

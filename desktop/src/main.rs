@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod devicescan;
 mod guardian;
 mod keystore;
 mod mailwatch;
@@ -172,6 +173,21 @@ fn summarize(out: &str) -> Result<Value, String> {
     Ok(json!({"headline": headline(&o), "level": level, "erased": erased, "institution": o["institution"]}))
 }
 
+/// Device safety scan (runs programs that take a second or two, so off the main thread).
+#[tauri::command]
+async fn device_scan(app: State<'_, App>) -> Result<Value, String> {
+    let engine = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || devicescan::scan(&engine)).await.map_err(|e| e.to_string())?
+}
+
+/// Has this password appeared in a data breach (k-anonymity through the service).
+#[tauri::command]
+async fn password_check(password: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || devicescan::password_check(password))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn status(app: State<App>) -> Value {
     let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
@@ -263,6 +279,16 @@ fn voice_listen(app: State<'_, App>, handle: tauri::AppHandle, on: bool) -> Resu
         return Ok(true);
     }
     let (engine, flag) = (app.engine.clone(), app.voice.clone());
+    // A call is in progress: check once whether someone may be controlling this computer
+    // (remote-access tool running). One check when the call starts, no polling.
+    let (h2, e2) = (handle.clone(), engine.clone());
+    std::thread::spawn(move || {
+        if let Ok(r) = devicescan::scan_during_call(&e2) {
+            if r["scam_in_progress"] == true {
+                let _ = h2.emit("shield-alert", &r);
+            }
+        }
+    });
     std::thread::spawn(move || {
         let stop = Arc::new(AtomicBool::new(false));
         let watch = (flag.clone(), stop.clone());
@@ -792,6 +818,41 @@ fn main() {
         }
         std::process::exit(shop_check(&relay));
     }
+    if args.iter().any(|a| a == "--device-scan") {
+        // Prints this computer's snapshot and safety report as JSON.
+        let snap = devicescan::snapshot();
+        match devicescan::scan(&start_engine()) {
+            Ok(r) => {
+                println!("{}", serde_json::to_string_pretty(&json!({"snapshot": snap, "report": r})).unwrap());
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+    }
+    if let Some(i) = args.iter().position(|a| a == "--breach-check") {
+        // `--breach-check <service> [oblivious]` with the password in SENTINEL_BREACH_PASSWORD
+        // (never on the command line, where other programs can read it).
+        let Some(service) = args.get(i + 1) else {
+            eprintln!("usage: --breach-check <service> [oblivious relay]");
+            std::process::exit(2)
+        };
+        let set = guardian::set_relay(service)
+            .and_then(|_| guardian::set_oblivious(args.get(i + 2).map(String::as_str).unwrap_or("")));
+        let pw = std::env::var("SENTINEL_BREACH_PASSWORD").unwrap_or_default();
+        match set.and_then(|_| devicescan::password_check(pw)) {
+            Ok(v) => {
+                println!("{v}");
+                std::process::exit(0)
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+    }
     if args.iter().any(|a| a == "--keystore-check") {
         // Round trip through the real OS key store with a throwaway entry.
         let name = format!("self-test-{}", std::process::id());
@@ -850,6 +911,8 @@ fn main() {
             voice: Arc::new(AtomicBool::new(false)),
         })
         .invoke_handler(tauri::generate_handler![
+            device_scan,
+            password_check,
             status,
             check,
             run_demo,

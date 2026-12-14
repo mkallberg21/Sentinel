@@ -33,6 +33,26 @@ pub struct Account {
     pub plain: bool,
     #[serde(default = "default_limit")]
     pub limit: u32,
+    /// The receiving provider's authserv-id (the first word of its Authentication-Results
+    /// header, for example `mx.google.com`). When set, results from any other server are
+    /// ignored. Defaults by host where the provider's id is known ([`default_authserv`]);
+    /// unset for providers that do not put one in the header (Outlook).
+    #[serde(default)]
+    pub authserv_id: Option<String>,
+}
+
+/// The authserv-id a provider's IMAP host is known to use, if any.
+pub fn default_authserv(host: &str) -> Option<String> {
+    match host.to_ascii_lowercase().as_str() {
+        "imap.gmail.com" | "imap.googlemail.com" => Some("mx.google.com".into()),
+        _ => None,
+    }
+}
+
+impl Account {
+    fn authserv(&self) -> Option<String> {
+        self.authserv_id.clone().or_else(|| default_authserv(&self.host))
+    }
 }
 
 impl Drop for Account {
@@ -67,10 +87,22 @@ pub enum Dmarc {
     Unknown,
 }
 
-/// DKIM `d=` domain that passed and the DMARC result, from the topmost
-/// Authentication-Results header (the one the user's own provider added on receipt).
+/// DKIM `d=` domain that passed and the DMARC result, from one Authentication-Results
+/// header value. Use it only on the provider's own header ([`topmost_header`]).
 pub fn auth_results(header: &str) -> (Option<String>, Dmarc) {
+    auth_results_from(header, None)
+}
+
+/// As [`auth_results`], but when `authserv` is given the header must have been written by
+/// that server (its authserv-id, the text before the first `;`), or nothing is trusted.
+pub fn auth_results_from(header: &str, authserv: Option<&str>) -> (Option<String>, Dmarc) {
     let h = header.to_ascii_lowercase();
+    if let Some(want) = authserv {
+        let id = h.split(';').next().unwrap_or("").split_whitespace().next().unwrap_or("");
+        if id != want.to_ascii_lowercase() {
+            return (None, Dmarc::Unknown);
+        }
+    }
     let mut dkim = None;
     let mut dmarc = Dmarc::Unknown;
     for part in h.split(';').map(str::trim) {
@@ -89,39 +121,91 @@ pub fn auth_results(header: &str) -> (Option<String>, Dmarc) {
     (dkim.filter(|d| !d.is_empty()), dmarc)
 }
 
-fn strip_html(html: &str) -> String {
-    let mut out = String::with_capacity(html.len() / 2);
-    let mut in_tag = false;
-    let mut tag = String::new();
-    for ch in html.chars() {
-        match ch {
-            '<' => {
-                in_tag = true;
-                tag.clear();
+/// The value of the first (topmost) header named `name` in a raw message, unfolded.
+///
+/// A receiving provider adds its trace headers, including its Authentication-Results, above
+/// the headers the sender wrote, so the topmost one is the provider's own and anything
+/// further down may be forged by the sender. (mail-parser's own lookup returns the
+/// bottom-most header, which is the one a sender controls: review finding SR-01.)
+pub fn topmost_header(raw: &[u8], name: &str) -> Option<String> {
+    let mut found: Option<Vec<u8>> = None;
+    for line in raw.split(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            break; // end of the header block
+        }
+        if line[0] == b' ' || line[0] == b'\t' {
+            if let Some(v) = found.as_mut() {
+                v.push(b' ');
+                v.extend_from_slice(line.trim_ascii());
             }
-            '>' if in_tag => {
-                in_tag = false;
-                // keep link targets: phishing hides the real host in href
-                if let Some(i) = tag.to_ascii_lowercase().find("href=") {
-                    let rest = tag[i + 5..].trim_start_matches(['"', '\'']);
-                    let url: String = rest.chars().take_while(|c| !matches!(c, '"' | '\'' | ' ')).collect();
-                    if url.starts_with("http") {
+            continue;
+        }
+        if found.is_some() {
+            break; // the matching header has ended
+        }
+        if let Some(i) = line.iter().position(|&b| b == b':') {
+            if line[..i].trim_ascii().eq_ignore_ascii_case(name.as_bytes()) {
+                found = Some(line[i + 1..].trim_ascii().to_vec());
+            }
+        }
+    }
+    found.map(|v| String::from_utf8_lossy(&v).into_owned())
+}
+
+/// Text of an HTML part with link targets kept (phishing hides the real host in `href`).
+/// Written into one buffer sized up front and never reallocated, with no temporary strings,
+/// so no partial copy of the message is freed without being overwritten (review SR-08).
+fn strip_html(html: &str) -> String {
+    // never longer than the input plus a little: a tag of n bytes becomes at most its link
+    // target plus three spaces, which is shorter than the tag
+    let mut out = String::with_capacity(html.len() + 16);
+    let mut tag_start: Option<usize> = None;
+    let mut i = 0;
+    while i < html.len() {
+        let ch = html[i..].chars().next().unwrap_or(' ');
+        let n = ch.len_utf8();
+        match (ch, tag_start) {
+            ('<', _) => tag_start = Some(i + 1),
+            ('>', Some(st)) => {
+                tag_start = None;
+                let tag = &html[st..i];
+                if let Some(h) = tag.as_bytes().windows(5).position(|w| w.eq_ignore_ascii_case(b"href=")) {
+                    let rest = tag[h + 5..].trim_start_matches(['"', '\'']);
+                    let end = rest.find(['"', '\'', ' ']).unwrap_or(rest.len());
+                    if rest[..end].starts_with("http") {
                         out.push(' ');
-                        out.push_str(&url);
+                        out.push_str(&rest[..end]);
                         out.push(' ');
                     }
                 }
                 out.push(' ');
             }
-            c if in_tag => tag.push(c),
-            c => out.push(c),
+            (_, Some(_)) => {}
+            ('&', None) if html[i..].starts_with("&nbsp;") => {
+                out.push(' ');
+                i += 6;
+                continue;
+            }
+            ('&', None) if html[i..].starts_with("&amp;") => {
+                out.push('&');
+                i += 5;
+                continue;
+            }
+            (c, None) => out.push(c),
         }
+        i += n;
     }
-    out.replace("&nbsp;", " ").replace("&amp;", "&")
+    out
 }
 
 /// Build the engine item for one raw message. Returns the item and the sender address.
 pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
+    item_from_raw_with(raw, to, None)
+}
+
+/// As [`item_from_raw`], trusting authentication results only from `authserv` when given.
+pub fn item_from_raw_with(raw: &[u8], to: &str, authserv: Option<&str>) -> Option<(Value, String, String)> {
     let m = MessageParser::default().parse(raw)?;
     let (from, name) = match m.from() {
         Some(Address::List(l)) if !l.is_empty() => {
@@ -129,20 +213,10 @@ pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
         }
         _ => (String::new(), String::new()),
     };
-    let ar = m.header_raw("Authentication-Results").unwrap_or_default();
-    let (dkim, dmarc) = auth_results(ar);
-    let mut body = m.body_text(0).map(|t| t.into_owned()).unwrap_or_default();
-    if body.trim().is_empty() {
-        body = m.body_html(0).map(|h| strip_html(&h)).unwrap_or_default();
-    } else if let Some(h) = m.body_html(0) {
-        // links in the HTML part that the text part may not show
-        for u in strip_html(&h).split_whitespace().filter(|w| w.starts_with("http")) {
-            if !body.contains(u) {
-                body.push(' ');
-                body.push_str(u);
-            }
-        }
-    }
+    // only the provider's own header: the topmost one (SR-01)
+    let ar = topmost_header(raw, "Authentication-Results").unwrap_or_default();
+    let (dkim, dmarc) = auth_results_from(&ar, authserv);
+    let mut body = mail_body(&m);
     if body.len() > MAX_BODY_CHARS {
         let mut cut = MAX_BODY_CHARS;
         while !body.is_char_boundary(cut) {
@@ -169,24 +243,168 @@ pub fn item_from_raw(raw: &[u8], to: &str) -> Option<(Value, String, String)> {
         "body": body,
         "evidence": evidence,
     });
+    body.zeroize();
     Some((item, from, date))
+}
+
+/// The text the engine checks: the plain part, plus links from the HTML part that the plain
+/// part does not show; or the HTML part's text when there is no plain part. One buffer,
+/// sized up front; every temporary copy is overwritten before it is freed (review SR-08).
+fn mail_body(m: &mail_parser::Message) -> String {
+    let text = m.body_text(0);
+    let html = m.body_html(0);
+    let mut stripped = html.as_deref().map(strip_html).unwrap_or_default();
+    let has_text = text.as_deref().is_some_and(|t| !t.trim().is_empty());
+    let mut body = String::with_capacity(text.as_deref().map_or(0, str::len) + stripped.len() + 16);
+    if has_text {
+        body.push_str(text.as_deref().unwrap_or_default());
+        for u in stripped.split_whitespace().filter(|w| w.starts_with("http")) {
+            if !body.contains(u) {
+                body.push(' ');
+                body.push_str(u);
+            }
+        }
+    } else {
+        body.push_str(&stripped);
+    }
+    stripped.zeroize();
+    for cow in [text, html].into_iter().flatten() {
+        if let std::borrow::Cow::Owned(mut s) = cow {
+            s.zeroize();
+        }
+    }
+    body
+}
+
+fn wipe_str(c: &mut std::borrow::Cow<str>) {
+    if let std::borrow::Cow::Owned(s) = c {
+        s.zeroize();
+    }
+}
+
+fn wipe_addrs(a: &mut [mail_parser::Addr]) {
+    for x in a {
+        x.name.as_mut().map(wipe_str);
+        x.address.as_mut().map(wipe_str);
+    }
+}
+
+/// Overwrite every buffer the parser decoded (base64 and quoted-printable bodies, encoded
+/// header words, addresses) before the parsed message is freed. Text the parser only
+/// borrowed from the raw message is overwritten with the raw message itself.
+fn wipe_message(m: &mut mail_parser::Message) {
+    use mail_parser::{Address, HeaderValue, PartType};
+    for part in &mut m.parts {
+        for h in &mut part.headers {
+            match &mut h.value {
+                HeaderValue::Text(c) => wipe_str(c),
+                HeaderValue::TextList(v) => v.iter_mut().for_each(wipe_str),
+                HeaderValue::Address(Address::List(l)) => wipe_addrs(l),
+                HeaderValue::Address(Address::Group(g)) => g.iter_mut().for_each(|g| {
+                    g.name.as_mut().map(wipe_str);
+                    wipe_addrs(&mut g.addresses);
+                }),
+                _ => {}
+            }
+        }
+        match &mut part.body {
+            PartType::Text(c) | PartType::Html(c) => wipe_str(c),
+            PartType::Binary(b) | PartType::InlineBinary(b) => {
+                if let std::borrow::Cow::Owned(v) = b {
+                    v.zeroize();
+                }
+            }
+            PartType::Message(inner) => wipe_message(inner),
+            _ => {}
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct MailItem<'a> {
+    channel: &'static str,
+    from: &'a str,
+    to: &'a str,
+    display_name: &'a str,
+    subject: &'a str,
+    body: &'a str,
+    evidence: Value,
+}
+
+/// The engine item as JSON text, built without a JSON value tree (whose strings would be
+/// freed without being overwritten), in a buffer that is never reallocated.
+fn item_text(raw: &[u8], to: &str, authserv: Option<&str>) -> Option<(zeroize::Zeroizing<String>, String, String)> {
+    let mut m = MessageParser::default().parse(raw)?;
+    let out = item_text_of(&m, raw, to, authserv);
+    wipe_message(&mut m);
+    out
+}
+
+fn item_text_of(
+    m: &mail_parser::Message,
+    raw: &[u8],
+    to: &str,
+    authserv: Option<&str>,
+) -> Option<(zeroize::Zeroizing<String>, String, String)> {
+    let (from, name) = match m.from() {
+        Some(Address::List(l)) if !l.is_empty() => {
+            (l[0].address().unwrap_or_default().to_string(), l[0].name().unwrap_or_default().to_string())
+        }
+        _ => (String::new(), String::new()),
+    };
+    let name = zeroize::Zeroizing::new(name);
+    let ar = topmost_header(raw, "Authentication-Results").unwrap_or_default();
+    let (dkim, dmarc) = auth_results_from(&ar, authserv);
+    let mut body = zeroize::Zeroizing::new(mail_body(m));
+    if body.len() > MAX_BODY_CHARS {
+        let mut cut = MAX_BODY_CHARS;
+        while !body.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        body.truncate(cut);
+    }
+    let pass = m.header_raw(PASS_HEADER).and_then(|v| {
+        let b = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(v.trim()).ok()?;
+        serde_json::from_slice::<Value>(&b).ok()
+    });
+    let mut evidence =
+        json!({"dkim_domain": dkim, "dmarc_pass": dmarc == Dmarc::Pass, "dmarc_fail": dmarc == Dmarc::Fail});
+    if let Some(p) = pass {
+        evidence["sender_pass"] = p;
+    }
+    let subject = m.subject().unwrap_or_default();
+    let item = MailItem { channel: "email", from: &from, to, display_name: &name, subject, body: &body, evidence };
+    let len = from.len() + to.len() + name.len() + subject.len() + body.len() + 4096;
+    let mut out = Vec::with_capacity(len.saturating_mul(6));
+    serde_json::to_writer(&mut out, &item).ok()?;
+    let date = m.date().map(|d| d.to_rfc3339()).unwrap_or_default();
+    let text = zeroize::Zeroizing::new(String::from_utf8(out).ok()?);
+    Some((text, from, date))
 }
 
 /// Check one raw message with `check` (item JSON in, verdict out).
 pub fn check_raw(
-    mut raw: Vec<u8>,
+    raw: Vec<u8>,
     uid: u32,
     to: &str,
     check: &dyn Fn(String) -> Result<Value, String>,
 ) -> Option<MailVerdict> {
-    let parsed = item_from_raw(&raw, to);
+    check_raw_with(raw, uid, to, None, check)
+}
+
+/// As [`check_raw`], trusting authentication results only from `authserv` when given.
+pub fn check_raw_with(
+    mut raw: Vec<u8>,
+    uid: u32,
+    to: &str,
+    authserv: Option<&str>,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Option<MailVerdict> {
+    let parsed = item_text(&raw, to, authserv);
     raw.zeroize();
-    let (item, from, date) = parsed?;
-    let mut s = item.to_string();
-    drop(item);
-    let v = check(s.clone());
-    s.zeroize();
-    let v = v.ok()?;
+    let (s, from, date) = parsed?;
+    // the engine takes the copy and overwrites it; `s` overwrites itself when dropped
+    let v = check(String::clone(&s)).ok()?;
     Some(MailVerdict {
         uid,
         from,
@@ -214,7 +432,13 @@ pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> 
                 let msgs = s.fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
                 for f in msgs.iter() {
                     if let Some(body) = f.body() {
-                        if let Some(v) = check_raw(body.to_vec(), f.uid.unwrap_or(0), &acct.user, check) {
+                        if let Some(v) = check_raw_with(
+                            body.to_vec(),
+                            f.uid.unwrap_or(0),
+                            &acct.user,
+                            acct.authserv().as_deref(),
+                            check,
+                        ) {
                             out.push(v);
                         }
                     }
@@ -281,7 +505,9 @@ pub fn scan_new(
                             continue;
                         }
                         if let Some(body) = f.body() {
-                            if let Some(v) = check_raw(body.to_vec(), uid, &acct.user, check) {
+                            if let Some(v) =
+                                check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check)
+                            {
                                 out.push(v);
                             }
                         }
@@ -335,6 +561,47 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
     }
 
     #[test]
+    fn only_the_topmost_authentication_results_counts() {
+        let raw = b"Authentication-Results: mx.provider.example; dkim=none;
+	dmarc=fail header.from=bank.example
+Received: from x
+Authentication-Results: mx.provider.example; dkim=pass header.d=bank.example; dmarc=pass
+From: a@bank.example
+
+body
+Authentication-Results: in the body; dkim=pass
+";
+        let top = topmost_header(raw, "authentication-results").unwrap();
+        assert_eq!(top, "mx.provider.example; dkim=none; dmarc=fail header.from=bank.example", "first, unfolded");
+        assert_eq!(auth_results(&top), (None, Dmarc::Fail));
+        assert_eq!(topmost_header(raw, "X-Missing"), None);
+        assert_eq!(
+            topmost_header(
+                b"Subject: x
+
+Authentication-Results: body",
+                "Authentication-Results"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn authserv_id_must_match_when_known() {
+        let h = "mx.google.com; dkim=pass header.d=bank.example; dmarc=pass";
+        assert_eq!(auth_results_from(h, Some("mx.google.com")), (Some("bank.example".into()), Dmarc::Pass));
+        assert_eq!(auth_results_from(h, Some("MX.Google.com")).1, Dmarc::Pass);
+        assert_eq!(auth_results_from(h, Some("mx.other.example")), (None, Dmarc::Unknown));
+        assert_eq!(
+            auth_results_from("mx.google.com 1; dmarc=pass", Some("mx.google.com")).1,
+            Dmarc::Pass,
+            "version number"
+        );
+        assert_eq!(default_authserv("IMAP.gmail.com").as_deref(), Some("mx.google.com"));
+        assert_eq!(default_authserv("outlook.office365.com"), None);
+    }
+
+    #[test]
     fn builds_the_item_with_links_from_html() {
         let (item, from, date) = item_from_raw(PHISH, "alex@harbortest.local").unwrap();
         assert_eq!(from, "alerts@harborfinancial-secure.example");
@@ -377,6 +644,7 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
             password: "p".into(),
             plain: true,
             limit: 5,
+            authserv_id: None,
         };
         let check = |_: String| -> Result<Value, String> { unreachable!() };
         assert!(scan(&a, &check).unwrap_err().contains("only allowed"));
