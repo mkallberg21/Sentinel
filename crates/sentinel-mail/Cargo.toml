@@ -18,3 +18,4 @@ base64 = "0.22"
 [dev-dependencies]
 sentinel-core.workspace = true
 sentinel-erasure.workspace = true
+zeroize.workspace = true
