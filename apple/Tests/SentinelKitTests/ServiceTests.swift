@@ -66,6 +66,33 @@ final class ServiceTests: XCTestCase {
         try k.set("sentinel.guardian.side", nil)
     }
 
+    func testCodeWordIsKeptAsAHashInTheKeychain() throws {
+        let d = UserDefaults(suiteName: "sentinel-test-cw-\(UUID().uuidString)")!
+        let k = KeychainStore(service: "sentinel-test-cw-\(UUID().uuidString)")
+        do {
+            try k.set("probe", "x")
+            try k.set("probe", nil)
+        } catch let KeychainStore.Failure.status(code) where code == errSecMissingEntitlement {
+            throw XCTSkip("Keychain needs an app host in the iOS Simulator (\(code))")
+        }
+        let s = SentinelService(engine: nil, defaults: d, secrets: k)
+        XCTAssertNil(s.checkCodeWord("anything"), "no word set yet")
+        XCTAssertFalse(s.setCodeWord("ab"), "too short")
+        XCTAssertTrue(s.setCodeWord("Blue Heron"))
+        XCTAssertTrue(s.codeWordIsSet)
+        XCTAssertEqual(s.checkCodeWord("  blue-heron! "), true)
+        XCTAssertEqual(s.checkCodeWord("grey heron"), false)
+        let kept = try k.get("sentinel.code-word") ?? ""
+        XCTAssertFalse(kept.lowercased().contains("heron"), "only the salted hash is kept")
+        let plain = d.dictionaryRepresentation().values.compactMap { $0 as? String }.joined().lowercased()
+        XCTAssertFalse(plain.contains("heron"))
+        s.clearCodeWord()
+        XCTAssertFalse(s.codeWordIsSet)
+        let a = s.challengePhrase(), b = s.challengePhrase()
+        XCTAssertGreaterThanOrEqual(a.split(separator: ",").count, 3, a)
+        XCTAssertNotEqual(a, b)
+    }
+
     /// Inbox Check against a real IMAP server seeded by `scripts/test-mail-e2e.py --seed`
     /// (GreenMail in CI); skipped unless SENTINEL_TEST_IMAP=host:port is set.
     func testInboxCheckAgainstARealServer() async throws {
@@ -107,6 +134,39 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(family.guardianSide?.pairingCode(), code, "both screens show the same code")
         XCTAssertTrue(texts.contains { $0.contains("before opening a link") }, "\(texts)")
         XCTAssertFalse(texts.joined().contains("Harbor") || texts.joined().contains("unlock"))
+    }
+
+    func testGuardianAlertsWaitOfflineAndStopForgetsTheKeys() async throws {
+        let (me, family) = try services()
+        let link = family.becomeGuardian()
+        _ = try await me.pairWithGuardian(link)
+        let (relay, obl) = (me.relay, me.oblivious)
+        // the network is down: nothing listens on port 9
+        me.relay = "http://127.0.0.1:9"
+        me.oblivious = "http://127.0.0.1:9"
+        let out = try me.engine!.receive(itemJson: Sentinel.message(channel: "sms", from: "",
+            body: "Harbor Financial: unusual activity on your account. Act now: pay the $500 unlock fee at https://harbor-unlock.example/pay today."), now: Sentinel.now())
+        await me.afterOutcome(out)
+        let queued = me.guardianOutbox.count
+        XCTAssertGreaterThan(queued, 0, "the alert waits instead of being lost")
+        let sent = await me.sendGuardianSummary()
+        XCTAssertFalse(sent)
+        XCTAssertEqual(me.guardianOutbox.count, queued + 1)
+        // back online: everything goes, in order, and the guardian can open all of it
+        me.relay = relay
+        me.oblivious = obl
+        let left = await me.flushGuardianOutbox()
+        XCTAssertEqual(left, 0)
+        let texts = try await family.collectGuardianAlerts()
+        XCTAssertGreaterThanOrEqual(texts.count, queued + 1, "\(texts)")
+        XCTAssertFalse(texts.contains("An alert was refused."), "\(texts)")
+        XCTAssertFalse(texts.joined().contains("Harbor") || texts.joined().contains("unlock"))
+        // stop both roles: the keys are gone
+        me.stopGuardian(guardianRole: false)
+        family.stopGuardian(guardianRole: true)
+        XCTAssertNil(me.guardianSender)
+        XCTAssertNil(family.guardianSide)
+        XCTAssertTrue(me.guardianOutbox.isEmpty && family.guardianAlerts.isEmpty)
     }
 
     func testShopReportAndDomainAgeThroughTheObliviousRelay() async throws {

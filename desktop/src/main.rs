@@ -648,6 +648,39 @@ fn guardian_check(relay: &str) -> i32 {
     // (the saved state is hex keys and ciphertext, so only words are meaningful here)
     let words = ["Harbor", "harbor", "unlock", "unusual"];
     ok &= step("nothing from the message is in the saved guardian state", !words.iter().any(|l| saved.contains(l)));
+    // where the pairing keys are kept (docs/SECRETS-AT-REST.md)
+    let probe = format!("probe-{}", std::process::id());
+    let has_store = keystore::put(&probe, "x").is_ok() && keystore::get(&probe).as_deref() == Some("x");
+    keystore::delete(&probe);
+    let file: Value = serde_json::from_str(&saved).unwrap_or(Value::Null);
+    let keys_in_file = !file["sender"].is_null() || !file["side"].is_null();
+    if has_store {
+        ok &= step(
+            "the pairing keys are in the OS key store, not in the app data folder",
+            !keys_in_file && guardian::status()["keys_in_os_key_store"] == true,
+        );
+        // a file written by an older build, with the keys in it, is moved into the store
+        let old = guardian::state_for_check();
+        let path = state_path().with_file_name("guardian.json");
+        let _ = std::fs::write(&path, old.to_string());
+        guardian::reload_for_check();
+        // the next use loads the file, as the app does at start
+        let st = guardian::status();
+        let moved: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_default()).unwrap_or(Value::Null);
+        ok &= step(
+            "keys an older build left in the file are moved into the OS key store, still paired",
+            moved["sender"].is_null()
+                && moved["side"].is_null()
+                && st["protected"].is_object()
+                && st["guardian"].is_object(),
+        );
+    } else {
+        ok &= step(
+            "no OS key store on this system: the keys stay in the app data folder and the status says so",
+            keys_in_file && guardian::status()["keys_in_os_key_store"] == false,
+        );
+    }
     guardian::unpair("protected");
     guardian::unpair("guardian");
     if ok {
@@ -865,7 +898,12 @@ fn main() {
             if ok { "ok" } else { "FAILED" },
             if gone { "ok" } else { "FAILED" }
         );
-        std::process::exit(if ok && gone { 0 } else { 1 });
+        // the scam-store reporter key lives there too, and stays the same across reads
+        let k1 = shopcheck::reporter_secret();
+        let file = state_path().with_file_name("reporter.key");
+        let rep = !k1.is_empty() && shopcheck::reporter_secret() == k1 && !file.exists();
+        println!("reporter key in the OS key store, not in a file: {}", if rep { "ok" } else { "FAILED" });
+        std::process::exit(if ok && gone && rep { 0 } else { 1 });
     }
     if let Some(i) = args.iter().position(|a| a == "--voice-check") {
         // Check a WAV file the way call audio is checked; prints the status as JSON.
