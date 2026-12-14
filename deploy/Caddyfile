@@ -1,0 +1,25 @@
+# One site per role: SITE is the public domain, UPSTREAM the container behind it.
+# Caddy obtains and renews the TLS certificate for SITE automatically.
+#
+# No `log` directive on purpose: Caddy writes no access log unless asked, and the
+# oblivious relay's promise is that nobody records which device sent what.
+{
+	servers {
+		# Only these routes exist; larger bodies are refused by the services themselves.
+		timeouts {
+			read_body 30s
+			idle 2m
+		}
+	}
+}
+
+{$SITE} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy {$UPSTREAM}
+}

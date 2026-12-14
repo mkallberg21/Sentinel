@@ -15,12 +15,13 @@
 
 use axum::body::{to_bytes, Body};
 use axum::extract::{ConnectInfo, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use clap::Parser;
 use sentinel_oblivious::{KEYS_TYPE, REQUEST_TYPE, RESPONSE_TYPE};
+use sentinel_relay_svc::proxy::TrustedProxies;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,12 +37,18 @@ struct Args {
     /// File with the secret shared with the gateway (`--relay-secret-file` there).
     #[arg(long)]
     secret_file: String,
+    /// Addresses or CIDR ranges of the TLS proxy in front of this relay (comma-separated).
+    /// Requests from them are tagged with the network in their X-Forwarded-For header;
+    /// without this, every device behind the proxy gets the proxy's network tag.
+    #[arg(long, default_value = "")]
+    trusted_proxy: String,
 }
 
 struct Cfg {
     gateway: String,
     secret: String,
     agent: ureq::Agent,
+    proxies: TrustedProxies,
 }
 
 fn network_tag(secret: &str, ip: IpAddr) -> String {
@@ -59,9 +66,15 @@ fn network_tag(secret: &str, ip: IpAddr) -> String {
     h[..12].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-async fn forward(State(c): State<Arc<Cfg>>, ci: Option<Extension<ConnectInfo<SocketAddr>>>, body: Body) -> Response {
+async fn forward(
+    State(c): State<Arc<Cfg>>,
+    ci: Option<Extension<ConnectInfo<SocketAddr>>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
     let Ok(enc) = to_bytes(body, 80 * 1024).await else { return StatusCode::PAYLOAD_TOO_LARGE.into_response() };
-    let ip = ci.map(|c| c.0 .0.ip()).unwrap_or(IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
+    let peer = ci.map(|c| c.0 .0.ip()).unwrap_or(IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
+    let ip = c.proxies.client(peer, &headers);
     let tag = network_tag(&c.secret, ip);
     let r = tokio::task::spawn_blocking(move || {
         let resp = c
@@ -117,6 +130,7 @@ async fn main() {
         gateway: a.gateway.trim_end_matches('/').to_string(),
         secret,
         agent: ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build(),
+        proxies: TrustedProxies::parse(&a.trusted_proxy).expect("--trusted-proxy"),
     });
     let app = Router::new()
         .route("/", post(forward))

@@ -42,6 +42,7 @@ debug = false
 
 [dev-dependencies]
 qrcode = "0.15.0"
+sentinel-oblivious = { path = "../crates/sentinel-oblivious" }
 
 # Screen capture for QR from screen (Windows and macOS; Linux would need PipeWire)
 [target.'cfg(not(target_os = "linux"))'.dependencies]

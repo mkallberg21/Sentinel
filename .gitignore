@@ -9,3 +9,4 @@ scripts/model/corpus.jsonl
 browser-extension/e2e/node_modules/
 __pycache__/
 !docs/evidence/**/*.log
+deploy/config/
