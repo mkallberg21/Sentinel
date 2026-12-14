@@ -193,7 +193,7 @@ What leaves the chain: only the summary in an outcome (`events`, `channels`, `st
 
 These are not signed and carry no format number; they are versioned with the app.
 
-- **Item handed to the engine** (`sentinel_core::Communication`): `{"channel", "from", "to", "display_name", "subject", "body", "evidence": {"dkim_domain", "dmarc_pass", "stir": "A"|"B"|"C"|null, "sender_pass": SenderPass|null}}`. Every field except `channel` may be omitted. The platform layer fills `evidence` from what the operating system reports; parsing DKIM and STIR results from real platform data is not built.
+- **Item handed to the engine** (`sentinel_core::Communication`): `{"channel", "from", "to", "display_name", "subject", "body", "evidence": {"dkim_domain", "dmarc_pass", "stir": "A"|"B"|"C"|null, "stir_failed": bool, "sender_pass": SenderPass|null}}`. Every field except `channel` may be omitted (`stir_failed` is left out when false). The platform layer fills `evidence` from what the operating system reports: Inbox Check reads the provider's Authentication-Results header for DKIM and DMARC, and Android's call screening reads the carrier's caller verification status for `stir` and `stir_failed`.
 - **Browser extension to desktop app** (native messaging, host `com.projectrobz.sentinel`): each message is a 32-bit length in native byte order and that many bytes of JSON, at most 64 KB in. Requests `{"id", "type": "check-link", "url"}` (at most 8 KB, `http` or `https`) and `{"id", "type": "ping"}`. Replies `{"id", "level", "headline", "erased", "institution"}` or `{"id", "error"}`.
 - **Beacon service HTTP API**: `docs/BEACON-SERVICE.md`.
 

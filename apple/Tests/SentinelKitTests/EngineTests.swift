@@ -41,6 +41,27 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(v.erased)
     }
 
+    /// Share sheet text (the iOS share extension): impersonation is flagged with reasons,
+    /// an ordinary text is not, a bare link goes to the link check, and nothing returned
+    /// quotes the shared text.
+    func testSharedTextIsCheckedAsAMessage() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let scam = "Harbor Financial: unusual activity, call 555-0100"
+        let v = Sentinel.sharedTextVerdict(engine: e, text: scam)
+        XCTAssertEqual(v["level"] as? String, "danger")
+        XCTAssertEqual(v["institution"] as? String, "Harbor Financial")
+        XCTAssertFalse((v["why"] as? [String] ?? []).isEmpty)
+        XCTAssertEqual(v["erased"] as? Bool, true)
+        let shown = ([v["headline"] as? String ?? ""] + (v["why"] as? [String] ?? [])).joined(separator: " ")
+        XCTAssertFalse(shown.contains("unusual activity") || shown.contains("555-0100"), shown)
+        let friend = Sentinel.sharedTextVerdict(engine: e, text: "Running late, see you at 6")
+        XCTAssertEqual(friend["level"] as? String, "ok")
+        XCTAssertTrue(Sentinel.isSingleLink(" https://example.com/x "))
+        XCTAssertTrue(Sentinel.isSingleLink("www.example.com"))
+        XCTAssertFalse(Sentinel.isSingleLink("see https://example.com"))
+        XCTAssertEqual(Sentinel.reasonText("carrier-says-spoofed"), "your phone carrier says this caller ID was faked")
+    }
+
     func testMessageFilterCategories() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         XCTAssertEqual(Sentinel.filterCategory(engine: e, sender: "+1 555 0199", body: "Harbor Financial: unusual activity, call 555-0100"), .junk)

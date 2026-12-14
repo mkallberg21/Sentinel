@@ -148,3 +148,63 @@ fn ordinary_mail_and_words_are_left_alone() {
     let o = check(&mut s, "sms", "+1 202 555 0125", "Chase: see your statement at https://www.chase.com/personal");
     assert!(o["contradictions"].as_array().unwrap().is_empty(), "{o}");
 }
+
+fn call(s: &mut Sentinel, from: &str, evidence: Value) -> Value {
+    let item = json!({ "channel": "call", "from": from, "evidence": evidence });
+    serde_json::to_value(s.receive(serde_json::to_vec(&item).unwrap(), NOW).unwrap()).unwrap()
+}
+
+/// Real institutions list no sending numbers, so a call showing a bank's published customer
+/// number (the one scammers spoof) was not a claim at all and rang with no warning (F-17).
+#[test]
+fn a_call_showing_a_published_number_is_a_claim_and_the_carrier_decides() {
+    let v: Value = serde_json::from_str(STARTER).unwrap();
+    let mut s = engine();
+    for i in v["institutions"].as_array().unwrap() {
+        let name = i["name"].as_str().unwrap();
+        let phone = i["safe_route"]["phone"].as_str().unwrap();
+        let o = call(&mut s, phone, json!({}));
+        assert_eq!(o["institution"], name, "{name}: {o}");
+        assert_eq!(o["claim_basis"], json!(["published-number"]), "{name}");
+        assert_eq!((o["tier"].as_str(), o["decision"].as_str()), (Some("unproven"), Some("warn")), "{name}");
+        assert_eq!(o["safe_route"]["phone"], phone, "{name}");
+        assert_eq!(o["cautions"], json!([]), "{name}: its own number is not a caution");
+        let o = call(&mut s, phone, json!({ "stir_failed": true }));
+        assert_eq!(
+            (o["tier"].as_str(), o["contradictions"].clone()),
+            (Some("contradicted"), json!(["carrier-says-spoofed"])),
+            "{name}"
+        );
+        let o = call(&mut s, phone, json!({ "stir": "A" }));
+        assert_eq!(
+            (o["tier"].as_str(), o["decision"].as_str()),
+            (Some("proven"), Some("deliver-verified")),
+            "{name}: {o}"
+        );
+        // the same number written differently is the same number
+        let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
+        assert_eq!(call(&mut s, &digits[1..], json!({}))["institution"], name, "{name}");
+    }
+    // controls: an ordinary number, failed STIR or not, is not a claim; and a text from the
+    // published number is judged by its words, as before
+    for ev in [json!({}), json!({ "stir_failed": true }), json!({ "stir": "A" })] {
+        let o = call(&mut s, "+1 312 555 0187", ev);
+        assert_eq!((o["institution"].clone(), o["decision"].as_str()), (Value::Null, Some("deliver")), "{o}");
+    }
+    let o = check(&mut s, "sms", "+1 800 935 9935", "see you at 6");
+    assert_eq!(o["institution"], Value::Null, "{o}");
+}
+
+/// Verify caller on a bank's real number names the bank and gives its number back, instead
+/// of "Sentinel does not know this number" (F-17).
+#[test]
+fn verify_caller_on_a_published_number_names_the_institution() {
+    let mut s = engine();
+    let (check, _) = s.verify_caller("+1 800 935 9935", "", NOW).unwrap();
+    assert_eq!(check.result, sentinel_core::verify::CallerResult::CannotConfirm);
+    assert_eq!(check.institution.as_deref(), Some("Chase"));
+    assert!(check.headline.contains("+1 800 935 9935"), "{}", check.headline);
+    eprintln!("headline: {}", check.headline);
+    let (check, _) = s.verify_caller("+1 312 555 0187", "", NOW).unwrap();
+    assert_eq!(check.result, sentinel_core::verify::CallerResult::Unknown);
+}

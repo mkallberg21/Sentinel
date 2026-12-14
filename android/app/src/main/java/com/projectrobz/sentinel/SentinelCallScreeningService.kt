@@ -21,12 +21,14 @@ class SentinelCallScreeningService : CallScreeningService() {
         }
         val app = SentinelApp.get(this)
         val number = details.handle?.schemeSpecificPart ?: ""
-        val stir = if (Build.VERSION.SDK_INT >= 30 &&
-            details.callerNumberVerificationStatus == Connection.VERIFICATION_STATUS_PASSED
-        ) "A" else null
+        // Android 11+: the carrier's STIR/SHAKEN result. PASSED is treated as level A; FAILED
+        // means the network says the caller ID was spoofed. NOT_VERIFIED (most calls) is neither.
+        val status = if (Build.VERSION.SDK_INT >= 30) details.callerNumberVerificationStatus else null
+        val stir = if (status == Connection.VERIFICATION_STATUS_PASSED) "A" else null
+        val stirFailed = status == Connection.VERIFICATION_STATUS_FAILED
 
         val verdict = try {
-            Verdict.fromItem(app.receive(Items.message("call", number, "", stir), nowSecs()))
+            Verdict.fromItem(app.receive(Items.message("call", number, "", stir, stirFailed), nowSecs()))
         } catch (e: Exception) {
             null
         }

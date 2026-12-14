@@ -21,6 +21,18 @@ pub enum ClaimBasis {
     SenderNumber,
     /// The sender's email domain is one the institution uses.
     SenderDomain,
+    /// A call shows the institution's published customer number (its safe route). Real
+    /// institutions rarely list the numbers they call from, and scammers spoof this one.
+    PublishedNumber,
+}
+
+/// The number is the institution's published customer number (the registry safe route),
+/// compared on the last ten digits.
+pub fn published_number(reg: &Registry, id: &str, number: &str) -> bool {
+    let digits = |n: &str| n.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
+    let Some(route) = reg.get(id).map(|i| digits(&i.safe_route.phone)) else { return false };
+    let n = digits(number);
+    route.len() >= 10 && n.len() >= 10 && n[n.len() - 10..] == route[route.len() - 10..]
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -202,6 +214,12 @@ pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
         if c.from_is_number() && reg.owns_number(&inst.id, &c.from) {
             basis.push(ClaimBasis::SenderNumber);
             longest = longest.max(100);
+        } else if c.channel == crate::item::Channel::Call
+            && c.from_is_number()
+            && published_number(reg, &inst.id, &c.from)
+        {
+            basis.push(ClaimBasis::PublishedNumber);
+            longest = longest.max(100);
         }
         if let Some(d) = c.from_domain() {
             if reg.owns_domain(&inst.id, &d) {
@@ -281,9 +299,17 @@ pub fn proven_identity(
             }
         }
     }
+    // STIR/SHAKEN A: the carrier attests the caller may use this number, so a call on a
+    // number the institution lists, or on its published customer number, is from it.
     if c.evidence.stir == Some(Stir::A) && c.from_is_number() {
-        if let Some(i) = reg.by_number(&c.from) {
-            proofs.push(Proof { institution: i.id.clone(), kind: ProofKind::StirA });
+        let owner = reg.by_number(&c.from).map(|i| i.id.clone()).or_else(|| {
+            if c.channel != crate::item::Channel::Call {
+                return None;
+            }
+            reg.institutions().iter().find(|i| published_number(reg, &i.id, &c.from)).map(|i| i.id.clone())
+        });
+        if let Some(id) = owner {
+            proofs.push(Proof { institution: id, kind: ProofKind::StirA });
         }
     }
     proofs.sort_by_key(|p| p.kind);
@@ -324,6 +350,9 @@ pub enum Contradiction {
     /// Sent "from" the institution's own email domain, and DMARC for that domain failed:
     /// the domain's published policy says the institution did not send it (spoofed).
     OwnDomainFailedDmarc,
+    /// A call shows the institution's own number and the carrier's STIR/SHAKEN check of
+    /// that caller ID failed: the phone network says the number was spoofed.
+    CarrierSaysSpoofed,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -366,7 +395,8 @@ pub fn delta(
         reg.owns_number(id, n) || (!route.is_empty() && digits(n).ends_with(&route[route.len().saturating_sub(10)..]))
     };
     let mut unlisted = Vec::new();
-    if c.from_is_number() && !reg.owns_number(id, &c.from) {
+    let published = c.channel == Channel::Call && c.from_is_number() && published_number(reg, id, &c.from);
+    if c.from_is_number() && !reg.owns_number(id, &c.from) && !published {
         if lists_numbers {
             x.push(Contradiction::SenderNumberNotTheirs);
         } else {
@@ -391,6 +421,13 @@ pub fn delta(
     if beacon_denied {
         x.push(Contradiction::BeaconDenied);
     }
+    if c.channel == Channel::Call
+        && c.evidence.stir_failed
+        && c.from_is_number()
+        && (published || reg.owns_number(id, &c.from))
+    {
+        x.push(Contradiction::CarrierSaysSpoofed);
+    }
     let proven = proofs.iter().any(|p| p.institution == id);
     let mut cautions = unlisted;
     if proven {
@@ -402,6 +439,9 @@ pub fn delta(
             Contradiction::CallbackNotTheirs,
             Contradiction::SenderDomainNotTheirs,
             Contradiction::SenderNumberNotTheirs,
+            // a beacon or pass outranks one failed carrier check (carriers mis-sign some
+            // legitimate traffic); kept visible as a caution
+            Contradiction::CarrierSaysSpoofed,
         ];
         cautions = x.iter().copied().filter(|c| soft.contains(c)).collect();
         x.retain(|c| !soft.contains(c));
