@@ -203,5 +203,45 @@ async fn each_system_gets_only_its_routes_its_rate_and_an_audit_trail() {
         .iter()
         .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["status"].as_u64().unwrap())
         .collect();
-    assert_eq!(statuses, vec![403, 200, 200, 200, 429, 200, 403]);
+    // the first entry is the old shared key, refused as unknown (logged since review SR-14)
+    assert_eq!(statuses, vec![401, 403, 200, 200, 200, 429, 200, 403]);
+}
+
+/// Review finding SR-10: the audit log recorded 200 for a pass request answered 404, and
+/// did not record requests whose body did not parse. It now records what the caller got.
+#[tokio::test]
+async fn the_audit_log_records_the_status_the_caller_got() {
+    use sentinel_beacon_svc::{audit, Scope, System};
+    let f = demo::fixture(demo::T0);
+    let s = AppState::new(
+        "harbor-financial",
+        KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+        "unused",
+        clock,
+    )
+    .with_systems(vec![System {
+        name: "mailer".into(),
+        key_sha256: hex::encode(sentinel_trust::sha256("mail-key")),
+        scopes: vec![Scope::Pass, Scope::Enroll],
+        per_minute: 600,
+    }])
+    .with_audit(audit::AuditLog::memory([3; 32]));
+    let app = router(s.clone());
+    let unknown = serde_json::json!({"customer_ref": "nobody", "channel": "email"});
+    assert_eq!(call(&app, "POST", "/v1/pass", Some("mail-key"), unknown).await.0, StatusCode::NOT_FOUND);
+    let neither = serde_json::json!({"channel": "email"});
+    assert_eq!(call(&app, "POST", "/v1/pass", Some("mail-key"), neither).await.0, StatusCode::BAD_REQUEST);
+    let by_address = serde_json::json!({"address": "pat@example.com", "channel": "email"});
+    assert_eq!(call(&app, "POST", "/v1/pass", Some("mail-key"), by_address).await.0, StatusCode::OK);
+    assert_eq!(
+        call(&app, "POST", "/v1/enroll", Some("mail-key"), serde_json::json!("not an object")).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let lines = s.0.lock().unwrap().audit_lines();
+    let statuses: Vec<u64> = lines
+        .iter()
+        .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["status"].as_u64().unwrap())
+        .collect();
+    assert_eq!(statuses, vec![404, 400, 200, 400]);
+    assert_eq!(audit::verify_lines(lines.iter().map(|l| l.as_str())), Ok(4));
 }

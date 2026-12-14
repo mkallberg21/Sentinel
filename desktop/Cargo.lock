@@ -4912,6 +4912,7 @@ dependencies = [
  "serde",
  "serde_json",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]

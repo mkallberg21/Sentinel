@@ -2223,6 +2223,8 @@ dependencies = [
  "imap",
  "mail-parser",
  "native-tls",
+ "sentinel-core",
+ "sentinel-erasure",
  "serde",
  "serde_json",
  "zeroize",
