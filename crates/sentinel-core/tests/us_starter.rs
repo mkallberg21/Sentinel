@@ -28,6 +28,7 @@ fn engine() -> Sentinel {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            billing_keys: vec![],
             remote_access: vec![],
         },
     );

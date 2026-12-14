@@ -33,6 +33,7 @@ use axum::{Json, Router};
 use sentinel_core::guardian::{mailbox_for_token, Envelope, FORMAT, PADDED};
 use std::collections::{HashMap, VecDeque};
 
+pub mod billing;
 pub mod gateway;
 pub mod intel;
 pub mod report;

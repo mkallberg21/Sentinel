@@ -15,6 +15,7 @@ fn release(root: &HybridKeyPair, serial: u64, now: u64, tools: Vec<RemoteTool>) 
         institutions: vec![],
         revoked: vec![],
         advisory_keys: vec![],
+        billing_keys: vec![],
         remote_access: tools,
     };
     serde_json::to_string(&SignedRegistry::sign(root, body)).unwrap()

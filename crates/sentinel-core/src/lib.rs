@@ -30,6 +30,7 @@ pub mod origin;
 pub mod report;
 pub mod shop;
 pub mod stage;
+pub mod subscription;
 pub mod verify;
 pub mod voice;
 pub mod voice_cnn;

@@ -77,6 +77,11 @@ pub struct RegistryBody {
     /// Absent (and not part of the signed form) when empty, so older registries verify.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub remote_access: Vec<RemoteTool>,
+    /// Keys that sign subscription tokens for the desktop app (docs/BILLING.md). Separate
+    /// from the root so the billing service can run unattended; revoked through `revoked`.
+    /// Absent (and not part of the signed form) when empty, so older registries verify.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub billing_keys: Vec<PublicKey>,
 }
 
 /// A remote-access tool: something that lets another person see or control the device.
@@ -210,6 +215,14 @@ impl Registry {
         }
         Ok(k)
     }
+    /// The subscription-signing key with this identifier, if listed and not revoked.
+    pub fn billing_key(&self, key_id: &str) -> Result<&PublicKey, Reason> {
+        let k = self.body.billing_keys.iter().find(|k| k.id == key_id).ok_or(Reason::UnknownSigner)?;
+        if self.is_revoked(key_id) {
+            return Err(Reason::RevokedKey);
+        }
+        Ok(k)
+    }
     pub fn is_revoked(&self, key_id: &str) -> bool {
         self.body.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
     }
@@ -267,8 +280,35 @@ pub(crate) mod tests {
             }],
             revoked: vec![],
             advisory_keys: vec![],
+            billing_keys: vec![],
             remote_access: vec![],
         }
+    }
+
+    #[test]
+    fn billing_keys_are_signed_optional_and_revocable() {
+        let root = HybridKeyPair::generate();
+        let k = KeyPair::generate();
+        let billing = KeyPair::generate();
+        // without the field the signed form is exactly what older devices sign and verify
+        assert!(!crate::canon(&sample(&k, 1)).contains("billing_keys"));
+        let mut body = sample(&k, 2);
+        body.billing_keys = vec![billing.public.clone()];
+        let s = SignedRegistry::sign(&root, body.clone());
+        let r = s.verify(&root.public(), 2_000, None).unwrap();
+        assert_eq!(r.billing_key(&billing.public.id).unwrap(), &billing.public);
+        // an institution or advisory key is not a billing key
+        assert_eq!(r.billing_key(&k.public.id).unwrap_err(), Reason::UnknownSigner);
+        // a key slipped in after signing breaks the signature
+        let mut edited = s.clone();
+        edited.body.billing_keys.push(KeyPair::generate().public);
+        assert_eq!(edited.verify(&root.public(), 2_000, None).unwrap_err(), Reason::BadSignature);
+        // revoked in a later release
+        let mut later = body;
+        later.serial = 3;
+        later.revoked = vec![billing.public.id.clone()];
+        let r = SignedRegistry::sign(&root, later).verify(&root.public(), 2_000, None).unwrap();
+        assert_eq!(r.billing_key(&billing.public.id).unwrap_err(), Reason::RevokedKey);
     }
 
     #[test]
