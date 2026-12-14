@@ -4876,6 +4876,7 @@ dependencies = [
  "rqrr",
  "sentinel-ffi",
  "sentinel-mail",
+ "sentinel-oblivious",
  "serde",
  "serde_json",
  "tauri",

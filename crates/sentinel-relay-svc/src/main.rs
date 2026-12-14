@@ -53,6 +53,10 @@ struct Args {
     /// Sender address for report emails (must be verified with the mail provider).
     #[arg(long, default_value = "Sentinel <reports@projectrobz.com>")]
     report_from: String,
+    /// Addresses or CIDR ranges of the TLS proxy in front of this service (comma-separated).
+    /// Requests from them are attributed to the address in their X-Forwarded-For header.
+    #[arg(long, default_value = "")]
+    trusted_proxy: String,
     /// Weeks of free trial shown in the reports.
     #[arg(long, default_value_t = 8)]
     trial_weeks: u32,
@@ -65,6 +69,7 @@ async fn main() {
     r.intel.threshold = a.intel_threshold.max(1);
     r.intel.pow_bits = a.pow_bits;
     r.intel.maturity_secs = a.maturity_secs;
+    r.intel.proxies = sentinel_relay_svc::proxy::TrustedProxies::parse(&a.trusted_proxy).expect("--trusted-proxy");
     let bg = r.clone();
     let watch = a.watch_file.clone();
     tokio::spawn(async move {

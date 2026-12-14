@@ -168,6 +168,15 @@ jobs:
             desktop/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
 
+  deploy:
+    # The hosting package (docs/OPERATIONS.md): image build, the pilot test environment
+    # with the image's own binaries, and the compose stack behind TLS.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hosting package smoke test
+        run: bash scripts/deploy-smoke.sh
+
   apple:
     runs-on: macos-latest
     steps:

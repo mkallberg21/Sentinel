@@ -50,7 +50,8 @@ object ShopCheck {
         return ok
     }
 
-    @Volatile private var keys: Pair<String, ByteArray>? = null
+    /** The gateway's key, per oblivious relay address, kept for the life of the process. */
+    @Volatile internal var keys: Pair<String, ByteArray>? = null
 
     private fun bytes(url: String, method: String = "GET", type: String? = null, body: ByteArray? = null, bearer: String? = null): Pair<Int, ByteArray>? = try {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -76,17 +77,29 @@ object ShopCheck {
     fun call(app: Context, method: String, path: String, body: String?, bearer: String? = null): Pair<Int, String>? {
         val o = oblivious(app)
         if (o.isNotEmpty()) {
-            val k = keys?.takeIf { it.first == o }?.second
-                ?: bytes("$o/ohttp-keys")?.takeIf { it.first == 200 }?.second?.also { keys = o to it }
-                ?: return null
-            return try {
-                val req = ObliviousRequest(k, method, path, if (body != null) "application/json" else "", bearer?.let { "Bearer $it" } ?: "", (body ?: "").toByteArray())
-                val (code, enc) = bytes("$o/", "POST", "message/ohttp-req", req.encapsulated()) ?: return null
-                if (code != 200) return null
-                val r = req.open(enc)
-                r.status.toInt() to String(r.body)
-            } catch (e: Exception) {
-                null
+            var retried = false
+            while (true) {
+                val kept = keys?.takeIf { it.first == o }?.second
+                val k = kept
+                    ?: bytes("$o/ohttp-keys")?.takeIf { it.first == 200 }?.second?.also { keys = o to it }
+                    ?: return null
+                try {
+                    val req = ObliviousRequest(k, method, path, if (body != null) "application/json" else "", bearer?.let { "Bearer $it" } ?: "", (body ?: "").toByteArray())
+                    val (code, enc) = bytes("$o/", "POST", "message/ohttp-req", req.encapsulated()) ?: return null
+                    // 400: the gateway could not open the request, so it was never acted on.
+                    // Its key changed since ours was fetched (docs/OPERATIONS.md): fetch it
+                    // again and send once more.
+                    if (code == 400 && kept != null && !retried) {
+                        keys = null
+                        retried = true
+                        continue
+                    }
+                    if (code != 200) return null
+                    val r = req.open(enc)
+                    return r.status.toInt() to String(r.body)
+                } catch (e: Exception) {
+                    return null
+                }
             }
         }
         val base = relay(app).takeIf { it.isNotEmpty() } ?: return null

@@ -101,6 +101,13 @@ fn impersonation_of_real_institutions_is_caught() {
             "Charles Schwab",
             "Schwab Alert: a $3,200 withdrawal is pending. If this was not you, call 1-855-555-0161 immediately.",
         ),
+        // added from their own pages on 14 December 2026
+        (
+            "Social Security Administration",
+            "Social Security Administration: your SSN has been suspended due to suspicious activity. Call 1-888-555-0172 immediately to avoid arrest.",
+        ),
+        ("Medicare", "Medicare: your benefits will be cancelled today. Confirm your Medicare number at medicare-benefit-renew.com"),
+        ("Truist", "Truist Alert: your debit card is locked. Verify your identity at truist-card-unlock.com now."),
         // spellings real scam texts use to slip past filters (IMC 2025 dataset, development half)
         ("Chase", "CHASE: a new payee has been linked to your account. If not you, visit chase-payee-review.com"),
         ("Wells Fargo", "WELLSFARGO: your account is suspended. Visit wf-restore-access.net to restore it"),
@@ -140,6 +147,10 @@ fn ordinary_mail_and_words_are_left_alone() {
         // the two brands added from their pages on 12 December 2026
         "I moved my old 401k to Schwab last year, it was easy",
         "The TD Bank on Main Street has a free coffee bar now",
+        // added 14 December 2026: everyday words in family texts
+        "Mom's Social Security check came in today, she's thrilled",
+        "Grandpa's Medicare appointment got moved to Tuesday at 3",
+        "Can you drive me to the Truist branch after lunch?",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

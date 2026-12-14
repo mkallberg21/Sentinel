@@ -29,6 +29,26 @@ class ServiceOnDeviceTest {
         return app
     }
 
+    /**
+     * The service restarts with a new OHTTP key while the app holds the old one: the next
+     * request is refused by the gateway once, the key is fetched again, and the request
+     * goes through (docs/OPERATIONS.md, Backups).
+     */
+    @Test
+    fun aChangedGatewayKeyIsFetchedAgain() {
+        val app = app()
+        val first = ShopCheck.call(app, "GET", "/v1/intel/shops", null)
+        assertEquals(200, first?.first)
+        val (o, k) = ShopCheck.keys!!
+        // the same key with one public-key byte changed: still a valid X25519 key, so the
+        // request is sealed, but the gateway cannot open it, as after a key change
+        val stale = k.copyOf().also { it[5] = (it[5].toInt() xor 0x5a).toByte() }
+        ShopCheck.keys = o to stale
+        val again = ShopCheck.call(app, "GET", "/v1/intel/shops", null)
+        assertEquals(200, again?.first)
+        assertTrue("fresh key fetched", !ShopCheck.keys!!.second.contentEquals(stale))
+    }
+
     @Test
     fun guardianAlertsThroughTheObliviousRelay() {
         val app = app()

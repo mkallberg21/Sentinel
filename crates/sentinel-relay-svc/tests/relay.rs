@@ -467,3 +467,53 @@ async fn breach_ranges_through_the_oblivious_gateway() {
         assert_eq!(oblivious(&app, &keys, "GET", &format!("/v1/breach/range/{bad}"), "", None).await.0, 400, "{bad}");
     }
 }
+
+fn fixed3() -> u64 {
+    demo::T0
+}
+
+/// Behind a TLS proxy every connection comes from the proxy. Without `--trusted-proxy` the
+/// reports then count as one network and a store can never be published; with it, the
+/// address the proxy saw counts, and a client that talks to the service directly cannot
+/// choose its network by sending the header (docs/OPERATIONS.md).
+#[tokio::test]
+async fn reports_through_a_tls_proxy_count_per_device_network_only_when_trusted() {
+    use sentinel_core::shop::{intel_fingerprint, IntelList, IntelReport, ReporterRegistration};
+    use sentinel_trust::sig::KeyPair;
+    async fn via(app: &axum::Router, path: &str, body: String, peer: [u8; 4], xff: &str) -> StatusCode {
+        let mut req = Request::post(path)
+            .header("content-type", "application/json")
+            .header("x-forwarded-for", xff)
+            .body(Body::from(body))
+            .unwrap();
+        req.extensions_mut().insert(axum::extract::ConnectInfo(std::net::SocketAddr::from((peer, 40000))));
+        call(app, req).await.0
+    }
+    async fn published(app: &axum::Router) -> usize {
+        let (_, b) = call(app, Request::get("/v1/intel/shops").body(Body::empty()).unwrap()).await;
+        serde_json::from_slice::<IntelList>(&b).unwrap().fingerprints.len()
+    }
+    let proxy = [172, 30, 0, 5];
+    for (trusted, peer, expect, why) in [
+        ("", proxy, 0, "proxy not trusted: three devices look like one network"),
+        ("172.30.0.0/24", proxy, 1, "trusted proxy: three networks"),
+        ("172.30.0.0/24", [198, 51, 100, 7], 0, "direct client cannot choose its network"),
+    ] {
+        let mut relay = Relay::with_intel(fixed3, [9u8; 32], 3);
+        relay.intel.pow_bits = 8;
+        relay.intel.maturity_secs = 0;
+        relay.intel.proxies = sentinel_relay_svc::proxy::TrustedProxies::parse(trusted).unwrap();
+        let key = relay.intel.key;
+        let app = router(relay);
+        let fp = intel_fingerprint(&key, "fake-boutique.shop");
+        for n in 0..3u8 {
+            let k = KeyPair::generate();
+            let xff = format!("192.0.2.1, 203.0.{n}.9");
+            let reg = serde_json::to_string(&ReporterRegistration::create(&k, 8)).unwrap();
+            assert_eq!(via(&app, "/v1/intel/register", reg, peer, &xff).await, StatusCode::CREATED);
+            let rep = serde_json::to_string(&IntelReport::sign(&k, &fp, fixed3())).unwrap();
+            assert_eq!(via(&app, "/v1/intel/report", rep, peer, &xff).await, StatusCode::ACCEPTED);
+        }
+        assert_eq!(published(&app).await, expect, "{why}");
+    }
+}

@@ -55,6 +55,8 @@ pub struct Intel {
     pub watch: Arc<Mutex<BTreeSet<String>>>,
     /// Registration time of a domain (RDAP). Replaced in tests.
     pub rdap: fn(&str) -> Option<u64>,
+    /// Proxies whose `X-Forwarded-For` names the reporter's address (see proxy.rs).
+    pub proxies: crate::proxy::TrustedProxies,
 }
 
 impl Intel {
@@ -68,6 +70,7 @@ impl Intel {
             maturity_secs: DEFAULT_MATURITY_SECS,
             watch: Arc::default(),
             rdap: rdap_lookup,
+            proxies: crate::proxy::TrustedProxies::default(),
         }
     }
 
@@ -159,6 +162,7 @@ pub async fn report(
     State(r): State<crate::Relay>,
     ci: Option<Extension<ConnectInfo<SocketAddr>>>,
     via_gateway: Option<Extension<crate::gateway::NetworkTag>>,
+    headers: axum::http::HeaderMap,
     Json(rep): Json<IntelReport>,
 ) -> StatusCode {
     let i = &r.intel;
@@ -170,7 +174,7 @@ pub async fn report(
     // relay's network tag (see gateway.rs); direct requests use the connection's address
     let net = match via_gateway {
         Some(Extension(t)) => hex_of(&sentinel_trust::hmac256(&i.net_salt, &[t.0.as_bytes()])[..12]),
-        None => i.network(peer(ci)),
+        None => i.network(i.proxies.client(peer(ci), &headers)),
     };
     let mut g = i.lock();
     if !g.reporters.contains_key(&rep.reporter.id) {
