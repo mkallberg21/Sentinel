@@ -55,6 +55,10 @@ pub struct Evidence {
     pub dmarc_fail: bool,
     #[serde(default)]
     pub stir: Option<Stir>,
+    /// The carrier checked the call's STIR/SHAKEN signature and it failed: the network says
+    /// the caller ID was not signed by anyone entitled to use it. (Absent is not a fail.)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stir_failed: bool,
     #[serde(default)]
     pub sender_pass: Option<SenderPass>,
 }

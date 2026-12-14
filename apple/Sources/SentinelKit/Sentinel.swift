@@ -55,6 +55,49 @@ public enum Sentinel {
         return h
     }
 
+    /// Why, in words, for a contradiction code. Never quotes the message.
+    public static func reasonText(_ code: String) -> String {
+        switch code {
+        case "sender-number-not-theirs": return "sent from a number they do not use"
+        case "sender-domain-not-theirs": return "sent from an address they do not use"
+        case "link-not-theirs": return "the link goes to a site they do not own"
+        case "callback-not-theirs": return "the number to call is not theirs"
+        case "proven-someone-else": return "it is provably from someone else"
+        case "beacon-denied": return "they confirmed they did not contact you"
+        case "pass-refused": return "its Sender Pass is invalid or reused"
+        case "own-domain-failed-dmarc": return "their own email system says they did not send it"
+        case "carrier-says-spoofed": return "your phone carrier says this caller ID was faked"
+        default: return code
+        }
+    }
+
+    /// A single link (no spaces, starting http or www.) is checked as a link; anything else
+    /// as a message.
+    public static func isSingleLink(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !t.isEmpty && !t.contains(where: { $0.isWhitespace }) && (t.hasPrefix("http://") || t.hasPrefix("https://") || t.hasPrefix("www."))
+    }
+
+    /// Share sheet: text shared from Mail, WhatsApp or any app, checked as a message on the
+    /// phone. Same shape as `linkVerdict`: level (danger, caution, ok, verified), headline,
+    /// why, erased. Never quotes the text.
+    public static func sharedTextVerdict(engine: SentinelEngine?, text: String) -> [String: Any] {
+        guard let engine else { return ["level": "caution", "headline": "Sentinel could not start its check.", "why": [], "erased": false] }
+        do {
+            let v = try Verdict(json: try engine.receive(itemJson: message(channel: "sms", from: "", body: text), now: now()))
+            let level: String
+            switch v.decision {
+            case "deliver-verified": level = "verified"
+            case "deliver": level = "ok"
+            case "warn": level = "caution"
+            default: level = "danger"
+            }
+            return ["level": level, "headline": headline(v), "why": v.reasons.map(reasonText), "institution": v.institution as Any, "erased": v.erased]
+        } catch {
+            return ["level": "caution", "headline": "Sentinel could not check this text.", "why": [], "erased": false]
+        }
+    }
+
     /// Link Guard verdict for the Safari extension, in the same shape the desktop app gives
     /// the browser extension: level (danger, caution, ok, verified), headline, institution,
     /// erased. Never includes the address.

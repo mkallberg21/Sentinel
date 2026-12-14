@@ -5,12 +5,17 @@ import org.json.JSONObject
 
 /** Builds the JSON the engine expects. Call as late as possible and drop the result. */
 object Items {
-    fun message(channel: String, from: String, body: String, stir: String? = null): String {
+    fun message(channel: String, from: String, body: String, stir: String? = null, stirFailed: Boolean = false): String {
         val o = JSONObject()
         o.put("channel", channel)
         o.put("from", from)
         o.put("body", body)
-        if (stir != null) o.put("evidence", JSONObject().put("stir", stir))
+        if (stir != null || stirFailed) {
+            val e = JSONObject()
+            if (stir != null) e.put("stir", stir)
+            if (stirFailed) e.put("stir_failed", true)
+            o.put("evidence", e)
+        }
         return o.toString()
     }
 
@@ -68,6 +73,8 @@ data class Verdict(
             "proven-someone-else" -> "it is provably from someone else"
             "beacon-denied" -> "they confirmed they did not contact you"
             "pass-refused" -> "its Sender Pass is invalid or reused"
+            "own-domain-failed-dmarc" -> "their own email system says they did not send it"
+            "carrier-says-spoofed" -> "your phone carrier says this caller ID was faked"
             else -> code
         }
 

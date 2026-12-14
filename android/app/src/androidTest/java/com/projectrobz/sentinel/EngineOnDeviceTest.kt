@@ -87,6 +87,16 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun carrierStirResultReachesTheEngine() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val spoofed = Verdict.fromItem(e.receive(Items.message("call", "+1 800 555 0142", "", null, stirFailed = true), nowSecs()))
+        assertEquals("Harbor Financial", spoofed.institution)
+        assertTrue(spoofed.reasons.toString(), spoofed.reasons.contains("carrier-says-spoofed"))
+        val signed = Verdict.fromItem(e.receive(Items.message("call", "+1 800 555 0142", "", "A"), nowSecs() + 1))
+        assertEquals("deliver-verified", signed.decision)
+    }
+
+    @Test
     fun enrollmentLinksAreStrict() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         assertEquals("harbor-financial", e.enrollFromUri("sentinel://enroll?v=1&i=harbor-financial&k=" + "ab".repeat(32)))

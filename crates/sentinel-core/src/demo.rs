@@ -5,7 +5,7 @@
 use crate::beacon::BeaconPublisher;
 use crate::chain::WINDOW_SECS;
 use crate::engine::{Action, ActionKind, Decision, Intervention, Mode, Sentinel};
-use crate::item::{Channel, Communication, Evidence};
+use crate::item::{Channel, Communication, Evidence, Stir};
 use crate::origin::{Contradiction, ProofKind, Tier};
 use crate::stage::Stage;
 use sentinel_trust::hybrid::HybridKeyPair;
@@ -264,6 +264,16 @@ pub fn run() -> Vec<Check> {
     let o = s.receive(json(&comm(Channel::Call, "+18005550142", "")), t + 10).unwrap();
     check(&mut out, "C1", "real Harbor call: beacon confirms", Some(crate::beacon::BeaconResult::Confirmed), o.beacon);
     check(&mut out, "C1", "real Harbor call: verified", Decision::DeliverVerified, o.decision);
+    let mut mis_signed = comm(Channel::Call, "+1 800 555 0142", "");
+    mis_signed.evidence.stir_failed = true;
+    let o = s.receive(json(&mis_signed), t + 12).unwrap();
+    check(
+        &mut out,
+        "C1",
+        "real Harbor call the carrier failed to verify: beacon outranks it, kept as a caution",
+        (Decision::DeliverVerified, vec![Contradiction::CarrierSaysSpoofed]),
+        (o.decision, o.cautions.clone()),
+    );
 
     let mut email = comm(
         Channel::Email,
@@ -311,6 +321,29 @@ pub fn run() -> Vec<Check> {
         "control: same email with no DMARC result: unproven, delivered with a caution",
         (Tier::Unproven, Decision::Warn),
         (o.tier, o.decision),
+    );
+
+    // a call showing Harbor's own number, on the same un-enrolled device: the carrier's
+    // STIR/SHAKEN check is the only signal
+    let mut call = comm(Channel::Call, "+1 800 555 0142", "");
+    call.evidence.stir_failed = true;
+    let o = fresh.receive(json(&call), t + 26).unwrap();
+    check(
+        &mut out,
+        "C11",
+        "call on Harbor's number that the carrier says is spoofed: contradicted",
+        (Tier::Contradicted, vec![Contradiction::CarrierSaysSpoofed], Decision::Warn),
+        (o.tier, o.contradictions.clone(), o.decision),
+    );
+    call.evidence.stir_failed = false;
+    call.evidence.stir = Some(Stir::A);
+    let o = fresh.receive(json(&call), t + 28).unwrap();
+    check(
+        &mut out,
+        "C11",
+        "control: carrier attests the caller may use Harbor's number (A): proven",
+        (Tier::Proven, vec![ProofKind::StirA], Decision::DeliverVerified),
+        (o.tier, o.proofs.clone(), o.decision),
     );
 
     let mut passed =
