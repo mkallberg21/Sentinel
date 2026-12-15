@@ -16,6 +16,9 @@ await assert.rejects(new Client(base, "wrong").contact("x", "call", "1"), (e) =>
 const agent = new Client(base, process.env.AGENT_KEY);
 assert.match((await agent.safeCode("js-customer")).code, /^[0-9]{6}$/);
 await assert.rejects(dialer.safeCode("js-customer"), (e) => e.status === 403);
+const fraud = new Client(base, process.env.FRAUD_KEY);
+assert.ok(Array.isArray((await fraud.alerts()).alerts));
+await assert.rejects(dialer.alerts(), (e) => e.status === 403);
 assert.equal(await desk.unenroll("js-customer"), true);
 assert.equal(await desk.unenroll("js-customer"), false);
 console.log("javascript client: 8 checks passed");

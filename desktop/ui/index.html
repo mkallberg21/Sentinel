@@ -21,6 +21,9 @@
     <p class="muted">Call the number you know is real:</p>
     <ul id="panic-routes"></ul>
     <p class="muted">Never move money to keep it safe, and never read out a code that was texted to you.</p>
+    <p><strong>Already paid, shared a code or let someone into your computer?</strong></p>
+    <div id="scammed-buttons" class="row"></div>
+    <div id="scammed-out" class="result hidden"></div>
   </div>
 </section>
 
@@ -149,6 +152,8 @@
   <p class="muted">The caller says they are from your bank or credit union? Ask them to read the safe code on their screen and type it here. Never read a code out yourself.</p>
   <div class="row"><select id="sc-inst"></select><input id="sc-code" inputmode="numeric" maxlength="7" placeholder="6-digit code"><button id="sc-go">Check code</button></div>
   <div id="sc-out" class="result hidden"></div>
+  <div class="row"><button id="sc-ask" class="secondary">Ask their fraud team: is this really you?</button></div>
+  <div id="sc-ask-out" class="result hidden"></div>
 </section>
 
 <section class="card">

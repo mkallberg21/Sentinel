@@ -24,6 +24,15 @@ An alert is built from a fixed record (`sentinel_core::guardian::AlertBody`): al
 | A linked chain of calls, texts or emails reaches the "ask" stage (money, a code, a payment) at high risk | High-risk attempt |
 | The user is about to open a link, call a number, pay or share a code during a high-risk chain, and Sentinel holds it | Action paused |
 | End of day, or "Send today's summary" | A proven band only, never exact counts |
+| The person taps "is this really you?" or "I think I've been scammed" to reach their institution's fraud team (docs/MEMBER-ALERTS.md) | Caregiver mode: "they asked the fraud team at their bank or credit union whether a caller was really from it" or "they told the fraud team ... they think they have been scammed. Call them now." Which institution is not said. Sent whether or not the fraud team could be reached |
+
+## Household (Android)
+
+A caregiver looks after up to 5 people (for example both parents), each paired with their own link and QR code, and gives each a name that stays on the caregiver's phone; alerts read "Mom: At 14:02 ...". A person can have up to 3 guardians (for example two adult children), and every alert goes to each of them. Each person and each guardian can be stopped on their own. A single pairing saved by an earlier build becomes the first entry. Tested on the Android emulator (`ServiceOnDeviceTest.aHouseholdCaregiverHearsFromEachPersonByName`, against a real service behind a real oblivious relay); not yet run, because Actions (and so the emulator job) is paused until 1 January 2027.
+
+The limits of 5 and 3 match the Household plan in the pricing strategy; nothing is locked behind payment yet (docs/BILLING.md, Decisions).
+
+A guardian app from an earlier build cannot read the two caregiver-mode alert kinds and shows "An alert was refused." until it is updated; it never shows anything wrong.
 
 ## Daily summaries: a proven band, not counts
 
@@ -74,7 +83,8 @@ cargo run --release -p sentinel-relay-svc -- --listen 127.0.0.1:8788
 |---|---|
 | Push notifications to the guardian | Android checks for alerts about every 15 minutes while online (`GuardianJob`, platform job scheduler) and shows each as a notification; iPhone checks when the guardian taps the button. Instant push needs Firebase and Apple push accounts |
 | Hosted relay, behind the oblivious relay so it also cannot see IP addresses; rate limits | Planned (hosting is billed at cost) |
-| Several guardians, or one guardian for several people | One pairing per role per device in this build |
+| Several guardians, or one guardian for several people, on the desktop app and iPhone | Built on Android (Household, above). The desktop keeps one pairing per role: its key store holds at most 2,560 bytes per secret, so several pairings need one key-store entry each. iPhone needs the same change in Swift, verifiable only on CI |
+| Linking a caregiver to the institution's trusted contact record (for brokerages, FINRA Rule 4512, **VERIFY** scope) | The institution's own records; Sentinel would only deliver the content-free alerts above |
 
 ## Phones
 

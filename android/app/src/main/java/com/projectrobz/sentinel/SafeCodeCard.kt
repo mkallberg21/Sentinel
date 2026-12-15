@@ -59,6 +59,20 @@ fun PanicCard(app: SentinelApp) {
                     ) { Text("${r.getString("name")}: $phone") }
                 }
                 Text("Never move money to keep it safe, and never read out a code that was texted to you.", style = MaterialTheme.typography.bodySmall)
+                if (app.enrolled.isNotEmpty()) {
+                    Text("Already paid, shared a code or let someone into your phone?", fontWeight = FontWeight.Bold)
+                    var told by remember { mutableStateOf("") }
+                    for (id in app.enrolled) {
+                        OutlinedButton(
+                            onClick = {
+                                told = "Sending..."
+                                kotlin.concurrent.thread { told = MemberAlerts.send(app, id, "think-scammed") }
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("scammed-$id"),
+                        ) { Text("I think I've been scammed: tell ${MemberAlerts.nameOf(app, id)}") }
+                    }
+                    if (told.isNotEmpty()) Text(told, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -115,6 +129,13 @@ fun SafeCodeCard(app: SentinelApp) {
                 }
             }, enabled = code.length == 6, modifier = Modifier.testTag("safe-code-check")) { Text("Check code") }
             if (answer.isNotEmpty()) Text(answer, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("safe-code-answer"))
+            var asked by remember { mutableStateOf("") }
+            OutlinedButton(onClick = {
+                val inst = chosen
+                asked = "Sending..."
+                kotlin.concurrent.thread { asked = MemberAlerts.send(app, inst, "is-this-you") }
+            }, modifier = Modifier.testTag("ask-is-this-you")) { Text("Ask ${names[chosen] ?: chosen}'s fraud team: is this really you?") }
+            if (asked.isNotEmpty()) Text(asked, fontWeight = FontWeight.Bold)
         }
     }
 }

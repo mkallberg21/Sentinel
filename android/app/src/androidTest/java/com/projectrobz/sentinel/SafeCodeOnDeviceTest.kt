@@ -33,6 +33,22 @@ class SafeCodeOnDeviceTest {
     }
 
     @Test
+    fun memberAlertCarriesNoIdentity() {
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        assertTrue(runCatching { e.askRequest("harbor-financial", "is-this-you", nowSecs()) }.isFailure)
+        e.enroll("harbor-financial", "3c".repeat(32))
+        val a = JSONObject(e.askRequest("harbor-financial", "think-scammed", nowSecs()))
+        assertEquals("think-scammed", a.getString("kind"))
+        assertEquals(32, a.getString("tag").length)
+        assertTrue("no secret in the alert", !a.toString().contains("3c3c3c3c"))
+        assertTrue(runCatching { e.askRequest("harbor-financial", "send-money", nowSecs()) }.isFailure)
+        // what the member is told always includes the verified number
+        for (status in listOf(200, 403, 429, -1)) {
+            assertTrue(MemberAlerts.message("Harbor Financial", "+1 800 555 0142", "is-this-you", status).contains("+1 800 555 0142"))
+        }
+    }
+
+    @Test
     fun panicHelpListsTheEnrolledInstitutionFirst() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         e.enroll("harbor-financial", "3c".repeat(32))

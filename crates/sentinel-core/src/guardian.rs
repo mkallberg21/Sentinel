@@ -62,6 +62,11 @@ pub enum AlertKind {
     ActionHeld,
     /// A band of scam attempts stopped or paused in the past day, with a proof.
     DailySummary,
+    /// They asked their institution's fraud team whether a caller was really from it
+    /// (docs/MEMBER-ALERTS.md). Which institution is not said.
+    AskedIsThisYou,
+    /// They told their institution's fraud team they think they have been scammed.
+    ReportedScam,
 }
 
 /// How many scam attempts were stopped or paused in a day, as a band.
@@ -381,6 +386,12 @@ pub fn describe(a: &AlertBody) -> String {
             Some(Band::Several) => "Today: Sentinel stopped or paused 5 to 19 scam attempts.".into(),
             Some(Band::Many) => "Today: Sentinel stopped or paused 20 or more scam attempts.".into(),
         },
+        AlertKind::AskedIsThisYou => format!(
+            "At {at}, they asked the fraud team at their bank or credit union whether a caller was really from it. Consider calling them."
+        ),
+        AlertKind::ReportedScam => format!(
+            "At {at}, they told the fraud team at their bank or credit union they think they have been scammed. Call them now."
+        ),
     }
 }
 
@@ -554,6 +565,19 @@ impl GuardianLink {
         out
     }
 
+    /// The person sent a member alert to their institution's fraud team ([`crate::ask`]): tell
+    /// the guardian too (caregiver mode). Only the kind and the minute; never which
+    /// institution. Returns the envelopes to post.
+    pub fn on_member_alert(&mut self, kind: crate::ask::AskKind, now: u64) -> Vec<Envelope> {
+        let mut out: Vec<Envelope> = self.roll_day(now).into_iter().collect();
+        let k = match kind {
+            crate::ask::AskKind::IsThisYou => AlertKind::AskedIsThisYou,
+            crate::ask::AskKind::ThinkScammed => AlertKind::ReportedScam,
+        };
+        out.push(self.send(Self::body(k, now), false));
+        out
+    }
+
     /// Send the summary for the day so far (for a "send now" button or end of day).
     pub fn summary_now(&mut self, now: u64) -> Envelope {
         let c = self.counts;
@@ -703,6 +727,22 @@ mod tests {
         assert_eq!(g2.open(&d.summary_now(9)), Err(Reason::WrongRecipient));
         // a mailbox id is a hash of the read token, not the token
         assert_ne!(g.mailbox(), g.read_token());
+    }
+
+    #[test]
+    fn member_alerts_reach_the_guardian_without_naming_the_institution() {
+        let (mut g, mut d) = pair();
+        let envs = d.on_member_alert(crate::ask::AskKind::ThinkScammed, 1_000_200);
+        assert_eq!(envs.len(), 1);
+        let a = g.open(&envs[0]).unwrap();
+        assert_eq!(a.kind, AlertKind::ReportedScam);
+        assert_eq!(describe(&a), "At 13:50 UTC, they told the fraud team at their bank or credit union they think they have been scammed. Call them now.");
+        let b = g.open(&d.on_member_alert(crate::ask::AskKind::IsThisYou, 1_000_260)[0]).unwrap();
+        assert_eq!(b.kind, AlertKind::AskedIsThisYou);
+        let json = serde_json::to_string(&b).unwrap();
+        assert!(json.contains("\"kind\":\"asked-is-this-you\"") && !json.contains("harbor"), "{json}");
+        // the same size as every other alert
+        assert_eq!(envs[0].ct.len(), d.summary_now(1_000_300).ct.len());
     }
 
     #[test]

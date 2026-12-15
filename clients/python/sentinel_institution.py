@@ -35,11 +35,17 @@ class Client:
         self.timeout = timeout
 
     def _post(self, path, body):
+        return self._send(path, json.dumps(body).encode(), "POST")
+
+    def _get(self, path):
+        return self._send(path, None, "GET")
+
+    def _send(self, path, data, method):
         req = urllib.request.Request(
             self.base + path,
-            data=json.dumps(body).encode(),
+            data=data,
             headers={"content-type": "application/json", "authorization": "Bearer " + self.key},
-            method="POST",
+            method=method,
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
@@ -68,6 +74,13 @@ class Client:
         only on calls the institution placed or after the member has passed its own
         authentication. Never ask the member for a code."""
         return self._post("/v1/safe-code", {"customer_ref": customer_ref})
+
+    def alerts(self, after=None):
+        """Member alerts for the fraud desk, oldest first: (list, last). Each alert is a dict
+        with seq, time, customer_ref and kind ("is-this-you" or "think-scammed"). Pass `last`
+        back as `after` to get only newer ones."""
+        r = self._get("/v1/alerts" + ("" if after is None else "?after=%d" % after))
+        return r["alerts"], r.get("last")
 
     def sender_pass(self, channel, customer_ref=None, address=None):
         """A Sender Pass for one message, bound to an enrolled customer or to the address it

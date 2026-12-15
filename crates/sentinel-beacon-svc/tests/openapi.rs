@@ -138,6 +138,16 @@ fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
                 errs.push(format!("{at}: not null"));
             }
         }
+        // the member alerts feed returns a list; every item is checked against `items`
+        "array" => match v.as_array() {
+            Some(list) => {
+                let items = s.get("items").expect("an array schema needs items");
+                for (i, x) in list.iter().enumerate() {
+                    check(spec, items, x, &format!("{at}[{i}]"), errs);
+                }
+            }
+            None => errs.push(format!("{at}: not an array")),
+        },
         other => panic!("checker does not know type {other}"),
     }
 }
@@ -263,6 +273,12 @@ async fn every_response_matches_the_contract() {
             scopes: vec![Scope::SafeCode],
             per_minute: 600,
         },
+        System {
+            name: "fraud".into(),
+            key_sha256: key_hash("fraud-key"),
+            scopes: vec![Scope::Alerts],
+            per_minute: 600,
+        },
     ]);
     let api = Api { app: router(svc), spec: spec() };
     let ok = StatusCode::OK;
@@ -331,6 +347,26 @@ async fn every_response_matches_the_contract() {
     // branding: Sentinel by K6 Labs unless the tenant's configuration turns white label on
     let br = api.call("GET", "/v1/branding", None, json!(null), ok).await;
     assert_eq!((br["white_label"].as_bool(), br["display_name"].as_str()), (Some(false), Some("Sentinel by K6 Labs")));
+
+    // member alerts: proved with the member's secret, read by the fraud desk
+    let (_, secret) = sentinel_beacon_svc::parse_enrollment_uri(e["enrollment_uri"].as_str().unwrap()).unwrap();
+    let ask =
+        |kind| serde_json::to_value(sentinel_core::ask::make(&secret, "harbor-financial", kind, clock())).unwrap();
+    let r = api.call("POST", "/v1/ask", None, ask(sentinel_core::ask::AskKind::IsThisYou), ok).await;
+    assert_eq!(r["received"], true);
+    let forged = serde_json::to_value(sentinel_core::ask::make(
+        &[1; 32],
+        "harbor-financial",
+        sentinel_core::ask::AskKind::ThinkScammed,
+        clock(),
+    ))
+    .unwrap();
+    api.call("POST", "/v1/ask", None, forged, StatusCode::FORBIDDEN).await;
+    api.call("POST", "/v1/ask", None, json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+    let feed = api.call("GET", "/v1/alerts", Some("fraud-key"), json!(null), ok).await;
+    assert_eq!(feed["alerts"][0]["customer_ref"], "m-001");
+    api.call("GET", "/v1/alerts", Some("dialer-key"), json!(null), StatusCode::FORBIDDEN).await;
+    api.call("GET", "/v1/alerts", Some("wrong"), json!(null), StatusCode::UNAUTHORIZED).await;
 
     // two-way safe code for an agent on a live call
     let sc = api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"customer_ref": "m-001"}), ok).await;

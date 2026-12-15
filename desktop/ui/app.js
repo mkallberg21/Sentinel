@@ -143,6 +143,20 @@ $("panic-go").addEventListener("click", async () => {
   box.classList.toggle("hidden");
   if (box.classList.contains("hidden")) return;
   const routes = await invoke("panic_routes");
+  const alertOut = $("scammed-out");
+  $("scammed-buttons").replaceChildren(...routes.filter((r) => r.enrolled).map((r) => {
+    const b = document.createElement("button");
+    b.className = "secondary";
+    b.textContent = `I think I've been scammed: tell ${r.name}`;
+    b.onclick = async () => {
+      alertOut.className = "result";
+      alertOut.textContent = "Sending...";
+      const a = await invoke("member_alert", { institution: r.id, kind: "think-scammed" });
+      alertOut.className = "result " + (a.sent ? "verified" : "caution");
+      alertOut.textContent = a.headline;
+    };
+    return b;
+  }));
   $("panic-routes").replaceChildren(...routes.filter((r, i) => r.enrolled || i < 3).map((r) => {
     const li = document.createElement("li");
     li.textContent = `${r.name}: ${r.phone}`;
@@ -158,6 +172,14 @@ $("sc-go").addEventListener("click", async () => {
     out.className = "result " + ({ match: "verified", "no-match": "danger" }[r.result] || "caution");
     out.textContent = r.headline;
   } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
+$("sc-ask").addEventListener("click", async () => {
+  const out = $("sc-ask-out");
+  out.className = "result";
+  out.textContent = "Sending...";
+  const a = await invoke("member_alert", { institution: $("sc-inst").value, kind: "is-this-you" });
+  out.className = "result " + (a.sent ? "verified" : "caution");
+  out.textContent = a.headline;
 });
 let voiceOn = false;
 function voiceShow(st) {

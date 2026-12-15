@@ -41,6 +41,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub mod alerts;
 pub mod audit;
 pub mod connectors;
 pub mod guard;
@@ -59,10 +60,12 @@ pub enum Scope {
     /// Two-way safe codes for agents, `POST /v1/safe-code`.
     #[serde(rename = "safe_code")]
     SafeCode,
+    /// The fraud desk's feed of member alerts, `GET /v1/alerts` ([`alerts`]).
+    Alerts,
 }
 
-pub const ALL_SCOPES: [Scope; 6] =
-    [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency, Scope::SafeCode];
+pub const ALL_SCOPES: [Scope; 7] =
+    [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency, Scope::SafeCode, Scope::Alerts];
 
 impl Scope {
     fn name(self) -> &'static str {
@@ -73,6 +76,7 @@ impl Scope {
             Scope::Pass => "pass",
             Scope::Emergency => "emergency",
             Scope::SafeCode => "safe_code",
+            Scope::Alerts => "alerts",
         }
     }
 }
@@ -122,6 +126,8 @@ pub struct Inner {
     lookup_key_external: bool,
     /// Limits, pause and security events ([`guard`]).
     guard: guard::Guard,
+    /// Member alerts for the fraud desk ([`alerts`]).
+    alerts: alerts::Alerts,
     clock: fn() -> u64,
 }
 
@@ -160,6 +166,7 @@ impl AppState {
             phones: HashMap::new(),
             lookup_key_external: false,
             guard: guard::Guard::default(),
+            alerts: alerts::Alerts::default(),
             clock,
         })))
         .with_systems(vec![System {
@@ -232,6 +239,12 @@ impl AppState {
             *g.lookup_key = key;
             g.lookup_key_external = true;
         }
+        Ok(self)
+    }
+
+    /// Keep member alerts in this file as well as in memory ([`alerts`]).
+    pub fn with_alerts_file(self, f: std::path::PathBuf) -> Result<Self, String> {
+        self.lock().alerts.open(f)?;
         Ok(self)
     }
 
@@ -370,6 +383,7 @@ impl AppState {
         for (k, v) in m {
             if let Some(b) = hex::decode(v).ok().and_then(|b| <[u8; 32]>::try_from(b).ok()) {
                 g.customers.insert(k, Zeroizing::new(b));
+                g.alerts.invalidate();
             }
         }
     }
@@ -449,7 +463,7 @@ pub(crate) fn record_contact(g: &mut Inner, who: &str, customer_ref: &str, chann
 /// Which system is calling, if its key is valid and allowed `scope`; and whether it is
 /// within its rate. Errors: 401 unknown key, 403 key not allowed this route, 429 too many
 /// (for a system over its rate, or for unknown keys over [`FAILED_KEYS_PER_MINUTE`]).
-fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, StatusCode> {
+pub(crate) fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, StatusCode> {
     let token = h.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
     let Some(token) = token else {
         return Err(refuse_unknown(&mut s.lock(), scope));
@@ -579,6 +593,7 @@ async fn enroll(
         }
     }
     g.customers.insert(r.customer_ref, secret);
+    g.alerts.invalidate();
     Ok(Json(EnrollResp { institution: g.institution.clone(), enrollment_uri: uri }))
 }
 
@@ -643,6 +658,7 @@ async fn unenroll(
     forget_phones(&mut g, &r.customer_ref);
     g.guard.forget(&r.customer_ref);
     let removed = g.customers.remove(&r.customer_ref).is_some();
+    g.alerts.invalidate();
     Ok(Json(UnenrollResp { removed }))
 }
 
@@ -737,6 +753,8 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/unenroll", post(unenroll))
         .route("/v1/hooks/{name}", post(connectors::hook))
         .route("/v1/safe-code", post(safe_code))
+        .route("/v1/ask", post(alerts::post_ask).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/v1/alerts", get(alerts::get_alerts))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))
