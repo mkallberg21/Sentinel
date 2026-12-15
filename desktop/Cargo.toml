@@ -24,7 +24,8 @@ sentinel-ffi = { path = "../crates/sentinel-ffi" }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-arboard = { version = "3", default-features = false }
+# image-data: a screenshot copied to the clipboard (screenshot check)
+arboard = { version = "3", default-features = false, features = ["image-data"] }
 sentinel-mail = { path = "../crates/sentinel-mail" }
 tauri-plugin-notification = "2"
 zeroize = "1"
@@ -42,7 +43,12 @@ debug = false
 
 [dev-dependencies]
 qrcode = "0.15.0"
+ab_glyph = "0.2"
 sentinel-oblivious = { path = "../crates/sentinel-oblivious" }
+
+# Text recognition built into Windows (screenshot check)
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT"] }
 
 # Screen capture for QR from screen (Windows and macOS; Linux would need PipeWire)
 [target.'cfg(not(target_os = "linux"))'.dependencies]
