@@ -64,6 +64,14 @@ fn every_entry_is_well_formed_and_sourced() {
             })
         };
         assert!(owns(page) && owns(url), "{id}: pages must be on its own domain");
+        // each listed short code is quoted from a page on its own domain
+        for sc in i["short_codes"].as_array().unwrap() {
+            let sc = sc.as_str().unwrap();
+            assert!((5..=6).contains(&sc.len()) && sc.bytes().all(|b| b.is_ascii_digit()), "{id}: {sc}");
+            let src = &i["short_code_source"];
+            assert!(src["label"].as_str().unwrap().contains(sc), "{id}: {sc} not in its source label");
+            assert!(owns(src["page"].as_str().unwrap()), "{id}: short code page must be on its own domain");
+        }
         assert!(i["numbers"].as_array().unwrap().is_empty() && i["keys"].as_array().unwrap().is_empty());
     }
 }
@@ -219,4 +227,49 @@ fn verify_caller_on_a_published_number_names_the_institution() {
     eprintln!("headline: {}", check.headline);
     let (check, _) = s.verify_caller("+1 312 555 0187", "", NOW).unwrap();
     assert_eq!(check.result, sentinel_core::verify::CallerResult::Unknown);
+}
+
+/// USPS texts only from its 5-digit short codes (the Postal Inspection Service says so) and
+/// publishes 28777, so the registry lists it. A text from it is from USPS; the same claim
+/// from another short code or an ordinary number is contradicted, with nothing else wrong.
+/// Institutions that only say alerts sign-up uses a code (Wells Fargo, 93557) are not
+/// listed, because their other texts would then be contradicted too.
+#[test]
+fn a_listed_short_code_proves_usps_and_other_senders_are_contradicted() {
+    let mut s = engine();
+    let show = |o: &Value| {
+        format!(
+            "{} / {} / proofs {} / contra {} / cautions {}",
+            o["decision"], o["tier"], o["proofs"], o["contradictions"], o["cautions"]
+        )
+    };
+    let genuine =
+        "USPS: Your item 9205512345678912345678 was delivered in or at the mailbox at 2:14 pm. Reply STOP to cancel.";
+    let o = check(&mut s, "sms", "28777", genuine);
+    eprintln!("from 28777: {}", show(&o));
+    assert_eq!(o["institution"].as_str(), Some("USPS"));
+    assert!(o["proofs"].to_string().contains("registered-short-code"), "{o}");
+    let d = o["decision"].as_str().unwrap();
+    assert!(d == "deliver" || d == "deliver-verified", "USPS from its own short code: {o}");
+    for from in ["28778", "+1 202 555 0123"] {
+        let o = check(
+            &mut s,
+            "sms",
+            from,
+            "USPS: Your parcel is held at the depot. Reply Y to schedule a new delivery date.",
+        );
+        eprintln!("from {from}: {}", show(&o));
+        assert!(o["contradictions"].to_string().contains("sender-number-not-theirs"), "{o}");
+        let d = o["decision"].as_str().unwrap();
+        assert!(d != "deliver" && d != "deliver-verified", "{o}");
+    }
+    // Wells Fargo lists no short code: a text from its alerts code is not contradicted
+    let o = check(
+        &mut s,
+        "sms",
+        "93557",
+        "Wells Fargo: Your available balance is $1,240.18 as of 6:00 AM. Reply HELP for help.",
+    );
+    eprintln!("Wells Fargo from 93557: {}", show(&o));
+    assert!(!o["contradictions"].to_string().contains("sender-number-not-theirs"), "{o}");
 }

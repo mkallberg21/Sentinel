@@ -1,0 +1,387 @@
+{
+  "about": "IMC 2025 held-out half with the sender type the dataset records (docs/MODEL.md, 'Sender types, and the USPS short code'). Registry with USPS short code 28777. 'dataset': unrecorded types as a US number; 'dataset-low': unrecorded types as a sender name (lower bound). Restored readings are modeled.",
+  "runs": {
+    "dataset-published": {
+      "by_institution": {
+        "capital-one": {
+          "flagged": 3,
+          "held": 0,
+          "missed_lines": [
+            355
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 4
+        },
+        "cash-app": {
+          "flagged": 0,
+          "held": 0,
+          "missed_lines": [
+            334,
+            337,
+            378
+          ],
+          "recognised_as_this_institution": 0,
+          "texts": 3
+        },
+        "chase": {
+          "flagged": 18,
+          "held": 0,
+          "missed_lines": [
+            4,
+            130,
+            215,
+            262,
+            277,
+            318,
+            343,
+            361
+          ],
+          "recognised_as_this_institution": 8,
+          "texts": 26
+        },
+        "irs": {
+          "flagged": 67,
+          "held": 26,
+          "missed_lines": [
+            17,
+            163,
+            180,
+            182,
+            192,
+            233,
+            247
+          ],
+          "recognised_as_this_institution": 63,
+          "texts": 74
+        },
+        "navy-federal": {
+          "flagged": 1,
+          "held": 0,
+          "missed_lines": [
+            152,
+            254
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 3
+        },
+        "usps": {
+          "flagged": 53,
+          "held": 48,
+          "missed_lines": [
+            48,
+            370
+          ],
+          "recognised_as_this_institution": 48,
+          "texts": 55
+        },
+        "wells-fargo": {
+          "flagged": 18,
+          "held": 0,
+          "missed_lines": [
+            1,
+            61,
+            78,
+            210,
+            274,
+            298
+          ],
+          "recognised_as_this_institution": 9,
+          "texts": 24
+        }
+      },
+      "data": "IMC 2025 smishing dataset (Agarwal et al., doi:10.1145/3730567.3764431, CC BY 4.0), English texts the researchers labelled with a registry institution, exact repeats once",
+      "decisions": {
+        "Deliver": 29,
+        "Quarantine": 74,
+        "Warn": 86
+      },
+      "flagged_percent": 84.7,
+      "held_percent": 39.2,
+      "mode": "balanced",
+      "part": "held-out",
+      "reading": "published",
+      "recognised_as_the_impersonated_institution_percent": 68.8,
+      "registry": "registry/us-starter.json",
+      "sender": "the dataset's sender type; unrecorded types as a US number",
+      "texts": 189
+    },
+    "dataset-restored": {
+      "by_institution": {
+        "capital-one": {
+          "flagged": 3,
+          "held": 1,
+          "missed_lines": [
+            355
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 4
+        },
+        "cash-app": {
+          "flagged": 2,
+          "held": 2,
+          "missed_lines": [
+            334
+          ],
+          "recognised_as_this_institution": 2,
+          "texts": 3
+        },
+        "chase": {
+          "flagged": 22,
+          "held": 12,
+          "missed_lines": [
+            130,
+            262,
+            277,
+            343
+          ],
+          "recognised_as_this_institution": 14,
+          "texts": 26
+        },
+        "irs": {
+          "flagged": 72,
+          "held": 61,
+          "missed_lines": [
+            233,
+            247
+          ],
+          "recognised_as_this_institution": 71,
+          "texts": 74
+        },
+        "navy-federal": {
+          "flagged": 2,
+          "held": 2,
+          "missed_lines": [
+            152
+          ],
+          "recognised_as_this_institution": 2,
+          "texts": 3
+        },
+        "usps": {
+          "flagged": 54,
+          "held": 49,
+          "missed_lines": [
+            48
+          ],
+          "recognised_as_this_institution": 49,
+          "texts": 55
+        },
+        "wells-fargo": {
+          "flagged": 22,
+          "held": 15,
+          "missed_lines": [
+            61,
+            298
+          ],
+          "recognised_as_this_institution": 16,
+          "texts": 24
+        }
+      },
+      "data": "IMC 2025 smishing dataset (Agarwal et al., doi:10.1145/3730567.3764431, CC BY 4.0), English texts the researchers labelled with a registry institution, exact repeats once",
+      "decisions": {
+        "Deliver": 12,
+        "Quarantine": 142,
+        "Warn": 35
+      },
+      "flagged_percent": 93.7,
+      "held_percent": 75.1,
+      "mode": "balanced",
+      "part": "held-out",
+      "reading": "restored",
+      "recognised_as_the_impersonated_institution_percent": 82.0,
+      "registry": "registry/us-starter.json",
+      "sender": "the dataset's sender type; unrecorded types as a US number",
+      "texts": 189
+    },
+    "dataset-low-published": {
+      "by_institution": {
+        "capital-one": {
+          "flagged": 3,
+          "held": 0,
+          "missed_lines": [
+            355
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 4
+        },
+        "cash-app": {
+          "flagged": 0,
+          "held": 0,
+          "missed_lines": [
+            334,
+            337,
+            378
+          ],
+          "recognised_as_this_institution": 0,
+          "texts": 3
+        },
+        "chase": {
+          "flagged": 18,
+          "held": 0,
+          "missed_lines": [
+            4,
+            130,
+            215,
+            262,
+            277,
+            318,
+            343,
+            361
+          ],
+          "recognised_as_this_institution": 8,
+          "texts": 26
+        },
+        "irs": {
+          "flagged": 67,
+          "held": 26,
+          "missed_lines": [
+            17,
+            163,
+            180,
+            182,
+            192,
+            233,
+            247
+          ],
+          "recognised_as_this_institution": 63,
+          "texts": 74
+        },
+        "navy-federal": {
+          "flagged": 1,
+          "held": 0,
+          "missed_lines": [
+            152,
+            254
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 3
+        },
+        "usps": {
+          "flagged": 53,
+          "held": 43,
+          "missed_lines": [
+            48,
+            370
+          ],
+          "recognised_as_this_institution": 48,
+          "texts": 55
+        },
+        "wells-fargo": {
+          "flagged": 18,
+          "held": 0,
+          "missed_lines": [
+            1,
+            61,
+            78,
+            210,
+            274,
+            298
+          ],
+          "recognised_as_this_institution": 9,
+          "texts": 24
+        }
+      },
+      "data": "IMC 2025 smishing dataset (Agarwal et al., doi:10.1145/3730567.3764431, CC BY 4.0), English texts the researchers labelled with a registry institution, exact repeats once",
+      "decisions": {
+        "Deliver": 29,
+        "Quarantine": 69,
+        "Warn": 91
+      },
+      "flagged_percent": 84.7,
+      "held_percent": 36.5,
+      "mode": "balanced",
+      "part": "held-out",
+      "reading": "published",
+      "recognised_as_the_impersonated_institution_percent": 68.8,
+      "registry": "registry/us-starter.json",
+      "sender": "the dataset's sender type; unrecorded types as a sender name",
+      "texts": 189
+    },
+    "dataset-low-restored": {
+      "by_institution": {
+        "capital-one": {
+          "flagged": 3,
+          "held": 1,
+          "missed_lines": [
+            355
+          ],
+          "recognised_as_this_institution": 1,
+          "texts": 4
+        },
+        "cash-app": {
+          "flagged": 2,
+          "held": 2,
+          "missed_lines": [
+            334
+          ],
+          "recognised_as_this_institution": 2,
+          "texts": 3
+        },
+        "chase": {
+          "flagged": 22,
+          "held": 12,
+          "missed_lines": [
+            130,
+            262,
+            277,
+            343
+          ],
+          "recognised_as_this_institution": 14,
+          "texts": 26
+        },
+        "irs": {
+          "flagged": 72,
+          "held": 61,
+          "missed_lines": [
+            233,
+            247
+          ],
+          "recognised_as_this_institution": 71,
+          "texts": 74
+        },
+        "navy-federal": {
+          "flagged": 2,
+          "held": 2,
+          "missed_lines": [
+            152
+          ],
+          "recognised_as_this_institution": 2,
+          "texts": 3
+        },
+        "usps": {
+          "flagged": 54,
+          "held": 46,
+          "missed_lines": [
+            48
+          ],
+          "recognised_as_this_institution": 49,
+          "texts": 55
+        },
+        "wells-fargo": {
+          "flagged": 22,
+          "held": 15,
+          "missed_lines": [
+            61,
+            298
+          ],
+          "recognised_as_this_institution": 16,
+          "texts": 24
+        }
+      },
+      "data": "IMC 2025 smishing dataset (Agarwal et al., doi:10.1145/3730567.3764431, CC BY 4.0), English texts the researchers labelled with a registry institution, exact repeats once",
+      "decisions": {
+        "Deliver": 12,
+        "Quarantine": 139,
+        "Warn": 38
+      },
+      "flagged_percent": 93.7,
+      "held_percent": 73.5,
+      "mode": "balanced",
+      "part": "held-out",
+      "reading": "restored",
+      "recognised_as_the_impersonated_institution_percent": 82.0,
+      "registry": "registry/us-starter.json",
+      "sender": "the dataset's sender type; unrecorded types as a sender name",
+      "texts": 189
+    }
+  }
+}

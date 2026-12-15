@@ -152,7 +152,9 @@
       ],
       "kind": "government",
       "numbers": [],
-      "short_codes": [],
+      "short_codes": [
+        "28777"
+      ],
       "domains": [
         "usps.com"
       ],
@@ -165,6 +167,12 @@
       "source": {
         "page": "https://www.usps.com/help/contact-us.htm",
         "label": "USPS Customer Service Call: 1-800-ASK-USPS (1-800-275-8777)"
+      },
+      "short_code_source": {
+        "page": "https://www.usps.com/text-tracking/welcome.htm",
+        "label": "From your phone: Send a text to 28777 (2USPS) with your tracking number as the content of the message.",
+        "fetched": "2026-12-14",
+        "why_complete": "The Postal Inspection Service: \"USPS utilizes the 5-digit short codes to send and receive SMS\" (https://www.uspis.gov/news/scam-article/smishing)"
       }
     },
     {

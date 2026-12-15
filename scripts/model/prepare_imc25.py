@@ -54,7 +54,10 @@ with open(out, "w", encoding="utf-8", newline="\n") as f:
         seen.add(key)
         kept[inst] += 1
         entities[inst][e] += 1
-        f.write(f"{inst}\t{text}\n")
+        # third column: how it was sent, as the dataset records it (the number or address
+        # itself is redacted): "phone number", "email", "alphanumeric" or empty
+        sender = " ".join(r.get("sender_id", "").split()).lower()
+        f.write(f"{inst}\t{text}\t{sender}\n")
 print("kept", dict(kept), "total", sum(kept.values()))
 print("exact repeats dropped", dict(repeats))
 print("entity values per institution", {k: dict(v) for k, v in entities.items()})
