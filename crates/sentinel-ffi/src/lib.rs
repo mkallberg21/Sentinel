@@ -268,6 +268,16 @@ impl SentinelEngine {
         safe_code_answer(&institution, inst.as_ref(), r)
     }
 
+    /// A member alert for the institution's fraud team: `kind` is `is-this-you` (during a
+    /// call) or `think-scammed`. Returns the JSON body to POST to the Sentinel service at
+    /// `/v1/ask/{institution}`; it carries no message, number or name (docs/MEMBER-ALERTS.md).
+    pub fn ask_request(&self, institution: String, kind: String, now: u64) -> Result<String, SentinelError> {
+        let k = sentinel_core::ask::AskKind::parse(&kind).ok_or_else(|| bad("unknown alert kind"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let r = s.ask_request(&institution, k, now).ok_or_else(|| bad("not enrolled with this institution"))?;
+        Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
     /// Panic help: hang up and call the verified number. JSON array of
     /// `{"id", "name", "phone", "url", "enrolled"}`, enrolled institutions first.
     pub fn panic_routes(&self) -> String {
@@ -783,6 +793,12 @@ impl GuardianSender {
     pub fn summary_now(&self, now: u64) -> String {
         let e = self.inner.lock().unwrap_or_else(|e| e.into_inner()).summary_now(now);
         serde_json::to_string(&e).expect("serializable")
+    }
+    /// After the person sends a member alert (`SentinelEngine::ask_request`, kind
+    /// `is-this-you` or `think-scammed`): envelopes telling the guardian (caregiver mode).
+    pub fn on_member_alert(&self, kind: String, now: u64) -> Result<Vec<String>, SentinelError> {
+        let k = sentinel_core::ask::AskKind::parse(&kind).ok_or_else(|| bad("unknown alert kind"))?;
+        Ok(envelopes(self.inner.lock().unwrap_or_else(|e| e.into_inner()).on_member_alert(k, now)))
     }
 }
 

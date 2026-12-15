@@ -499,6 +499,17 @@ impl Sentinel {
         }
     }
 
+    /// A member alert for the institution's fraud team ([`crate::ask`]), made with this
+    /// device's enrollment secret. `None` if the device is not enrolled with it.
+    pub fn ask_request(
+        &self,
+        institution: &str,
+        kind: crate::ask::AskKind,
+        now: u64,
+    ) -> Option<crate::ask::AskRequest> {
+        self.enrollments.get(institution).map(|k| crate::ask::make(k, institution, kind, now))
+    }
+
     /// Panic help: the verified way to reach each institution, the ones this device is
     /// enrolled with first, then by name.
     pub fn panic_routes(&self) -> Vec<PanicRoute> {

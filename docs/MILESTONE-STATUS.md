@@ -101,7 +101,9 @@ From the $5 value review: features only an institution-connected tool can offer.
 | Two-way safe code (agent reads six digits, the member's app checks them) | Built: core, institution service (`POST /v1/safe-code`, OpenAPI 1.4.0), Python and JavaScript clients, Android, desktop | Worked example SC1; `tests/safe_code.rs` in core and service. iPhone screens not built. Not yet used on a real call |
 | Safe codes after an emergency stop | Built | Phones refuse codes from the secret they held when the stop arrived, until the member enrolls again |
 | Panic help (hang up, call the verified number) | Built: core, Android, desktop | Worked example SC2. iPhone not built |
-| "Is this really you?" button to the fraud team | Not built | Needs a route from the phone through the service to the institution |
+| "Is this really you?" and "I think I've been scammed" alerts to the fraud team | Built: core, institution service (`POST /v1/ask`, fraud desk feed `GET /v1/alerts`, OpenAPI 1.5.0), Sentinel service forwarding, Python and JavaScript clients, Android, desktop | docs/MEMBER-ALERTS.md; `tests/alerts.rs`, `tests/ask_forward.rs`. iPhone not built. Not yet used with a real fraud team |
+| One-tap card freeze and guided recovery checklist | Not built | Needs the institution's card-control API |
+| Household: one caregiver looks after up to 5 people; a person has up to 3 guardians; caregiver mode (guardians told when the person asks the fraud team for help) | Built: core alert kinds, FFI, Android (both roles), desktop (caregiver mode only, one pairing per role) | docs/GUARDIAN.md; `guardian.rs` test, Android `ServiceOnDeviceTest`. iPhone and desktop multi-pairing not built; nothing locked behind payment yet |
 
 ## Beyond the milestones: verified contact standard
 

@@ -16,7 +16,7 @@ struct Args {
     /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
     api_key_file: Option<String>,
-    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code"],"per_minute"}].
+    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code","alerts"],"per_minute"}].
     #[arg(long)]
     systems_file: Option<String>,
     /// Append-only, hash-chained audit log of every API call.
@@ -56,6 +56,10 @@ struct Args {
     /// sandbox/connectors.json and docs/BEACON-SERVICE.md.
     #[arg(long)]
     connectors_file: Option<String>,
+    /// Member alerts for the fraud desk ("is this really you?", "I think I've been scammed"):
+    /// JSON lines with member references, reloaded at start (docs/MEMBER-ALERTS.md).
+    #[arg(long)]
+    alerts_file: Option<String>,
     /// Development state file (customer secrets). Omit to keep state in memory only.
     #[arg(long)]
     state: Option<String>,
@@ -173,6 +177,12 @@ async fn main() {
             }
         };
         println!("connectors: {}", s.connector_names().join(", "));
+    }
+    if let Some(f) = &a.alerts_file {
+        s = s.with_alerts_file(f.into()).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        });
     }
     if let Some(p) = &a.state {
         if let Ok(t) = std::fs::read_to_string(p) {

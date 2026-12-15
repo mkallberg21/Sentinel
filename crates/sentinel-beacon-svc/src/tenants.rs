@@ -47,6 +47,8 @@ pub struct TenantConfig {
     pub lookup_key_file: Option<String>,
     pub member_contacts_per_hour: Option<u32>,
     pub max_contacts_per_minute: Option<u32>,
+    /// Member alerts for the fraud desk ([`crate::alerts`]).
+    pub alerts_file: Option<String>,
 }
 
 pub struct Tenant {
@@ -121,6 +123,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.pause_file.as_ref(),
             c.security_log.as_ref(),
             c.lookup_key_file.as_ref(),
+            c.alerts_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
@@ -193,6 +196,9 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         }
         if let Some(f) = &c.lookup_key_file {
             st = st.with_lookup_key_file(&at(f)).map_err(fail)?;
+        }
+        if let Some(f) = &c.alerts_file {
+            st = st.with_alerts_file(at(f)).map_err(fail)?;
         }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }

@@ -394,6 +394,14 @@ async fn check_safe_code(app: State<'_, App>, institution: String, code: String)
 }
 
 #[tauri::command]
+async fn member_alert(app: State<'_, App>, institution: String, kind: String) -> Result<Value, String> {
+    let engine = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || verify::member_alert(&engine, &institution, &kind, now()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn panic_routes(app: State<App>) -> Value {
     serde_json::from_str(&app.engine.panic_routes()).unwrap_or(Value::Null)
 }
@@ -1016,6 +1024,7 @@ fn main() {
             verify_caller,
             check_safe_code,
             panic_routes,
+            member_alert,
             voice_listen,
             unenroll,
             enrolled,

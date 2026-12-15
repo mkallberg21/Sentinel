@@ -65,6 +65,5 @@ Wording after a stop stays neutral ("cannot confirm"): telling members about a b
 | Item | What closes it |
 |---|---|
 | iPhone screens (safe code and panic help) | Swift screens over the same FFI calls; verified only on CI, which is paused until 1 January 2027 |
-| "Is this really you?" button that reaches the fraud team | A route from the phone through the Sentinel service to the institution, sending a tag derived from `K` so the institution knows which member asked |
 | Agent desktop screen | The institution's CRM calls `POST /v1/safe-code` (Python and JavaScript clients included); a ready-made widget for specific CRMs is not built |
 | Use on a real call with a real institution | A pilot |

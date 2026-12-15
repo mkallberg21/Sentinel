@@ -187,6 +187,21 @@ pub fn after(outcome_json: &str, action: Option<&str>, now: u64) {
     })
 }
 
+/// Caregiver mode: the person sent a member alert to their institution's fraud team
+/// (`is-this-you` or `think-scammed`); tell the guardian too (docs/MEMBER-ALERTS.md).
+pub fn member_alert(kind: &str, now: u64) {
+    with(|l| {
+        let Some(sender) = &l.sender else { return };
+        if let Ok(v) = sender.on_member_alert(kind.into(), now) {
+            l.saved.outbox.extend(v);
+        }
+        if !l.saved.outbox.is_empty() {
+            flush(l);
+        }
+        save(l);
+    })
+}
+
 /// The configured relay address, if any.
 pub fn relay() -> Option<String> {
     with(|l| Some(l.saved.relay.clone()).filter(|r| !r.is_empty()))

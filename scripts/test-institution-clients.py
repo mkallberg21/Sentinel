@@ -35,13 +35,14 @@ def free_port():
 def main():
     svc = os.path.abspath(sys.argv[1])
     d = tempfile.mkdtemp(prefix="sentinel-inst-")
-    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT")}
+    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD")}
     sha = lambda k: __import__("hashlib").sha256(k.encode()).hexdigest()  # noqa: E731
     systems = [
         {"name": "enrollment-desk", "key_sha256": sha(keys["DESK"]), "scopes": ["enroll", "unenroll"]},
         {"name": "dialer", "key_sha256": sha(keys["DIALER"]), "scopes": ["contacts"], "per_minute": 100},
         {"name": "mail", "key_sha256": sha(keys["MAIL"]), "scopes": ["pass"]},
         {"name": "agent-desktop", "key_sha256": sha(keys["AGENT"]), "scopes": ["safe_code"]},
+        {"name": "fraud-desk", "key_sha256": sha(keys["FRAUD"]), "scopes": ["alerts"]},
     ]
     with open(os.path.join(d, "systems.json"), "w") as f:
         json.dump(systems, f)
@@ -59,7 +60,7 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        desk, dialer, mail, agent = (Client(base, keys[k]) for k in ("DESK", "DIALER", "MAIL", "AGENT"))
+        desk, dialer, mail, agent, fraud = (Client(base, keys[k]) for k in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD"))
         checks = 0
 
         def ok(cond, what):
@@ -78,7 +79,9 @@ def main():
         ok(json.loads(hdr)["body"]["institution"] == "harbor-financial", "mail gets a pass")
         sc = agent.safe_code("customer-123")
         ok(re.fullmatch(r"[0-9]{6}", sc["code"]) and sc["valid_until"] > time.time(), "agent gets a safe code")
-        for client, call, code in [(dialer, lambda c: c.safe_code("customer-123"), 403), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
+        alerts, last = fraud.alerts()
+        ok(alerts == [] and last is None, "fraud desk reads an empty alert feed")
+        for client, call, code in [(dialer, lambda c: c.alerts(), 403), (dialer, lambda c: c.safe_code("customer-123"), 403), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
             try:
                 call(client)
                 ok(False, f"expected {code}")
