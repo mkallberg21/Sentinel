@@ -5,6 +5,7 @@
 What it does today:
 - **Check a message or link**: paste text or a link; a lone link is checked as "about to open" (S7), anything else as an incoming message (S1 to S8). The text is cleared from the box on submit and the result never quotes it.
 - **Link Guard** (off by default): watches the clipboard; each new link copied is checked and the verdict shown. Only a fingerprint of the last link is kept, to avoid re-checking it.
+- **Check a screenshot** (Windows): a screenshot copied to the clipboard (Win+Shift+S) is read with the text recognition built into Windows (`Windows.Media.Ocr`, on this computer, no network) and its text is checked like pasted text; the result never quotes it. The clipboard picture, the greyscale copy and the two copies handed to Windows are zeroed after reading; the recognised lines come back as Windows strings, which Sentinel cannot overwrite (GAP, as for text the operating system hands over elsewhere). Needs the Windows optical character recognition feature for a language (present with English on Windows 11 by default). macOS (Apple's Vision) and Linux: not built (GAP). Test: `screentext::tests` draws two lines with Arial and reads them back (skipped, and says so, where Windows has no recognition language).
 - **Protection status**: whether inspection memory is locked in RAM on this computer, and erasure receipts.
 - **Enroll** with an institution from its enrollment link; **mode** (Balanced, Fortress); registry institutions with their safe phone numbers; the worked example.
 
@@ -12,4 +13,4 @@ Build: `cd desktop && cargo build --release` (Windows needs WebView2, present on
 
 Verified locally on Windows 11: release build, `--self-test` (all worked example checks, three verdict checks, `VirtualLock ok`), and the window renders with live status from the engine.
 
-Not built yet (milestone 2): mail client (IMAP/OAuth), browser extension, system notifications, start at login, signed registry download, code signing and notarization of installers.
+What is built and missing since: docs/MILESTONE-STATUS.md (milestone 2, desktop app row), which is kept up to date; this page describes the first build.
