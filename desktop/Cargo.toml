@@ -47,3 +47,7 @@ sentinel-oblivious = { path = "../crates/sentinel-oblivious" }
 # Screen capture for QR from screen (Windows and macOS; Linux would need PipeWire)
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 xcap = "0.10.0"
+
+# Patched mail-parser: quoted-printable buffers sized once (finding F-14).
+[patch.crates-io]
+mail-parser = { path = "../third_party/mail-parser" }

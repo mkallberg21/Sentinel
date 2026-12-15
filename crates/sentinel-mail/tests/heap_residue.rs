@@ -2,7 +2,9 @@
 //! un-wiped, in ordinary heap memory that Sentinel's code allocated and freed. Adapted from
 //! the independent reviewer's test: the global allocator is the erasure allocator wrapped by
 //! a spy that, just before a block outside the inspection domain is freed, counts blocks
-//! that still hold a marker. Each path below mirrors what the FFI does (`sentinel-ffi`).
+//! that still hold a marker, including the old block of a buffer that grew and moved (a
+//! reallocation frees it inside the allocator, never through dealloc). Each path below
+//! mirrors what the FFI does (`sentinel-ffi`).
 use sentinel_core::demo;
 use sentinel_core::{Action, Mode, Sentinel};
 use std::alloc::{GlobalAlloc, Layout};
@@ -33,7 +35,21 @@ unsafe impl GlobalAlloc for Spy {
         sentinel_erasure::DomainAllocator.dealloc(p, l)
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
-        sentinel_erasure::DomainAllocator.realloc(p, l, new)
+        // A growing buffer that moves leaves its old block freed inside realloc, never seen
+        // by dealloc above. Check the old block first; count it if the block moved.
+        let held = ARMED.load(Ordering::Relaxed) && !sentinel_erasure::arena::in_domain() && {
+            let n = MARKER_LEN.load(Ordering::Relaxed);
+            n > 0
+                && l.size() >= n
+                && MARKER
+                    .try_lock()
+                    .is_ok_and(|m| std::slice::from_raw_parts(p, l.size()).windows(n).any(|w| w == &m[..n]))
+        };
+        let q = sentinel_erasure::DomainAllocator.realloc(p, l, new);
+        if held && q != p {
+            HITS.fetch_add(1, Ordering::Relaxed);
+        }
+        q
     }
 }
 
@@ -119,11 +135,14 @@ PHA+enEtbWFya2VyLW0yIGVuY29kZWQgYm9keTwvcD48YSBocmVmPSJodHRwczovL3pxLW1hcmtlci1t
     let _ = sentinel_mail::check_raw(raw, 2, "pat.doe@example.com", &check);
     let b64_hits = disarm();
     let raw = b"From: Pat Doe <pat.doe@example.com>
-Subject: hello
+Subject: =?utf-8?Q?zq-marker-m3_your_account_needs_attention_caf=C3=A9_today?=
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 
-zq-marker-m3 quoted=20printable body with caf=C3=A9 and https://zq-marker-m3.example/y
+zq-marker-m3 quoted=20printable body with caf=C3=A9 and https://zq-marker-m3.example/y. Your=
+ account zq-marker-m3 was locked after an unusual sign-in. Confirm your details at the li=
+nk above within 24 hours or zq-marker-m3 access will be suspended. Thank you, the security =
+team, zq-marker-m3 support desk, reference zq-marker-m3-0042.
 "
     .to_vec();
     arm("zq-marker-m3");
@@ -141,8 +160,8 @@ fn no_content_left_in_freed_heap_memory() {
     assert_eq!(a, 0, "check_action");
     assert_eq!(c, 0, "verify_caller");
     assert_eq!(m, 0, "mail, plain and base64");
-    // Known limit (finding F-14): mail-parser's quoted-printable decoding sometimes frees one
-    // or two intermediate buffers inside the library, before Sentinel gets the message back.
-    // Measured 0 to 2 across runs; the bound catches a regression in Sentinel's own copies.
-    assert!(qp <= 2, "quoted-printable mail: {qp}");
+    // Finding F-14: mail-parser's quoted-printable decoders grew their buffers (patched in
+    // third_party/mail-parser), and asking it for a text-only message as HTML grew another
+    // string (mail_body reads the parts as they are). Both left freed partial copies.
+    assert_eq!(qp, 0, "quoted-printable mail, body and Q-encoded subject");
 }
