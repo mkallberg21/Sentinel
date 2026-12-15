@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi", "crates/sentinel-beacon-svc", "crates/sentinel-relay-svc", "crates/sentinel-oblivious", "crates/sentinel-mail", "crates/sentinel-watchtower", "crates/sentinel-zk", "crates/sentinel-branding", "crates/sentinel-shield"]
+exclude = ["third_party/mail-parser"]
 
 [workspace.package]
 version = "0.1.0"
@@ -44,3 +45,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.sentinel-zk]
 opt-level = 3
+
+# Patched mail-parser: quoted-printable buffers sized once (finding F-14).
+[patch.crates-io]
+mail-parser = { path = "third_party/mail-parser" }

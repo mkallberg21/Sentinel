@@ -251,13 +251,23 @@ pub fn item_from_raw_with(raw: &[u8], to: &str, authserv: Option<&str>) -> Optio
 /// part does not show; or the HTML part's text when there is no plain part. One buffer,
 /// sized up front; every temporary copy is overwritten before it is freed (review SR-08).
 fn mail_body(m: &mail_parser::Message) -> String {
-    let text = m.body_text(0);
-    let html = m.body_html(0);
-    let mut stripped = html.as_deref().map(strip_html).unwrap_or_default();
-    let has_text = text.as_deref().is_some_and(|t| !t.trim().is_empty());
-    let mut body = String::with_capacity(text.as_deref().map_or(0, str::len) + stripped.len() + 16);
+    use mail_parser::PartType;
+    // Read the parts as they are. `body_text` and `body_html` would convert an HTML-only
+    // message to text, or a text-only one to HTML, in strings that grow and so leave freed
+    // partial copies behind (finding F-14); Sentinel strips HTML itself.
+    let text: Option<&str> = m.text_part(0).and_then(|p| match &p.body {
+        PartType::Text(t) => Some(t.as_ref()),
+        _ => None,
+    });
+    let html: Option<&str> = m.html_part(0).and_then(|p| match &p.body {
+        PartType::Html(h) => Some(h.as_ref()),
+        _ => None,
+    });
+    let mut stripped = html.map(strip_html).unwrap_or_default();
+    let has_text = text.is_some_and(|t| !t.trim().is_empty());
+    let mut body = String::with_capacity(text.map_or(0, str::len) + stripped.len() + 16);
     if has_text {
-        body.push_str(text.as_deref().unwrap_or_default());
+        body.push_str(text.unwrap_or_default());
         for u in stripped.split_whitespace().filter(|w| w.starts_with("http")) {
             if !body.contains(u) {
                 body.push(' ');
@@ -268,11 +278,6 @@ fn mail_body(m: &mail_parser::Message) -> String {
         body.push_str(&stripped);
     }
     stripped.zeroize();
-    for cow in [text, html].into_iter().flatten() {
-        if let std::borrow::Cow::Owned(mut s) = cow {
-            s.zeroize();
-        }
-    }
     body
 }
 
