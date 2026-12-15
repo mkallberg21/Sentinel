@@ -6,12 +6,14 @@
 //! * [`hybrid`]: a signature that needs both halves to verify.
 //! * [`registry`]: the signed institution registry (S2, S3) with key revocation.
 //! * [`pass`]: the Trusted Sender Pass (S3), bound to an epoch and a recipient commitment.
+//! * [`stop`]: emergency stop notices that revoke a stolen institution key within a minute.
 
 pub mod hybrid;
 pub mod pass;
 pub mod pq;
 pub mod registry;
 pub mod sig;
+pub mod stop;
 
 use hmac::{Hmac, Mac};
 use serde::Serialize;

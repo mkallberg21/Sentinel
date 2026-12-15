@@ -141,10 +141,12 @@ Known limit (finding F-4): a 32-bit token means a contact the institution did no
 
 | Item | Today | Before the pilot goes live |
 |---|---|---|
-| Signing key | File on disk | HSM |
+| Signing key | File on disk; a stolen one is revoked on phones within a minute by an emergency stop (docs/BREACH-CONTAINMENT.md) | HSM |
 | Customer secrets | Memory and a development file | Institution's encrypted database, deletion on unenroll |
 | Hosting, TLS, monitoring | `/healthz` only | Host's deployment with metrics and alerting |
 | Oblivious relay | Our own binary | Run by an independent company (for example a commercial OHTTP relay) |
 | Registry root key | Development key | Key ceremony and HSM |
 | Beacon size | Grows with contact volume | Optional padding to a fixed size (T-22) |
 | Outside security review | None yet | Milestone 6 audit |
+
+What a breach of each part can and cannot do, the controls that contain it (contact limits, kill switch, security event feed, emergency stop) and an incident runbook: `docs/BREACH-CONTAINMENT.md`.

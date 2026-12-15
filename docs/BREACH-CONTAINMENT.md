@@ -1,0 +1,72 @@
+# Breach containment
+
+For the security team of an institution that uses Sentinel, and for its examiners. What a breach of the institution, of its calling or texting vendor, or of the Sentinel service can and cannot do to members through Sentinel; the controls that contain it; and the steps to take. Every control names its code and test. Status words: **Built** (in the code and tested), **Not built** (with what closes it), **Institution's** (a decision or system on the institution's side).
+
+## 1. The short answer
+
+- **Sentinel gives no path to member data through phones.** The app on a member's phone holds no account number, balance, credential, transaction or message history. For each institution it keeps one random 32-byte key, in the phone's key store (Android Keystore, iOS Keychain, the OS key store on desktop; docs/SECRETS-AT-REST.md). Nothing the institution runs can send a command, code or request to a phone: phones only download signed data (the registry and the contact beacon) through an oblivious relay, and never send anything to the institution.
+- **The real risk is trust, not data.** Someone inside a breached institution could try to make a scam call show "CONFIRMED: your credit union really called". The controls below limit that, let the institution switch it off in about a minute, and record every attempt for the institution's own monitoring.
+
+## 2. Blast radius: what each breach can do
+
+| What is breached | What the attacker gets | What they can do through Sentinel | What stops or limits it | Status |
+|---|---|---|---|---|
+| The institution's beacon **signing key** | The ability to sign contact beacons and Sender Passes | Without members' secrets: a beacon full of random entries so most calls match by chance. With them: CONFIRMED on chosen members' phones | Phones refuse a beacon over 100,000 entries or longer than the 5-minute window, so a forged beacon can do no worse than the honest worst case (about 1 false confirmation in 7,000 checks, not aimable; `beacon.rs` `a_stolen_key_cannot_sign_an_oversized_or_long_filter`). **Emergency stop** revokes the key on every phone at its next routine download, about a minute (section 3) | **Built** |
+| The beacon service's **stored member secrets** (state or database copied) | Each enrolled member's 32-byte secret | Combined with the signing key or a contacts key: CONFIRMED for chosen members. Alone: test whether the institution contacted a member in the last 5 minutes | Emergency stop (signing key); per-member limit (contacts key); re-enrollment issues new secrets | **Built**; encrypted storage in the institution's database **Not built** |
+| A **dialer, texting or mail system API key**, or the **Twilio auth token** | Recording contacts | Make the next scam call to a chosen member show CONFIRMED | At most 20 confirmations per member per hour (configurable); an institution-wide spike over 20,000 a minute pauses the service; every refusal and bad signature is a security event; a Twilio connector can be pinned to one account (`AccountSid`) | **Built** (`tests/containment.rs`) |
+| The **member phone lookup data** (keyed phone hashes, for connectors) | Hashes of member phone numbers | Without the key, nothing. With the key, the numbers can be recovered by trying every number (about 10 billion: seconds on a graphics card) | The key lives in its own file (`--lookup-key-file`), never in the state file; a copy of the state alone is useless (`the_phone_lookup_key_stays_out_of_the_state_file...`). Production: a secret store or HSM separate from the database | **Built**; separate secret store **Institution's** |
+| An **enrollment desk key** | Enrolling member references | Issue enrollment links for references it knows; a link is useless unless a member's phone scans it | Per-key routes, rates, audit log | **Built** |
+| The **emergency key** of the institution | Signing stop notices | Switch verification off for that institution (members see "cannot confirm") | A stop can only take trust away; the registry operator can list a new emergency key in the next release | **Built** (by design, the safe direction) |
+| The **Sentinel service** (K6 Labs) | Registry serving, beacon cache, stop notices | Serve an old registry (refused: serial only moves forward), withhold beacons (phones show cannot confirm), withhold a stop notice | Phones verify everything against keys built into the app or listed in the root-signed registry; the institution can also stop by pausing its own service | **Built** |
+| The **registry root key** | Deciding which keys and numbers count as an institution's | List an attacker's key or number as the institution's, for every phone | Hybrid signature (P-256 and ML-DSA-65, both required) | **Partial**: development key file today. HSM, key ceremony and root rotation **Not built** (threat model T-8) |
+| A **member's phone** (malware, theft) | That phone | Nothing about other members; nothing at the institution | Secrets in the key store, not backed up; unenroll at the institution | **Built** (threat model T-24) |
+
+## 3. Controls
+
+### 3.1 Emergency stop (phones)
+
+`crates/sentinel-trust/src/stop.rs`, `crates/sentinel-core/src/engine.rs` (`apply_stop`), `crates/sentinel-relay-svc` (`POST /v1/stop`).
+
+- A stop notice names signing key ids of one institution and is signed by an **emergency key**: the institution's (kept offline by its security team, listed in its registry entry as `emergency_keys`) or the Sentinel operator's (listed in the registry body), for when the institution cannot act in time. A signing key can never sign a stop.
+- The security team posts it to the Sentinel service (`POST /v1/stop`), which checks it against the registry release it serves and keeps it across restarts (`--stops-file`). From then on, the beacon request phones already make is answered with the notice: once a minute while enrolled on Android and desktop, and when the member taps Verify caller on iPhone (threat model T-21). The institution's own beacon server is not asked, so a breached server cannot suppress it.
+- The phone verifies the notice against its registry, revokes the keys for good (kept in its saved state, applied to every later registry release), and drops the institution's beacon. Calls then show **"cannot confirm"**, never CONFIRMED, and Sender Passes signed by the revoked key are refused. The wording on the phone is neutral: it does not tell members that a breach occurred, because breach disclosure is the institution's.
+- Older apps that cannot read a notice treat it as a bad beacon and keep their last one, which goes stale within 3 minutes; after that they confirm nothing.
+- No new background work: the notice rides the existing beacon download, which already runs only while the member is enrolled.
+- Tested end to end (`crates/sentinel-relay-svc/tests/breach.rs`): a stolen key and a member's secret make a scam call CONFIRMED; the stolen key and an unknown key cannot post a stop; the security team's stop is served in place of the beacon without asking the breached server; the phone then shows cannot confirm, refuses the forged beacon and the key for passes, and still does after a restart; the service keeps the stop across its own restart; the operator's key works too.
+
+### 3.2 Limits, kill switch and event feed (the institution's service)
+
+`crates/sentinel-beacon-svc/src/guard.rs`; options `--member-contacts-per-hour`, `--max-contacts-per-minute`, `--pause-file`, `--security-log`, `--lookup-key-file` (or the same fields per tenant).
+
+| Control | Behaviour |
+|---|---|
+| Per-member limit | At most 20 contacts recorded per member per hour (default). More are answered `recorded: false` and written as a `member_limit` event |
+| Spike pause | More than 20,000 contacts in one minute (default; the rate at which the beacon reaches the size phones accept) pauses the service and writes `spike_pause` |
+| Kill switch | `POST /v1/pause` with a key that has the `emergency` scope. While paused, `GET /v1/beacon` answers 503 and phones show cannot confirm. **There is no resume route**: with a pause file, only deleting the file on the host resumes, and a restart does not; a stolen key can pause but never resume |
+| Security events | One JSON line per event in the security log: `unknown_key`, `key_not_allowed`, `rate_limited`, `webhook_signature_invalid`, `webhook_wrong_account`, `member_limit`, `spike_pause`, `paused`, `resumed`. Fields: `time`, `institution`, `event`, `system`, `route`, `status`; never a member reference, a number or a secret (checked field by field in `tests/containment.rs`). Unknown-key events are written at most twice a minute, so a guesser cannot flood the log |
+| Separate lookup key | The phone lookup key is read from its own file and never written to the state file |
+| Twilio account pin | `account_sid` in a Twilio connector refuses events from any other account, even correctly signed ones |
+
+Forward the security log with the log shipper the institution already runs (for example the Splunk Universal Forwarder, the Azure Monitor Agent for Microsoft Sentinel, or syslog). Sentinel does not ship a connector for any monitoring product (**Not built**); the format is plain JSON lines so any of them can read it.
+
+## 4. Incident runbook
+
+For the institution's incident response plan. Steps 1 to 3 take minutes.
+
+1. **Contain.** Pause the beacon service: `POST /v1/pause` with the security team's emergency-scope key, or create the pause file on the host by hand. Members' phones show "cannot confirm" within about a minute.
+2. **Revoke on phones.** If a signing key may be exposed, sign a stop notice with the offline emergency key and post it to the Sentinel service (`POST /v1/stop`). Every enrolled phone revokes the key at its next download. If the institution cannot do this in time, ask the Sentinel operator, whose emergency key can do it too.
+3. **Rotate.** Replace the exposed API keys (systems file holds only their hashes), the Twilio auth token, and, if the state or database may be copied, the lookup key; members' secrets are replaced by re-enrolling.
+4. **New signing key.** Generate a new signing key and ask the registry operator to list it in a new registry release. The operator then removes the stop notice from the service's stops file, so new beacons flow; phones that have not yet fetched the new release show cannot confirm until they do.
+5. **Resume.** Delete the pause file on the host. The `resumed` event is written.
+6. **Review.** The audit log (hash-chained, `--verify-audit`) and the security log show which systems called what and when.
+
+## 5. Not built yet
+
+| Item | What closes it |
+|---|---|
+| Signing keys in an HSM | PKCS#11 signing (the code from Project ROBZ can be reused) and an HSM at the host |
+| Member secrets encrypted in the institution's database | A storage adapter for the institution's database, with encryption keys in its key management |
+| Registry root key ceremony and rotation | HSM, ceremony script and witnesses (threat model T-8) |
+| Ready-made connectors for monitoring products | Per-product setup notes tested against a real Splunk or Microsoft Sentinel workspace |
+| A registry release reaching phones faster than on app open | The stop notice covers revocation within a minute; other registry changes still arrive when the app fetches |
+| Outside security review of these controls | Milestone 6 audit |

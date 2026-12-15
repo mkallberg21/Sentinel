@@ -55,6 +55,11 @@ pub struct Institution {
     pub keys: Vec<PublicKey>,
     /// Where the institution publishes its contact beacon, if it takes part.
     pub beacon_url: Option<String>,
+    /// Keys the institution's security team keeps offline to sign emergency stop notices
+    /// (`stop.rs`) that revoke its signing keys after a breach. Never used to sign beacons or
+    /// passes. Absent (and not part of the signed form) when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub emergency_keys: Vec<PublicKey>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +87,10 @@ pub struct RegistryBody {
     /// Absent (and not part of the signed form) when empty, so older registries verify.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub billing_keys: Vec<PublicKey>,
+    /// Keys the Sentinel operator keeps offline to sign emergency stop notices for any
+    /// institution (`stop.rs`), for when the institution cannot act in time. Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub emergency_keys: Vec<PublicKey>,
 }
 
 /// A remote-access tool: something that lets another person see or control the device.
@@ -223,6 +232,17 @@ impl Registry {
         }
         Ok(k)
     }
+    /// The verified release.
+    pub fn body(&self) -> &RegistryBody {
+        &self.body
+    }
+    /// Revoke keys on this device only, from a verified emergency stop notice. Survives
+    /// registry updates because the engine applies it again to every newer release.
+    pub fn revoke_locally(&mut self, ids: &[String]) {
+        self.body.revoked.extend(ids.iter().cloned());
+        self.body.revoked.sort();
+        self.body.revoked.dedup();
+    }
     pub fn is_revoked(&self, key_id: &str) -> bool {
         self.body.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
     }
@@ -277,10 +297,12 @@ pub(crate) mod tests {
                 safe_route: SafeRoute { phone: "+18005550142".into(), url: "https://harborfinancial.example".into() },
                 keys: vec![key.public.clone()],
                 beacon_url: None,
+                emergency_keys: vec![],
             }],
             revoked: vec![],
             advisory_keys: vec![],
             billing_keys: vec![],
+            emergency_keys: vec![],
             remote_access: vec![],
         }
     }

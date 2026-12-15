@@ -24,6 +24,10 @@ struct Args {
     /// Signed threat advisories to serve at /v1/advisories (written by sentinel-watchtower).
     #[arg(long)]
     advisories_file: Option<String>,
+    /// Emergency stop notices in force (JSON, kept across restarts). Needs --registry-file;
+    /// see docs/BREACH-CONTAINMENT.md.
+    #[arg(long)]
+    stops_file: Option<String>,
     /// Signed registry to serve at /v1/registry.
     #[arg(long)]
     registry_file: Option<String>,
@@ -97,14 +101,20 @@ async fn main() {
     if let Some(f) = &a.advisories_file {
         app = sentinel_relay_svc::with_advisories(app, f.into());
     }
+    let mut stops = None;
     if let Some(f) = &a.registry_file {
         app = sentinel_relay_svc::with_registry(app, f.into());
+        let (with, s) = sentinel_relay_svc::with_stops(app, f.into(), a.stops_file.as_ref().map(Into::into));
+        let n = s.lock().map(|g| g.len()).unwrap_or(0);
+        println!("emergency stops: {n} in force");
+        app = with;
+        stops = Some(s);
     }
     if let Some(f) = &a.beacon_sources {
         let m: std::collections::HashMap<String, String> =
             serde_json::from_str(&std::fs::read_to_string(f).expect("read beacon sources"))
                 .expect("beacon sources JSON");
-        app = sentinel_relay_svc::with_beacon_proxy(app, m);
+        app = sentinel_relay_svc::with_beacon_proxy_and_stops(app, m, stops.clone());
     }
     if !a.breach_upstream.is_empty() {
         app = sentinel_relay_svc::with_breach_proxy(app, a.breach_upstream.clone());

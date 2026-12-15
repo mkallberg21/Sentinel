@@ -58,10 +58,12 @@ fn registry_body(inst: &KeyPair) -> RegistryBody {
             safe_route: SafeRoute { phone: "+18005550142".into(), url: "https://harborfinancial.example".into() },
             keys: vec![inst.public.clone()],
             beacon_url: Some("https://beacon.harborfinancial.example/v1/beacon".into()),
+            emergency_keys: vec![],
         }],
         revoked: vec![],
         advisory_keys: vec![],
         billing_keys: vec![],
+        emergency_keys: vec![],
         remote_access: vec![],
     }
 }

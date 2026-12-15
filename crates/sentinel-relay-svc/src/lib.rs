@@ -151,16 +151,83 @@ fn serve_file(app: Router, route: &'static str, file: std::path::PathBuf) -> Rou
 
 type BeaconCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;
 
+/// Emergency stop notices in force, by institution id (signed JSON as posted).
+pub type Stops = Arc<Mutex<HashMap<String, String>>>;
+
+/// `POST /v1/stop`: an emergency stop notice (`sentinel_trust::stop`) signed by an
+/// institution's or the operator's offline emergency key, checked here against the registry
+/// release this service serves (`registry_file`) and kept in `stops_file` across restarts.
+/// From then on `GET /v1/beacon/{institution}` answers with the notice instead of the beacon,
+/// on the request devices already make every minute, so every enrolled device revokes the
+/// named keys within about a minute. Anyone may post: only a valid signature is accepted, and
+/// a notice can only take trust away. It stays in force until the operator removes it from
+/// the file after the institution has new keys in a registry release (docs/BREACH-CONTAINMENT.md).
+pub fn with_stops(
+    app: Router,
+    registry_file: std::path::PathBuf,
+    stops_file: Option<std::path::PathBuf>,
+) -> (Router, Stops) {
+    let loaded: HashMap<String, String> = stops_file
+        .as_ref()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let stops: Stops = Arc::new(Mutex::new(loaded));
+    let st = stops.clone();
+    let post_stop = move |body: axum::body::Bytes| {
+        let (stops, registry_file, stops_file) = (st.clone(), registry_file.clone(), stops_file.clone());
+        async move {
+            let Ok(notice) = serde_json::from_slice::<sentinel_trust::stop::SignedStop>(&body) else {
+                return (StatusCode::BAD_REQUEST, "not a stop notice").into_response();
+            };
+            let reg: Option<sentinel_trust::registry::SignedRegistry> =
+                std::fs::read_to_string(&registry_file).ok().and_then(|t| serde_json::from_str(&t).ok());
+            let Some(reg) = reg else { return (StatusCode::SERVICE_UNAVAILABLE, "no registry").into_response() };
+            if let Err(e) = notice.verify_against(&reg.body) {
+                return (StatusCode::FORBIDDEN, format!("refused: {e}")).into_response();
+            }
+            let id = notice.stop.institution.clone();
+            let mut g = stops.lock().unwrap_or_else(|e| e.into_inner());
+            g.insert(id.clone(), String::from_utf8_lossy(&body).into_owned());
+            if let Some(f) = &stops_file {
+                let tmp = f.with_extension("tmp");
+                if std::fs::write(&tmp, serde_json::to_string(&*g).unwrap_or_default()).is_err()
+                    || std::fs::rename(&tmp, f).is_err()
+                {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, "stop accepted in memory but not saved")
+                        .into_response();
+                }
+            }
+            eprintln!("emergency stop in force for {id}");
+            Json(serde_json::json!({ "institution": id, "in_force": true })).into_response()
+        }
+    };
+    let app = app.merge(Router::new().route("/v1/stop", post(post_stop)).layer(DefaultBodyLimit::max(16 * 1024)));
+    (app, stops)
+}
+
 /// `GET /v1/beacon/{institution}`: the institution's latest signed beacon, fetched by this
 /// service from the institution's beacon address (`sources`: id to URL) and cached for 20
 /// seconds. Reached through the oblivious relay, so the institution sees only this service
 /// asking, and this service never sees which device asked. Devices verify the signature.
 pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Router {
+    with_beacon_proxy_and_stops(app, sources, None)
+}
+
+/// [`with_beacon_proxy`], answering with the emergency stop notice in force for an
+/// institution ([`with_stops`]) instead of its beacon. The institution's own server is not
+/// asked at all then, so a breached beacon server cannot suppress the notice.
+pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>, stops: Option<Stops>) -> Router {
     let cache: BeaconCache = Arc::new(Mutex::new(HashMap::new()));
     let sources = Arc::new(sources);
     let serve = move |Path(id): Path<String>| {
-        let (cache, sources) = (cache.clone(), sources.clone());
+        let (cache, sources, stops) = (cache.clone(), sources.clone(), stops.clone());
         async move {
+            if let Some(notice) =
+                stops.as_ref().and_then(|s| s.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned())
+            {
+                return ([("content-type", "application/json")], notice).into_response();
+            }
             let Some(url) = sources.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
             if let Some((at, body)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
                 if at.elapsed() < std::time::Duration::from_secs(20) {

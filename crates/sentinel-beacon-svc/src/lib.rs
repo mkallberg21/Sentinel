@@ -6,6 +6,7 @@
 //! | `POST /v1/contacts` | institution dialer, texting or mail system (API key) | record that the institution contacted a customer now |
 //! | `POST /v1/pass` | institution mail or messaging system (API key) | issue a Sender Pass for one message |
 //! | `POST /v1/unenroll` | institution (API key) | forget a customer's pairwise secret |
+//! | `POST /v1/pause` | the institution's security team (API key, `emergency` scope) | stop serving the beacon now; resumed only on the host ([`guard`]) |
 //! | `POST /v1/hooks/{name}` | the institution's calling or texting platform (its own webhook settings) | record a contact from a vendor event ([`connectors`]) |
 //! | `GET /v1/beacon` | anyone, through the oblivious relay | the latest signed beacon (fingerprints only) |
 //! | `GET /v1/branding` | the institution's app (SDK screens), hosted pages, emails | the branding members see: Sentinel by K6 Labs unless this tenant has white label on ([`sentinel_branding`]) |
@@ -41,6 +42,7 @@ use std::sync::{Arc, Mutex};
 
 pub mod audit;
 pub mod connectors;
+pub mod guard;
 pub mod tenants;
 
 /// What an API key may do.
@@ -51,9 +53,23 @@ pub enum Scope {
     Unenroll,
     Contacts,
     Pass,
+    /// The kill switch, `POST /v1/pause` ([`guard`]).
+    Emergency,
 }
 
-pub const ALL_SCOPES: [Scope; 4] = [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass];
+pub const ALL_SCOPES: [Scope; 5] = [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency];
+
+impl Scope {
+    fn name(self) -> &'static str {
+        match self {
+            Scope::Enroll => "enroll",
+            Scope::Unenroll => "unenroll",
+            Scope::Contacts => "contacts",
+            Scope::Pass => "pass",
+            Scope::Emergency => "emergency",
+        }
+    }
+}
 
 /// One institution system and its key. The key file holds only the SHA-256 of the key.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,6 +112,10 @@ pub struct Inner {
     /// Key for the member phone lookup: HMAC-SHA256(key, digits) to member references.
     lookup_key: Zeroizing<[u8; 32]>,
     phones: HashMap<[u8; 32], Vec<String>>,
+    /// The lookup key comes from its own file and is never written to the state file.
+    lookup_key_external: bool,
+    /// Limits, pause and security events ([`guard`]).
+    guard: guard::Guard,
     clock: fn() -> u64,
 }
 
@@ -132,6 +152,8 @@ impl AppState {
             connectors: HashMap::new(),
             lookup_key,
             phones: HashMap::new(),
+            lookup_key_external: false,
+            guard: guard::Guard::default(),
             clock,
         })))
         .with_systems(vec![System {
@@ -161,6 +183,55 @@ impl AppState {
     pub fn with_audit(self, log: audit::AuditLog) -> Self {
         self.lock().audit = Some(log);
         self
+    }
+
+    /// Contact limits ([`guard`]).
+    pub fn with_guard(self, cfg: guard::GuardConfig) -> Self {
+        self.lock().guard.cfg = cfg;
+        self
+    }
+
+    /// Keep a pause in this file: while it exists the beacon is not served; deleting it on
+    /// the host is the only way to resume ([`guard`]).
+    pub fn with_pause_file(self, f: std::path::PathBuf) -> Self {
+        self.lock().guard.pause_file = Some(f);
+        self
+    }
+
+    /// Append security events (JSON lines, no member data) to this file ([`guard`]).
+    pub fn with_security_log(self, f: std::path::PathBuf) -> Self {
+        self.lock().guard.security_log = Some(f);
+        self
+    }
+
+    /// Read the member phone lookup key from its own file (hex; created with a random key if
+    /// missing), so a copy of the state file alone does not let anyone test phone numbers
+    /// against the stored hashes. Production: a secret store or HSM separate from the
+    /// database that holds the hashes.
+    pub fn with_lookup_key_file(self, f: &std::path::Path) -> Result<Self, String> {
+        let key = match std::fs::read_to_string(f) {
+            Ok(h) => hex::decode(h.trim())
+                .ok()
+                .and_then(|b| <[u8; 32]>::try_from(b).ok())
+                .ok_or_else(|| format!("{}: not a 32-byte hex key", f.display()))?,
+            Err(_) => {
+                let mut k = [0u8; 32];
+                rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+                std::fs::write(f, hex::encode(k)).map_err(|e| format!("{}: {e}", f.display()))?;
+                k
+            }
+        };
+        {
+            let mut g = self.lock();
+            *g.lookup_key = key;
+            g.lookup_key_external = true;
+        }
+        Ok(self)
+    }
+
+    /// Whether the beacon is paused now.
+    pub fn paused(&self) -> bool {
+        is_paused(&mut self.lock())
     }
 
     /// Serve the vendor webhooks in a connectors file ([`connectors::load`]). A generic
@@ -252,11 +323,14 @@ impl AppState {
     pub fn export_state(&self) -> serde_json::Value {
         let g = self.lock();
         let phones: HashMap<String, &Vec<String>> = g.phones.iter().map(|(k, v)| (hex::encode(k), v)).collect();
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "customers": g.customers.iter().map(|(k, v)| (k.clone(), hex::encode(v.as_ref()))).collect::<HashMap<_, _>>(),
-            "lookup_key": hex::encode(g.lookup_key.as_ref()),
             "phones": phones,
-        })
+        });
+        if !g.lookup_key_external {
+            v["lookup_key"] = hex::encode(g.lookup_key.as_ref()).into();
+        }
+        v
     }
     /// Reads [`Self::export_state`], or the older file of customer secrets only.
     pub fn import_state(&self, v: serde_json::Value) {
@@ -270,7 +344,9 @@ impl AppState {
             self.import_customers(m);
         }
         let mut g = self.lock();
-        if let Some(k) =
+        if g.lookup_key_external {
+            // the key file wins; a key in the state file is ignored
+        } else if let Some(k) =
             v["lookup_key"].as_str().and_then(|h| hex::decode(h).ok()).and_then(|b| <[u8; 32]>::try_from(b).ok())
         {
             *g.lookup_key = k;
@@ -303,7 +379,12 @@ const UNKNOWN: &str = "(unknown key)";
 /// written to the audit log once when the minute's first one arrives and once when the
 /// limit is reached, so guessing is visible without letting a guesser fill the log
 /// (review SR-14).
-fn refuse_unknown(g: &mut Inner, scope: Scope) -> StatusCode {
+pub(crate) fn refuse_unknown(g: &mut Inner, scope: Scope) -> StatusCode {
+    refuse_unknown_as(g, scope, "unknown_key")
+}
+
+/// [`refuse_unknown`], naming the security event (for example a bad webhook signature).
+pub(crate) fn refuse_unknown_as(g: &mut Inner, scope: Scope, event: &str) -> StatusCode {
     let t = (g.clock)();
     let b = g.buckets.entry(UNKNOWN.into()).or_insert(Bucket { minute: t / 60, used: 0 });
     if b.minute != t / 60 {
@@ -318,8 +399,45 @@ fn refuse_unknown(g: &mut Inner, scope: Scope) -> StatusCode {
         if let Some(a) = g.audit.as_mut() {
             a.record(t, UNKNOWN, scope, None, code.as_u16());
         }
+        g.guard.event(t, &g.institution, event, UNKNOWN, scope.name(), code.as_u16());
     }
     code
+}
+
+/// Write a security event for the institution's monitoring ([`guard`]).
+pub(crate) fn security_event(g: &Inner, event: &str, system: &str, scope: Scope, status: StatusCode) {
+    g.guard.event((g.clock)(), &g.institution, event, system, scope.name(), status.as_u16());
+}
+
+/// Whether the beacon is paused, writing a security event when the pause file was removed.
+fn is_paused(g: &mut Inner) -> bool {
+    let (paused, resumed) = g.guard.check();
+    if resumed {
+        security_event(g, "resumed", "(pause file removed)", Scope::Emergency, StatusCode::OK);
+    }
+    paused
+}
+
+/// Record one contact for an enrolled member, within the limits ([`guard`]). Returns
+/// whether it was recorded.
+pub(crate) fn record_contact(g: &mut Inner, who: &str, customer_ref: &str, channel: Channel, origin: &str) -> bool {
+    let t = (g.clock)();
+    let Some(k) = g.customers.get(customer_ref).map(|k| **k) else { return false };
+    match g.guard.admit(customer_ref, t) {
+        guard::Admit::MemberLimit => {
+            security_event(g, "member_limit", who, Scope::Contacts, StatusCode::TOO_MANY_REQUESTS);
+            return false;
+        }
+        guard::Admit::Spike => {
+            g.guard.pause("contact spike");
+            security_event(g, "spike_pause", who, Scope::Contacts, StatusCode::SERVICE_UNAVAILABLE);
+        }
+        guard::Admit::Yes => {}
+    }
+    g.publisher.record(&k, channel, origin, t);
+    // the next beacon request rebuilds the filter with this contact in it
+    g.latest = None;
+    true
 }
 
 /// Which system is calling, if its key is valid and allowed `scope`; and whether it is
@@ -361,6 +479,8 @@ fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<String, Status
         if let Some(a) = g.audit.as_mut() {
             a.record(t, &sys.name, scope, None, code.as_u16());
         }
+        let ev = if code == StatusCode::FORBIDDEN { "key_not_allowed" } else { "rate_limited" };
+        security_event(&g, ev, &sys.name, scope, code);
     }
     result
 }
@@ -464,15 +584,8 @@ async fn contact(
     let who = authorize(&s, &h, Scope::Contacts)?;
     let r: ContactReq = parse(&s, &who, Scope::Contacts, &body)?;
     log(&s, &who, Scope::Contacts, Some(&r.customer_ref), StatusCode::OK);
-    let mut g = s.lock();
-    let t = (g.clock)();
-    let Some(k) = g.customers.get(&r.customer_ref).map(|k| **k) else {
-        return Ok(Json(ContactResp { recorded: false }));
-    };
-    g.publisher.record(&k, r.channel, &r.origin, t);
-    // the next beacon request rebuilds the filter with this contact in it
-    g.latest = None;
-    Ok(Json(ContactResp { recorded: true }))
+    let recorded = record_contact(&mut s.lock(), &who, &r.customer_ref, r.channel, &r.origin);
+    Ok(Json(ContactResp { recorded }))
 }
 
 async fn pass(
@@ -522,12 +635,35 @@ async fn unenroll(
     log(&s, &who, Scope::Unenroll, Some(&r.customer_ref), StatusCode::OK);
     let mut g = s.lock();
     forget_phones(&mut g, &r.customer_ref);
+    g.guard.forget(&r.customer_ref);
     let removed = g.customers.remove(&r.customer_ref).is_some();
     Ok(Json(UnenrollResp { removed }))
 }
 
-async fn beacon(State(s): State<AppState>) -> Json<SignedBeacon> {
-    Json(s.refresh())
+/// 503 while paused ([`guard`]): devices then show "cannot confirm", never CONFIRMED.
+async fn beacon(State(s): State<AppState>) -> Result<Json<SignedBeacon>, StatusCode> {
+    if s.paused() {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    Ok(Json(s.refresh()))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct PauseResp {
+    pub paused: bool,
+    /// True when a pause file holds the pause (resume by deleting it on the host); false
+    /// when the pause lasts until the service restarts.
+    pub held_by_file: bool,
+}
+
+/// The kill switch: stop serving the beacon now. There is no resume route on purpose.
+async fn pause(State(s): State<AppState>, h: HeaderMap) -> Result<Json<PauseResp>, StatusCode> {
+    let who = authorize(&s, &h, Scope::Emergency)?;
+    log(&s, &who, Scope::Emergency, None, StatusCode::OK);
+    let mut g = s.lock();
+    g.guard.pause("kill switch");
+    security_event(&g, "paused", &who, Scope::Emergency, StatusCode::OK);
+    Ok(Json(PauseResp { paused: true, held_by_file: g.guard.pause_file.is_some() }))
 }
 
 async fn branding(State(s): State<AppState>) -> Json<sentinel_branding::Effective> {
@@ -542,6 +678,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/pass", post(pass))
         .route("/v1/unenroll", post(unenroll))
         .route("/v1/hooks/{name}", post(connectors::hook))
+        .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))
         .with_state(s)

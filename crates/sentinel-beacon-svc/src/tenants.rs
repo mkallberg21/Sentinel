@@ -40,6 +40,13 @@ pub struct TenantConfig {
     pub branding_file: Option<String>,
     /// Vendor webhooks for this tenant ([`crate::connectors`]).
     pub connectors_file: Option<String>,
+    /// Breach containment ([`crate::guard`]): kill-switch pause file, security event log,
+    /// member phone lookup key file, and contact limits.
+    pub pause_file: Option<String>,
+    pub security_log: Option<String>,
+    pub lookup_key_file: Option<String>,
+    pub member_contacts_per_hour: Option<u32>,
+    pub max_contacts_per_minute: Option<u32>,
 }
 
 pub struct Tenant {
@@ -111,6 +118,9 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.audit_key_file.as_ref(),
             c.branding_file.as_ref(),
             c.connectors_file.as_ref(),
+            c.pause_file.as_ref(),
+            c.security_log.as_ref(),
+            c.lookup_key_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
@@ -169,6 +179,20 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         }
         if let Some(f) = &c.connectors_file {
             st = st.with_connectors(&at(f)).map_err(fail)?;
+        }
+        let d = crate::guard::GuardConfig::default();
+        st = st.with_guard(crate::guard::GuardConfig {
+            member_contacts_per_hour: c.member_contacts_per_hour.unwrap_or(d.member_contacts_per_hour),
+            max_contacts_per_minute: c.max_contacts_per_minute.unwrap_or(d.max_contacts_per_minute),
+        });
+        if let Some(f) = &c.pause_file {
+            st = st.with_pause_file(at(f));
+        }
+        if let Some(f) = &c.security_log {
+            st = st.with_security_log(at(f));
+        }
+        if let Some(f) = &c.lookup_key_file {
+            st = st.with_lookup_key_file(&at(f)).map_err(fail)?;
         }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }

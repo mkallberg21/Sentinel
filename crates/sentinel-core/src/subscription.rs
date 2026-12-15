@@ -160,6 +160,7 @@ mod tests {
             revoked,
             advisory_keys: vec![],
             billing_keys: billing.iter().map(|k| k.public.clone()).collect(),
+            emergency_keys: vec![],
             remote_access: vec![],
         };
         SignedRegistry::sign(&root, body).verify(&root.public(), T, None).unwrap()

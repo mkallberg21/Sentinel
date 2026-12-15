@@ -243,6 +243,7 @@ pub struct Sentinel {
     /// Threat advisories in force (see `advisory`), and the newest serial accepted.
     advisories: Vec<crate::advisory::Advisory>,
     advisory_serial: Option<u64>,
+    stopped_keys: Vec<String>,
     pub mode: Mode,
 }
 
@@ -269,7 +270,14 @@ pub struct Durable {
     /// Newest threat-advisory serial accepted (no rollback to fewer warnings).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advisory_serial: Option<u64>,
+    /// Institution key ids revoked by emergency stop notices (`sentinel_trust::stop`). Kept
+    /// for good: a revoked key never becomes trusted again on this device.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped_keys: Vec<String>,
 }
+
+/// Most key ids kept from stop notices (each notice names at most 16).
+const STOPPED_KEYS_KEPT: usize = 1024;
 
 pub const DURABLE_FORMAT: u32 = 1;
 
@@ -298,6 +306,8 @@ impl Sentinel {
         let mut s = Self::with_registry(root, reg, mode)?;
         let epoch = sentinel_trust::pass::epoch_of(now);
         s.advisory_serial = saved.advisory_serial;
+        s.stopped_keys = saved.stopped_keys.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
+        s.registry.revoke_locally(&s.stopped_keys);
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
         Ok(s)
     }
@@ -308,6 +318,7 @@ impl Sentinel {
             format: DURABLE_FORMAT,
             registry_serial: self.registry.serial(),
             advisory_serial: self.advisory_serial,
+            stopped_keys: self.stopped_keys.clone(),
             pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
         }
     }
@@ -326,6 +337,7 @@ impl Sentinel {
             shop_intel: None,
             advisories: Vec::new(),
             advisory_serial: None,
+            stopped_keys: Vec::new(),
             mode,
         })
     }
@@ -349,6 +361,7 @@ impl Sentinel {
     /// Replace the registry with a newer signed one (rollback refused).
     pub fn update_registry(&mut self, s: &SignedRegistry, now: u64) -> Result<(), Reason> {
         self.registry = s.verify(&self.root, now, Some(self.registry.serial()))?;
+        self.registry.revoke_locally(&self.stopped_keys);
         Ok(())
     }
 
@@ -372,11 +385,44 @@ impl Sentinel {
         v
     }
 
-    /// A beacon fetched through the relay. Refused unless signed by a listed key.
+    /// A beacon fetched through the relay. Refused unless signed by a listed key that is not
+    /// revoked, and within the size and time limits. A refused beacon also drops the one held
+    /// for that institution, so verification shows unavailable at once rather than trusting
+    /// an older filter from a key that may be stolen.
     pub fn add_beacon(&mut self, b: &SignedBeacon) -> Result<(), Reason> {
-        let v = b.verify(&self.registry)?;
-        self.beacons.insert(v.institution.clone(), v);
-        Ok(())
+        match b.verify(&self.registry) {
+            Ok(v) => {
+                self.beacons.insert(v.institution.clone(), v);
+                Ok(())
+            }
+            Err(e) => {
+                if self.registry.get(&b.body.institution).is_some() {
+                    self.beacons.remove(&b.body.institution);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// An emergency stop notice (served in place of the institution's beacon after a breach).
+    /// Verified against the registry; the keys it names are revoked on this device for good,
+    /// and the institution's beacon is dropped, so nothing it signed confirms a call or proves
+    /// a sender. Returns the institution.
+    pub fn apply_stop(&mut self, s: &sentinel_trust::stop::SignedStop) -> Result<String, Reason> {
+        let ids = s.verify(&self.registry)?.to_vec();
+        for id in ids {
+            if !self.stopped_keys.contains(&id) && self.stopped_keys.len() < STOPPED_KEYS_KEPT {
+                self.stopped_keys.push(id);
+            }
+        }
+        self.registry.revoke_locally(&self.stopped_keys);
+        self.beacons.remove(&s.stop.institution);
+        Ok(s.stop.institution.clone())
+    }
+
+    /// Key ids revoked by emergency stop notices on this device.
+    pub fn stopped_keys(&self) -> &[String] {
+        &self.stopped_keys
     }
 
     /// Score one window of call audio (16-bit PCM, 16 kHz, mono, little-endian; 1 to 6

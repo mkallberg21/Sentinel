@@ -26,6 +26,12 @@ pub const FORMAT: u32 = 1;
 pub const LOOKBACK_MINUTES: u64 = 5;
 /// A filter older than this many minutes is stale.
 pub const MAX_AGE_MINUTES: u64 = 3;
+/// Most fingerprints a device accepts in one filter. A stolen signing key could otherwise
+/// sign a filter so full that nearly any call matches by chance (millions of fingerprints
+/// make a 32-bit collision likely). At this cap a filter can do no worse than the honest
+/// worst case in the module notes: about 1 false confirmation in 7,000 checks, not aimable.
+/// The publisher keeps the newest contacts when it has more (about 20,000 a minute).
+pub const MAX_FINGERPRINTS: usize = 100_000;
 
 pub fn minute(t: u64) -> u64 {
     t / 60
@@ -91,6 +97,11 @@ impl BeaconPublisher {
         let to = minute(now);
         let from = to.saturating_sub(LOOKBACK_MINUTES);
         self.contacts.retain(|(m, _)| *m >= from);
+        // never publish more than devices accept: drop the oldest contacts first
+        if self.contacts.len() > MAX_FINGERPRINTS {
+            let extra = self.contacts.len() - MAX_FINGERPRINTS;
+            self.contacts.drain(..extra);
+        }
         let mut fps: Vec<u32> = self.contacts.iter().map(|(_, f)| *f).collect();
         fps.sort_unstable();
         fps.dedup();
@@ -120,7 +131,12 @@ pub struct Beacon {
 impl SignedBeacon {
     pub fn verify(&self, reg: &Registry) -> Result<Beacon, Reason> {
         let b = &self.body;
-        if b.format != FORMAT || b.from_minute > b.to_minute {
+        // a filter spans at most the lookback window and holds at most the cap
+        if b.format != FORMAT
+            || b.from_minute > b.to_minute
+            || b.to_minute - b.from_minute > LOOKBACK_MINUTES
+            || b.fingerprints.len() > MAX_FINGERPRINTS * 8
+        {
             return Err(Reason::Malformed);
         }
         let key = reg.active_key(&b.institution, &b.key_id)?;
@@ -224,10 +240,12 @@ mod tests {
                 safe_route: SafeRoute { phone: "+18005550142".into(), url: "https://harborfinancial.example".into() },
                 keys: vec![key.public.clone()],
                 beacon_url: Some("https://beacon.harborfinancial.example".into()),
+                emergency_keys: vec![],
             }],
             revoked: vec![],
             advisory_keys: vec![],
             billing_keys: vec![],
+            emergency_keys: vec![],
             remote_access: vec![],
         };
         SignedRegistry::sign(&root, body).verify(&root.public(), 1, None).unwrap()
@@ -295,6 +313,44 @@ mod tests {
         let per_minute = b.len() as f64 / 4_294_967_296.0 * checks as f64;
         eprintln!("{hits} false confirmations in {checks} checks; one minute's rate predicts {per_minute:.1}, six minutes' {:.1}", 6.0 * per_minute);
         assert!(hits > 3.0 * per_minute && hits < 9.0 * per_minute, "{hits} not near 6 x {per_minute:.1}");
+    }
+
+    /// Breach containment: a stolen signing key cannot sign a filter that confirms most calls
+    /// (millions of fingerprints) or one that spans hours; the publisher never exceeds the cap.
+    #[test]
+    fn a_stolen_key_cannot_sign_an_oversized_or_long_filter() {
+        let k = KeyPair::generate();
+        let r = reg(&k);
+        let sign = |from: u64, to: u64, n: u32| {
+            let fingerprints: String = (0..n).map(|i| format!("{:08x}", i.wrapping_mul(40_503))).collect();
+            let mut v: Vec<&str> = (0..n as usize).map(|i| &fingerprints[i * 8..i * 8 + 8]).collect();
+            v.sort_unstable();
+            v.dedup();
+            let body = BeaconBody {
+                format: FORMAT,
+                institution: "harbor-financial".into(),
+                key_id: k.public.id.clone(),
+                from_minute: from,
+                to_minute: to,
+                fingerprints: v.concat(),
+            };
+            let sig = k.sign(message(&body));
+            SignedBeacon { body, sig }
+        };
+        assert!(sign(100, 105, 1_000).verify(&r).is_ok(), "control: an honest filter");
+        assert!(sign(100, 105, MAX_FINGERPRINTS as u32).verify(&r).is_ok(), "control: at the cap");
+        assert_eq!(sign(100, 105, MAX_FINGERPRINTS as u32 + 1).verify(&r).unwrap_err(), Reason::Malformed);
+        assert_eq!(sign(100, 106, 10).verify(&r).unwrap_err(), Reason::Malformed, "longer than the lookback");
+
+        let mut p =
+            BeaconPublisher::new("harbor-financial", KeyPair::from_secret_hex(&k.secret_hex_dev_only()).unwrap());
+        for i in 0..(MAX_FINGERPRINTS as u32 + 500) {
+            let mut s = [0u8; 32];
+            s[..4].copy_from_slice(&i.to_be_bytes());
+            p.record(&s, Channel::Sms, "+1 800 555 0142", 6_000);
+        }
+        let b = p.publish(6_000).verify(&r).expect("the publisher stays within the cap");
+        assert!(b.len() <= MAX_FINGERPRINTS);
     }
 
     #[test]
