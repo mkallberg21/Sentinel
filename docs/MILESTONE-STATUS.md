@@ -92,6 +92,17 @@ Added in response to the competitive brief (docs/GAP-PLAN.md). It is not part of
 | Remote-access list updated by a signed registry release | Built | `registry_release_adds_remote_access_tools` |
 | Email breach alerts, insurance, identity restoration | Not built | Need a paid data licence or partners |
 
+## Beyond the milestones: safe code and panic help
+
+From the $5 value review: features only an institution-connected tool can offer. Not part of the milestone price, so the percentages above leave it out. Details: docs/SAFE-CODE.md.
+
+| Item | State | Evidence or what is missing |
+|---|---|---|
+| Two-way safe code (agent reads six digits, the member's app checks them) | Built: core, institution service (`POST /v1/safe-code`, OpenAPI 1.4.0), Python and JavaScript clients, Android, desktop | Worked example SC1; `tests/safe_code.rs` in core and service. iPhone screens not built. Not yet used on a real call |
+| Safe codes after an emergency stop | Built | Phones refuse codes from the secret they held when the stop arrived, until the member enrolls again |
+| Panic help (hang up, call the verified number) | Built: core, Android, desktop | Worked example SC2. iPhone not built |
+| "Is this really you?" button to the fraud team | Not built | Needs a route from the phone through the service to the institution |
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.

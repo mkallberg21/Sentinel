@@ -19,6 +19,7 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 | `POST /v1/contacts` | `{"customer_ref", "channel": "call"\|"sms"\|"email", "origin": "+18005550142"}` | `{"recorded": true}`, or `false` if the customer never enrolled. Call this from the dialer, texting platform or mail system at the moment of contact |
 | `POST /v1/pass` | `{"customer_ref"}` or `{"address"}`, plus `"channel"` | a Sender Pass to attach to the message |
 | `POST /v1/hooks/{name}` | the vendor's own event (see Connectors) | `{"recorded": true\|false}`. For calling and texting platforms set up in their own webhook settings, with no code |
+| `POST /v1/safe-code` | `{"customer_ref"}` | `{"institution", "code", "valid_until"}`: six digits for the agent to read out on a live call; the member types them into Sentinel (docs/SAFE-CODE.md). Scope `safe_code`; counts against the member's contact limit |
 | `POST /v1/unenroll` | `{"customer_ref"}` | `{"removed": true}`, or `false` if there was nothing to forget. The customer's contacts stop appearing in the beacon |
 | `GET /v1/beacon` | | the latest signed beacon: 32-bit fingerprints of keyed tokens, sorted. No customer references, numbers or names |
 | `GET /healthz` | | `ok` |

@@ -6,6 +6,7 @@
 //! | `POST /v1/contacts` | institution dialer, texting or mail system (API key) | record that the institution contacted a customer now |
 //! | `POST /v1/pass` | institution mail or messaging system (API key) | issue a Sender Pass for one message |
 //! | `POST /v1/unenroll` | institution (API key) | forget a customer's pairwise secret |
+//! | `POST /v1/safe-code` | the agent's screen (API key, `safe_code` scope) | the 6-digit code the agent reads out on a live call; the member's app checks it ([`sentinel_core::safecode`]) |
 //! | `POST /v1/pause` | the institution's security team (API key, `emergency` scope) | stop serving the beacon now; resumed only on the host ([`guard`]) |
 //! | `POST /v1/hooks/{name}` | the institution's calling or texting platform (its own webhook settings) | record a contact from a vendor event ([`connectors`]) |
 //! | `GET /v1/beacon` | anyone, through the oblivious relay | the latest signed beacon (fingerprints only) |
@@ -55,9 +56,13 @@ pub enum Scope {
     Pass,
     /// The kill switch, `POST /v1/pause` ([`guard`]).
     Emergency,
+    /// Two-way safe codes for agents, `POST /v1/safe-code`.
+    #[serde(rename = "safe_code")]
+    SafeCode,
 }
 
-pub const ALL_SCOPES: [Scope; 5] = [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency];
+pub const ALL_SCOPES: [Scope; 6] =
+    [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency, Scope::SafeCode];
 
 impl Scope {
     fn name(self) -> &'static str {
@@ -67,6 +72,7 @@ impl Scope {
             Scope::Contacts => "contacts",
             Scope::Pass => "pass",
             Scope::Emergency => "emergency",
+            Scope::SafeCode => "safe_code",
         }
     }
 }
@@ -648,6 +654,58 @@ async fn beacon(State(s): State<AppState>) -> Result<Json<SignedBeacon>, StatusC
     Ok(Json(s.refresh()))
 }
 
+#[derive(Deserialize)]
+pub struct SafeCodeReq {
+    pub customer_ref: String,
+}
+#[derive(Serialize, Deserialize)]
+pub struct SafeCodeResp {
+    pub institution: String,
+    /// Six digits for the agent to read out. Never shown to or asked of the member.
+    pub code: String,
+    /// Unix seconds after which the member's app no longer accepts it.
+    pub valid_until: u64,
+}
+
+/// A safe code for the agent on a live call with this member. It makes the member's app
+/// say the caller is really at the institution, so it is held to the same limits as a
+/// recorded contact (per-member limit, spike pause) and refused while paused (docs/SAFE-CODE.md).
+async fn safe_code(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<SafeCodeResp>, StatusCode> {
+    let who = authorize(&s, &h, Scope::SafeCode)?;
+    let r: SafeCodeReq = parse(&s, &who, Scope::SafeCode, &body)?;
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let result = if is_paused(&mut g) {
+        Err(StatusCode::SERVICE_UNAVAILABLE)
+    } else if let Some(k) = g.customers.get(&r.customer_ref).map(|k| Zeroizing::new(**k)) {
+        match g.guard.admit(&r.customer_ref, t) {
+            guard::Admit::MemberLimit => {
+                security_event(&g, "member_limit", &who, Scope::SafeCode, StatusCode::TOO_MANY_REQUESTS);
+                Err(StatusCode::TOO_MANY_REQUESTS)
+            }
+            guard::Admit::Spike => {
+                g.guard.pause("contact spike");
+                security_event(&g, "spike_pause", &who, Scope::SafeCode, StatusCode::SERVICE_UNAVAILABLE);
+                Err(StatusCode::SERVICE_UNAVAILABLE)
+            }
+            guard::Admit::Yes => Ok(k),
+        }
+    } else {
+        Err(StatusCode::NOT_FOUND)
+    };
+    let status = result.as_ref().map_or_else(|e| *e, |_| StatusCode::OK);
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::SafeCode, Some(&r.customer_ref), status.as_u16());
+    }
+    let k = result?;
+    let (code, valid_until) = sentinel_core::safecode::issue(&k, &g.institution, t);
+    Ok(Json(SafeCodeResp { institution: g.institution.clone(), code: code.to_string(), valid_until }))
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct PauseResp {
     pub paused: bool,
@@ -678,6 +736,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/pass", post(pass))
         .route("/v1/unenroll", post(unenroll))
         .route("/v1/hooks/{name}", post(connectors::hook))
+        .route("/v1/safe-code", post(safe_code))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))

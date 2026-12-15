@@ -167,6 +167,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         Text("Sentinel", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
 
+        PanicCard(app)
+
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 val lock = status.getJSONObject("lock")
@@ -276,6 +278,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         DeviceSafetyCard(app)
 
         VerifyCallerCard(app)
+
+        SafeCodeCard(app)
 
         CallerChallengeCard(app)
 

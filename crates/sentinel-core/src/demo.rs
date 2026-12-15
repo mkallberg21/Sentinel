@@ -441,7 +441,60 @@ pub fn run() -> Vec<Check> {
     advisory_checks(&mut out, &f);
     reported_number_checks(&mut out, &f);
     chat_and_report_checks(&mut out, &f);
+    safe_code_checks(&mut out, &f);
     out
+}
+
+/// Two-way safe code: the code an agent at Harbor reads out matches on the member's phone;
+/// a made-up code, another member's code and an old code do not; a device that never
+/// enrolled has nothing to check. Panic help lists Harbor's verified number first.
+fn safe_code_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::engine::SafeCodeCheck as C;
+    use crate::safecode::issue;
+    let t = T0 + 60 * 60;
+    let me = [0x3c; 32];
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    s.enroll("harbor-financial", me).unwrap();
+    let (code, until) = issue(&me, "harbor-financial", t);
+    check(
+        out,
+        "SC1",
+        "safe code read out by Harbor's agent matches",
+        C::Match,
+        s.check_safe_code("harbor-financial", &code, t + 20),
+    );
+    let (theirs, _) = issue(&[0x3d; 32], "harbor-financial", t);
+    let wrong = if code.as_str() == "000000" { "000001" } else { "000000" };
+    check(
+        out,
+        "SC1",
+        "a made-up code and another member's code do not match",
+        (C::NoMatch, C::NoMatch),
+        (s.check_safe_code("harbor-financial", wrong, t), s.check_safe_code("harbor-financial", &theirs, t)),
+    );
+    check(
+        out,
+        "SC1",
+        "a code 90 seconds old no longer matches",
+        C::NoMatch,
+        s.check_safe_code("harbor-financial", &code, until),
+    );
+    let fresh = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    check(
+        out,
+        "SC1",
+        "control: a device not enrolled with Harbor has no code to check",
+        C::NotEnrolled,
+        fresh.check_safe_code("harbor-financial", &code, t),
+    );
+    let p = s.panic_routes();
+    check(
+        out,
+        "SC2",
+        "panic help: Harbor's verified number first, from the signed registry",
+        Some(("harbor-financial", "+1 800 555 0142", true)),
+        p.first().map(|r| (r.id.as_str(), r.phone.as_str(), r.enrolled)),
+    );
 }
 
 /// Chat and social-media apps: a message there that poses as an institution is flagged like

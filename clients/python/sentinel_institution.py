@@ -62,6 +62,13 @@ class Client:
         customer has not enrolled (nothing is recorded)."""
         return self._post("/v1/contacts", {"customer_ref": customer_ref, "channel": channel, "origin": origin})["recorded"]
 
+    def safe_code(self, customer_ref):
+        """The two-way safe code for an agent on a live call with this member: a dict with
+        "code" (6 digits for the agent to read out) and "valid_until" (Unix seconds). Give codes
+        only on calls the institution placed or after the member has passed its own
+        authentication. Never ask the member for a code."""
+        return self._post("/v1/safe-code", {"customer_ref": customer_ref})
+
     def sender_pass(self, channel, customer_ref=None, address=None):
         """A Sender Pass for one message, bound to an enrolled customer or to the address it
         is sent to."""
