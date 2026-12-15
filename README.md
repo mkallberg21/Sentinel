@@ -66,9 +66,9 @@ A result can leave the check only after the read-back finds no leftover data. If
 
 | Platform | What it does today |
 |---|---|
-| **Android** | **Call screening at ring time**: block, silence or warn. On real phones the slowest screening took **11.5 ms of Android's 5,000 ms limit**.<br/>**Messages**: text warnings, chat app notifications.<br/>**Links**: **Link Guard**, an on-device DNS filter that stops scam, lookalike and reported sites in every app; a QR scanner that checks links before opening them; share-to-check.<br/>**Also**: Verify Caller, enrollment with an institution, reporting a scam number, the weekly report, and **Family Guardian** in both roles with background alerts |
-| **iPhone** | SentinelKit engine; Messages filter (impersonation goes to Junk, proven senders to Transactions); Call Directory labels; Safari Link Guard; Inbox Check; Verify Caller; Family Guardian |
-| **Desktop** (Windows, macOS, Linux) | **Checks**: messages and links, clipboard Link Guard.<br/>**Email**: **Inbox Check** (read-only IMAP using the email provider's DKIM and DMARC results), **new-mail watching with notifications**.<br/>**Calls**: Verify Caller, a **live voice check during calls** for AI-cloned voices, a voice challenge and family code word.<br/>**Also**: Family Guardian, secrets kept in the OS key store, installers built in CI |
+| **Android** | **Call screening at ring time**: block, silence or warn. On real phones the slowest screening took **11.5 ms of Android's 5,000 ms limit**. Uses the carrier's caller ID check (STIR/SHAKEN) on Android 11 and later: a passed check proves the call, a failed one (the carrier says the caller ID was spoofed) contradicts it. A call showing a real institution's published customer number is treated as a claim to be that institution and warned unless proven, with the real number to call back.<br/>**Messages**: text warnings, chat app notifications.<br/>**Links**: **Link Guard**, an on-device DNS filter that stops scam, lookalike and reported sites in every app; a QR scanner that checks links before opening them; share-to-check.<br/>**Also**: Verify Caller, enrollment with an institution, reporting a scam number, the weekly report, **Challenge a caller** (repeat-back phrase and family code word, kept only as a salted hash), and **Family Guardian** in both roles with background alerts |
+| **iPhone** | SentinelKit engine; Messages filter (impersonation goes to Junk, proven senders to Transactions); Call Directory labels; Safari Link Guard; Inbox Check; Verify Caller; Challenge a caller.<br/>**Share extension**: shared links, shared text and **screenshots** (read on the phone with Apple's Vision framework, offline) are checked without quoting the text.<br/>**Family Guardian** screens for both roles, with today's summary, Stop, and alerts queued while offline.<br/>Tested in CI on macOS and the iOS Simulator; not yet run on a real iPhone. iPhone gives apps no carrier caller ID result |
+| **Desktop** (Windows, macOS, Linux) | **Checks**: messages and links, clipboard Link Guard, and on Windows **screenshots** copied to the clipboard (read with the text recognition built into Windows, offline; picture copies are zeroed).<br/>**Email**: **Inbox Check** (read-only IMAP using the email provider's DKIM and DMARC results), **new-mail watching with notifications**.<br/>**Calls**: Verify Caller, a **live voice check during calls** for AI-cloned voices, a voice challenge and family code word.<br/>**Also**: Family Guardian, enrollment links and guardian, report and mailbox keys kept in the OS key store (Credential Manager, Keychain or Secret Service; a Linux desktop with no keyring falls back to a file and says so), installers built in CI |
 | **Browser extension** (Chrome, Edge, Brave, Firefox) | Replaces an impersonating page with a warning and leaves the institution's real site alone. Uses the desktop app as its engine |
 
 ### For institutions
@@ -76,11 +76,20 @@ A result can leave the check only after the read-back finds no leftover data. If
 | Component | What it does |
 |---|---|
 | **Contact beacon service** | The institution records each real call or message, and member devices can privately ask "did you really contact me?" without revealing who asked. The service publishes a signed list of fingerprints every minute, never numbers or names |
-| **Institution API** | **Routes**: enroll, unenroll, record contacts, issue Sender Passes.<br/>**Access control**: each system's API key is limited to its routes, with a per-key rate limit and a **tamper-evident audit log**.<br/>**Contract**: an **OpenAPI 3.1 contract** that CI checks route by route.<br/>**Clients**: Python and JavaScript libraries |
+| **Institution API** | **Routes**: enroll, unenroll, record contacts, issue Sender Passes.<br/>**Access control**: each system's API key is limited to its routes, with a per-key rate limit; unknown keys are limited to 30 a minute per institution and recorded. A **hash-chained audit log** records the status each caller got; protecting it against whoever holds the log file needs signed checkpoints or an outside anchor (not built yet, finding F-13).<br/>**Contract**: an **OpenAPI 3.1 contract** that CI checks route by route.<br/>**Clients**: Python and JavaScript libraries |
+| **Connectors (no code at the institution)** | A credit union's Twilio account or call-centre platform records each call or text through its own webhook settings. Twilio events are checked with Twilio's signature (against Twilio's published test vectors); other platforms map their fields in a configuration file. Members are found by phone through keyed hashes given at enrollment, never the number itself. Tested end to end to the member's device. Not built yet: a run against a live Twilio account, and connectors checked against named call-centre platforms' real accounts |
 | **Multi-tenant hosting** | One service hosts many institutions. Each has its own signing key, API keys, audit log, customer data and branding, kept apart and tested: one institution's key gets 401 (rejected) on another's routes |
 | **White label as configuration** | Each institution's branding (name, logo, colours, fonts, support links, email sender name, and text in English and Spanish) is configuration, not code.<br/>The default is *Sentinel by K6 Labs*. White label is **off unless turned on**, and turning it on or off needs no new app release or restart.<br/>Branding is refused if its colours fail the WCAG AA readability standard or any text is missing |
 | **Pilot test environment** | One command starts a test institution, the Sentinel service, the oblivious relay and two devices. The institution's real call shows CONFIRMED; a spoofed call from the same number shows NOT CONFIRMED. The institution sees nothing that identifies a device. 11 of 11 checks pass in CI |
 | **Security package** | Architecture and data-flow diagrams, data inventory, cryptography, and security questionnaire answers drawn from the code (`docs/pilot-package/`) |
+| **Deploy package** | One container image for the service, oblivious relay and beacon service, a compose file with TLS, registry update and incident steps (`docs/OPERATIONS.md`), built and tested in CI. Not built yet: a host and domains, an independent relay operator, monitoring and on-call, HSM keys, a load test |
+
+### Beyond the milestones
+
+| Piece | What it does |
+|---|---|
+| **Device safety** | Checks the phone or computer itself: remote-access tools, banking-malware permissions, root, screen lock, updates, malware protection, firewall and disk encryption. Warns of a **scam in progress** when a remote-access tool or screen sharing is active during a call. A password leak check sends only a 5-character hash prefix, through the service and relay. Real run on a Windows PC and the Android emulator; iPhone code tested in CI only (`docs/SHIELD.md`) |
+| **Desktop subscriptions** | Stripe checkout, webhook and a signed subscription token checked offline, on the service and core, tested against a fake Stripe (`docs/BILLING.md`). Not built yet: a Stripe sandbox run, the app's subscription screens (waiting on price and trial decisions), Google Play and App Store billing |
 
 ### Privacy infrastructure
 
@@ -105,16 +114,18 @@ Every figure below comes from a command in this repository, and each row says wh
 | **Real spam**: same set | 87% flagged |
 | **Real phishing texts never trained on**: SMS Phishing Dataset, CC BY 4.0 | **88% flagged**; genuine texts 0.6% warned |
 | **Real texts impersonating US registry institutions**: IMC 2025 smishing dataset, 390 reported texts | **85% flagged** as published. 94% with the dataset's redacted links restored (modeled) |
-| **Synthetic** held-out scam sets | 92% and 95% caught; no legitimate message held |
-| **Worked example** from the solution design: scam text, spoofed call, lookalike link, guardian, and controls | **67 of 67 checks pass** |
+| **Same set, held-out half (189 texts), with the senders the dataset records**, after adding the USPS short code | Held as published: **25.9% before, 36.5% to 39.2% after**; flagged unchanged at 84.7%. USPS texts held: 23 before, 43 to 48 of 55 after. Real genuine texts unchanged (8 of 2,351 warned, none held). Not measured: genuine USPS texts in the field |
+| **Synthetic** held-out scam sets | Set 1: 13 of 13 caught; set 2: 95% caught; no legitimate message held |
+| **Worked example** from the solution design: scam text, spoofed call, lookalike link, guardian, and controls | **70 of 70 checks pass** |
 | **Erasure on real ARM64 hardware** | Apple Silicon: 62 of 62 checks, no data left behind. Pixel 9, Galaxy S24 and moto g(30): all pass, with read-back in locked memory |
 | **Injected erasure faults** (zeroing skipped or partial) | Both caught by the read-back and refused |
 
 > [!NOTE]
 > **Voice clone detection is still in progress.**
 > - **Shipped model (v3):** catches about 50% of unseen synthetic voices in the ASVspoof 2019 benchmark at 0.2% false alarms. That is below the proposed target of 80% caught at 2% false alarms, and the model does not carry over to modern commercial voices.
-> - **Next model (v5):** now training on a rented GPU. It uses a fine-tuned speech model, more varied real speech, real-room and phone-call audio effects, and a new blind test voice generator.
-> - **How v5 will be judged:** the scripts and plan were committed before training, and each test set is scored once. The result will be reported as measured.
+> - **v5 (fine-tuned speech models, not adopted):** the best caught 98% of unseen voice clones on its blind test, but flagged 3.3% (clean) to 16% (phone band) of real meeting and public speech, above the 2% limit.
+> - **v6 (more real room and phone-line speech, not adopted):** real speech flagged on its blind test fell to 1.3% to 2.5%, but only 47% to 59% of clones from an unseen cloning system were caught.
+> - **How they were judged:** plan, data and adoption rule were committed before training, and each test set was scored once. v3 stays in the desktop app. Next: more and newer cloning systems in training, with a new unseen blind test.
 
 ---
 
@@ -144,7 +155,7 @@ Overall: about **63%** of milestones 1 to 5, weighted by each milestone's value 
 | 3 | Contact beacon and institution toolkit | 75% |
 | 4 | iOS app | 40% |
 | 5 | Guardian, threshold intel, VoIP voice | 65% |
-| 6 | Audit, pilot and launch | 0% |
+| 6 | Audit, pilot and launch | 5% |
 
 These items need outside parties rather than code:
 - the Google Play organization account and Play approval;
@@ -170,13 +181,16 @@ crates/
   sentinel-oblivious   Oblivious HTTP (RFC 9458)
   sentinel-mail        read-only IMAP Inbox Check and new-mail watching
   sentinel-watchtower  signed threat advisories from public breach news
+  sentinel-shield      device safety: remote access, device posture, password leak check
   sentinel-cli         sentinel demo | check | faults | registry
+third_party/           mail-parser with a two-line memory patch (SENTINEL-PATCH.md)
 android/               Android app (Kotlin, Compose)
 apple/                 SentinelKit and the iPhone app with its extensions
 desktop/               Tauri desktop app for Windows, macOS and Linux
 browser-extension/     Link Guard for Chrome, Edge, Brave and Firefox
 clients/               Python and JavaScript institution client libraries
-registry/              US starter registry (12 institutions)
+registry/              US starter registry (15 institutions)
+deploy/                container image, compose file and TLS proxy settings for hosting
 docs/                  feature docs, status, threat model, pilot package
 ```
 
@@ -195,7 +209,7 @@ cargo run -p sentinel-beacon-svc -- --tenants-file crates/sentinel-beacon-svc/sa
 
 | Topic | Doc |
 |---|---|
-| Institution service, API and tenants | [BEACON-SERVICE](docs/BEACON-SERVICE.md) |
+| Institution service, API, tenants and connectors | [BEACON-SERVICE](docs/BEACON-SERVICE.md) |
 | Family Guardian and range proofs | [GUARDIAN](docs/GUARDIAN.md) |
 | Inbox Check and new-mail watching | [MAIL](docs/MAIL.md) |
 | Verify Caller | [VERIFY-CALLER](docs/VERIFY-CALLER.md) |
@@ -203,6 +217,8 @@ cargo run -p sentinel-beacon-svc -- --tenants-file crates/sentinel-beacon-svc/sa
 | Scam stores and threshold intel | [SHOP-CHECK](docs/SHOP-CHECK.md) |
 | On-device scam model and real-text results | [MODEL](docs/MODEL.md) |
 | Voice clone detection | [VOICE](docs/VOICE.md) |
+| Device safety | [SHIELD](docs/SHIELD.md) |
+| Hosting and operations, desktop subscriptions | [OPERATIONS](docs/OPERATIONS.md), [BILLING](docs/BILLING.md) |
 | Android, desktop, browser extension | [ANDROID](docs/ANDROID.md), [DESKTOP](docs/DESKTOP.md), [BROWSER-EXTENSION](docs/BROWSER-EXTENSION.md) |
 | Threat model, formats, secrets at rest | [THREAT-MODEL](docs/THREAT-MODEL.md), [FORMATS](docs/FORMATS.md), [SECRETS-AT-REST](docs/SECRETS-AT-REST.md) |
 | Pilot security package | [pilot-package](docs/pilot-package/) |
