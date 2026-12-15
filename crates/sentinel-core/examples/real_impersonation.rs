@@ -75,6 +75,16 @@ fn main() {
     assert!(reading == "published" || reading == "restored", "reading is published or restored");
     let part = args.next().unwrap_or("all".into());
     assert!(["dev", "held-out", "all"].contains(&part.as_str()), "part is dev, held-out or all");
+    // Who the text is from. `number` (default): an ordinary US number for every text, as in
+    // earlier reports. `dataset`: the sender type the dataset records (an email address for
+    // "email", a sender name for "alphanumeric", a US number for "phone number"); texts with
+    // no recorded type get a US number. `dataset-low`: the same, but texts with no recorded
+    // type get a sender name, which no sender-number rule can contradict (a lower bound).
+    let senders = args.next().unwrap_or("number".into());
+    assert!(
+        ["number", "dataset", "dataset-low"].contains(&senders.as_str()),
+        "senders is number, dataset or dataset-low"
+    );
     let src: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&reg_path).expect("registry")).unwrap();
     let institutions: Vec<Institution> = src["institutions"]
         .as_array()
@@ -104,14 +114,24 @@ fn main() {
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
     let mut decisions: BTreeMap<String, usize> = BTreeMap::new();
     for (i, line) in text.lines().enumerate() {
-        let Some((inst, body)) = line.split_once('\t') else { continue };
+        let mut cols = line.splitn(3, '\t');
+        let (Some(inst), Some(body)) = (cols.next(), cols.next()) else { continue };
+        let kind = cols.next().unwrap_or("").trim();
         let dev = fnv1a32(body.as_bytes()).is_multiple_of(2);
         if (part == "dev" && !dev) || (part == "held-out" && dev) {
             continue;
         }
         let body = if reading == "restored" { restore(body, i) } else { body.to_string() };
         let mut s = Sentinel::new(root.public(), &registry, now, Mode::Balanced).expect("engine");
-        let item = serde_json::json!({"channel": "sms", "from": format!("+1 213 555 {:04}", i % 10_000), "body": body});
+        let number = format!("+1 213 555 {:04}", i % 10_000);
+        let from = match (senders.as_str(), kind) {
+            ("number", _) | (_, "phone number") => number,
+            (_, "email") => format!("msg{i}@mail.example"),
+            (_, "alphanumeric") => "INFO".to_string(),
+            ("dataset", _) => number,
+            _ => "INFO".to_string(),
+        };
+        let item = serde_json::json!({"channel": "sms", "from": from, "body": body});
         let row = rows.entry(inst.to_string()).or_default();
         row.texts += 1;
         match s.receive(serde_json::to_vec(&item).unwrap(), now) {
@@ -156,7 +176,11 @@ fn main() {
         "mode": "balanced",
         "reading": reading,
         "part": part,
-        "sender": "an unknown US number",
+        "sender": match senders.as_str() {
+            "number" => "an unknown US number for every text",
+            "dataset" => "the dataset's sender type; unrecorded types as a US number",
+            _ => "the dataset's sender type; unrecorded types as a sender name",
+        },
         "texts": n,
         "recognised_as_the_impersonated_institution_percent": pct(total(|r| r.recognised_as_this_institution)),
         "flagged_percent": pct(total(|r| r.flagged)),

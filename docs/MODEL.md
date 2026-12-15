@@ -60,6 +60,24 @@ Genuine texts were not affected: 0.3% warned and none held on the SMS Spam Colle
 
 Why few are held as published: holding needs something to act on (a link off the institution's domain, a number that is not its number), and the placeholders removed exactly that. Known gaps from the development half, left as they are: "ChaseBanking" and other names glued to another word, "[Postal Service]" without "U.S.", and the dataset's own noise (two genuine "The IRS will never text you" warnings are labelled as scams). Not measured: genuine texts from these institutions (none with a usable licence was found), so this set gives the catch rate, not the false-alarm rate on real bank alerts.
 
+#### Sender types, and the USPS short code (14 December 2026)
+
+The figures above give every text an ordinary US number as its sender. The dataset records how each text was sent (the number or address itself is redacted): for the 163 distinct texts naming USPS, 48% came from a phone number, 30% from an email address (iMessage), 21% have no recorded type and 1% from a sender name. `prepare_imc25.py` now keeps that type, and `real_impersonation` takes a fifth argument: `number` (the earlier figures, still the default), `dataset` (the recorded type; unrecorded as a US number) or `dataset-low` (unrecorded as a sender name, which no sender-number rule can contradict: a lower bound). An email address claiming a bank already contradicts it (its domain is not the bank's), so the recorded types raise the held rate for every institution, not only USPS.
+
+USPS joined the registry's short codes with 28777: usps.com publishes it for its texts, and the Postal Inspection Service says "USPS utilizes the 5-digit short codes to send and receive SMS" (uspis.gov). A text from 28777 is then proof of origin, and a USPS claim from any other sender is a contradiction. Wells Fargo was not added: its page only says alert sign-up comes from 93557, not that all its texts do, so listing it could contradict genuine Wells Fargo texts from other numbers. An engine change that would let a listed short code say nothing about long numbers was measured (three synthetic scams fell from held to warned, real results unchanged) and not adopted.
+
+Held-out half (189 texts), the registry before and after the USPS short code; the same build:
+
+| Senders | Reading | Flagged | Held, all | USPS texts held (of 55) |
+|---|---|---|---|---|
+| A US number for every text | as published | 84.7% (unchanged) | 4.2% to 28.0% | 3 to 48 |
+| Recorded types | as published | 84.7% (unchanged) | 25.9% to 39.2% | 23 to 48 |
+| Recorded types, lower bound | as published | 84.7% (unchanged) | 25.9% to 36.5% | 23 to 43 |
+| Recorded types | links restored (modeled) | 93.7% (unchanged) | 69.8% to 75.1% | 39 to 49 |
+| Recorded types, lower bound | links restored (modeled) | 93.7% (unchanged) | 69.8% to 73.5% | 39 to 46 |
+
+Genuine texts: the SMS Spam Collection test half is unchanged (8 of 2,351 warned, none held); it holds no USPS texts. A genuine USPS tracking text from 28777 is delivered as verified (synthetic, `tests/us_starter.rs`). Not measured: genuine USPS texts in the field. Because the held-out half was measured several times in this comparison, the next registry change should be judged on a fresh set.
+
 Synthetic sets (**modeled**, not field data):
 
 | Measure | Word list only | Synthetic-only model | With real texts |
