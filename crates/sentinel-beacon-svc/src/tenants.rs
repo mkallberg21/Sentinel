@@ -38,6 +38,8 @@ pub struct TenantConfig {
     pub audit_log: Option<String>,
     pub audit_key_file: Option<String>,
     pub branding_file: Option<String>,
+    /// Vendor webhooks for this tenant ([`crate::connectors`]).
+    pub connectors_file: Option<String>,
 }
 
 pub struct Tenant {
@@ -108,6 +110,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.audit_log.as_ref(),
             c.audit_key_file.as_ref(),
             c.branding_file.as_ref(),
+            c.connectors_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
@@ -163,6 +166,9 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                     .map_err(|e| fail(format!("branding file: {e}")))?;
             t.validate().map_err(|p| fail(format!("branding: {}", p.join("; "))))?;
             st = st.with_branding(at(b));
+        }
+        if let Some(f) = &c.connectors_file {
+            st = st.with_connectors(&at(f)).map_err(fail)?;
         }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }

@@ -1,3 +1,4 @@
 # created when the sandbox runs
 *.key
 *.log
+twilio-auth-token.txt

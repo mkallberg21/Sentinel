@@ -6,6 +6,7 @@
 //! | `POST /v1/contacts` | institution dialer, texting or mail system (API key) | record that the institution contacted a customer now |
 //! | `POST /v1/pass` | institution mail or messaging system (API key) | issue a Sender Pass for one message |
 //! | `POST /v1/unenroll` | institution (API key) | forget a customer's pairwise secret |
+//! | `POST /v1/hooks/{name}` | the institution's calling or texting platform (its own webhook settings) | record a contact from a vendor event ([`connectors`]) |
 //! | `GET /v1/beacon` | anyone, through the oblivious relay | the latest signed beacon (fingerprints only) |
 //! | `GET /v1/branding` | the institution's app (SDK screens), hosted pages, emails | the branding members see: Sentinel by K6 Labs unless this tenant has white label on ([`sentinel_branding`]) |
 //!
@@ -39,6 +40,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub mod audit;
+pub mod connectors;
 pub mod tenants;
 
 /// What an API key may do.
@@ -89,6 +91,11 @@ pub struct Inner {
     /// The last branding read from that file that was valid; served while the file is
     /// missing, unreadable or invalid, so a white-label tenant never falls back to Sentinel's.
     branding_last_good: Option<sentinel_branding::TenantBranding>,
+    /// Vendor webhooks by name ([`connectors`]).
+    connectors: HashMap<String, connectors::Connector>,
+    /// Key for the member phone lookup: HMAC-SHA256(key, digits) to member references.
+    lookup_key: Zeroizing<[u8; 32]>,
+    phones: HashMap<[u8; 32], Vec<String>>,
     clock: fn() -> u64,
 }
 
@@ -109,6 +116,8 @@ pub fn now() -> u64 {
 impl AppState {
     pub fn new(institution: &str, key: KeyPair, api_key: &str, clock: fn() -> u64) -> Self {
         let pass_key = KeyPair::from_secret_hex(&key.secret_hex_dev_only()).expect("same key");
+        let mut lookup_key = Zeroizing::new([0u8; 32]);
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, lookup_key.as_mut());
         Self(Arc::new(Mutex::new(Inner {
             institution: institution.into(),
             publisher: BeaconPublisher::new(institution, key),
@@ -120,6 +129,9 @@ impl AppState {
             audit: None,
             branding_file: None,
             branding_last_good: None,
+            connectors: HashMap::new(),
+            lookup_key,
+            phones: HashMap::new(),
             clock,
         })))
         .with_systems(vec![System {
@@ -149,6 +161,32 @@ impl AppState {
     pub fn with_audit(self, log: audit::AuditLog) -> Self {
         self.lock().audit = Some(log);
         self
+    }
+
+    /// Serve the vendor webhooks in a connectors file ([`connectors::load`]). A generic
+    /// connector must name a system that exists and has the `contacts` scope.
+    pub fn with_connectors(self, file: &std::path::Path) -> Result<Self, String> {
+        let list = connectors::load(file)?;
+        {
+            let mut g = self.lock();
+            for (name, c) in list {
+                if let connectors::Connector::Generic(cfg) = &c {
+                    let sys = cfg.system.as_deref().unwrap_or("");
+                    if !g.systems.iter().any(|(s, _)| s.name == sys && s.scopes.contains(&Scope::Contacts)) {
+                        return Err(format!("connector {name}: system {sys} is not listed with the contacts scope"));
+                    }
+                }
+                g.connectors.insert(name, c);
+            }
+        }
+        Ok(self)
+    }
+
+    /// Connector names, for the start-up message.
+    pub fn connector_names(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.lock().connectors.keys().cloned().collect();
+        v.sort();
+        v
     }
 
     /// Read this tenant's branding from `path` (a [`sentinel_branding::TenantBranding`]).
@@ -208,6 +246,42 @@ impl AppState {
     /// institution's database, encrypted.
     pub fn export_customers(&self) -> HashMap<String, String> {
         self.lock().customers.iter().map(|(k, v)| (k.clone(), hex::encode(v.as_ref()))).collect()
+    }
+    /// Development state file: customer secrets, the phone lookup key and the keyed phone
+    /// hashes (no numbers). Production keeps these in the institution's database, encrypted.
+    pub fn export_state(&self) -> serde_json::Value {
+        let g = self.lock();
+        let phones: HashMap<String, &Vec<String>> = g.phones.iter().map(|(k, v)| (hex::encode(k), v)).collect();
+        serde_json::json!({
+            "customers": g.customers.iter().map(|(k, v)| (k.clone(), hex::encode(v.as_ref()))).collect::<HashMap<_, _>>(),
+            "lookup_key": hex::encode(g.lookup_key.as_ref()),
+            "phones": phones,
+        })
+    }
+    /// Reads [`Self::export_state`], or the older file of customer secrets only.
+    pub fn import_state(&self, v: serde_json::Value) {
+        if v.get("customers").is_none() {
+            if let Ok(m) = serde_json::from_value(v) {
+                self.import_customers(m);
+            }
+            return;
+        }
+        if let Ok(m) = serde_json::from_value(v["customers"].clone()) {
+            self.import_customers(m);
+        }
+        let mut g = self.lock();
+        if let Some(k) =
+            v["lookup_key"].as_str().and_then(|h| hex::decode(h).ok()).and_then(|b| <[u8; 32]>::try_from(b).ok())
+        {
+            *g.lookup_key = k;
+        }
+        if let Ok(p) = serde_json::from_value::<HashMap<String, Vec<String>>>(v["phones"].clone()) {
+            for (h, refs) in p {
+                if let Some(k) = hex::decode(h).ok().and_then(|b| <[u8; 32]>::try_from(b).ok()) {
+                    g.phones.insert(k, refs);
+                }
+            }
+        }
     }
     pub fn import_customers(&self, m: HashMap<String, String>) {
         let mut g = self.lock();
@@ -302,6 +376,18 @@ fn log(s: &AppState, system: &str, scope: Scope, customer_ref: Option<&str>, sta
 #[derive(Deserialize)]
 pub struct EnrollReq {
     pub customer_ref: String,
+    /// The member's phone numbers (at most 5), for connectors that name the member by
+    /// number. Kept only as keyed hashes; replaces any numbers given before.
+    #[serde(default)]
+    pub phones: Vec<String>,
+}
+
+/// Forget the phone hashes that point at `customer_ref`.
+fn forget_phones(g: &mut Inner, customer_ref: &str) {
+    g.phones.retain(|_, refs| {
+        refs.retain(|r| r != customer_ref);
+        !refs.is_empty()
+    });
 }
 #[derive(Serialize, Deserialize)]
 pub struct EnrollResp {
@@ -348,7 +434,8 @@ async fn enroll(
 ) -> Result<Json<EnrollResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Enroll)?;
     let r: EnrollReq = parse(&s, &who, Scope::Enroll, &body)?;
-    if r.customer_ref.is_empty() || r.customer_ref.len() > 128 {
+    let digits: Option<Vec<String>> = r.phones.iter().map(|p| connectors::phone_digits(p)).collect();
+    if r.customer_ref.is_empty() || r.customer_ref.len() > 128 || r.phones.len() > 5 || digits.is_none() {
         log(&s, &who, Scope::Enroll, None, StatusCode::BAD_REQUEST);
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -357,6 +444,14 @@ async fn enroll(
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, secret.as_mut());
     let mut g = s.lock();
     let uri = enrollment_uri(&g.institution, &secret);
+    forget_phones(&mut g, &r.customer_ref);
+    for d in digits.unwrap_or_default() {
+        let k = connectors::phone_key(&g.lookup_key, &d);
+        let refs = g.phones.entry(k).or_default();
+        if !refs.contains(&r.customer_ref) {
+            refs.push(r.customer_ref.clone());
+        }
+    }
     g.customers.insert(r.customer_ref, secret);
     Ok(Json(EnrollResp { institution: g.institution.clone(), enrollment_uri: uri }))
 }
@@ -425,7 +520,9 @@ async fn unenroll(
     let who = authorize(&s, &h, Scope::Unenroll)?;
     let r: UnenrollReq = parse(&s, &who, Scope::Unenroll, &body)?;
     log(&s, &who, Scope::Unenroll, Some(&r.customer_ref), StatusCode::OK);
-    let removed = s.lock().customers.remove(&r.customer_ref).is_some();
+    let mut g = s.lock();
+    forget_phones(&mut g, &r.customer_ref);
+    let removed = g.customers.remove(&r.customer_ref).is_some();
     Ok(Json(UnenrollResp { removed }))
 }
 
@@ -444,6 +541,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/contacts", post(contact))
         .route("/v1/pass", post(pass))
         .route("/v1/unenroll", post(unenroll))
+        .route("/v1/hooks/{name}", post(connectors::hook))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))
         .with_state(s)
