@@ -286,6 +286,12 @@ impl SentinelEngine {
     }
 
     pub fn add_beacon(&self, beacon_json: String) -> Result<(), SentinelError> {
+        // After a breach the service answers the beacon request with an emergency stop
+        // notice instead (sentinel_trust::stop): apply it, which revokes the institution's
+        // named keys on this device for good. Save the durable state afterwards.
+        if let Ok(stop) = serde_json::from_str::<sentinel_trust::stop::SignedStop>(&beacon_json) {
+            return self.inner.lock().unwrap_or_else(|e| e.into_inner()).apply_stop(&stop).map(|_| ()).map_err(refused);
+        }
         let b = serde_json::from_str(&beacon_json).map_err(bad)?;
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).add_beacon(&b).map_err(refused)
     }

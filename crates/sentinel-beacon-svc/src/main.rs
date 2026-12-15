@@ -36,6 +36,22 @@ struct Args {
     /// single-institution options.
     #[arg(long)]
     tenants_file: Option<String>,
+    /// Breach containment (docs/BREACH-CONTAINMENT.md): while this file exists the beacon is
+    /// not served; POST /v1/pause creates it; deleting it on this host is the only resume.
+    #[arg(long)]
+    pause_file: Option<String>,
+    /// Security events as JSON lines (no member data), for the institution's monitoring.
+    #[arg(long)]
+    security_log: Option<String>,
+    /// Member phone lookup key (hex), kept apart from the state file; created if missing.
+    #[arg(long)]
+    lookup_key_file: Option<String>,
+    /// Contacts recorded for one member per hour before more are refused.
+    #[arg(long, default_value_t = 20)]
+    member_contacts_per_hour: u32,
+    /// Contacts in one minute above which the service pauses itself.
+    #[arg(long, default_value_t = 20_000)]
+    max_contacts_per_minute: u32,
     /// Vendor webhooks (Twilio, generic) that record contacts: JSON list, see
     /// sandbox/connectors.json and docs/BEACON-SERVICE.md.
     #[arg(long)]
@@ -131,6 +147,22 @@ async fn main() {
     if let Some(b) = &a.branding_file {
         s = s.with_branding(b.into());
         println!("branding: {}", s.branding().branding.display_name);
+    }
+    s = s.with_guard(sentinel_beacon_svc::guard::GuardConfig {
+        member_contacts_per_hour: a.member_contacts_per_hour,
+        max_contacts_per_minute: a.max_contacts_per_minute,
+    });
+    if let Some(f) = &a.pause_file {
+        s = s.with_pause_file(f.into());
+    }
+    if let Some(f) = &a.security_log {
+        s = s.with_security_log(f.into());
+    }
+    if let Some(f) = &a.lookup_key_file {
+        s = s.with_lookup_key_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        });
     }
     if let Some(f) = &a.connectors_file {
         s = match s.with_connectors(std::path::Path::new(f)) {

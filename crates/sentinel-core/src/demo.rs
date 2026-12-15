@@ -36,6 +36,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             safe_route: SafeRoute { phone: "+1 800 555 0142".into(), url: "https://harborfinancial.example".into() },
             keys: vec![harbor_key.public.clone()],
             beacon_url: Some("https://beacon.harborfinancial.example/v1".into()),
+            emergency_keys: vec![],
         },
         Institution {
             id: "summit-card".into(),
@@ -48,6 +49,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             safe_route: SafeRoute { phone: "+1 888 555 0177".into(), url: "https://summitcard.example".into() },
             keys: vec![KeyPair::generate().public],
             beacon_url: None,
+            emergency_keys: vec![],
         },
         Institution {
             id: "lakeside-pay".into(),
@@ -60,6 +62,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             safe_route: SafeRoute { phone: "+1 877 555 0190".into(), url: "https://lakesidepay.example".into() },
             keys: vec![KeyPair::generate().public],
             beacon_url: None,
+            emergency_keys: vec![],
         },
     ]
 }
@@ -77,6 +80,7 @@ pub fn fixture(now: u64) -> Fixture {
         revoked: vec![],
         advisory_keys: vec![advisory_key.public.clone()],
         billing_keys: vec![],
+        emergency_keys: vec![],
         remote_access: vec![],
     };
     let registry = SignedRegistry::sign(&root, body);

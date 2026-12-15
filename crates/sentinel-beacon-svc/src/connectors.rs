@@ -32,7 +32,7 @@
 //! retry; a bad signature or key is 401, an unknown connector 404. The audit log names the
 //! connector, and the keyed hash of each member reference recorded, never a number.
 
-use crate::{log, refuse_unknown, AppState, Bucket, Scope};
+use crate::{log, record_contact, refuse_unknown_as, security_event, AppState, Bucket, Scope};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -58,6 +58,9 @@ pub struct ConnectorConfig {
     pub public_url: Option<String>,
     /// twilio: events per minute before 429 (default 600).
     pub per_minute: Option<u32>,
+    /// twilio: the account (`AC...`) events must come from; any other account's event is
+    /// refused even if signed, as a second check if one auth token serves several accounts.
+    pub account_sid: Option<String>,
     /// generic: the system (from the systems file, with the `contacts` scope) whose key the
     /// platform sends as a bearer token.
     pub system: Option<String>,
@@ -80,7 +83,7 @@ pub struct ConnectorConfig {
 
 #[derive(Clone)]
 pub(crate) enum Connector {
-    Twilio { secret: Zeroizing<Vec<u8>>, url: String, per_minute: u32 },
+    Twilio { secret: Zeroizing<Vec<u8>>, url: String, per_minute: u32, account: Option<String> },
     Generic(Box<ConnectorConfig>),
 }
 
@@ -114,6 +117,7 @@ pub(crate) fn load(file: &std::path::Path) -> Result<Vec<(String, Connector)>, S
                     secret: Zeroizing::new(secret.as_bytes().to_vec()),
                     url,
                     per_minute: c.per_minute.unwrap_or(600),
+                    account: c.account_sid.clone(),
                 }
             }
             "generic" => {
@@ -331,10 +335,18 @@ pub(crate) async fn hook(
     let conn = s.lock().connectors.get(&name).cloned().ok_or(StatusCode::NOT_FOUND)?;
     let who = format!("hook:{name}");
     let event = match &conn {
-        Connector::Twilio { secret, url, per_minute } => {
+        Connector::Twilio { secret, url, per_minute, account } => {
             let params = form_pairs(&body);
             if !twilio_valid(secret, url, &h, &params) {
-                return Err(refuse_unknown(&mut s.lock(), Scope::Contacts));
+                return Err(refuse_unknown_as(&mut s.lock(), Scope::Contacts, "webhook_signature_invalid"));
+            }
+            if let Some(want) = account {
+                let got = params.iter().find(|(k, _)| k == "AccountSid").map(|(_, v)| v.as_str());
+                if got != Some(want.as_str()) {
+                    security_event(&s.lock(), "webhook_wrong_account", &who, Scope::Contacts, StatusCode::UNAUTHORIZED);
+                    log(&s, &who, Scope::Contacts, None, StatusCode::UNAUTHORIZED);
+                    return Err(StatusCode::UNAUTHORIZED);
+                }
             }
             {
                 let mut g = s.lock();
@@ -379,15 +391,8 @@ pub(crate) async fn hook(
     let mut recorded = false;
     {
         let mut g = s.lock();
-        let t = (g.clock)();
         for r in &refs {
-            if let Some(k) = g.customers.get(r).map(|k| **k) {
-                g.publisher.record(&k, e.channel, &e.origin, t);
-                recorded = true;
-            }
-        }
-        if recorded {
-            g.latest = None;
+            recorded |= record_contact(&mut g, &who, r, e.channel, &e.origin);
         }
     }
     if refs.is_empty() {

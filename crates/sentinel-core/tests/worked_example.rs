@@ -66,6 +66,7 @@ fn restart_keeps_rollback_and_replay_protection() {
             revoked: vec![],
             advisory_keys: vec![],
             billing_keys: vec![],
+            emergency_keys: vec![],
             remote_access: vec![],
         },
     );
