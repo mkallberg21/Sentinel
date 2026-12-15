@@ -14,6 +14,7 @@ use sentinel_mail as mail;
 mod native_host;
 mod net;
 mod screenqr;
+mod screentext;
 mod shopcheck;
 mod verify;
 mod voice;
@@ -230,6 +231,25 @@ async fn scan_screen_qr(app: State<'_, App>) -> Result<Vec<Value>, String> {
     .await
     .map_err(|e| e.to_string())?;
     v
+}
+
+/// Screenshot check: the picture on the clipboard is read on this computer and its text
+/// checked like pasted text. The result never shows the text.
+#[tauri::command]
+async fn check_screenshot(app: State<'_, App>) -> Result<Value, String> {
+    let engine = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+        let text = screentext::read_clipboard_picture()?;
+        if text.trim().is_empty() {
+            return Ok(json!({"found_text": false, "level": "ok", "headline": "No text found in this picture.", "erased": true}));
+        }
+        let mut v = check_text_for_user(&engine, text)?;
+        v["found_text"] = json!(true);
+        save_state(&engine);
+        Ok(v)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -972,6 +992,7 @@ fn main() {
             shop_report,
             number_report,
             scan_screen_qr,
+            check_screenshot,
             set_relay,
             set_oblivious,
             verify_caller,

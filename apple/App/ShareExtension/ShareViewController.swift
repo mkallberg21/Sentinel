@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 /// is checked on the phone (scam store, brand lookalike, impostor) before the user buys;
 /// shared text (a message selected in Mail, WhatsApp or any app) is checked as a message.
 /// Facebook and Instagram open links in their own browser, which no other app can read,
-/// so this is the way in for ads seen there.
+/// so this is the way in for ads seen there. A shared picture (a screenshot of a text, a
+/// chat or an email) is read on the phone with Apple's Vision framework and its text is
+/// checked as a message; the picture and its text are not kept.
 final class ShareViewController: UIViewController {
     static let engine: SentinelEngine? = try? SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
     private let stack = UIStackView()
@@ -29,6 +31,7 @@ final class ShareViewController: UIViewController {
                 switch shared {
                 case .link(let url): self?.show(url)
                 case .text(let text): self?.showText(text)
+                case .image(let image): self?.showImage(image)
                 case .nothing: self?.show(nil)
                 }
             }
@@ -36,7 +39,7 @@ final class ShareViewController: UIViewController {
     }
 
     /// The shared link, or the shared text when it is more than a single link.
-    private enum Shared { case link(String), text(String), nothing }
+    private enum Shared { case link(String), text(String), image(CGImage), nothing }
 
     private func loadShared(_ done: @escaping (Shared) -> Void) {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
@@ -54,6 +57,19 @@ final class ShareViewController: UIViewController {
                 } else {
                     done(.text(t))
                 }
+            }
+        } else if let p = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) {
+            // Photos hands over a file URL, other apps the data or a UIImage.
+            p.loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
+                var image: CGImage?
+                if let url = item as? URL, let data = try? Data(contentsOf: url) {
+                    image = UIImage(data: data)?.cgImage
+                } else if let data = item as? Data {
+                    image = UIImage(data: data)?.cgImage
+                } else if let ui = item as? UIImage {
+                    image = ui.cgImage
+                }
+                done(image.map { .image($0) } ?? .nothing)
             }
         } else {
             done(.nothing)
@@ -90,6 +106,28 @@ final class ShareViewController: UIViewController {
         }
         add(text: (v["erased"] as? Bool ?? false) ? "Checked on this phone and erased from memory." : "", bold: false)
         addButton("Done") { [weak self] in self?.close() }
+    }
+
+    /// A shared screenshot: its text is read and checked on the phone, then dropped.
+    private func showImage(_ image: CGImage) {
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        add(text: "Reading the picture...", bold: true)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let v = ScreenshotText.verdict(engine: Self.engine, image: image)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+                self.add(text: v["headline"] as? String ?? "Could not check this picture.", bold: true)
+                for w in v["why"] as? [String] ?? [] { self.add(text: "• " + w, bold: false) }
+                if (v["level"] as? String) == "danger" || (v["level"] as? String) == "caution" {
+                    self.add(text: "Do not use links or numbers in it. Contact the company the way you normally do.", bold: false)
+                }
+                if (v["found_text"] as? Bool) == true {
+                    self.add(text: (v["erased"] as? Bool ?? false) ? "Read and checked on this phone. The picture and its text were not kept." : "", bold: false)
+                }
+                self.addButton("Done") { [weak self] in self?.close() }
+            }
+        }
     }
 
     private func add(text: String, bold: Bool) {

@@ -210,6 +210,16 @@ $("qr-go").addEventListener("click", async () => {
     }
   } catch (e) { out.textContent = "Could not read the screen: " + e; }
 });
+$("shot-go").addEventListener("click", async () => {
+  const out = $("shot-out");
+  out.className = "result";
+  out.textContent = "Reading the picture...";
+  try {
+    const v = await invoke("check_screenshot");
+    out.className = "result " + v.level;
+    out.textContent = v.headline + (v.found_text && v.erased ? " Read and checked on this computer; the picture was erased." : "");
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
 $("guard").addEventListener("change", (e) => invoke("set_guard", { on: e.target.checked }));
 $("mode").addEventListener("change", (e) => invoke("set_mode", { mode: e.target.value }));
 $("demo").addEventListener("click", async () => {
