@@ -175,6 +175,34 @@ pub struct ActionOutcome {
     pub receipt: SignedReceipt,
 }
 
+/// The answer to a two-way safe code check ([`Sentinel::check_safe_code`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SafeCodeCheck {
+    /// The caller read out this member's current code: a person at the institution.
+    Match,
+    /// Not this member's code from this institution now.
+    NoMatch,
+    /// What was typed is not a 6-digit code.
+    NotACode,
+    /// This device is not enrolled with the institution, so there is no code to check.
+    NotEnrolled,
+    /// An emergency stop notice named the institution's keys: shown as cannot confirm.
+    Stopped,
+    UnknownInstitution,
+}
+
+/// One line of panic help ([`Sentinel::panic_routes`]): the verified way to reach an
+/// institution, from the signed registry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanicRoute {
+    pub id: String,
+    pub name: String,
+    pub phone: String,
+    pub url: String,
+    pub enrolled: bool,
+}
+
 /// One window of call audio checked for a synthetic voice ([`Sentinel::check_voice`]).
 #[derive(Clone, Debug, Serialize)]
 pub struct VoiceOutcome {
@@ -244,6 +272,8 @@ pub struct Sentinel {
     advisories: Vec<crate::advisory::Advisory>,
     advisory_serial: Option<u64>,
     stopped_keys: Vec<String>,
+    /// Tags of enrollment secrets held when a stop notice arrived ([`secret_tag`]).
+    stopped_secrets: Vec<String>,
     pub mode: Mode,
 }
 
@@ -274,6 +304,17 @@ pub struct Durable {
     /// for good: a revoked key never becomes trusted again on this device.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stopped_keys: Vec<String>,
+    /// Tags of the enrollment secrets this device held for an institution when its stop
+    /// notice arrived ([`secret_tag`]: a keyed hash, not the secret). Safe codes made from
+    /// those secrets are refused for good; enrolling again gives a new secret.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped_secrets: Vec<String>,
+}
+
+/// A tag for an enrollment secret that reveals nothing about it: HMAC of a fixed label
+/// under the secret.
+pub fn secret_tag(k: &[u8; 32]) -> String {
+    hex::encode(sentinel_trust::hmac256(k, &[b"sentinel-stopped-secret/v1"]))
 }
 
 /// Most key ids kept from stop notices (each notice names at most 16).
@@ -308,6 +349,7 @@ impl Sentinel {
         s.advisory_serial = saved.advisory_serial;
         s.stopped_keys = saved.stopped_keys.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.registry.revoke_locally(&s.stopped_keys);
+        s.stopped_secrets = saved.stopped_secrets.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
         Ok(s)
     }
@@ -319,6 +361,7 @@ impl Sentinel {
             registry_serial: self.registry.serial(),
             advisory_serial: self.advisory_serial,
             stopped_keys: self.stopped_keys.clone(),
+            stopped_secrets: self.stopped_secrets.clone(),
             pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
         }
     }
@@ -338,6 +381,7 @@ impl Sentinel {
             advisories: Vec::new(),
             advisory_serial: None,
             stopped_keys: Vec::new(),
+            stopped_secrets: Vec::new(),
             mode,
         })
     }
@@ -416,6 +460,13 @@ impl Sentinel {
             }
         }
         self.registry.revoke_locally(&self.stopped_keys);
+        // the member secrets may have left with the key: codes from this one never count again
+        if let Some(k) = self.enrollments.get(&s.stop.institution) {
+            let tag = secret_tag(k);
+            if !self.stopped_secrets.contains(&tag) && self.stopped_secrets.len() < STOPPED_KEYS_KEPT {
+                self.stopped_secrets.push(tag);
+            }
+        }
         self.beacons.remove(&s.stop.institution);
         Ok(s.stop.institution.clone())
     }
@@ -423,6 +474,48 @@ impl Sentinel {
     /// Key ids revoked by emergency stop notices on this device.
     pub fn stopped_keys(&self) -> &[String] {
         &self.stopped_keys
+    }
+
+    /// Two-way safe code ([`crate::safecode`]): is the code the caller read out this
+    /// member's code from `institution` right now? Answers `Stopped` (shown as cannot
+    /// confirm) when this enrollment secret was held as an emergency stop notice for the
+    /// institution arrived, since member secrets may have been taken in the breach. It stays
+    /// stopped after the institution recovers, until the member enrolls again (new secret).
+    pub fn check_safe_code(&self, institution: &str, entered: &str, now: u64) -> SafeCodeCheck {
+        if self.registry.get(institution).is_none() {
+            return SafeCodeCheck::UnknownInstitution;
+        }
+        let Some(k) = self.enrollments.get(institution) else { return SafeCodeCheck::NotEnrolled };
+        if self.stopped_secrets.contains(&secret_tag(k)) {
+            return SafeCodeCheck::Stopped;
+        }
+        if crate::safecode::digits(entered).is_none() {
+            return SafeCodeCheck::NotACode;
+        }
+        if crate::safecode::matches(k, institution, entered, now) {
+            SafeCodeCheck::Match
+        } else {
+            SafeCodeCheck::NoMatch
+        }
+    }
+
+    /// Panic help: the verified way to reach each institution, the ones this device is
+    /// enrolled with first, then by name.
+    pub fn panic_routes(&self) -> Vec<PanicRoute> {
+        let mut v: Vec<PanicRoute> = self
+            .registry
+            .institutions()
+            .iter()
+            .map(|i| PanicRoute {
+                id: i.id.clone(),
+                name: i.name.clone(),
+                phone: i.safe_route.phone.clone(),
+                url: i.safe_route.url.clone(),
+                enrolled: self.enrollments.contains_key(&i.id),
+            })
+            .collect();
+        v.sort_by(|a, b| b.enrolled.cmp(&a.enrolled).then_with(|| a.name.cmp(&b.name)));
+        v
     }
 
     /// Score one window of call audio (16-bit PCM, 16 kHz, mono, little-endian; 1 to 6

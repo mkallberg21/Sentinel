@@ -14,6 +14,16 @@
   </div>
 </header>
 
+<section class="card" id="panic-card">
+  <button id="panic-go" class="danger-button">On a call you are not sure about?</button>
+  <div id="panic-out" class="hidden">
+    <p><strong>Hang up now.</strong> Your bank will never mind you calling back.</p>
+    <p class="muted">Call the number you know is real:</p>
+    <ul id="panic-routes"></ul>
+    <p class="muted">Never move money to keep it safe, and never read out a code that was texted to you.</p>
+  </div>
+</section>
+
 <section class="card" id="status-card">
   <h2>Protection</h2>
   <p id="lock">Checking protected memory...</p>
@@ -132,6 +142,13 @@
   <div class="row"><input id="vc-number" placeholder="Number that called, e.g. +1 800 555 0142"><input id="vc-name" placeholder="Who they said they were (optional)"><button id="vc-go">Verify</button></div>
   <div id="vc-out" class="result hidden"></div>
   <div class="row"><button id="vc-report">Report this number as a scam</button></div>
+</section>
+
+<section class="card" id="safe-code-card">
+  <h2>Safe code</h2>
+  <p class="muted">The caller says they are from your bank or credit union? Ask them to read the safe code on their screen and type it here. Never read a code out yourself.</p>
+  <div class="row"><select id="sc-inst"></select><input id="sc-code" inputmode="numeric" maxlength="7" placeholder="6-digit code"><button id="sc-go">Check code</button></div>
+  <div id="sc-out" class="result hidden"></div>
 </section>
 
 <section class="card">

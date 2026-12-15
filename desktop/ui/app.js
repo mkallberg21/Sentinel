@@ -36,6 +36,12 @@ async function refresh() {
     : `Protected memory: not locked (${s.lock_detail}).`;
   $("receipts").textContent = `${s.receipts.verified} of ${s.receipts.kept} checks have a verified erasure receipt.`;
   showEnrolled(s.enrolled);
+  const names = Object.fromEntries((s.institutions || []).map((i) => [i.id, i.name]));
+  const sel = $("sc-inst");
+  const was = sel.value;
+  sel.replaceChildren(...s.enrolled.map((id) => { const o = document.createElement("option"); o.value = id; o.textContent = names[id] || id; return o; }));
+  if (s.enrolled.includes(was)) sel.value = was;
+  $("sc-go").disabled = !s.enrolled.length;
   $("guard").checked = s.guard;
   const ul = $("institutions");
   ul.replaceChildren(...(s.institutions || []).map((i) => {
@@ -129,6 +135,27 @@ $("vc-go").addEventListener("click", async () => {
   try {
     const r = await invoke("verify_caller", { number: $("vc-number").value, claimed: $("vc-name").value });
     out.className = "result " + ({ confirmed: "verified", "not-confirmed": "danger", "not-their-number": "danger" }[r.result] || "caution");
+    out.textContent = r.headline;
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
+$("panic-go").addEventListener("click", async () => {
+  const box = $("panic-out");
+  box.classList.toggle("hidden");
+  if (box.classList.contains("hidden")) return;
+  const routes = await invoke("panic_routes");
+  $("panic-routes").replaceChildren(...routes.filter((r, i) => r.enrolled || i < 3).map((r) => {
+    const li = document.createElement("li");
+    li.textContent = `${r.name}: ${r.phone}`;
+    return li;
+  }));
+});
+$("sc-go").addEventListener("click", async () => {
+  const out = $("sc-out");
+  out.className = "result";
+  out.textContent = "Checking...";
+  try {
+    const r = await invoke("check_safe_code", { institution: $("sc-inst").value, code: $("sc-code").value });
+    out.className = "result " + ({ match: "verified", "no-match": "danger" }[r.result] || "caution");
     out.textContent = r.headline;
   } catch (e) { out.className = "result caution"; out.textContent = String(e); }
 });

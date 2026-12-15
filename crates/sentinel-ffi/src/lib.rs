@@ -255,6 +255,26 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).enrolled()
     }
 
+    /// Two-way safe code: the member types the 6 digits the caller read out. Returns JSON
+    /// `{"result", "institution", "name", "headline", "call_back"}`; `result` is `match`,
+    /// `no-match`, `not-a-code`, `not-enrolled`, `stopped` or `unknown-institution`. The
+    /// phone never shows a code of its own (docs/SAFE-CODE.md).
+    pub fn check_safe_code(&self, institution: String, mut code: String, now: u64) -> String {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let r = s.check_safe_code(&institution, &code, now);
+        zeroize::Zeroize::zeroize(&mut code);
+        let inst = s.registry().get(&institution).cloned();
+        drop(s);
+        safe_code_answer(&institution, inst.as_ref(), r)
+    }
+
+    /// Panic help: hang up and call the verified number. JSON array of
+    /// `{"id", "name", "phone", "url", "enrolled"}`, enrolled institutions first.
+    pub fn panic_routes(&self) -> String {
+        serde_json::to_string(&self.inner.lock().unwrap_or_else(|e| e.into_inner()).panic_routes())
+            .expect("serializable")
+    }
+
     /// Device safety scan using the built-in remote-access list plus any tools the current
     /// verified registry release adds (see [`shield_scan`]).
     pub fn shield_scan(&self, snapshot_json: String) -> Result<String, SentinelError> {
@@ -335,6 +355,39 @@ impl SentinelEngine {
         }
         serde_json::json!({"kept": n, "verified": ok, "device_key": s.device_key().id}).to_string()
     }
+}
+
+/// What the app shows for a safe code check. Wording after a stop stays neutral ("cannot
+/// confirm"): telling members about a breach is the institution's call.
+fn safe_code_answer(
+    id: &str,
+    inst: Option<&sentinel_trust::registry::Institution>,
+    r: sentinel_core::engine::SafeCodeCheck,
+) -> String {
+    use sentinel_core::engine::SafeCodeCheck as C;
+    let name = inst.map(|i| i.name.as_str()).unwrap_or("that institution");
+    let phone = inst.map(|i| i.safe_route.phone.as_str()).unwrap_or("");
+    let call = if phone.is_empty() { "the number on your card".to_string() } else { phone.to_string() };
+    let headline = match r {
+        C::Match => format!(
+            "The code matches: this is someone at {name}. Even so, never read out a one-time passcode or move money to keep it safe."
+        ),
+        C::NoMatch => format!("That code is not from {name}. Hang up and call {call}."),
+        C::NotACode => "Type the 6 digits the caller reads out to you.".to_string(),
+        C::NotEnrolled => {
+            format!("You have not set up {name} in Sentinel, so there is no code to check. Hang up and call {call}.")
+        }
+        C::Stopped => format!("Sentinel cannot confirm {name} right now. Hang up and call {call}."),
+        C::UnknownInstitution => "Sentinel does not know that institution.".to_string(),
+    };
+    serde_json::json!({
+        "result": r,
+        "institution": id,
+        "name": inst.map(|i| i.name.clone()),
+        "headline": headline,
+        "call_back": inst.map(|i| i.safe_route.phone.clone()),
+    })
+    .to_string()
 }
 
 fn call_directory(insts: &[sentinel_trust::registry::Institution]) -> Vec<(i64, String)> {

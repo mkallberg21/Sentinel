@@ -106,9 +106,18 @@ fn check(spec: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
                 errs.push(format!("{at}: longer than maxLength"));
             }
             if let Some(p) = s.get("pattern").and_then(Value::as_str) {
-                assert_eq!(p, "^[0-9a-f]*$", "the checker knows only the hex pattern");
-                if !x.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
-                    errs.push(format!("{at}: not lower-case hex"));
+                match p {
+                    "^[0-9a-f]*$" => {
+                        if !x.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+                            errs.push(format!("{at}: not lower-case hex"));
+                        }
+                    }
+                    "^[0-9]{6}$" => {
+                        if x.len() != 6 || !x.bytes().all(|b| b.is_ascii_digit()) {
+                            errs.push(format!("{at}: not six digits"));
+                        }
+                    }
+                    other => panic!("the checker does not know the pattern {other}"),
                 }
             }
         }
@@ -248,6 +257,12 @@ async fn every_response_matches_the_contract() {
             per_minute: 600,
         },
         System { name: "slow".into(), key_sha256: key_hash("slow-key"), scopes: vec![Scope::Contacts], per_minute: 1 },
+        System {
+            name: "agent".into(),
+            key_sha256: key_hash("agent-key"),
+            scopes: vec![Scope::SafeCode],
+            per_minute: 600,
+        },
     ]);
     let api = Api { app: router(svc), spec: spec() };
     let ok = StatusCode::OK;
@@ -316,6 +331,14 @@ async fn every_response_matches_the_contract() {
     // branding: Sentinel by K6 Labs unless the tenant's configuration turns white label on
     let br = api.call("GET", "/v1/branding", None, json!(null), ok).await;
     assert_eq!((br["white_label"].as_bool(), br["display_name"].as_str()), (Some(false), Some("Sentinel by K6 Labs")));
+
+    // two-way safe code for an agent on a live call
+    let sc = api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"customer_ref": "m-001"}), ok).await;
+    assert_eq!(sc["code"].as_str().map(str::len), Some(6));
+    api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"customer_ref": "m-404"}), StatusCode::NOT_FOUND).await;
+    api.call("POST", "/v1/safe-code", Some("dialer-key"), json!({"customer_ref": "m-001"}), StatusCode::FORBIDDEN)
+        .await;
+    api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
 
     // unenroll
     let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;

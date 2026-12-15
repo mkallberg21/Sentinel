@@ -28,6 +28,7 @@ pub mod item;
 pub mod model;
 pub mod origin;
 pub mod report;
+pub mod safecode;
 pub mod shop;
 pub mod stage;
 pub mod subscription;

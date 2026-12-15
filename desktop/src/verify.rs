@@ -61,9 +61,32 @@ pub fn verify(
     }))
 }
 
+/// Two-way safe code: fetch beacons first (an emergency stop notice arrives on the same
+/// download), then check the code the caller read out. The computer never shows a code.
+pub fn safe_code(engine: &SentinelEngine, enrolled: &[String], institution: &str, code: String, now: u64) -> Value {
+    refresh_beacons(engine, enrolled);
+    serde_json::from_str(&engine.check_safe_code(institution.into(), code, now)).unwrap_or(Value::Null)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn safe_code_answers_and_panic_lists_the_enrolled_institution_first() {
+        let e = SentinelEngine::sample("balanced".into(), 1_796_000_000).unwrap();
+        let v = safe_code(&e, &[], "harbor-financial", "123456".into(), 1_796_000_000);
+        assert_eq!(v["result"], "not-enrolled");
+        e.enroll("harbor-financial".into(), "3c".repeat(32)).unwrap();
+        let v = safe_code(&e, &[], "harbor-financial", "12-34".into(), 1_796_000_000);
+        assert_eq!(v["result"], "not-a-code");
+        let a = safe_code(&e, &[], "harbor-financial", "000000".into(), 1_796_000_000);
+        let b = safe_code(&e, &[], "harbor-financial", "999999".into(), 1_796_000_000);
+        assert!(a["result"] == "no-match" || b["result"] == "no-match");
+        assert!(a["headline"].as_str().unwrap().contains("+1 800 555 0142") || a["result"] == "match");
+        let p: Value = serde_json::from_str(&e.panic_routes()).unwrap();
+        assert_eq!((p[0]["id"].as_str(), p[0]["enrolled"].as_bool()), (Some("harbor-financial"), Some(true)));
+    }
 
     #[test]
     fn verify_caller_answers_and_refuses_junk() {

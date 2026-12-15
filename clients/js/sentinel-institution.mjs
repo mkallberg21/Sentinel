@@ -54,6 +54,13 @@ export class Client {
   }
 
   /** A Sender Pass for one message, bound to an enrolled customer or to an address. */
+  /** Two-way safe code for an agent on a live call: { institution, code, valid_until }. Give
+   * codes only on calls the institution placed or after its own authentication; never ask the
+   * member for one. */
+  async safeCode(customerRef) {
+    return this.#post("/v1/safe-code", { customer_ref: customerRef });
+  }
+
   async senderPass(channel, { customerRef, address } = {}) {
     if ((customerRef === undefined) === (address === undefined)) throw new Error("give customerRef or address");
     return this.#post("/v1/pass", customerRef !== undefined ? { channel, customer_ref: customerRef } : { channel, address });
