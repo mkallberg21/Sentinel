@@ -36,6 +36,10 @@ struct Args {
     /// single-institution options.
     #[arg(long)]
     tenants_file: Option<String>,
+    /// Vendor webhooks (Twilio, generic) that record contacts: JSON list, see
+    /// sandbox/connectors.json and docs/BEACON-SERVICE.md.
+    #[arg(long)]
+    connectors_file: Option<String>,
     /// Development state file (customer secrets). Omit to keep state in memory only.
     #[arg(long)]
     state: Option<String>,
@@ -128,9 +132,19 @@ async fn main() {
         s = s.with_branding(b.into());
         println!("branding: {}", s.branding().branding.display_name);
     }
+    if let Some(f) = &a.connectors_file {
+        s = match s.with_connectors(std::path::Path::new(f)) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        };
+        println!("connectors: {}", s.connector_names().join(", "));
+    }
     if let Some(p) = &a.state {
         if let Ok(t) = std::fs::read_to_string(p) {
-            s.import_customers(serde_json::from_str(&t).expect("state file"));
+            s.import_state(serde_json::from_str(&t).expect("state file"));
         }
     }
     // rebuild the beacon every minute and save state
@@ -142,7 +156,7 @@ async fn main() {
             tick.tick().await;
             bg.refresh();
             if let Some(p) = &state_path {
-                let _ = std::fs::write(p, serde_json::to_string(&bg.export_customers()).unwrap());
+                let _ = std::fs::write(p, serde_json::to_string(&bg.export_state()).unwrap());
             }
         }
     });

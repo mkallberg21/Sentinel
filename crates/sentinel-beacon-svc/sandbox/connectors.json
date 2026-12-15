@@ -1,0 +1,18 @@
+[
+  {
+    "name": "twilio",
+    "kind": "twilio",
+    "secret_file": "twilio-auth-token.txt",
+    "public_url": "https://beacon.harbor.example/v1/hooks/twilio"
+  },
+  {
+    "name": "callcentre",
+    "kind": "generic",
+    "system": "dialer",
+    "channel": "call",
+    "member_phone_field": "contact.phone",
+    "origin_field": "caller_id",
+    "when_field": "event",
+    "when_in": ["dialing"]
+  }
+]

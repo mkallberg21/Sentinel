@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`.",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment.",
     "contact": {
       "name": "K6 Labs"
     }
@@ -283,6 +283,80 @@
           }
         }
       }
+    },
+    "/v1/hooks/{name}": {
+      "post": {
+        "operationId": "hook",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Record a contact from a vendor event (connector)",
+        "description": "For the institution's calling and texting platforms, set up in their own webhook settings. The connector named in the path decides how the event is read: `twilio` (call and message status callbacks; signed by Twilio) or `generic` (field names set in the connectors file; bearer key of a system with the `contacts` scope). The member is found by reference or by a phone number given at enrollment. See docs/BEACON-SERVICE.md, Connectors.",
+        "security": [
+          {
+            "twilioSignature": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,63}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event handled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -291,6 +365,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "One API key per institution system, limited to scopes: enroll, unenroll, contacts, pass."
+      },
+      "twilioSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Twilio-Signature",
+        "description": "Twilio connectors: Twilio's request signature (HMAC-SHA1 of the configured public URL and the sorted form parameters with the auth token; HMAC-SHA256 when X-Twilio-Webhooks-Signature-Settings names it)."
       }
     },
     "responses": {
@@ -305,6 +385,16 @@
       },
       "TooManyRequests": {
         "description": "The key's rate per minute is used up (default 600). No body."
+      },
+      "NotFound": {
+        "description": "Not found",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -342,6 +432,15 @@
             ],
             "minLength": 1,
             "maxLength": 128
+          },
+          "phones": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "description": "A phone number, any common format; 8 to 15 digits. Ten digits without + are read as North American."
+            },
+            "description": "Optional. The member's phone numbers, for connectors that name the member by number. Stored only as keyed hashes; replaces numbers given before; forgotten at unenroll."
           }
         }
       },
@@ -688,6 +787,18 @@
               "null"
             ],
             "description": "Shown as 'Offered by ...' under Sentinel's branding while white label is off; null when on."
+          }
+        }
+      },
+      "HookResponse": {
+        "type": "object",
+        "required": [
+          "recorded"
+        ],
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "True when the contact was recorded for at least one enrolled member. False (still 200, so the vendor does not retry) when the member is not enrolled, the number is unknown or the event is not the start of a contact."
           }
         }
       }

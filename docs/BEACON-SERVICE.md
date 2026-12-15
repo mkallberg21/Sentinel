@@ -18,6 +18,7 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 | `POST /v1/enroll` | `{"customer_ref": "..."}` | `{"institution", "enrollment_uri"}`: show the link once, as a QR code or deep link, in the institution's own app or online banking. The customer's Sentinel app opens it and stores the pairwise secret |
 | `POST /v1/contacts` | `{"customer_ref", "channel": "call"\|"sms"\|"email", "origin": "+18005550142"}` | `{"recorded": true}`, or `false` if the customer never enrolled. Call this from the dialer, texting platform or mail system at the moment of contact |
 | `POST /v1/pass` | `{"customer_ref"}` or `{"address"}`, plus `"channel"` | a Sender Pass to attach to the message |
+| `POST /v1/hooks/{name}` | the vendor's own event (see Connectors) | `{"recorded": true\|false}`. For calling and texting platforms set up in their own webhook settings, with no code |
 | `POST /v1/unenroll` | `{"customer_ref"}` | `{"removed": true}`, or `false` if there was nothing to forget. The customer's contacts stop appearing in the beacon |
 | `GET /v1/beacon` | | the latest signed beacon: 32-bit fingerprints of keyed tokens, sorted. No customer references, numbers or names |
 | `GET /healthz` | | `ok` |
@@ -58,6 +59,23 @@ $ curl -X POST $U/v1/enroll -d '{}'
 
 The beacon holds one fingerprint (`765d5a40`) for the call just recorded: no member reference, number or name. In production, give each system its own key with `--systems-file` (scopes and rate per key) and keep the audit log on (`--audit-log`).
 
+
+## Connectors: no code at the institution
+
+Most credit unions do not run their own dialer or texting platform: they use a vendor's. Calling `POST /v1/contacts` from it would be a development project on the vendor's side. A connector lets the platform's own webhook settings do it instead: the platform posts its usual event to `POST /v1/hooks/{name}`, and the service finds the member and records the contact as `/v1/contacts` would (`crates/sentinel-beacon-svc/src/connectors.rs`). Connectors are listed in a file given with `--connectors-file` (or `connectors_file` per tenant); `sandbox/connectors.json` is an example.
+
+| Kind | For | What the institution sets in the platform | Authentication |
+|---|---|---|---|
+| `twilio` | Calls and texts sent through Twilio (directly or by a vendor on the institution's Twilio account) | The status callback URL `https://<service>/v1/hooks/<name>` on the number, messaging service or call; for calls, the `initiated` (or `ringing`) status event, so the contact is recorded while the phone rings | Twilio's own signature (`X-Twilio-Signature`): HMAC-SHA1 of the URL and sorted parameters with the account's auth token, or HMAC-SHA256 when Twilio's signature settings header names it. Checked against Twilio's published validator vectors (`connectors::tests::twilio_published_vectors`) |
+| `generic` | Any platform that can send a web request with a header when it dials or texts (a call-centre platform's outbound event or data action, an alerting system) | The URL, a bearer key, and in the connectors file the field names: member reference or member phone, origin number (or one fixed origin), channel, and optionally a status field and the values that mean "contact starting" | Bearer key of a system with the `contacts` scope, named in the connector |
+
+What is recorded: a Twilio outbound call at `queued`, `initiated` or `ringing`; a Twilio message at `accepted`, `queued`, `sending` or `sent`; a generic event when its status field matches (or always, without one). Everything else (completed calls, inbound calls, delivery receipts) is answered `200 {"recorded": false}` and ignored, so vendors do not retry. A bad signature or key is 401, an unknown connector 404, over the rate 429.
+
+**Finding the member by phone.** Vendor events name the member by phone number. At enrollment the institution can give up to five numbers (`{"customer_ref", "phones": [...]}`); the service keeps only HMAC-SHA256 of each number's digits under a random per-institution key, never the number, and forgets them at unenroll. A household number given for several members records the contact for each. Numbers are compared as digits; ten digits without `+` are read as North American.
+
+Tested (`tests/connectors.rs`): a signed Twilio call callback for one member is CONFIRMED on that member's device and NOT CONFIRMED on another's; a text the same way; completed, inbound and unknown-number events record nothing; a wrong token or an altered parameter is refused; unenroll forgets the number; the saved state holds no member number; a household number confirms for both members, also after a restart from the saved state; a call-centre event mapped by field names records only on its "dialing" status and only with its own system's key; bad connector files are refused at start.
+
+Not built (GAP): connectors named for specific call-centre platforms (Genesys Cloud, Five9, NICE) beyond what the generic connector's field mapping covers, which needs each platform's event format checked against a real account; HMAC-signed generic webhooks for platforms that cannot send a bearer header; email platforms (members are found by reference or phone, not email address). Not tested against a live Twilio account: the signature is checked against Twilio's published test vectors only.
 
 ## Several institutions in one service (tenants), and branding as configuration
 
