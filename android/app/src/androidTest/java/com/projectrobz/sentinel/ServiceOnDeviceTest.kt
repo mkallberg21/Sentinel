@@ -52,7 +52,9 @@ class ServiceOnDeviceTest {
     @Test
     fun guardianAlertsThroughTheObliviousRelay() {
         val app = app()
-        val link = Guardian.becomeGuardian(app)
+        Guardian.stop(app, guardianRole = true)
+        Guardian.stop(app, guardianRole = false)
+        val link = Guardian.becomeGuardian(app)!!
         val code = Guardian.pair(app, link).getOrThrow()
         val scam = "Harbor Financial: unusual activity on your account. Act now: pay the \$500 unlock fee at https://harbor-unlock.example/pay today."
         Guardian.after(app, app.engine.receive(Items.message("sms", "", scam), nowSecs()))
@@ -68,9 +70,43 @@ class ServiceOnDeviceTest {
         assertNotNull(Guardian.collect(app))
         val summary = Guardian.alerts.last()
         android.util.Log.i("SentinelTest", "guardian summary: $summary")
-        assertTrue(summary, summary.startsWith("Today: ") && "checked" !in summary && "warned" !in summary)
+        assertTrue(summary, summary.startsWith("Person 1: Today: ") && "checked" !in summary && "warned" !in summary)
         Guardian.stop(app, guardianRole = false)
         assertNull("stopping forgets the keys", Guardian.sender(app))
+        Guardian.stop(app, guardianRole = true)
+    }
+
+    /**
+     * Household: one caregiver looks after two people and hears from each by the name they
+     * gave; asking the fraud team for help reaches the caregiver too (caregiver mode). This
+     * phone plays both parents' phones, pairing with both links.
+     */
+    @Test
+    fun aHouseholdCaregiverHearsFromEachPersonByName() {
+        val app = app()
+        Guardian.stop(app, guardianRole = true)
+        Guardian.stop(app, guardianRole = false)
+        val mom = Guardian.becomeGuardian(app, "Mom")!!
+        val dad = Guardian.becomeGuardian(app, "Dad")!!
+        Guardian.pair(app, mom).getOrThrow()
+        Guardian.pair(app, dad).getOrThrow()
+        assertTrue("the same guardian twice is refused", Guardian.pair(app, mom).isFailure)
+        Guardian.memberAlert(app, "think-scammed")
+        assertNotNull("service reachable", Guardian.collect(app))
+        val all = Guardian.alerts.joinToString("\n")
+        android.util.Log.i("SentinelTest", "household caregiver sees: $all")
+        assertTrue(all, all.contains("Mom: ") && all.contains("Dad: "))
+        assertEquals(all, 2, Guardian.alerts.count { it.contains("think they have been scammed") })
+        // five people and three guardians at most
+        repeat(3) { assertNotNull(Guardian.becomeGuardian(app)) }
+        assertNull("five people at most", Guardian.becomeGuardian(app))
+        assertTrue(Guardian.pair(app, Guardian.people(app)[2].side.pairingUri()).isSuccess)
+        assertTrue("three guardians at most", Guardian.pair(app, Guardian.people(app)[3].side.pairingUri()).isFailure)
+        Guardian.stopGuardian(app, 0)
+        assertEquals(2, Guardian.senders(app).size)
+        Guardian.stop(app, guardianRole = false)
+        Guardian.stop(app, guardianRole = true)
+        assertTrue(Guardian.people(app).isEmpty())
     }
 
     @Test

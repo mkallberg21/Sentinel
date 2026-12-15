@@ -61,6 +61,15 @@ export class Client {
     return this.#post("/v1/safe-code", { customer_ref: customerRef });
   }
 
+  /** Member alerts for the fraud desk, oldest first: { alerts, last }. Pass last back as after. */
+  async alerts(after) {
+    const r = await fetch(this.base + "/v1/alerts" + (after === undefined || after === null ? "" : `?after=${after}`), {
+      headers: { authorization: "Bearer " + this.key },
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return r.json();
+  }
+
   async senderPass(channel, { customerRef, address } = {}) {
     if ((customerRef === undefined) === (address === undefined)) throw new Error("give customerRef or address");
     return this.#post("/v1/pass", customerRef !== undefined ? { channel, customer_ref: customerRef } : { channel, address });

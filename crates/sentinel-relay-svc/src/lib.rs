@@ -220,6 +220,7 @@ pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Route
 pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>, stops: Option<Stops>) -> Router {
     let cache: BeaconCache = Arc::new(Mutex::new(HashMap::new()));
     let sources = Arc::new(sources);
+    let sources_for_ask = sources.clone();
     let serve = move |Path(id): Path<String>| {
         let (cache, sources, stops) = (cache.clone(), sources.clone(), stops.clone());
         async move {
@@ -254,7 +255,49 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
             }
         }
     };
-    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve)))
+    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve))).merge(ask_forwarder(sources_for_ask))
+}
+
+/// `POST /v1/ask/{institution}`: a member alert for the institution's fraud team
+/// (docs/MEMBER-ALERTS.md), forwarded to the institution's service next to its beacon
+/// (`.../v1/beacon` becomes `.../v1/ask`). Reached through the oblivious relay, so the
+/// institution never sees the phone's address; this service sees a tag that changes every
+/// minute and cannot tell which member sent it. Still forwarded during an emergency stop:
+/// members reaching their institution matter most then.
+fn ask_forwarder(sources: Arc<HashMap<String, String>>) -> Router {
+    let forward = move |Path(id): Path<String>, body: axum::body::Bytes| {
+        let sources = sources.clone();
+        async move {
+            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}/ask")) else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            if serde_json::from_slice::<serde_json::Value>(&body).is_err() {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            let sent = tokio::task::spawn_blocking(move || -> Result<(u16, String), String> {
+                let r = match ureq::post(&url)
+                    .set("content-type", "application/json")
+                    .timeout(std::time::Duration::from_secs(8))
+                    .send_bytes(&body)
+                {
+                    Ok(r) => r,
+                    Err(ureq::Error::Status(code, _)) => return Ok((code, String::new())),
+                    Err(e) => return Err(e.to_string()),
+                };
+                let mut s = String::new();
+                use std::io::Read;
+                r.into_reader().take(4096).read_to_string(&mut s).map_err(|e| e.to_string())?;
+                Ok((200, s))
+            })
+            .await;
+            match sent {
+                Ok(Ok((200, body))) => ([("content-type", "application/json")], body).into_response(),
+                Ok(Ok((code, _))) => StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_GATEWAY).into_response(),
+                _ => StatusCode::BAD_GATEWAY.into_response(),
+            }
+        }
+    };
+    Router::new().route("/v1/ask/{institution}", post(forward)).layer(DefaultBodyLimit::max(4096))
 }
 
 type RangeCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;
