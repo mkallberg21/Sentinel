@@ -181,7 +181,9 @@ fn directory_cmd(c: DirectoryCmd) -> Result<String, String> {
             std::fs::write(&out, k.to_dev_string()).map_err(|e| e.to_string())?;
             let pub_path = format!("{out}.pub.json");
             std::fs::write(&pub_path, serde_json::to_string_pretty(&k.public()).unwrap()).map_err(|e| e.to_string())?;
-            Ok(format!("directory key written to {out} (secret: keep offline) and {pub_path} (the pin for device management)"))
+            Ok(format!(
+                "directory key written to {out} (secret: keep offline) and {pub_path} (the pin for device management)"
+            ))
         }
         DirectoryCmd::Sign { key, source, serial, days, revoke, out } => {
             let k = HybridKeyPair::from_dev_string(read(&key)?.trim()).ok_or("not a directory key file")?;

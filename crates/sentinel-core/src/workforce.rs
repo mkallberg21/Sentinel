@@ -19,9 +19,9 @@
 
 use crate::item::{has_phrase, Channel, Communication, Stir, Words};
 use crate::stage::{self, Stage};
-use serde::{Deserialize, Serialize};
 use sentinel_trust::directory::{Ask, Directory, Match};
 use sentinel_trust::registry::{normalize_domain, SafeRoute};
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -68,15 +68,8 @@ impl StaffCheck {
     }
 }
 
-const ADVICE: &[&str] = &[
-    "will never ask",
-    "never ask you",
-    "never asks",
-    "do not share",
-    "don t share",
-    "never share",
-    "never give",
-];
+const ADVICE: &[&str] =
+    &["will never ask", "never ask you", "never asks", "do not share", "don t share", "never share", "never give"];
 
 const ASKS: &[(Ask, &[&str])] = &[
     (
@@ -168,7 +161,8 @@ pub fn asks(ws: &Words) -> Vec<Ask> {
     if ADVICE.iter().any(|p| has_phrase(ws, p)) {
         return vec![];
     }
-    let mut out: Vec<Ask> = ASKS.iter().filter(|(_, ps)| ps.iter().any(|p| has_phrase(ws, p))).map(|(a, _)| *a).collect();
+    let mut out: Vec<Ask> =
+        ASKS.iter().filter(|(_, ps)| ps.iter().any(|p| has_phrase(ws, p))).map(|(a, _)| *a).collect();
     out.sort();
     out.dedup();
     out
@@ -347,7 +341,12 @@ mod tests {
         // the same number without the carrier's full attestation can be spoofed
         let no_stir = item(Channel::Call, "+1 555 0100", "", Evidence::default());
         assert_eq!(tier(&no_stir), Some((StaffTier::NotConfirmed, vec![StaffReason::Unproven])));
-        let failed = item(Channel::Call, "+1 555 0100", "", Evidence { stir: Some(Stir::A), stir_failed: true, ..Default::default() });
+        let failed = item(
+            Channel::Call,
+            "+1 555 0100",
+            "",
+            Evidence { stir: Some(Stir::A), stir_failed: true, ..Default::default() },
+        );
         assert_eq!(tier(&failed).unwrap().0, StaffTier::NotConfirmed);
         // the help desk may ask for remote access (signed scope), not for a code
         let remote = item(Channel::Call, "+1 555 0100", "We need a remote session to fix this", stir_a());
@@ -358,28 +357,50 @@ mod tests {
 
     #[test]
     fn a_fake_help_desk_or_executive_with_an_ask_is_contradicted() {
-        let fake = item(Channel::Sms, "+1 555 0199", "This is the IT Service Desk. Install this tool: AnyDesk", Evidence::default());
+        let fake = item(
+            Channel::Sms,
+            "+1 555 0199",
+            "This is the IT Service Desk. Install this tool: AnyDesk",
+            Evidence::default(),
+        );
         let s = check(&dirs(), &fake).unwrap();
         assert_eq!((s.tier, s.reasons.clone()), (StaffTier::Contradicted, vec![StaffReason::NotFromThem]));
         assert_eq!(s.headline(), "Warning: this is not Acme IT Help Desk");
         assert_eq!(s.safe_route.phone, "+1 555 0100", "the way to reach the real help desk comes from the directory");
         assert!(!s.headline().contains("0199"));
-        let gift = item(Channel::Email, "jane.doe.cfo@freemail.example", "Jane Doe here, I need gift cards for a client today", Evidence::default());
+        let gift = item(
+            Channel::Email,
+            "jane.doe.cfo@freemail.example",
+            "Jane Doe here, I need gift cards for a client today",
+            Evidence::default(),
+        );
         assert_eq!(tier(&gift), Some((StaffTier::Contradicted, vec![StaffReason::NotFromThem])));
-        let urgent = item(Channel::Email, "ceo-office@acme-corp.example", "From the CFO: this is urgent and must be done within 1 hour", Evidence::default());
+        let urgent = item(
+            Channel::Email,
+            "ceo-office@acme-corp.example",
+            "From the CFO: this is urgent and must be done within 1 hour",
+            Evidence::default(),
+        );
         assert_eq!(tier(&urgent).unwrap().0, StaffTier::Contradicted);
         // Jane's real mailbox, proven, asking for a payment she may ask for
-        let real = item(Channel::Email, "jane.doe@acme.example", "Please make a payment to the venue", dkim("acme.example"));
+        let real =
+            item(Channel::Email, "jane.doe@acme.example", "Please make a payment to the venue", dkim("acme.example"));
         assert_eq!(tier(&real).unwrap().0, StaffTier::Verified);
         // the same words from her address without DKIM for acme.example
-        let spoof = item(Channel::Email, "jane.doe@acme.example", "Please make a payment to the venue", dkim("mailer.example"));
+        let spoof =
+            item(Channel::Email, "jane.doe@acme.example", "Please make a payment to the venue", dkim("mailer.example"));
         assert_eq!(tier(&spoof), Some((StaffTier::NotConfirmed, vec![StaffReason::Unproven])));
     }
 
     #[test]
     fn names_alone_never_contradict() {
         // a mention without an ask: not confirmed, never a warning
-        let mention = item(Channel::Email, "friend@mail.example", "Saw Jane Doe at the conference, she says hi", Evidence::default());
+        let mention = item(
+            Channel::Email,
+            "friend@mail.example",
+            "Saw Jane Doe at the conference, she says hi",
+            Evidence::default(),
+        );
         assert_eq!(tier(&mention), Some((StaffTier::NotConfirmed, vec![StaffReason::Unproven])));
         // friend texts with common first names and ordinary words: no directory involvement
         for t in [
@@ -402,17 +423,32 @@ mod tests {
     #[test]
     fn bank_detail_changes_always_go_through_the_directory() {
         // a lookalike vendor domain
-        let fake = item(Channel::Email, "ar@northwind-supplies.example", "Northwind: our bank details have changed, please use the new account number", Evidence::default());
+        let fake = item(
+            Channel::Email,
+            "ar@northwind-supplies.example",
+            "Northwind: our bank details have changed, please use the new account number",
+            Evidence::default(),
+        );
         let s = check(&dirs(), &fake).unwrap();
         assert_eq!(s.tier, StaffTier::Contradicted);
         assert_eq!(s.reasons, vec![StaffReason::NotFromThem, StaffReason::BankDetailChange]);
         // the vendor's real, authenticated mailbox asking the same: still not confirmed,
         // because a taken-over vendor mailbox is the usual way this fraud works
-        let real = item(Channel::Email, "ar@billing.northwind.example", "Our bank details have changed", dkim("billing.northwind.example"));
+        let real = item(
+            Channel::Email,
+            "ar@billing.northwind.example",
+            "Our bank details have changed",
+            dkim("billing.northwind.example"),
+        );
         let s = check(&dirs(), &real).unwrap();
         assert_eq!((s.tier, s.reasons), (StaffTier::NotConfirmed, vec![StaffReason::BankDetailChange]));
         // an ordinary invoice from the real vendor is verified
-        let invoice = item(Channel::Email, "ar@northwind.example", "Invoice 4411 attached, due in 30 days", dkim("northwind.example"));
+        let invoice = item(
+            Channel::Email,
+            "ar@northwind.example",
+            "Invoice 4411 attached, due in 30 days",
+            dkim("northwind.example"),
+        );
         assert_eq!(tier(&invoice).unwrap().0, StaffTier::Verified);
     }
 

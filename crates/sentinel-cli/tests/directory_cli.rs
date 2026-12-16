@@ -22,7 +22,18 @@ fn directory_cycle() {
     };
     let starter = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/us-starter.json");
     ok(&["registry", "keygen", "--out", &p("root.key")]);
-    ok(&["registry", "sign", "--root-key", &p("root.key"), "--source", starter, "--serial", "1", "--out", &p("registry.json")]);
+    ok(&[
+        "registry",
+        "sign",
+        "--root-key",
+        &p("root.key"),
+        "--source",
+        starter,
+        "--serial",
+        "1",
+        "--out",
+        &p("registry.json"),
+    ]);
     ok(&["directory", "keygen", "--out", &p("acme.key")]);
     ok(&["directory", "keygen", "--out", &p("other.key")]);
     let route = r#"{"phone": "+1 555 0100", "url": "https://intranet.acme.example/help"}"#;
@@ -36,11 +47,31 @@ fn directory_cycle() {
             "policy": {{"payment_threshold_cents": 500000, "hardware_key_required": true, "fresh_claim_at_sign_in": false, "report_period": "monthly"}}}}"#
     );
     std::fs::write(p("source.json"), src).unwrap();
-    ok(&["directory", "sign", "--key", &p("acme.key"), "--source", &p("source.json"), "--serial", "1", "--out", &p("acme.json")]);
+    ok(&[
+        "directory",
+        "sign",
+        "--key",
+        &p("acme.key"),
+        "--source",
+        &p("source.json"),
+        "--serial",
+        "1",
+        "--out",
+        &p("acme.json"),
+    ]);
     let verify = |key: &str, tenant: &str| {
         run(&[
-            "directory", "verify", "--key", &p(key), "--tenant", tenant, "--root", &p("root.key.pub.json"), "--registry",
-            &p("registry.json"), &p("acme.json"),
+            "directory",
+            "verify",
+            "--key",
+            &p(key),
+            "--tenant",
+            tenant,
+            "--root",
+            &p("root.key.pub.json"),
+            "--registry",
+            &p("registry.json"),
+            &p("acme.json"),
         ])
     };
     let (good, out) = verify("acme.key.pub.json", "acme");

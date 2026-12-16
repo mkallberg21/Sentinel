@@ -208,9 +208,8 @@ fn domain_ok(d: &str) -> bool {
     let d = normalize_domain(d);
     d.contains('.')
         && d.len() <= 253
-        && d.split('.').all(|l| {
-            !l.is_empty() && l.len() <= 63 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        })
+        && d.split('.')
+            .all(|l| !l.is_empty() && l.len() <= 63 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
 }
 
 /// Lower-case, trimmed address; `None` if it is not `local@domain`.
@@ -251,9 +250,10 @@ impl Entry {
         let other = |id: &str| own != Some(id);
         let words = std::iter::once(&self.name).chain(&self.aliases).map(|w| w.trim().to_lowercase());
         for w in words {
-            let hit = public.institutions().iter().find(|i| {
-                std::iter::once(&i.name).chain(&i.aliases).any(|n| n.trim().to_lowercase() == w)
-            });
+            let hit = public
+                .institutions()
+                .iter()
+                .find(|i| std::iter::once(&i.name).chain(&i.aliases).any(|n| n.trim().to_lowercase() == w));
             if hit.is_some_and(|i| other(&i.id)) {
                 return Some(EntryRefusal::ClaimsInstitutionName);
             }
@@ -261,9 +261,11 @@ impl Entry {
         if self.numbers.iter().any(|n| public.by_number(n).is_some_and(|i| other(&i.id))) {
             return Some(EntryRefusal::ClaimsInstitutionNumber);
         }
-        let domains = self.domains.iter().map(|d| normalize_domain(d)).chain(
-            self.addresses.iter().filter_map(|a| a.split_once('@').map(|(_, d)| d.to_string())),
-        );
+        let domains = self
+            .domains
+            .iter()
+            .map(|d| normalize_domain(d))
+            .chain(self.addresses.iter().filter_map(|a| a.split_once('@').map(|(_, d)| d.to_string())));
         for d in domains {
             if public.by_domain(&d).is_some_and(|i| other(&i.id)) {
                 return Some(EntryRefusal::ClaimsInstitutionDomain);
@@ -585,10 +587,24 @@ pub(crate) mod tests {
         assert_eq!(bad(&|b| b.entries[1].id = "it-help-desk".into()), Reason::Malformed, "duplicate id");
         assert_eq!(bad(&|b| b.entries[0].id = "IT Help".into()), Reason::Malformed, "id not a slug");
         assert_eq!(bad(&|b| b.entries[0].name = "Help\u{202e}Desk".into()), Reason::Malformed, "direction override");
-        assert_eq!(bad(&|b| b.entries[1].domains = vec!["acme.example".into()]), Reason::Malformed, "a person cannot vouch for a domain");
-        assert_eq!(bad(&|b| b.entries[1].addresses = vec!["Jane@acme.example".into()]), Reason::Malformed, "addresses stored normalized");
+        assert_eq!(
+            bad(&|b| b.entries[1].domains = vec!["acme.example".into()]),
+            Reason::Malformed,
+            "a person cannot vouch for a domain"
+        );
+        assert_eq!(
+            bad(&|b| b.entries[1].addresses = vec!["Jane@acme.example".into()]),
+            Reason::Malformed,
+            "addresses stored normalized"
+        );
         assert_eq!(bad(&|b| b.entries[0].numbers = vec!["12".into()]), Reason::Malformed);
-        assert_eq!(bad(&|b| { b.entries[2].domains.clear(); }), Reason::Malformed, "no way to recognise the contact");
+        assert_eq!(
+            bad(&|b| {
+                b.entries[2].domains.clear();
+            }),
+            Reason::Malformed,
+            "no way to recognise the contact"
+        );
         assert_eq!(bad(&|b| b.policy.payment_threshold_cents = 0), Reason::Malformed);
         assert_eq!(bad(&|b| b.tenant = "Acme Corp".into()), Reason::Malformed);
         // unknown fields are refused by the format itself
