@@ -21,6 +21,7 @@ pub mod ask;
 pub mod beacon;
 pub mod chain;
 pub mod challenge;
+pub mod conformance;
 pub mod demo;
 pub mod engine;
 pub mod eval;
