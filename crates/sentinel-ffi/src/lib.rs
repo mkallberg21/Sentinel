@@ -120,6 +120,27 @@ impl SentinelEngine {
         Ok(Self { inner: Mutex::new(s) })
     }
 
+    /// Start on a federated registry bundle with the federation policy built into the app,
+    /// and the saved state when there is one (empty string for none).
+    #[uniffi::constructor]
+    pub fn resume_federated(
+        root_json: String,
+        policy_json: String,
+        bundle_json: String,
+        durable_json: String,
+        mode_name: String,
+        now: u64,
+    ) -> Result<Self, SentinelError> {
+        let root: HybridPublic = serde_json::from_str(&root_json).map_err(bad)?;
+        let policy = serde_json::from_str(&policy_json).map_err(bad)?;
+        let bundle = serde_json::from_str(&bundle_json).map_err(bad)?;
+        let saved: Option<sentinel_core::Durable> =
+            if durable_json.trim().is_empty() { None } else { Some(serde_json::from_str(&durable_json).map_err(bad)?) };
+        let s = Sentinel::resume_federated(root, policy, &bundle, saved.as_ref(), now, mode(&mode_name)?)
+            .map_err(engine_err)?;
+        Ok(Self { inner: Mutex::new(s) })
+    }
+
     /// The sample engine, resumed from saved state (development builds).
     #[uniffi::constructor]
     pub fn sample_resumed(durable_json: String, mode_name: String, now: u64) -> Result<Self, SentinelError> {
@@ -324,6 +345,19 @@ impl SentinelEngine {
         }
         let b = serde_json::from_str(&beacon_json).map_err(bad)?;
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).add_beacon(&b).map_err(refused)
+    }
+
+    /// Pin the federation policy built into the app (signers, threshold, log key, witnesses;
+    /// docs/spec/verified-contact.md section 9). Registry updates then come as bundles.
+    pub fn set_federation_policy(&self, policy_json: String) -> Result<(), SentinelError> {
+        let p = serde_json::from_str(&policy_json).map_err(bad)?;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).set_federation_policy(p).map_err(refused)
+    }
+
+    /// A newer federated registry bundle (`GET /v1/registry/federated`), checked offline.
+    pub fn update_registry_federated(&self, bundle_json: String, now: u64) -> Result<(), SentinelError> {
+        let b = serde_json::from_str(&bundle_json).map_err(bad)?;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).update_registry_federated(&b, now).map_err(refused)
     }
 
     pub fn update_registry(&self, registry_json: String, now: u64) -> Result<(), SentinelError> {
