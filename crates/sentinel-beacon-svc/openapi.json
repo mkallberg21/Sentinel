@@ -4,7 +4,7 @@
     "title": "Sentinel institution API",
     "version": "1.6.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md).",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md).",
     "contact": {
       "name": "K6 Labs"
     }
@@ -704,6 +704,50 @@
           },
           "404": {
             "description": "No such challenge. No body."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/signal/check": {
+      "post": {
+        "operationId": "checkSignal",
+        "tags": [
+          "Sentinel Signal"
+        ],
+        "summary": "Check the Sentinel Signal sent with a payment request",
+        "description": "The fraud engine passes the member reference, the nonce of the payment request and the signal the member's app attached. The answer is the level (none, elevated, high) and one category, or `unknown` with the reason (`missing`, `not-enrolled`, `malformed`, `wrong-audience`, `wrong-request`, `expired`, `not-yet-valid`, `bad-proof`, `replayed`). Unknown is never none: apply the institution's own rules. Each signal is accepted once. Scope: `signal`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -1537,6 +1581,120 @@
         "properties": {
           "received": {
             "type": "boolean"
+          }
+        }
+      },
+      "SignalCategory": {
+        "type": "string",
+        "enum": [
+          "impersonation-contact",
+          "scam-contact",
+          "action-continues-scam",
+          "remote-access-during-call",
+          "member-alert"
+        ]
+      },
+      "SignalBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "audience",
+          "level",
+          "issued_at",
+          "expires_at",
+          "request_nonce",
+          "tag"
+        ],
+        "properties": {
+          "format": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "audience": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "elevated",
+              "high"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/SignalCategory"
+          },
+          "issued_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "request_nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "Signal": {
+        "type": "object",
+        "required": [
+          "body",
+          "proof"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/SignalBody"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "SignalCheckRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref",
+          "request_nonce"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "request_nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "signal": {
+            "$ref": "#/components/schemas/Signal"
+          }
+        }
+      },
+      "SignalCheckResponse": {
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "elevated",
+              "high",
+              "unknown"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/SignalCategory"
+          },
+          "refusal": {
+            "type": "string"
           }
         }
       }

@@ -46,6 +46,7 @@ pub mod audit;
 pub mod connectors;
 pub mod guard;
 pub mod member_verify;
+pub mod signal;
 pub mod tenants;
 
 /// What an API key may do.
@@ -66,9 +67,11 @@ pub enum Scope {
     /// Caller verification for the contact center ([`member_verify`]).
     #[serde(rename = "member_verify")]
     MemberVerify,
+    /// The fraud engine checks Sentinel Signals ([`signal`]).
+    Signal,
 }
 
-pub const ALL_SCOPES: [Scope; 8] = [
+pub const ALL_SCOPES: [Scope; 9] = [
     Scope::Enroll,
     Scope::Unenroll,
     Scope::Contacts,
@@ -77,6 +80,7 @@ pub const ALL_SCOPES: [Scope; 8] = [
     Scope::SafeCode,
     Scope::Alerts,
     Scope::MemberVerify,
+    Scope::Signal,
 ];
 
 impl Scope {
@@ -90,6 +94,7 @@ impl Scope {
             Scope::SafeCode => "safe_code",
             Scope::Alerts => "alerts",
             Scope::MemberVerify => "member_verify",
+            Scope::Signal => "signal",
         }
     }
 }
@@ -143,6 +148,8 @@ pub struct Inner {
     alerts: alerts::Alerts,
     /// Caller verification: device keys and open challenges ([`member_verify`]).
     verify: member_verify::Verifications,
+    /// Request nonces of accepted Sentinel Signals, until they expire ([`signal`]).
+    signals_seen: HashMap<String, u64>,
     clock: fn() -> u64,
 }
 
@@ -183,6 +190,7 @@ impl AppState {
             guard: guard::Guard::default(),
             alerts: alerts::Alerts::default(),
             verify: member_verify::Verifications::default(),
+            signals_seen: HashMap::new(),
             clock,
         })))
         .with_systems(vec![System {
@@ -788,6 +796,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/member-verify", post(member_verify::start))
         .route("/v1/member-verify/answer", post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/member-verify/{id}", get(member_verify::status))
+        .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))

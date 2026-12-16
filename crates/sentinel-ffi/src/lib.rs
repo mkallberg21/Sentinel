@@ -273,9 +273,27 @@ impl SentinelEngine {
     /// `/v1/ask/{institution}`; it carries no message, number or name (docs/MEMBER-ALERTS.md).
     pub fn ask_request(&self, institution: String, kind: String, now: u64) -> Result<String, SentinelError> {
         let k = sentinel_core::ask::AskKind::parse(&kind).ok_or_else(|| bad("unknown alert kind"))?;
-        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let r = s.ask_request(&institution, k, now).ok_or_else(|| bad("not enrolled with this institution"))?;
+        s.note_member_alert(now);
         Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
+    /// Sentinel Signal (docs/SENTINEL-SIGNAL.md): the signed statement for an enrolled
+    /// institution's payment request. `request_nonce` is the hex nonce from that request.
+    /// Returns the JSON to send with the request.
+    pub fn signal(&self, institution: String, request_nonce: String, now: u64) -> Result<String, SentinelError> {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let sig = s
+            .signal(&institution, &request_nonce, now)
+            .ok_or_else(|| bad("not enrolled with this institution, or the nonce is not 8 to 64 bytes of hex"))?;
+        Ok(serde_json::to_string(&sig).expect("serializable"))
+    }
+
+    /// The platform saw a remote-access tool running during a call (a yes or no; nothing
+    /// about the call). Raises the Sentinel Signal for 30 minutes.
+    pub fn note_remote_access_during_call(&self, now: u64) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).note_remote_access_during_call(now);
     }
 
     /// Caller verification (docs/CALLER-VERIFICATION.md): the registration of the phone's

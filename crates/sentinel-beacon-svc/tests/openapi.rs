@@ -295,6 +295,12 @@ async fn every_response_matches_the_contract() {
             per_minute: 600,
         },
         System {
+            name: "fraud-engine".into(),
+            key_sha256: key_hash("signal-key"),
+            scopes: vec![Scope::Signal],
+            per_minute: 600,
+        },
+        System {
             name: "verify".into(),
             key_sha256: key_hash("verify-key"),
             scopes: vec![Scope::MemberVerify],
@@ -427,6 +433,21 @@ async fn every_response_matches_the_contract() {
     api.call("GET", &path, Some("wrong"), json!(null), StatusCode::UNAUTHORIZED).await;
     api.call("POST", "/v1/member-verify", Some("verify-key"), json!({"customer_ref": "m-404"}), StatusCode::NOT_FOUND).await;
     api.call("POST", "/v1/member-verify", Some("verify-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+
+    // Sentinel Signal for the fraud engine
+    let nonce = "00112233445566778899aabbccddeeff";
+    let tracker = sentinel_core::signal::Tracker::default();
+    let sig = serde_json::to_value(sentinel_core::signal::make(&secret, "harbor-financial", nonce, &tracker, clock()).unwrap()).unwrap();
+    let r = api.call("POST", "/v1/signal/check", Some("signal-key"), json!({"customer_ref": "m-001", "request_nonce": nonce, "signal": sig}), ok).await;
+    assert_eq!(r["level"], "none");
+    let again = api.call("POST", "/v1/signal/check", Some("signal-key"), json!({"customer_ref": "m-001", "request_nonce": nonce, "signal": sig}), ok).await;
+    assert_eq!((again["level"].as_str(), again["refusal"].as_str()), (Some("unknown"), Some("replayed")));
+    let missing = api.call("POST", "/v1/signal/check", Some("signal-key"), json!({"customer_ref": "m-001", "request_nonce": nonce}), ok).await;
+    assert_eq!((missing["level"].as_str(), missing["refusal"].as_str()), (Some("unknown"), Some("missing")));
+    let other = api.call("POST", "/v1/signal/check", Some("signal-key"), json!({"customer_ref": "m-001", "request_nonce": "ffeeddccbbaa99887766554433221100", "signal": sig}), ok).await;
+    assert_eq!(other["refusal"], "wrong-request");
+    api.call("POST", "/v1/signal/check", Some("verify-key"), json!({"customer_ref": "m-001", "request_nonce": nonce}), StatusCode::FORBIDDEN).await;
+    api.call("POST", "/v1/signal/check", Some("signal-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
 
     // unenroll
     let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;

@@ -268,6 +268,8 @@ pub struct Sentinel {
     receipts: VecDeque<SignedReceipt>,
     /// Threshold-intel list of reported scam stores: key and fingerprints.
     shop_intel: Option<ShopIntel>,
+    /// What Sentinel saw recently, for the Sentinel Signal ([`crate::signal`]). Memory only.
+    signals: crate::signal::Tracker,
     /// Threat advisories in force (see `advisory`), and the newest serial accepted.
     advisories: Vec<crate::advisory::Advisory>,
     advisory_serial: Option<u64>,
@@ -402,6 +404,7 @@ impl Sentinel {
             device_key: KeyPair::generate(),
             receipts: VecDeque::new(),
             shop_intel: None,
+            signals: crate::signal::Tracker::default(),
             advisories: Vec::new(),
             advisory_serial: None,
             stopped_keys: Vec::new(),
@@ -769,7 +772,7 @@ impl Sentinel {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
             _ => None,
         };
-        Ok(Outcome {
+        let out = Outcome {
             decision,
             tier: delta.tier,
             institution: inst.map(|i| i.name.clone()),
@@ -787,7 +790,9 @@ impl Sentinel {
             chain: view,
             safe_route,
             receipt,
-        })
+        };
+        self.signals.on_item(&out, now);
+        Ok(out)
     }
 
     /// S7: a risky action the user is about to take (open a link, call a number, pay,
@@ -825,7 +830,7 @@ impl Sentinel {
         };
         self.chain.record(now, a.tokens.clone(), channel, a.stages, tier);
         let inst = inst_id.as_deref().and_then(|i| self.registry.get(i));
-        Ok(ActionOutcome {
+        let out = ActionOutcome {
             intervention,
             tier,
             guardian_alert: intervention == Intervention::Hold,
@@ -833,7 +838,32 @@ impl Sentinel {
             institution: inst.map(|i| i.name.clone()),
             safe_route: if intervention == Intervention::Allow { None } else { inst.map(|i| i.safe_route.clone()) },
             receipt,
-        })
+        };
+        self.signals.on_action(&out, now);
+        Ok(out)
+    }
+
+    /// Sentinel Signal ([`crate::signal`]): a signed statement for `audience` (an institution
+    /// this device is enrolled with) answering its payment request `request_nonce`. `None` if
+    /// not enrolled with it or the nonce is not 8 to 64 bytes of hex.
+    pub fn signal(&self, audience: &str, request_nonce: &str, now: u64) -> Option<crate::signal::Signal> {
+        let k = self.enrollments.get(audience)?;
+        crate::signal::make(k, audience, request_nonce, &self.signals, now)
+    }
+
+    /// The Sentinel Signal level now and its category (what [`Self::signal`] would say).
+    pub fn signal_level(&self, now: u64) -> (crate::signal::Level, Option<crate::signal::Category>) {
+        self.signals.current(now)
+    }
+
+    /// The member sent a member alert (raises the Sentinel Signal).
+    pub fn note_member_alert(&mut self, now: u64) {
+        self.signals.on_member_alert(now);
+    }
+
+    /// The platform saw a remote-access tool running during a call (raises the Signal).
+    pub fn note_remote_access_during_call(&mut self, now: u64) {
+        self.signals.on_remote_access_during_call(now);
     }
 
     /// Which registry institution's token appears in the events linked to these tokens.
