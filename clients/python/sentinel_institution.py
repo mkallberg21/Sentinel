@@ -40,7 +40,7 @@ class Client:
     def _get(self, path):
         return self._send(path, None, "GET")
 
-    def _send(self, path, data, method):
+    def _send(self, path, data, method, raw=False):
         req = urllib.request.Request(
             self.base + path,
             data=data,
@@ -49,7 +49,8 @@ class Client:
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                return json.loads(r.read().decode())
+                body = r.read().decode()
+                return body if raw else json.loads(body)
         except urllib.error.HTTPError as e:
             raise SentinelError(e.code, {401: "unknown API key", 403: "this key may not use " + path, 429: "rate limit; retry after the minute"}.get(e.code, e.reason)) from None
 
@@ -85,6 +86,13 @@ class Client:
         back as `after` to get only newer ones."""
         r = self._get("/v1/alerts" + ("" if after is None else "?after=%d" % after))
         return r["alerts"], r.get("last")
+
+    def report(self, days=7, fmt="json"):
+        """Daily aggregate counts for the institution's monitoring (GET /v1/report): completed UTC
+        days, no member data, counts of 1 to 4 reported as 0 and listed in "suppressed". fmt:
+        json (returns a dict), ndjson, cef or hec (return the text, ready for a SIEM)."""
+        path = "/v1/report?days=%d&format=%s" % (days, fmt)
+        return self._send(path, None, "GET", raw=fmt != "json")
 
     def sender_pass(self, channel, customer_ref=None, address=None, agent=None):
         """A Sender Pass for one message, bound to an enrolled customer or to the address it

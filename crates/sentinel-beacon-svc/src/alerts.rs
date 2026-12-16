@@ -148,6 +148,13 @@ pub async fn post_ask(State(s): State<AppState>, body: axum::body::Bytes) -> Res
             eprintln!("alerts file: {e}");
         }
     }
+    crate::count(
+        &g,
+        match a.kind {
+            AskKind::IsThisYou => "alerts_is_this_you",
+            AskKind::ThinkScammed => "alerts_think_scammed",
+        },
+    );
     g.alerts.queue.push_back(a);
     if g.alerts.queue.len() > KEPT {
         g.alerts.queue.pop_front();

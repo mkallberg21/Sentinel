@@ -73,6 +73,7 @@ impl CallerCheck {
                 let why = match o.beacon {
                     Some(BeaconResult::NotEnrolled) => "this device is not enrolled with them",
                     Some(BeaconResult::Stale) => "their latest record is too old",
+                    Some(BeaconResult::Unavailable) => "Sentinel could not get their latest call record",
                     _ => "they do not publish call records yet",
                 };
                 format!("Sentinel cannot confirm this call: {why}. To be safe, {}", call_back(n).to_lowercase_first())

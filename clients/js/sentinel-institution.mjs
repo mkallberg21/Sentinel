@@ -63,6 +63,17 @@ export class Client {
     return this.#post("/v1/safe-code", { customer_ref: customerRef });
   }
 
+  /** Daily aggregate counts for the institution's monitoring (GET /v1/report): completed UTC
+   * days, no member data. format: "json" (returns an object), "ndjson", "cef" or "hec" (text). */
+  async report(days = 7, format = "json") {
+    const r = await fetch(`${this.base}/v1/report?days=${days}&format=${format}`, {
+      headers: { authorization: "Bearer " + this.key },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return format === "json" ? r.json() : r.text();
+  }
+
   /** Member alerts for the fraud desk, oldest first: { alerts, last }. Pass last back as after. */
   async alerts(after) {
     const r = await fetch(this.base + "/v1/alerts" + (after === undefined || after === null ? "" : `?after=${after}`), {

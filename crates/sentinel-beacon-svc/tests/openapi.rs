@@ -279,6 +279,7 @@ async fn every_response_matches_the_contract() {
             scopes: vec![Scope::Alerts],
             per_minute: 600,
         },
+        System { name: "siem".into(), key_sha256: key_hash("siem-key"), scopes: vec![Scope::Report], per_minute: 600 },
     ]);
     let api = Api { app: router(svc), spec: spec() };
     let ok = StatusCode::OK;
@@ -367,6 +368,12 @@ async fn every_response_matches_the_contract() {
     assert_eq!(feed["alerts"][0]["customer_ref"], "m-001");
     api.call("GET", "/v1/alerts", Some("dialer-key"), json!(null), StatusCode::FORBIDDEN).await;
     api.call("GET", "/v1/alerts", Some("wrong"), json!(null), StatusCode::UNAUTHORIZED).await;
+
+    // aggregate export for the institution's SIEM
+    let rep = api.call("GET", "/v1/report", Some("siem-key"), json!(null), ok).await;
+    assert_eq!(rep["institution"], "harbor-financial");
+    api.call("GET", "/v1/report", Some("fraud-key"), json!(null), StatusCode::FORBIDDEN).await;
+    api.call("GET", "/v1/report", Some("wrong"), json!(null), StatusCode::UNAUTHORIZED).await;
 
     // two-way safe code for an agent on a live call
     let sc = api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"customer_ref": "m-001"}), ok).await;

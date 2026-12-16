@@ -190,6 +190,15 @@ impl SignedRegistry {
         if !hybrid::verify(root, KIND, &crate::canon(b), &self.sig) {
             return Err(Reason::BadSignature);
         }
+        Self::check_body(b, now, last_serial)
+    }
+
+    /// Format, time, serial and structure checks, after a signature check (single root here,
+    /// a quorum of signers in `transparency.rs`).
+    pub(crate) fn check_body(b: &RegistryBody, now: u64, last_serial: Option<u64>) -> Result<Registry, Reason> {
+        if b.format != FORMAT {
+            return Err(Reason::Malformed);
+        }
         if now < b.issued_at {
             return Err(Reason::NotYetValid);
         }
@@ -225,7 +234,8 @@ impl SignedRegistry {
     }
 }
 
-/// A verified registry. Only [`SignedRegistry::verify`] makes one.
+/// A verified registry. Only [`SignedRegistry::verify`] and
+/// [`crate::transparency::FederatedRegistry::verify`] make one.
 #[derive(Clone, Debug)]
 pub struct Registry {
     body: RegistryBody,
