@@ -192,6 +192,14 @@ async fn password_check(password: String) -> Result<Value, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Shown while the registry has expired and no newer one could be downloaded
+/// (docs/RESILIENCE.md): protection keeps running, nothing is shown as verified.
+const REGISTRY_OUT_OF_DATE: &str = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and keep Sentinel open to update it.";
+
+fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
+    engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)
+}
+
 #[tauri::command]
 fn status(app: State<App>) -> Value {
     let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
@@ -205,6 +213,7 @@ fn status(app: State<App>) -> Value {
         "enrolled": *app.enrolled.lock().unwrap(),
         "guard": app.guard.load(Ordering::Relaxed),
         "institutions": serde_json::from_str::<Value>(&app.engine.institutions()).unwrap_or(Value::Null),
+        "registry_notice": registry_notice(&app.engine, now()),
     })
 }
 
@@ -1073,6 +1082,16 @@ mod tests {
         let v = check_text(&e, secret.into()).unwrap();
         assert!(!v["headline"].as_str().unwrap().contains("991827"));
         assert_eq!(v["level"], "danger");
+    }
+
+    #[test]
+    fn an_out_of_date_registry_is_shown_and_a_current_one_is_not() {
+        // a registry issued 60 days ago has passed its 30-day life
+        let old = SentinelEngine::sample("balanced".into(), now() - 60 * 86_400).unwrap();
+        assert_eq!(registry_notice(&old, now()), Some(REGISTRY_OUT_OF_DATE));
+        let current = SentinelEngine::sample("balanced".into(), now()).unwrap();
+        assert_eq!(registry_notice(&current, now()), None);
+        assert!(!REGISTRY_OUT_OF_DATE.contains('\u{2014}') && REGISTRY_OUT_OF_DATE.contains("out of date"));
     }
 
     #[test]

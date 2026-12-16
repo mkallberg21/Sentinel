@@ -4,6 +4,15 @@ import Foundation
 public enum Sentinel {
     public static func now() -> UInt64 { UInt64(Date().timeIntervalSince1970) }
 
+    /// Shown while the institution registry has expired and no newer one could be downloaded
+    /// (docs/RESILIENCE.md). Protection keeps running; nothing is shown as verified. Same
+    /// words as Android and the desktop.
+    public static let registryOutOfDate = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and open Sentinel to update it."
+
+    public static func registryNotice(_ engine: SentinelEngine, now: UInt64 = now()) -> String? {
+        engine.registryExpired(now: now) ? registryOutOfDate : nil
+    }
+
     /// Item JSON for the engine. Build it as late as possible and drop it right after.
     public static func message(channel: String, from: String, body: String, stir: String? = nil) -> String {
         var o: [String: Any] = ["channel": channel, "from": from, "body": body]
