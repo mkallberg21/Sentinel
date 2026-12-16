@@ -73,6 +73,8 @@ pub struct Analysis {
     /// The sending number is on the published list of numbers reported as scams by enough
     /// independent users (S10). Computed inside the gate; the number never leaves it.
     pub reported_sender: bool,
+    /// The institution's agent proven to have sent this (agent pass or agent beacon record).
+    pub agent: Option<String>,
 }
 // Every field is plain data or a String/Vec of plain data.
 unsafe impl Export for Analysis {}
@@ -119,6 +121,10 @@ pub struct Outcome {
     /// The sender's number is on the reported-scam list (S10).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reported_sender: bool,
+    /// The name of the institution's automated assistant that proved it sent this; set only
+    /// when the contact is verified (docs/AGENT-CONTACT.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     pub receipt: SignedReceipt,
 }
 
@@ -443,6 +449,14 @@ impl Sentinel {
         Ok(())
     }
 
+    /// Enroll from a link that came from outside the app (tapped, scanned or pasted): it must
+    /// be signed by the institution and current (`beacon::verify_enrollment_link`, F-19).
+    pub fn enroll_from_link(&mut self, uri: &str, now: u64) -> Result<String, Reason> {
+        let (inst, secret) = crate::beacon::verify_enrollment_link(uri, &self.registry, now)?;
+        self.enroll(&inst, secret)?;
+        Ok(inst)
+    }
+
     /// Forget the pairwise secret for an institution (the user unenrolled). Verify caller
     /// then answers NOT ENROLLED for it. Returns false if there was none.
     pub fn unenroll(&mut self, institution: &str) -> bool {
@@ -736,6 +750,7 @@ impl Sentinel {
                 model_flag: false,
                 advisory: None,
                 reported_sender: false,
+                agent: None,
                 receipt,
             });
         };
@@ -770,6 +785,10 @@ impl Sentinel {
             decision = Decision::Warn;
         }
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
+        let agent = match (delta.tier, inst, &a.agent) {
+            (Tier::Proven, Some(i), Some(id)) => i.agents.iter().find(|x| &x.id == id).map(|x| x.label.clone()),
+            _ => None,
+        };
         let safe_route = match delta.tier {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
             _ => None,
@@ -789,6 +808,7 @@ impl Sentinel {
             model_flag: a.model_score.is_some_and(crate::model::likely_scam),
             advisory,
             reported_sender,
+            agent,
             chain: view,
             safe_route,
             receipt,
@@ -972,6 +992,7 @@ fn analyze(
             tokens: Tokens::default(),
             owned_target: false,
             reported_sender: false,
+            agent: None,
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
@@ -994,14 +1015,30 @@ fn analyze(
     // S5: ask the claimed institution, out of band, when the claim is not proven
     let mut beacon = None;
     let mut denied = false;
+    let mut beacon_agent = None;
     if let Some(cl) = &claim {
         if !proofs.iter().any(|p| p.institution == cl.institution) {
             let origin_id = c.from_domain().unwrap_or_else(|| c.from.clone());
-            let r = match (enrolled(&cl.institution), beacons.get(&cl.institution)) {
+            let mut r = match (enrolled(&cl.institution), beacons.get(&cl.institution)) {
                 (None, _) => BeaconResult::NotEnrolled,
                 (Some(_), None) => BeaconResult::Unavailable,
                 (Some(k), Some(b)) => b.check(&k, c.channel, &origin_id, now),
             };
+            // a contact made by one of the institution's agents (revoked agents are skipped)
+            if r == BeaconResult::NotConfirmed {
+                if let (Some(k), Some(b)) = (enrolled(&cl.institution), beacons.get(&cl.institution)) {
+                    for ag in reg.active_agents(&cl.institution) {
+                        let on_channel = ag.channels.iter().any(|ch| ch == c.channel.as_str());
+                        if on_channel
+                            && b.check_agent(&k, c.channel, &origin_id, &ag.id, now) == BeaconResult::Confirmed
+                        {
+                            r = BeaconResult::Confirmed;
+                            beacon_agent = Some(ag.id.clone());
+                            break;
+                        }
+                    }
+                }
+            }
             match r {
                 BeaconResult::Confirmed => {
                     proofs.push(Proof { institution: cl.institution.clone(), kind: ProofKind::ContactBeacon })
@@ -1020,8 +1057,31 @@ fn analyze(
         if beacon == Some(BeaconResult::Confirmed) {
             beacon = Some(BeaconResult::Unavailable);
         }
+        beacon_agent = None;
     }
-    let delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());
+    let mut delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());
+    // verified AI-agent contact (docs/AGENT-CONTACT.md)
+    let agent = if proofs.iter().any(|p| p.kind == ProofKind::AgentPass) {
+        c.evidence.sender_pass.as_ref().and_then(|p| p.body.agent.clone())
+    } else {
+        beacon_agent
+    };
+    if let Some(cl) = &claim {
+        let text = format!("{} {} {}", c.display_name, c.subject, c.body);
+        let listed = agent.as_ref().and_then(|id| reg.get(&cl.institution)?.agents.iter().find(|a| &a.id == id));
+        if let Some(ag) = listed {
+            if crate::agent::asks(&text).iter().any(|k| !ag.may_ask.contains(k)) {
+                delta.contradictions.push(Contradiction::AgentOutOfScope);
+                delta.tier = Tier::Contradicted;
+            }
+        } else if delta.tier != Tier::Proven
+            && crate::agent::claims_agent(&text)
+            && (stage_bits & Stage::Ask.bit() != 0 || !crate::agent::asks(&text).is_empty())
+        {
+            delta.contradictions.push(Contradiction::UnprovenAgentClaim);
+            delta.tier = Tier::Contradicted;
+        }
+    }
     let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip | Channel::Chat)
         && intel.is_some_and(|(key, reported, _)| {
             crate::shop::number_fingerprint(key, &c.from).is_some_and(|f| reported.contains(&f))
@@ -1042,6 +1102,7 @@ fn analyze(
         tokens,
         owned_target: false,
         reported_sender,
+        agent,
     }
 }
 
@@ -1104,6 +1165,7 @@ fn analyze_action(
         tokens,
         owned_target,
         reported_sender: false,
+        agent: None,
     };
     (a, inst_tokens)
 }

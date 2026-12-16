@@ -36,6 +36,17 @@ ADD = [
     ("truist", "Truist", ["Truist Bank"], "bank", ["truist.com"],
      "render:https://www.truist.com/contact",
      r"If you have an immediate need, dial 844-4TRUIST \( 8\d\d-\d{3}-\d{4}"),
+    # added 15 December 2026; Citi, U.S. Bank, American Express, PayPal, Venmo and USAA show
+    # no number on their contact pages even when rendered, so they are left for a person
+    ("fidelity", "Fidelity Investments", ["Fidelity"], "brokerage", ["fidelity.com"],
+     "https://www.fidelity.com/customer-service/contact-us",
+     r"For any customer service questions, call us 24/7 at: 8\d\d-\d{3}-\d{4}"),
+    ("ally", "Ally Bank", ["Ally", "Ally Financial"], "bank", ["ally.com"],
+     "https://www.ally.com/contact-us/",
+     r"most common Ally Bank questions \. General Bank 1-8\d\d-\d{3}-\d{4}"),
+    ("synchrony", "Synchrony Bank", ["Synchrony"], "bank", ["synchrony.com"],
+     "https://www.synchrony.com/contact-us",
+     r"what can our Bankers help you accomplish today\? Start chat Call us 1-8\d\d-\d{3}-\d{4}"),
 ]
 
 

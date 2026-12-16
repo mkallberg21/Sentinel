@@ -67,6 +67,8 @@ public enum Sentinel {
         case "pass-refused": return "its Sender Pass is invalid or reused"
         case "own-domain-failed-dmarc": return "their own email system says they did not send it"
         case "carrier-says-spoofed": return "your phone carrier says this caller ID was faked"
+        case "unproven-agent-claim": return "it claims to be their automated assistant and cannot prove it"
+        case "agent-out-of-scope": return "their assistant is asking for something it is never allowed to ask for"
         default: return code
         }
     }

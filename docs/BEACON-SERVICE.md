@@ -26,6 +26,7 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 | `POST /v1/member-verify` | scope `member_verify`, the agent's screen | `{"id", "status", "code"?, "expires_at"?, "reason"?}`: six digits to read to a caller who says they are the member |
 | `POST /v1/member-verify/answer` | the member's app (no API key; signed by the device key) | `{"received": true}` |
 | `GET /v1/member-verify/{id}` | scope `member_verify` | VERIFIED, NOT VERIFIED with a reason code, or pending |
+| `GET /v1/report?days=N&format=json\|ndjson\|cef\|hec` | scope `report` | Daily aggregate counts for the institution's SIEM: completed UTC days, counts of 1 to 4 suppressed, no member data (docs/INSTITUTION-EXPORT.md) |
 | `POST /v1/unenroll` | `{"customer_ref"}` | `{"removed": true}`, or `false` if there was nothing to forget. The customer's contacts stop appearing in the beacon |
 | `GET /v1/beacon` | | the latest signed beacon: 32-bit fingerprints of keyed tokens, sorted. No customer references, numbers or names |
 | `GET /healthz` | | `ok` |
@@ -49,7 +50,7 @@ Real output (12 December 2026; long hex shortened to `<hex>`, status in brackets
 
 ```
 $ curl -X POST $U/v1/enroll -H "Authorization: Bearer demo-api-key" -d '{"customer_ref":"m-7f3a"}'
-{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=1&i=harbor-financial&k=<hex>"} [200]
+{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=2&i=harbor-financial&k=<hex>&x=<expiry>&key=<key id>&s=<signature>"} [200]
 
 $ curl -X POST $U/v1/contacts -H "Authorization: Bearer demo-api-key" -d '{"customer_ref":"m-7f3a","channel":"call","origin":"+18005550100"}'
 {"recorded":true} [200]
@@ -102,7 +103,7 @@ tenant harbor-financial (institution harbor-financial): branding Sentinel by K6 
 tenant lakeside-cu (institution lakeside-cu): branding Lakeside Shield, white label
 
 $ curl -X POST $U/t/harbor-financial/v1/enroll -H "Authorization: Bearer harbor-sandbox-key" -d '{"customer_ref":"m-7f3a"}'
-{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=1&i=harbor-financial&k=<hex>"} [200]
+{"institution":"harbor-financial","enrollment_uri":"sentinel://enroll?v=2&i=harbor-financial&k=<hex>&x=<expiry>&key=<key id>&s=<signature>"} [200]
 $ curl -X POST $U/t/lakeside-cu/v1/enroll -H "Authorization: Bearer harbor-sandbox-key" -d '{"customer_ref":"m-7f3a"}'
 [401]
 

@@ -92,8 +92,9 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!uri.startsWith("sentinel://enroll")) return
-        val id = SentinelApp.get(this).enroll(uri)
-        val msg = if (id != null) "Enrolled with $id: Sentinel can now confirm their calls and texts" else "That enrollment link was not accepted"
+        val id = SentinelApp.get(this).enrollFromLink(uri)
+        val msg = if (id != null) "Enrolled with $id: Sentinel can now confirm their calls and texts"
+        else "That enrollment link was not accepted. Enroll only from your bank or credit union's own app or online banking"
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         intent.data = null
     }

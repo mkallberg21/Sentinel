@@ -49,8 +49,10 @@ export class Client {
   }
 
   /** Record a contact now. channel: "call" | "sms" | "email". False if not enrolled. */
-  async contact(customerRef, channel, origin) {
-    return (await this.#post("/v1/contacts", { customer_ref: customerRef, channel, origin })).recorded;
+  async contact(customerRef, channel, origin, agent) {
+    const body = { customer_ref: customerRef, channel, origin };
+    if (agent !== undefined) body.agent = agent;
+    return (await this.#post("/v1/contacts", body)).recorded;
   }
 
   /** A Sender Pass for one message, bound to an enrolled customer or to an address. */
@@ -75,6 +77,17 @@ export class Client {
     return r.json();
   }
 
+  /** Daily aggregate counts for the institution's monitoring (GET /v1/report): completed UTC
+   * days, no member data. format: "json" (returns an object), "ndjson", "cef" or "hec" (text). */
+  async report(days = 7, format = "json") {
+    const r = await fetch(`${this.base}/v1/report?days=${days}&format=${format}`, {
+      headers: { authorization: "Bearer " + this.key },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return format === "json" ? r.json() : r.text();
+  }
+
   /** Member alerts for the fraud desk, oldest first: { alerts, last }. Pass last back as after. */
   async alerts(after) {
     const r = await fetch(this.base + "/v1/alerts" + (after === undefined || after === null ? "" : `?after=${after}`), {
@@ -84,9 +97,11 @@ export class Client {
     return r.json();
   }
 
-  async senderPass(channel, { customerRef, address } = {}) {
+  async senderPass(channel, { customerRef, address, agent } = {}) {
     if ((customerRef === undefined) === (address === undefined)) throw new Error("give customerRef or address");
-    return this.#post("/v1/pass", customerRef !== undefined ? { channel, customer_ref: customerRef } : { channel, address });
+    const body = customerRef !== undefined ? { channel, customer_ref: customerRef } : { channel, address };
+    if (agent !== undefined) body.agent = agent;
+    return this.#post("/v1/pass", body);
   }
 
   /** The pass as the value of a Sentinel-Pass mail header. */
