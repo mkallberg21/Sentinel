@@ -119,7 +119,7 @@ impl Tracker {
     pub fn current(&self, now: u64) -> (Level, Option<Category>) {
         let live = self.seen.iter().filter(|(t, _, _)| *t <= now && *t + WINDOW_SECS > now);
         let level = live.clone().map(|(_, l, _)| *l).max().unwrap_or(Level::None);
-        let category = live.filter(|(_, l, _)| *l == level).last().map(|(_, _, c)| *c);
+        let category = live.rev().find(|(_, l, _)| *l == level).map(|(_, _, c)| *c);
         (level, category)
     }
 }

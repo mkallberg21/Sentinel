@@ -298,10 +298,10 @@ pub async fn post_answer(State(s): State<AppState>, body: axum::body::Bytes) -> 
     }
     // the open challenge with this code, whoever it was issued for
     let (hardware_required, cooling) = (g.verify.policy.require_hardware, g.verify.policy.cooling_secs);
-    let target = g.verify.challenges.values_mut().find(|c| {
+    for c in g.verify.challenges.values_mut() {
         settle(c, t);
-        c.status == Status::Pending && c.code == a.body.code
-    });
+    }
+    let target = g.verify.challenges.values_mut().find(|c| c.status == Status::Pending && c.code == a.body.code);
     let Some(c) = target else {
         g.verify.bad.entry(cref.clone()).or_default().push(t);
         if let Some(au) = g.audit.as_mut() {
