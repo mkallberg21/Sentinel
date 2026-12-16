@@ -1,0 +1,197 @@
+{
+  "android": {
+    "android/app/src/debug/res/xml/network_security_config.xml": {
+      "cleartext_permitted": [
+        "false",
+        "true"
+      ],
+      "domains": [
+        "\n        ",
+        "127.0.0.1"
+      ],
+      "pin_set": false
+    },
+    "android/app/src/main/AndroidManifest.xml": {
+      "application": {
+        "allowBackup": "false",
+        "dataExtractionRules": "@xml/no_backup",
+        "debuggable": null,
+        "fullBackupContent": null,
+        "networkSecurityConfig": "@xml/network_security_config",
+        "usesCleartextTraffic": null
+      },
+      "components": [
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.intent.action.MAIN"
+            ],
+            [
+              "android.intent.action.VIEW",
+              "scheme:sentinel"
+            ],
+            [
+              "android.intent.action.VIEW",
+              "scheme:sentinel-guardian"
+            ]
+          ],
+          "name": ".MainActivity",
+          "permission": null,
+          "tag": "activity"
+        },
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.intent.action.SEND"
+            ]
+          ],
+          "name": ".ShareActivity",
+          "permission": null,
+          "tag": "activity"
+        },
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.intent.action.VIEW",
+              "scheme:http",
+              "scheme:https"
+            ]
+          ],
+          "name": ".LinkCheckActivity",
+          "permission": null,
+          "tag": "activity"
+        },
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.telecom.CallScreeningService"
+            ]
+          ],
+          "name": ".SentinelCallScreeningService",
+          "permission": "android.permission.BIND_SCREENING_SERVICE",
+          "tag": "service"
+        },
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.provider.Telephony.SMS_RECEIVED"
+            ]
+          ],
+          "name": ".SmsReceiver",
+          "permission": "android.permission.BROADCAST_SMS",
+          "tag": "receiver"
+        },
+        {
+          "exported": "false",
+          "filters": [
+            [
+              "android.net.VpnService"
+            ]
+          ],
+          "name": ".DnsGuardService",
+          "permission": "android.permission.BIND_VPN_SERVICE",
+          "tag": "service"
+        },
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.service.notification.NotificationListenerService"
+            ]
+          ],
+          "name": ".ChatNotificationListener",
+          "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+          "tag": "service"
+        },
+        {
+          "exported": "false",
+          "filters": [],
+          "name": ".GuardianJob",
+          "permission": "android.permission.BIND_JOB_SERVICE",
+          "tag": "service"
+        }
+      ],
+      "features": [
+        "android.hardware.telephony required=false"
+      ],
+      "permissions": [
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.DETECT_SCREEN_RECORDING",
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.RECEIVE_SMS"
+      ]
+    },
+    "android/app/src/main/res/xml/network_security_config.xml": {
+      "cleartext_permitted": [
+        "false"
+      ],
+      "domains": [],
+      "pin_set": false
+    }
+  },
+  "extension_and_desktop": {
+    "browser-extension/manifest.json": {
+      "content_scripts": [
+        {
+          "js": [
+            "shop.js"
+          ],
+          "matches": [
+            "http://*/*",
+            "https://*/*"
+          ],
+          "run_at": "document_idle"
+        }
+      ],
+      "content_security_policy": null,
+      "externally_connectable": null,
+      "host_permissions": null,
+      "manifest_version": 3,
+      "optional_permissions": null,
+      "permissions": [
+        "webNavigation",
+        "nativeMessaging",
+        "tabs",
+        "storage"
+      ],
+      "web_accessible_resources": []
+    },
+    "desktop/capabilities/default.json": {
+      "permissions": [
+        "core:default"
+      ],
+      "windows": [
+        "main"
+      ]
+    },
+    "desktop/tauri.conf.json": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "ios": {
+    "apple/App/project.yml": {
+      "arbitrary_loads": false,
+      "entitlements": [
+        "com.apple.security.application-groups"
+      ],
+      "extension_points": [
+        "com.apple.Safari.web-extension",
+        "com.apple.callkit.call-directory",
+        "com.apple.identitylookup.message-filter",
+        "com.apple.share-services"
+      ],
+      "url_schemes": [
+        "sentinel"
+      ],
+      "usage_descriptions": []
+    },
+    "privacy_manifest_present": false
+  }
+}

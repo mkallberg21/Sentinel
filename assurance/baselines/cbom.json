@@ -1,0 +1,173 @@
+[
+  {
+    "algorithm": "ECDSA P-256 with SHA-256",
+    "crate": "p256",
+    "purpose": "signatures: institution keys, Sender Pass, beacon, receipts, device keys",
+    "used_in": [
+      "crates/sentinel-beacon-svc/src/main.rs",
+      "crates/sentinel-beacon-svc/src/tenants.rs",
+      "crates/sentinel-cli/src/main.rs",
+      "crates/sentinel-core/examples/real_impersonation.rs",
+      "crates/sentinel-core/examples/real_sms.rs",
+      "crates/sentinel-core/src/advisory.rs",
+      "crates/sentinel-core/src/beacon.rs",
+      "crates/sentinel-core/src/demo.rs",
+      "crates/sentinel-core/src/engine.rs",
+      "crates/sentinel-core/src/guardian.rs",
+      "crates/sentinel-core/src/shop.rs",
+      "crates/sentinel-core/src/subscription.rs",
+      "crates/sentinel-core/tests/format_vectors.rs",
+      "crates/sentinel-core/tests/fuzz.rs",
+      "crates/sentinel-core/tests/safe_code.rs",
+      "crates/sentinel-core/tests/us_starter.rs",
+      "crates/sentinel-ffi/src/lib.rs",
+      "crates/sentinel-ffi/tests/shield_registry.rs",
+      "crates/sentinel-relay-svc/src/main.rs",
+      "crates/sentinel-relay-svc/tests/billing.rs",
+      "crates/sentinel-relay-svc/tests/breach.rs",
+      "crates/sentinel-relay-svc/tests/relay.rs",
+      "crates/sentinel-trust/src/hybrid.rs",
+      "crates/sentinel-trust/src/pass.rs",
+      "crates/sentinel-trust/src/pq.rs",
+      "crates/sentinel-trust/src/registry.rs",
+      "crates/sentinel-trust/src/sig.rs",
+      "crates/sentinel-trust/src/stop.rs",
+      "crates/sentinel-trust/src/transparency.rs",
+      "crates/sentinel-watchtower/src/lib.rs",
+      "crates/sentinel-watchtower/src/main.rs",
+      "crates/sentinel-watchtower/tests/watchtower.rs"
+    ],
+    "versions": [
+      "0.14.0"
+    ]
+  },
+  {
+    "algorithm": "ECDH P-256",
+    "crate": "p256",
+    "purpose": "guardian alert sealing, caller verification",
+    "used_in": [
+      "crates/sentinel-core/src/guardian.rs"
+    ],
+    "versions": [
+      "0.14.0"
+    ]
+  },
+  {
+    "algorithm": "ML-DSA-65 and ML-DSA-87 (FIPS 204)",
+    "crate": "fips204",
+    "purpose": "post-quantum half of the registry root signature",
+    "used_in": [
+      "crates/sentinel-trust/src/pq.rs"
+    ],
+    "versions": [
+      "0.5.0"
+    ]
+  },
+  {
+    "algorithm": "SHA-256",
+    "crate": "sha2",
+    "purpose": "hashes, commitments, key ids",
+    "used_in": [
+      "crates/sentinel-beacon-svc/src/audit.rs",
+      "crates/sentinel-beacon-svc/src/connectors.rs",
+      "crates/sentinel-beacon-svc/src/lib.rs",
+      "crates/sentinel-beacon-svc/tests/alerts.rs",
+      "crates/sentinel-beacon-svc/tests/connectors.rs",
+      "crates/sentinel-beacon-svc/tests/containment.rs",
+      "crates/sentinel-beacon-svc/tests/openapi.rs",
+      "crates/sentinel-beacon-svc/tests/report.rs",
+      "crates/sentinel-beacon-svc/tests/safe_code.rs",
+      "crates/sentinel-beacon-svc/tests/service.rs",
+      "crates/sentinel-core/src/guardian.rs",
+      "crates/sentinel-core/src/model.rs",
+      "crates/sentinel-core/src/shop.rs",
+      "crates/sentinel-erasure/build.rs",
+      "crates/sentinel-oblivious/src/lib.rs",
+      "crates/sentinel-relay-svc/src/report.rs",
+      "crates/sentinel-trust/src/lib.rs",
+      "crates/sentinel-trust/src/transparency.rs",
+      "crates/sentinel-zk/src/lib.rs"
+    ],
+    "versions": [
+      "0.10.9",
+      "0.11.3"
+    ]
+  },
+  {
+    "algorithm": "HMAC-SHA-256",
+    "crate": "hmac",
+    "purpose": "key derivation, beacon tokens, tags, fingerprints",
+    "used_in": [
+      "crates/sentinel-beacon-svc/src/audit.rs",
+      "crates/sentinel-beacon-svc/src/connectors.rs",
+      "crates/sentinel-core/src/ask.rs",
+      "crates/sentinel-core/src/beacon.rs",
+      "crates/sentinel-core/src/chain.rs",
+      "crates/sentinel-core/src/challenge.rs",
+      "crates/sentinel-core/src/engine.rs",
+      "crates/sentinel-core/src/guardian.rs",
+      "crates/sentinel-core/src/safecode.rs",
+      "crates/sentinel-core/src/shop.rs",
+      "crates/sentinel-core/src/subscription.rs",
+      "crates/sentinel-relay-svc/src/billing.rs",
+      "crates/sentinel-relay-svc/src/bin/sentinel-oblivious-relay.rs",
+      "crates/sentinel-relay-svc/src/intel.rs",
+      "crates/sentinel-relay-svc/tests/billing.rs",
+      "crates/sentinel-trust/src/lib.rs",
+      "crates/sentinel-trust/src/pass.rs"
+    ],
+    "versions": [
+      "0.12.1",
+      "0.13.0"
+    ]
+  },
+  {
+    "algorithm": "AES-256-GCM",
+    "crate": "aes-gcm",
+    "purpose": "guardian alert and secret sealing",
+    "used_in": [
+      "crates/sentinel-core/src/guardian.rs"
+    ],
+    "versions": [
+      "0.10.3",
+      "0.11.1"
+    ]
+  },
+  {
+    "algorithm": "HPKE: X25519, HKDF-SHA-256, AES-128-GCM (RFC 9180)",
+    "crate": "ohttp",
+    "purpose": "Oblivious HTTP requests",
+    "used_in": [
+      "crates/sentinel-oblivious/src/lib.rs"
+    ],
+    "versions": [
+      "0.8.0"
+    ]
+  },
+  {
+    "algorithm": "Pedersen commitments and Bulletproofs over Ristretto255",
+    "crate": "bulletproofs",
+    "purpose": "guardian summary range proofs",
+    "used_in": [
+      "crates/sentinel-core/src/guardian.rs",
+      "crates/sentinel-zk/src/lib.rs"
+    ],
+    "versions": [
+      "5.0.0"
+    ]
+  },
+  {
+    "algorithm": "Salted HMAC rounds for the caller code word",
+    "crate": "hmac",
+    "purpose": "caller code word",
+    "used_in": [
+      "crates/sentinel-core/src/challenge.rs",
+      "crates/sentinel-ffi/src/lib.rs",
+      "desktop/src/main.rs"
+    ],
+    "versions": [
+      "0.12.1",
+      "0.13.0"
+    ]
+  }
+]

@@ -117,6 +117,10 @@ Work toward making the verified-contact proofs an open standard. Does not change
 | Three independent test institutions interoperating | Not built | Three separately run beacon services checked by one device |
 | Named dialer, SMS and email connectors beyond Twilio and generic | Not built | Each needs the vendor's real webhook to test against |
 
+## Beyond the milestones: continuous assurance
+
+Not in the milestone plan; the percentages above do not change. docs/ASSURANCE.md: 14 coverage-guided fuzz targets with a seed corpus, crash triage and stored regressions (`fuzz/`, `scripts/fuzz.sh`); scans for secrets, `unsafe` without a safety comment, app permission drift, insecure storage, SBOM and licences, and cryptography in use (`scripts/assurance/scan.py`); mutation testing of the security modules (`.cargo/mutants.toml`); a publisher that turns an agent's proposal into a draft pull request only, and an egress allowlist for the containers. First results: 854,608 fuzz inputs, one real defect (F-22, fixed), one test gap from mutation testing (F-21, fixed), 55 undocumented `unsafe` sites (F-20, open). Missing: a dedicated runner, a dependency vulnerability database check, the fix agent's model, a repository token and a ruleset on main (owner decisions).
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.
