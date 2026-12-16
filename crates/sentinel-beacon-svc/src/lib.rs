@@ -140,6 +140,9 @@ pub struct Inner {
     guard: guard::Guard,
     /// Member alerts for the fraud desk ([`alerts`]).
     alerts: alerts::Alerts,
+    /// Signing keys of the institution's automated assistants, by agent id: agent Sender
+    /// Passes (docs/AGENT-CONTACT.md). Each must be listed in the registry with its scope.
+    agents: HashMap<String, KeyPair>,
     /// Daily counts for `GET /v1/report` ([`stats`]); counted from `&Inner` too, because
     /// security events are written there.
     stats: std::cell::RefCell<stats::Stats>,
@@ -182,6 +185,7 @@ impl AppState {
             lookup_key_external: false,
             guard: guard::Guard::default(),
             alerts: alerts::Alerts::default(),
+            agents: HashMap::new(),
             stats: Default::default(),
             clock,
         })))
@@ -194,6 +198,12 @@ impl AppState {
     }
 
     /// Replace the API keys with one key per institution system.
+    /// Add one of the institution's automated assistants and its pass signing key.
+    pub fn with_agent(self, id: &str, key: KeyPair) -> Self {
+        self.lock().agents.insert(id.into(), key);
+        self
+    }
+
     pub fn with_systems(self, systems: Vec<System>) -> Self {
         {
             let mut g = self.lock();
@@ -463,7 +473,14 @@ fn is_paused(g: &mut Inner) -> bool {
 
 /// Record one contact for an enrolled member, within the limits ([`guard`]). Returns
 /// whether it was recorded.
-pub(crate) fn record_contact(g: &mut Inner, who: &str, customer_ref: &str, channel: Channel, origin: &str) -> bool {
+pub(crate) fn record_contact(
+    g: &mut Inner,
+    who: &str,
+    customer_ref: &str,
+    channel: Channel,
+    origin: &str,
+    agent: Option<&str>,
+) -> bool {
     let t = (g.clock)();
     let Some(k) = g.customers.get(customer_ref).map(|k| **k) else { return false };
     match g.guard.admit(customer_ref, t) {
@@ -477,7 +494,10 @@ pub(crate) fn record_contact(g: &mut Inner, who: &str, customer_ref: &str, chann
         }
         guard::Admit::Yes => {}
     }
-    g.publisher.record(&k, channel, origin, t);
+    match agent {
+        Some(a) => g.publisher.record_agent(&k, channel, origin, a, t),
+        None => g.publisher.record(&k, channel, origin, t),
+    }
     // the next beacon request rebuilds the filter with this contact in it
     g.latest = None;
     let name = match channel {
@@ -572,6 +592,10 @@ pub struct ContactReq {
     pub channel: Channel,
     /// The number or email domain the contact comes from.
     pub origin: String,
+    /// The institution's automated assistant making the contact, if one is (its id in the
+    /// registry, docs/AGENT-CONTACT.md).
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 pub struct ContactResp {
@@ -585,6 +609,9 @@ pub struct PassReq {
     /// For customers who have not enrolled: the address the message goes to.
     pub address: Option<String>,
     pub channel: String,
+    /// Issue the pass as this automated assistant (signed with its key, format 2).
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 
 /// Authentication is checked before the body is parsed, so an unauthenticated caller
@@ -637,7 +664,10 @@ async fn contact(
     let who = authorize(&s, &h, Scope::Contacts)?;
     let r: ContactReq = parse(&s, &who, Scope::Contacts, &body)?;
     log(&s, &who, Scope::Contacts, Some(&r.customer_ref), StatusCode::OK);
-    let recorded = record_contact(&mut s.lock(), &who, &r.customer_ref, r.channel, &r.origin);
+    if r.agent.as_ref().is_some_and(|a| a.is_empty() || a.len() > 64) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let recorded = record_contact(&mut s.lock(), &who, &r.customer_ref, r.channel, &r.origin, r.agent.as_deref());
     Ok(Json(ContactResp { recorded }))
 }
 
@@ -651,13 +681,21 @@ async fn pass(
     let p = {
         let g = s.lock();
         let t = (g.clock)();
+        let issue = |b: &RecipientBinding| match &r.agent {
+            None => Ok(SenderPass::issue(&g.pass_key, &g.institution, b, &r.channel, t)),
+            Some(a) => g
+                .agents
+                .get(a)
+                .map(|k| SenderPass::issue_agent(k, &g.institution, a, b, &r.channel, t))
+                .ok_or(StatusCode::NOT_FOUND),
+        };
         match (&r.customer_ref, &r.address) {
-            (Some(c), _) => g.customers.get(c).ok_or(StatusCode::NOT_FOUND).map(|k| {
-                SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Enrolled(k.as_ref()), &r.channel, t)
-            }),
-            (None, Some(a)) => {
-                Ok(SenderPass::issue(&g.pass_key, &g.institution, &RecipientBinding::Address(a), &r.channel, t))
-            }
+            (Some(c), _) => g
+                .customers
+                .get(c)
+                .ok_or(StatusCode::NOT_FOUND)
+                .and_then(|k| issue(&RecipientBinding::Enrolled(k.as_ref()))),
+            (None, Some(a)) => issue(&RecipientBinding::Address(a)),
             (None, None) => Err(StatusCode::BAD_REQUEST),
         }
     };
