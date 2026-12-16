@@ -8,6 +8,7 @@
 //! * [`pass`]: the Trusted Sender Pass (S3), bound to an epoch and a recipient commitment.
 //! * [`stop`]: emergency stop notices that revoke a stolen institution key within a minute.
 
+pub mod directory;
 pub mod hybrid;
 pub mod pass;
 pub mod pq;

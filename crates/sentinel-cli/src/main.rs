@@ -43,6 +43,9 @@ enum Cmd {
     /// Signed registry releases: root key, signing, checking.
     #[command(subcommand)]
     Registry(RegistryCmd),
+    /// Company directories for the workforce edition (docs/workforce/PHASE0-DESIGN.md D1).
+    #[command(subcommand)]
+    Directory(DirectoryCmd),
     /// Verify caller as a device does it, against a real service: load a signed registry,
     /// enroll from a link, fetch the institution's beacon through the Sentinel service (and the
     /// oblivious relay when given), and say whether the call from `number` was really theirs.
@@ -118,6 +121,111 @@ enum RegistryCmd {
         root: String,
         registry: String,
     },
+}
+
+#[derive(Subcommand)]
+enum DirectoryCmd {
+    /// Make the company's directory key: secret to --out (keep offline), public key to
+    /// --out.pub.json (goes into the device management configuration as the pin).
+    Keygen {
+        #[arg(long)]
+        out: String,
+    },
+    /// Sign a directory from a source file ({"tenant", "company", "entries", "policy"?,
+    /// "emergency_keys"?}).
+    Sign {
+        #[arg(long)]
+        key: String,
+        #[arg(long)]
+        source: String,
+        #[arg(long)]
+        serial: u64,
+        #[arg(long, default_value_t = 30)]
+        days: u64,
+        /// Key ids to revoke (entry keys or device keys).
+        #[arg(long)]
+        revoke: Vec<String>,
+        #[arg(long)]
+        out: String,
+    },
+    /// Check a signed directory as a device would: against the pinned key and tenant and the
+    /// public registry (whose root is given), listing entries left out because they would
+    /// vouch for a public institution.
+    Verify {
+        #[arg(long)]
+        key: String,
+        #[arg(long)]
+        tenant: String,
+        /// The registry institution this is the staff directory of, if any.
+        #[arg(long)]
+        institution: Option<String>,
+        #[arg(long)]
+        root: String,
+        #[arg(long)]
+        registry: String,
+        directory: String,
+    },
+}
+
+fn directory_cmd(c: DirectoryCmd) -> Result<String, String> {
+    use sentinel_trust::directory::{DirectoryBody, DirectoryPin, Policy, SignedDirectory, FORMAT};
+    use sentinel_trust::hybrid::{HybridKeyPair, HybridPublic};
+    use sentinel_trust::registry::SignedRegistry;
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    match c {
+        DirectoryCmd::Keygen { out } => {
+            if std::path::Path::new(&out).exists() {
+                return Err(format!("{out} exists; not overwriting a directory key"));
+            }
+            let k = HybridKeyPair::generate();
+            std::fs::write(&out, k.to_dev_string()).map_err(|e| e.to_string())?;
+            let pub_path = format!("{out}.pub.json");
+            std::fs::write(&pub_path, serde_json::to_string_pretty(&k.public()).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("directory key written to {out} (secret: keep offline) and {pub_path} (the pin for device management)"))
+        }
+        DirectoryCmd::Sign { key, source, serial, days, revoke, out } => {
+            let k = HybridKeyPair::from_dev_string(read(&key)?.trim()).ok_or("not a directory key file")?;
+            let src: serde_json::Value = serde_json::from_str(&read(&source)?).map_err(|e| e.to_string())?;
+            let field = |n: &str| src.get(n).cloned().ok_or(format!("source has no {n}"));
+            let t = now();
+            let body = DirectoryBody {
+                format: FORMAT,
+                tenant: serde_json::from_value(field("tenant")?).map_err(|e| format!("tenant: {e}"))?,
+                company: serde_json::from_value(field("company")?).map_err(|e| format!("company: {e}"))?,
+                serial,
+                issued_at: t,
+                expires_at: t + days * 86_400,
+                entries: serde_json::from_value(field("entries")?).map_err(|e| format!("entries: {e}"))?,
+                revoked: revoke,
+                emergency_keys: match src.get("emergency_keys") {
+                    Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("emergency_keys: {e}"))?,
+                    None => vec![],
+                },
+                policy: match src.get("policy") {
+                    Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("policy: {e}"))?,
+                    None => Policy::default(),
+                },
+            };
+            let n = body.entries.len();
+            let s = SignedDirectory::sign(&k, body);
+            std::fs::write(&out, serde_json::to_string_pretty(&s).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("directory serial {serial} for {} with {n} entries written to {out}", s.body.tenant))
+        }
+        DirectoryCmd::Verify { key, tenant, institution, root, registry, directory } => {
+            let key: HybridPublic = serde_json::from_str(&read(&key)?).map_err(|e| e.to_string())?;
+            let root: HybridPublic = serde_json::from_str(&read(&root)?).map_err(|e| e.to_string())?;
+            let r: SignedRegistry = serde_json::from_str(&read(&registry)?).map_err(|e| e.to_string())?;
+            let public = r.verify(&root, now(), None).map_err(|e| format!("registry refused: {e:?}"))?;
+            let d: SignedDirectory = serde_json::from_str(&read(&directory)?).map_err(|e| e.to_string())?;
+            let pin = DirectoryPin { tenant, key, institution };
+            let v = d.verify(&pin, &public, now(), None).map_err(|e| format!("refused: {e:?}"))?;
+            let mut msg = format!("valid: {} serial {}, {} entries", v.tenant(), v.serial(), v.entries().len());
+            for (id, why) in v.refused() {
+                msg.push_str(&format!("\nleft out: {id} ({})", serde_json::to_value(why).unwrap().as_str().unwrap()));
+            }
+            Ok(msg)
+        }
+    }
 }
 
 fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
@@ -213,6 +321,13 @@ fn main() {
                 }
             }
         }
+        Cmd::Directory(c) => match directory_cmd(c) {
+            Ok(m) => println!("{m}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        },
         Cmd::Registry(c) => match registry_cmd(c) {
             Ok(m) => println!("{m}"),
             Err(e) => {

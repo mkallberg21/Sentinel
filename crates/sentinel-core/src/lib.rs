@@ -36,6 +36,7 @@ pub mod subscription;
 pub mod verify;
 pub mod voice;
 pub mod voice_cnn;
+pub mod workforce;
 
 pub use engine::{
     Action, ActionKind, ActionOutcome, Decision, Durable, Intervention, Mode, Outcome, Sentinel, ShopOutcome,
