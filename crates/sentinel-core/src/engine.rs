@@ -446,6 +446,14 @@ impl Sentinel {
         Ok(())
     }
 
+    /// Enroll from a link that came from outside the app (tapped, scanned or pasted): it must
+    /// be signed by the institution and current (`beacon::verify_enrollment_link`, F-19).
+    pub fn enroll_from_link(&mut self, uri: &str, now: u64) -> Result<String, Reason> {
+        let (inst, secret) = crate::beacon::verify_enrollment_link(uri, &self.registry, now)?;
+        self.enroll(&inst, secret)?;
+        Ok(inst)
+    }
+
     /// Forget the pairwise secret for an institution (the user unenrolled). Verify caller
     /// then answers NOT ENROLLED for it. Returns false if there was none.
     pub fn unenroll(&mut self, institution: &str) -> bool {

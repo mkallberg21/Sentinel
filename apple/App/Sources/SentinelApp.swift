@@ -284,11 +284,11 @@ final class Model: ObservableObject {
 
     func enroll(_ uri: String) {
         if uri.hasPrefix("sentinel-guardian:") { pair(uri); return }
-        if let id = try? service.enroll(uri: uri) {
+        if let id = try? service.enrollFromLink(uri: uri) {
             if !enrolled.contains(id) { enrolled.append(id) }
             notice = "Enrolled with \(id)"
         } else {
-            notice = "That enrollment link was not accepted"
+            notice = "That enrollment link was not accepted. Enroll only from your bank or credit union's own app or online banking"
         }
     }
 
