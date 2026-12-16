@@ -22,6 +22,7 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 | `POST /v1/safe-code` | `{"customer_ref"}` | `{"institution", "code", "valid_until"}`: six digits for the agent to read out on a live call; the member types them into Sentinel (docs/SAFE-CODE.md). Scope `safe_code`; counts against the member's contact limit |
 | `POST /v1/ask` | a member alert from the member's app (no API key; proved with the member's secret) | `{"received": true}`. "Is this really you?" or "I think I've been scammed" for the fraud team (docs/MEMBER-ALERTS.md) |
 | `GET /v1/alerts?after=N` | scope `alerts` | `{"alerts": [{"seq", "time", "customer_ref", "kind"}], "last"}`: the fraud desk's feed |
+| `GET /v1/report?days=N&format=json\|ndjson\|cef\|hec` | scope `report` | Daily aggregate counts for the institution's SIEM: completed UTC days, counts of 1 to 4 suppressed, no member data (docs/INSTITUTION-EXPORT.md) |
 | `POST /v1/unenroll` | `{"customer_ref"}` | `{"removed": true}`, or `false` if there was nothing to forget. The customer's contacts stop appearing in the beacon |
 | `GET /v1/beacon` | | the latest signed beacon: 32-bit fingerprints of keyed tokens, sorted. No customer references, numbers or names |
 | `GET /healthz` | | `ok` |
