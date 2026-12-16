@@ -117,6 +117,12 @@ Work toward making the verified-contact proofs an open standard. Does not change
 | Three independent test institutions interoperating | Not built | Three separately run beacon services checked by one device |
 | Named dialer, SMS and email connectors beyond Twilio and generic | Not built | Each needs the vendor's real webhook to test against |
 
+## Beyond the milestones: verified AI-agent contact
+
+| Item | Status | Evidence and what is missing |
+|---|---|---|
+| Institutions list their automated assistants with keys and scope; agent passes and agent beacon records; "Verified [Institution] assistant"; unproven and out-of-scope assistants contradicted; offline revocation | Built | docs/AGENT-CONTACT.md; worked example A1 to A5; `tests/agent_contact.rs`. Missing: the assistant's name on iPhone; a real institution's agent using it |
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.

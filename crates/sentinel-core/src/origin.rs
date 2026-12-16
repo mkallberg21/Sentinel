@@ -239,6 +239,8 @@ pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
 #[serde(rename_all = "kebab-case")]
 pub enum ProofKind {
     SenderPass,
+    /// A Sender Pass from one of the institution's listed agents (docs/AGENT-CONTACT.md).
+    AgentPass,
     ContactBeacon,
     DkimAligned,
     StirA,
@@ -272,7 +274,8 @@ pub fn proven_identity(
         let mut seen = pass_seen.clone();
         match p.verify(reg, &bindings, c.channel.as_str(), now, &mut seen) {
             Ok(()) => {
-                proofs.push(Proof { institution: p.body.institution.clone(), kind: ProofKind::SenderPass });
+                let kind = if p.body.agent.is_some() { ProofKind::AgentPass } else { ProofKind::SenderPass };
+                proofs.push(Proof { institution: p.body.institution.clone(), kind });
                 nonce = Some(p.body.nonce.clone());
             }
             Err(r) => pass_refusal = Some(r),
@@ -353,6 +356,12 @@ pub enum Contradiction {
     /// A call shows the institution's own number and the carrier's STIR/SHAKEN check of
     /// that caller ID failed: the phone network says the number was spoofed.
     CarrierSaysSpoofed,
+    /// Presents itself as the institution's automated assistant and asks for something,
+    /// with no proof that it is one (docs/AGENT-CONTACT.md).
+    UnprovenAgentClaim,
+    /// A proven agent of the institution asks for something its signed scope does not
+    /// allow (for example a one-time code): hard even though the agent is proven.
+    AgentOutOfScope,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
