@@ -191,7 +191,22 @@ struct Api {
 impl Api {
     /// Call an operation; check the status is declared for it and the body matches.
     async fn call(&self, method: &str, path: &str, key: Option<&str>, body: Value, want: StatusCode) -> Value {
-        let op = &self.spec["paths"][path][method.to_lowercase()];
+        // the contract's path for this URL: exact, or with `{param}` segments
+        let paths = self.spec["paths"].as_object().unwrap();
+        let documented = if paths.contains_key(path) {
+            path.to_string()
+        } else {
+            let segs: Vec<&str> = path.split('/').collect();
+            paths
+                .keys()
+                .find(|p| {
+                    let ps: Vec<&str> = p.split('/').collect();
+                    ps.len() == segs.len() && ps.iter().zip(&segs).all(|(a, b)| a == b || a.starts_with('{'))
+                })
+                .cloned()
+                .unwrap_or_default()
+        };
+        let op = &self.spec["paths"][documented.as_str()][method.to_lowercase()];
         assert!(op.is_object(), "{method} {path} is not in the contract");
         if method == "POST" && want != StatusCode::UNAUTHORIZED && want != StatusCode::BAD_REQUEST {
             let schema = &op["requestBody"]["content"]["application/json"]["schema"];
@@ -277,6 +292,12 @@ async fn every_response_matches_the_contract() {
             name: "fraud".into(),
             key_sha256: key_hash("fraud-key"),
             scopes: vec![Scope::Alerts],
+            per_minute: 600,
+        },
+        System {
+            name: "verify".into(),
+            key_sha256: key_hash("verify-key"),
+            scopes: vec![Scope::MemberVerify],
             per_minute: 600,
         },
     ]);
@@ -375,6 +396,37 @@ async fn every_response_matches_the_contract() {
     api.call("POST", "/v1/safe-code", Some("dialer-key"), json!({"customer_ref": "m-001"}), StatusCode::FORBIDDEN)
         .await;
     api.call("POST", "/v1/safe-code", Some("agent-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+
+    // caller verification: device key, challenge, answer, result
+    use sentinel_core::member_verify as mv;
+    let dev = KeyPair::generate();
+    let reg = serde_json::to_value(mv::register(&secret, "harbor-financial", &dev.public, true, clock())).unwrap();
+    let k = api.call("POST", "/v1/member-key", None, reg, ok).await;
+    assert_eq!(k["registered"], true);
+    let stranger = serde_json::to_value(mv::register(&[2; 32], "harbor-financial", &dev.public, true, clock())).unwrap();
+    api.call("POST", "/v1/member-key", None, stranger, StatusCode::FORBIDDEN).await;
+    api.call("POST", "/v1/member-key", None, json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+    let c = api.call("POST", "/v1/member-verify", Some("verify-key"), json!({"customer_ref": "m-001"}), ok).await;
+    assert_eq!(c["status"], "pending");
+    let code = c["code"].as_str().unwrap().to_string();
+    let path = format!("/v1/member-verify/{}", c["id"].as_str().unwrap());
+    api.call("GET", &path, Some("verify-key"), json!(null), ok).await;
+    let ans = serde_json::to_value(mv::answer(&secret, &dev, "harbor-financial", &code, mv::Decision::Approve, clock())).unwrap();
+    let r = api.call("POST", "/v1/member-verify/answer", None, ans, ok).await;
+    assert_eq!(r["received"], true);
+    let done = api.call("GET", &path, Some("verify-key"), json!(null), ok).await;
+    assert_eq!((done["status"].as_str(), done["reason"].as_str()), (Some("not-verified"), Some("device-too-new")));
+    let none = serde_json::to_value(mv::answer(&secret, &dev, "harbor-financial", "000000", mv::Decision::Approve, clock())).unwrap();
+    let st = if code == "000000" { ok } else { StatusCode::NOT_FOUND };
+    api.call("POST", "/v1/member-verify/answer", None, none, st).await;
+    let forged = serde_json::to_value(mv::answer(&[2; 32], &dev, "harbor-financial", &code, mv::Decision::Approve, clock())).unwrap();
+    api.call("POST", "/v1/member-verify/answer", None, forged, StatusCode::FORBIDDEN).await;
+    api.call("POST", "/v1/member-verify/answer", None, json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
+    api.call("GET", "/v1/member-verify/00", Some("verify-key"), json!(null), StatusCode::NOT_FOUND).await;
+    api.call("GET", &path, Some("dialer-key"), json!(null), StatusCode::FORBIDDEN).await;
+    api.call("GET", &path, Some("wrong"), json!(null), StatusCode::UNAUTHORIZED).await;
+    api.call("POST", "/v1/member-verify", Some("verify-key"), json!({"customer_ref": "m-404"}), StatusCode::NOT_FOUND).await;
+    api.call("POST", "/v1/member-verify", Some("verify-key"), json!({"nope": 1}), StatusCode::BAD_REQUEST).await;
 
     // unenroll
     let u = api.call("POST", "/v1/unenroll", Some("desk-key"), json!({"customer_ref": "m-001"}), ok).await;

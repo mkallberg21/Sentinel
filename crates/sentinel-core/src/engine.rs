@@ -510,6 +510,44 @@ impl Sentinel {
         self.enrollments.get(institution).map(|k| crate::ask::make(k, institution, kind, now))
     }
 
+    /// Caller verification ([`crate::member_verify`]): the registration of this device's key
+    /// with an institution it is enrolled with. `None` if not enrolled.
+    pub fn member_key_request(
+        &self,
+        institution: &str,
+        key: &sentinel_trust::sig::PublicKey,
+        hardware: bool,
+        now: u64,
+    ) -> Option<crate::member_verify::KeyRegistration> {
+        self.enrollments.get(institution).map(|k| crate::member_verify::register(k, institution, key, hardware, now))
+    }
+
+    /// Caller verification: the answer body for the device key to sign. `None` if not
+    /// enrolled or the code is not six digits.
+    pub fn member_answer_body(
+        &self,
+        institution: &str,
+        code: &str,
+        decision: crate::member_verify::Decision,
+        key_id: &str,
+        now: u64,
+    ) -> Option<crate::member_verify::AnswerBody> {
+        if !crate::member_verify::six_digits(code) {
+            return None;
+        }
+        self.enrollments.get(institution).map(|k| crate::member_verify::body(k, institution, code, decision, key_id, now))
+    }
+
+    /// Caller verification: add the enrollment-secret proof to a signed body.
+    pub fn member_answer_seal(
+        &self,
+        body: crate::member_verify::AnswerBody,
+        sig_hex: String,
+    ) -> Option<crate::member_verify::Answer> {
+        let k = self.enrollments.get(&body.institution)?;
+        Some(crate::member_verify::seal(k, body, sig_hex))
+    }
+
     /// Panic help: the verified way to reach each institution, the ones this device is
     /// enrolled with first, then by name.
     pub fn panic_routes(&self) -> Vec<PanicRoute> {

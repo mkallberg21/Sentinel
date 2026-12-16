@@ -41,7 +41,7 @@ def main():
         {"name": "enrollment-desk", "key_sha256": sha(keys["DESK"]), "scopes": ["enroll", "unenroll"]},
         {"name": "dialer", "key_sha256": sha(keys["DIALER"]), "scopes": ["contacts"], "per_minute": 100},
         {"name": "mail", "key_sha256": sha(keys["MAIL"]), "scopes": ["pass"]},
-        {"name": "agent-desktop", "key_sha256": sha(keys["AGENT"]), "scopes": ["safe_code"]},
+        {"name": "agent-desktop", "key_sha256": sha(keys["AGENT"]), "scopes": ["safe_code", "member_verify"]},
         {"name": "fraud-desk", "key_sha256": sha(keys["FRAUD"]), "scopes": ["alerts"]},
     ]
     with open(os.path.join(d, "systems.json"), "w") as f:
@@ -79,9 +79,12 @@ def main():
         ok(json.loads(hdr)["body"]["institution"] == "harbor-financial", "mail gets a pass")
         sc = agent.safe_code("customer-123")
         ok(re.fullmatch(r"[0-9]{6}", sc["code"]) and sc["valid_until"] > time.time(), "agent gets a safe code")
+        v = agent.verify_member("customer-123")
+        ok(v["status"] == "not-verified" and v["reason"] == "no-device" and "code" not in v, "caller verification without a device key")
+        ok(agent.member_verify_status(v["id"])["reason"] == "no-device", "agent reads the result")
         alerts, last = fraud.alerts()
         ok(alerts == [] and last is None, "fraud desk reads an empty alert feed")
-        for client, call, code in [(dialer, lambda c: c.alerts(), 403), (dialer, lambda c: c.safe_code("customer-123"), 403), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
+        for client, call, code in [(dialer, lambda c: c.alerts(), 403), (dialer, lambda c: c.safe_code("customer-123"), 403), (dialer, lambda c: c.verify_member("customer-123"), 403), (agent, lambda c: c.verify_member("not-enrolled"), 404), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
             try:
                 call(client)
                 ok(False, f"expected {code}")

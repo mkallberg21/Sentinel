@@ -61,6 +61,20 @@ export class Client {
     return this.#post("/v1/safe-code", { customer_ref: customerRef });
   }
 
+  /** Start caller verification: { id, status, code?, expires_at?, reason? }. Read the code to the caller. */
+  async verifyMember(customerRef) {
+    return this.#post("/v1/member-verify", { customer_ref: customerRef });
+  }
+
+  /** The result of a caller verification: status pending, verified or not-verified (with a reason). */
+  async memberVerifyStatus(id) {
+    const r = await fetch(this.base + "/v1/member-verify/" + encodeURIComponent(id), {
+      headers: { authorization: "Bearer " + this.key },
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return r.json();
+  }
+
   /** Member alerts for the fraud desk, oldest first: { alerts, last }. Pass last back as after. */
   async alerts(after) {
     const r = await fetch(this.base + "/v1/alerts" + (after === undefined || after === null ? "" : `?after=${after}`), {

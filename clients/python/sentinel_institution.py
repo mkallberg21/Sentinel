@@ -75,6 +75,19 @@ class Client:
         authentication. Never ask the member for a code."""
         return self._post("/v1/safe-code", {"customer_ref": customer_ref})
 
+    def verify_member(self, customer_ref):
+        """Start caller verification for someone on the line who says they are this member:
+        a dict with "id", "status" and, while pending, "code" (6 digits to read to the
+        caller) and "expires_at". If the member has no registered device the status is
+        "not-verified" with reason "no-device" at once. Read the result with
+        member_verify_status(id)."""
+        return self._post("/v1/member-verify", {"customer_ref": customer_ref})
+
+    def member_verify_status(self, challenge_id):
+        """The result of a caller verification: "status" is "pending", "verified" or
+        "not-verified" (with one "reason" code)."""
+        return self._get("/v1/member-verify/" + challenge_id)
+
     def alerts(self, after=None):
         """Member alerts for the fraud desk, oldest first: (list, last). Each alert is a dict
         with seq, time, customer_ref and kind ("is-this-you" or "think-scammed"). Pass `last`

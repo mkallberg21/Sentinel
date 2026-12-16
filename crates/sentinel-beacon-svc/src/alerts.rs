@@ -76,7 +76,7 @@ impl Alerts {
     }
 }
 
-fn ensure_index(g: &mut Inner, minute: u64) {
+pub(crate) fn ensure_index(g: &mut Inner, minute: u64) {
     if g.alerts.index_minute == Some(minute) {
         return;
     }
@@ -90,6 +90,11 @@ fn ensure_index(g: &mut Inner, minute: u64) {
     g.alerts.index = index;
     g.alerts.index_minute = Some(minute);
     g.alerts.seen.retain(|_, m| *m + 2 * ask::SKEW_MINUTES + 1 > minute);
+}
+
+/// The member whose tag this is, after [`ensure_index`] for the current minute.
+pub(crate) fn lookup(g: &Inner, tag: &str) -> Option<String> {
+    g.alerts.index.get(tag).cloned()
 }
 
 #[derive(Serialize, Deserialize)]

@@ -280,6 +280,7 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         VerifyCallerCard(app)
 
         SafeCodeCard(app)
+        CallerVerificationCard(app)
 
         CallerChallengeCard(app)
 

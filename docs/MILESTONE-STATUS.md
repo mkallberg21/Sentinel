@@ -105,6 +105,18 @@ From the $5 value review: features only an institution-connected tool can offer.
 | One-tap card freeze and guided recovery checklist | Not built | Needs the institution's card-control API |
 | Household: one caregiver looks after up to 5 people; a person has up to 3 guardians; caregiver mode (guardians told when the person asks the fraud team for help) | Built: core alert kinds, FFI, Android (both roles), desktop (caregiver mode only, one pairing per role) | docs/GUARDIAN.md; `guardian.rs` test, Android `ServiceOnDeviceTest`. iPhone and desktop multi-pairing not built; nothing locked behind payment yet |
 
+## Beyond the milestones: network and caller verification
+
+From the acquirer plan (docs/ACQUIRER-PLAN.md). Not part of the milestone price, so the percentages above leave it out.
+
+| Item | State | Evidence or what is missing |
+|---|---|---|
+| Open registry kinds (any organization; unknown kinds kept exactly) | Built | `kinds_round_trip_exactly_including_ones_this_build_does_not_know`; format vectors unchanged |
+| Self-serve sender onboarding (domain and number proofs, identity, tiers, export, suspension, metrics) | Built in the Sentinel service; tested with fakes | `crates/sentinel-relay-svc/tests/senders.rs`. Missing: SMS provider account, billing, applicant page, a real organization |
+| Caller verification for contact centers | Built in core, institution service (OpenAPI 1.6.0), Sentinel service forwarding, FFI and Android | `crates/sentinel-beacon-svc/tests/member_verify.rs`, `crates/sentinel-relay-svc/tests/member_forward.rs`. Missing: iPhone and desktop screens, key attestation, contact-center integrations, a run on real phones |
+| Embeddable SDK, Sentinel Signal, verified payee | Designed | docs/ACQUIRER-PLAN.md sections 3.3 to 3.5 |
+| Know Your Agent, verified human credentials | Designed (institution agents on a branch) | docs/ACQUIRER-PLAN.md sections 3.6 and 3.7 |
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.
