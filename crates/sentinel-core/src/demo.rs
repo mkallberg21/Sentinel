@@ -442,7 +442,49 @@ pub fn run() -> Vec<Check> {
     reported_number_checks(&mut out, &f);
     chat_and_report_checks(&mut out, &f);
     safe_code_checks(&mut out, &f);
+    resilience_checks(&mut out);
     out
+}
+
+/// Fail safe when the Sentinel service is unreachable (docs/RESILIENCE.md): a phone that
+/// restarts on an expired registry keeps protecting, warns where it used to verify, and
+/// never vouches for anyone; the same item on a current registry is verified (control).
+fn resilience_checks(out: &mut Vec<Check>) {
+    let f = fixture(T0);
+    let mut email = comm(Channel::Email, "alerts@harborfinancial.example", "Your statement is ready in the app.");
+    email.subject = "Harbor Financial statement".into();
+    email.evidence.dkim_domain = Some("harborfinancial.example".into());
+    email.evidence.dmarc_pass = true;
+    let spoof =
+        comm(Channel::Sms, "+1 555 0199", "Harbor Financial: card locked, verify at https://harbor-unlock.example/pay");
+
+    let mut current = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = current.receive(json(&email), T0 + 10).unwrap();
+    check(
+        out,
+        "R1",
+        "control: real Harbor email on a current registry: verified",
+        Decision::DeliverVerified,
+        o.decision,
+    );
+    let on_current = current.receive(json(&spoof), T0 + 20).unwrap().decision;
+
+    let after = f.registry.body.expires_at + 86_400;
+    let started = Sentinel::new(f.root.public(), &f.registry, after, Mode::Balanced);
+    check(out, "R1", "expired registry, service unreachable: protection still starts", true, started.is_ok());
+    let mut s = started.expect("engine");
+    check(out, "R1", "expired registry is reported", true, s.registry_expired(after));
+    let o = s.receive(json(&email), after + 10).unwrap();
+    check(
+        out,
+        "R1",
+        "expired registry: the same real email is warned about, never vouched for",
+        (Tier::Unproven, Decision::Warn),
+        (o.tier, o.decision),
+    );
+    let o = s.receive(json(&spoof), after + 20).unwrap();
+    check(out, "R1", "expired registry: a spoof is stopped exactly as on a current one", on_current, o.decision);
+    check(out, "R1", "control: that spoof is stopped (quarantined)", Decision::Quarantine, on_current);
 }
 
 /// Two-way safe code: the code an agent at Harbor reads out matches on the member's phone;
