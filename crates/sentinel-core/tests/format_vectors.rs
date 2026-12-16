@@ -59,6 +59,7 @@ fn registry_body(inst: &KeyPair) -> RegistryBody {
             keys: vec![inst.public.clone()],
             beacon_url: Some("https://beacon.harborfinancial.example/v1/beacon".into()),
             emergency_keys: vec![],
+            agents: vec![],
         }],
         revoked: vec![],
         advisory_keys: vec![],
@@ -113,6 +114,7 @@ fn format_vectors() {
         recipient: commit_enrolled.clone(),
         channel: "email".into(),
         nonce: PASS_NONCE.into(),
+        agent: None,
     };
     let pass_msg = format!("sentinel-pass/v1|{}", canon(&pass_body));
     let pass_sig = inst.sign(&pass_msg);

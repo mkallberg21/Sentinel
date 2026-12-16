@@ -392,7 +392,7 @@ pub(crate) async fn hook(
     {
         let mut g = s.lock();
         for r in &refs {
-            recorded |= record_contact(&mut g, &who, r, e.channel, &e.origin);
+            recorded |= record_contact(&mut g, &who, r, e.channel, &e.origin, None);
         }
     }
     if refs.is_empty() {
