@@ -16,7 +16,7 @@ struct Args {
     /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
     api_key_file: Option<String>,
-    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code","alerts"],"per_minute"}].
+    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code","alerts","report"],"per_minute"}].
     #[arg(long)]
     systems_file: Option<String>,
     /// Append-only, hash-chained audit log of every API call.
