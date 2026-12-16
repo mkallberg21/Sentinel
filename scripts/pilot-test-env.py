@@ -220,7 +220,7 @@ def main():
         # the institution enrolls two customers and calls one of them
         link_a = api(bank, desk_key, "/v1/enroll", {"customer_ref": "cust-A-7731"})["enrollment_uri"]
         link_b = api(bank, desk_key, "/v1/enroll", {"customer_ref": "cust-B-2290"})["enrollment_uri"]
-        ok(link_a.startswith("sentinel://enroll?v=1&i=" + INSTITUTION) and link_a != link_b, "the institution issues one enrollment link per customer")
+        ok(link_a.startswith("sentinel://enroll?v=2&i=" + INSTITUTION) and link_a != link_b, "the institution issues one enrollment link per customer")
         rec_a = api(bank, dialer_key, "/v1/contacts", {"customer_ref": "cust-A-7731", "channel": "call", "origin": BANK_NUMBER})
         ok(rec_a.get("recorded") is True, "the dialer records the call it places to customer A")
         try:

@@ -36,6 +36,15 @@ class SentinelApp : Application() {
      * carries the pairwise secret, so it is kept only in SecureStore (Keystore-encrypted)
      * and replayed into the engine at start.
      */
+    /** A link from outside the app (tapped or scanned): must be signed by the institution. */
+    fun enrollFromLink(uri: String): String? = try {
+        engine.enrollFromLink(uri, nowSecs())
+        enroll(uri)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Enroll from a link already checked or saved by this app. */
     fun enroll(uri: String): String? = try {
         val id = engine.enrollFromUri(uri)
         if (id !in enrolled) enrolled.add(id)

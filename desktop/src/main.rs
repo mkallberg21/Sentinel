@@ -262,7 +262,8 @@ fn run_demo() -> Value {
 #[tauri::command]
 fn enroll(app: State<App>, uri: String) -> Result<String, String> {
     // the link carries the pairwise secret: it goes to the OS key store, never a file
-    let id = app.engine.enroll_from_uri(uri.clone()).map_err(|e| e.to_string())?;
+    // pasted by the member: must be signed by the institution (FINDINGS F-19)
+    let id = app.engine.enroll_from_link(uri.clone(), now()).map_err(|e| e.to_string())?;
     {
         let mut v = app.enrolled.lock().unwrap();
         if !v.contains(&id) {
