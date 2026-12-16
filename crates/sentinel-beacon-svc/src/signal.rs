@@ -47,7 +47,11 @@ fn unknown(why: &str) -> Json<CheckResp> {
     Json(CheckResp { level: Answer::Unknown, category: None, refusal: Some(why.to_string()) })
 }
 
-pub async fn check(State(s): State<AppState>, h: HeaderMap, body: axum::body::Bytes) -> Result<Json<CheckResp>, StatusCode> {
+pub async fn check(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<CheckResp>, StatusCode> {
     let who = authorize(&s, &h, Scope::Signal)?;
     let r: CheckReq = crate::parse(&s, &who, Scope::Signal, &body)?;
     log(&s, &who, Scope::Signal, Some(&r.customer_ref), StatusCode::OK);

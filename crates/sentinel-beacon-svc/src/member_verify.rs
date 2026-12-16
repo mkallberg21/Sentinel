@@ -132,7 +132,9 @@ pub async fn post_key(State(s): State<AppState>, body: axum::body::Bytes) -> Res
     if g.verify.seen.contains_key(&r.nonce) {
         let k = g.verify.keys.get(&cref).cloned();
         return match k.filter(|k| k.key == r.key) {
-            Some(k) => Ok(Json(KeyResp { registered: true, usable_from: k.registered_at + g.verify.policy.cooling_secs })),
+            Some(k) => {
+                Ok(Json(KeyResp { registered: true, usable_from: k.registered_at + g.verify.policy.cooling_secs }))
+            }
             None => Err(StatusCode::FORBIDDEN),
         };
     }

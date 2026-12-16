@@ -224,7 +224,8 @@ impl Senders {
 
     /// The content the applicant serves at `https://<domain>/.well-known/sentinel-verify.txt`.
     pub fn domain_token(&self, id: &str, domain: &str) -> String {
-        let h = sentinel_trust::hmac256(&self.token_key, &[b"sentinel-sender-domain/v1", id.as_bytes(), domain.as_bytes()]);
+        let h =
+            sentinel_trust::hmac256(&self.token_key, &[b"sentinel-sender-domain/v1", id.as_bytes(), domain.as_bytes()]);
         format!("sentinel-verify={}", hex::encode(&h[..16]))
     }
 }
@@ -243,15 +244,12 @@ fn domain_ok(d: &str) -> bool {
     d == normalize_domain(d)
         && d.contains('.')
         && d.len() <= 253
-        && d.split('.').all(|l| !l.is_empty() && l.len() <= 63 && l.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
+        && d.split('.')
+            .all(|l| !l.is_empty() && l.len() <= 63 && l.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
 }
 
 fn words(s: &str) -> String {
-    s.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
+    s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Does `name` use `listed` (equal, or containing it as whole words)?
@@ -327,19 +325,25 @@ impl Senders {
                 }
             }
         }
-        let route_ok = url_host(&s.app.safe_route.url)
-            .is_some_and(|h| s.domains_proven.iter().any(|(d, ok)| *ok && under(&h, d)));
+        let route_ok =
+            url_host(&s.app.safe_route.url).is_some_and(|h| s.domains_proven.iter().any(|(d, ok)| *ok && under(&h, d)));
         // the same organization may re-apply: a listed entry sharing a proven domain is not a collision
-        let names: Vec<&String> = std::iter::once(&s.app.display_name).chain(&s.app.aliases).chain([&s.app.legal_name]).collect();
+        let names: Vec<&String> =
+            std::iter::once(&s.app.display_name).chain(&s.app.aliases).chain([&s.app.legal_name]).collect();
         let proven: Vec<&String> = s.domains_proven.iter().filter(|(_, ok)| **ok).map(|(d, _)| d).collect();
         let collides_listed = self.listed.iter().any(|i| {
             let same_org = i.domains.iter().any(|d| proven.iter().any(|p| under(p, &normalize_domain(d))));
-            !same_org && std::iter::once(&i.name).chain(&i.aliases).any(|l| names.iter().any(|n| uses_name(n, l) || uses_name(l, n)))
+            !same_org
+                && std::iter::once(&i.name)
+                    .chain(&i.aliases)
+                    .any(|l| names.iter().any(|n| uses_name(n, l) || uses_name(l, n)))
         });
         let collides_other = others.iter().any(|o| {
             o.id != s.id
                 && o.listed_at.is_some()
-                && std::iter::once(&o.app.display_name).chain(&o.app.aliases).any(|l| names.iter().any(|n| uses_name(n, l) || uses_name(l, n)))
+                && std::iter::once(&o.app.display_name)
+                    .chain(&o.app.aliases)
+                    .any(|l| names.iter().any(|n| uses_name(n, l) || uses_name(l, n)))
         });
         let collision = if s.name_override { Pass } else { r(!(collides_listed || collides_other)) };
         let identity = match (s.identity_reviewed, s.app.lei.as_deref()) {
@@ -453,7 +457,10 @@ async fn apply(State(s): State<Senders>, body: axum::body::Bytes) -> Result<Json
             .numbers
             .iter()
             .map(|n| {
-                (normalize_number(n), NumberProof { proven: false, code_hash: None, sent_at: None, attempts: 0, sends: vec![] })
+                (
+                    normalize_number(n),
+                    NumberProof { proven: false, code_hash: None, sent_at: None, attempts: 0, sends: vec![] },
+                )
             })
             .collect(),
         app,
@@ -469,13 +476,21 @@ async fn apply(State(s): State<Senders>, body: axum::body::Bytes) -> Result<Json
     Ok(Json(Applied { id, applicant_token: token, view }))
 }
 
-async fn get_sender(State(s): State<Senders>, h: HeaderMap, Path(id): Path<String>) -> Result<Json<SenderView>, StatusCode> {
+async fn get_sender(
+    State(s): State<Senders>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<SenderView>, StatusCode> {
     let mut st = s.lock();
     applicant(&st, &id, &h)?;
     s.view(&mut st, &id).map(Json).ok_or(StatusCode::NOT_FOUND)
 }
 
-async fn check_domains(State(s): State<Senders>, h: HeaderMap, Path(id): Path<String>) -> Result<Json<SenderView>, StatusCode> {
+async fn check_domains(
+    State(s): State<Senders>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<SenderView>, StatusCode> {
     let domains: Vec<String> = {
         let st = s.lock();
         applicant(&st, &id, &h)?;
@@ -513,7 +528,11 @@ fn code_hash(id: &str, number: &str, code: &str) -> String {
     hex::encode(sentinel_trust::sha256(format!("sentinel-sender-code/v1|{id}|{number}|{code}")))
 }
 
-async fn send_codes(State(s): State<Senders>, h: HeaderMap, Path(id): Path<String>) -> Result<Json<CodesSent>, StatusCode> {
+async fn send_codes(
+    State(s): State<Senders>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<CodesSent>, StatusCode> {
     let t = (s.providers.clock)();
     let mut st = s.lock();
     applicant(&st, &id, &h)?;

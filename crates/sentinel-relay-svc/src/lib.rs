@@ -274,7 +274,8 @@ fn forwarder(sources: Arc<HashMap<String, String>>, route: &'static str, suffix:
     let forward = move |Path(id): Path<String>, body: axum::body::Bytes| {
         let sources = sources.clone();
         async move {
-            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}{suffix}")) else {
+            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}{suffix}"))
+            else {
                 return StatusCode::NOT_FOUND.into_response();
             };
             if serde_json::from_slice::<serde_json::Value>(&body).is_err() {

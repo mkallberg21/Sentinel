@@ -562,7 +562,9 @@ impl Sentinel {
         if !crate::member_verify::six_digits(code) {
             return None;
         }
-        self.enrollments.get(institution).map(|k| crate::member_verify::body(k, institution, code, decision, key_id, now))
+        self.enrollments
+            .get(institution)
+            .map(|k| crate::member_verify::body(k, institution, code, decision, key_id, now))
     }
 
     /// Caller verification: add the enrollment-secret proof to a signed body.

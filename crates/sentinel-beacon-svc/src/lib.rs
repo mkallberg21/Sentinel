@@ -594,7 +594,12 @@ pub struct PassReq {
 /// Authentication is checked before the body is parsed, so an unauthenticated caller
 /// learns nothing about the request format. A body that does not parse is answered 400 and
 /// written to the audit log as 400 (it used to go unlogged).
-pub(crate) fn parse<T: serde::de::DeserializeOwned>(s: &AppState, who: &str, scope: Scope, b: &[u8]) -> Result<T, StatusCode> {
+pub(crate) fn parse<T: serde::de::DeserializeOwned>(
+    s: &AppState,
+    who: &str,
+    scope: Scope,
+    b: &[u8],
+) -> Result<T, StatusCode> {
     serde_json::from_slice(b).map_err(|_| {
         log(s, who, scope, None, StatusCode::BAD_REQUEST);
         StatusCode::BAD_REQUEST
@@ -794,7 +799,10 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/alerts", get(alerts::get_alerts))
         .route("/v1/member-key", post(member_verify::post_key).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/member-verify", post(member_verify::start))
-        .route("/v1/member-verify/answer", post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route(
+            "/v1/member-verify/answer",
+            post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
         .route("/v1/member-verify/{id}", get(member_verify::status))
         .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))

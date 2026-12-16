@@ -103,7 +103,9 @@ async fn answer(app: &axum::Router, p: &Phone, code: &str, d: Decision) -> Statu
 }
 
 async fn result(app: &axum::Router, c: &Value) -> (String, Option<String>) {
-    let (st, r) = send(app, "GET", &format!("/v1/member-verify/{}", c["id"].as_str().unwrap()), Some("agent-key"), Value::Null).await;
+    let (st, r) =
+        send(app, "GET", &format!("/v1/member-verify/{}", c["id"].as_str().unwrap()), Some("agent-key"), Value::Null)
+            .await;
     assert_eq!(st, StatusCode::OK);
     (r["status"].as_str().unwrap().to_string(), r["reason"].as_str().map(String::from))
 }
@@ -133,7 +135,9 @@ async fn the_real_member_passes_quickly() {
     let (status, reason) = result(&app, &c).await;
     let machine = started.elapsed();
     assert_eq!((status.as_str(), reason), ("verified", None));
-    let (_, r) = send(&app, "GET", &format!("/v1/member-verify/{}", c["id"].as_str().unwrap()), Some("agent-key"), Value::Null).await;
+    let (_, r) =
+        send(&app, "GET", &format!("/v1/member-verify/{}", c["id"].as_str().unwrap()), Some("agent-key"), Value::Null)
+            .await;
     assert_eq!(r["answered_after_secs"], 8);
     assert!(r.get("code").is_none(), "the code is not shown once answered");
     // service and crypto time for the whole exchange (the member's own seconds are on top)
@@ -198,13 +202,19 @@ async fn details_password_and_sim_swap_do_not_pass() {
     // 7. A member with no registered key: NOT VERIFIED at once, no code to read out.
     let _ = enroll(&app, "m-300").await;
     let c = challenge(&app, "m-300").await;
-    assert_eq!((c["status"].as_str(), c["reason"].as_str(), c.get("code")), (Some("not-verified"), Some("no-device"), None));
+    assert_eq!(
+        (c["status"].as_str(), c["reason"].as_str(), c.get("code")),
+        (Some("not-verified"), Some("no-device"), None)
+    );
 
     // forged or unenrolled answers and registrations are refused; the agent needs the scope
     let stranger = Phone { secret: [3; 32], key: KeyPair::generate() };
     assert_eq!(answer(&app, &stranger, "123456", Decision::Approve).await, StatusCode::FORBIDDEN);
     let r = mv::register(&stranger.secret, INST, &stranger.key.public, true, clock());
-    assert_eq!(send(&app, "POST", "/v1/member-key", None, serde_json::to_value(r).unwrap()).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        send(&app, "POST", "/v1/member-key", None, serde_json::to_value(r).unwrap()).await.0,
+        StatusCode::FORBIDDEN
+    );
     let (st, _) = send(&app, "POST", "/v1/member-verify", Some("dialer-key"), json!({"customer_ref": "m-200"})).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
 

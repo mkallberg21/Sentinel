@@ -40,7 +40,8 @@ async fn key_registrations_and_answers_reach_the_institution_unchanged() {
     let app = sentinel_relay_svc::with_beacon_proxy(router(Relay::new(clock)), sources);
     let call = |path: &str, body: &str| {
         let app = app.clone();
-        let req = Request::post(path).header("content-type", "application/json").body(Body::from(body.to_string())).unwrap();
+        let req =
+            Request::post(path).header("content-type", "application/json").body(Body::from(body.to_string())).unwrap();
         async move {
             let r = app.oneshot(req).await.unwrap();
             let st = r.status();

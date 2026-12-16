@@ -95,9 +95,23 @@ async fn onboard(app: &axum::Router, application: Value, serve: bool) -> (String
         let code = TEXTED.lock().unwrap().as_ref().unwrap()[n].clone();
         // one wrong try first
         let wrong = if code == "000000" { "111111" } else { "000000" };
-        let (st, _) = call(app, "POST", &format!("/v1/senders/{id}/prove-number"), Some(&tok), json!({"number": n, "code": wrong})).await;
+        let (st, _) = call(
+            app,
+            "POST",
+            &format!("/v1/senders/{id}/prove-number"),
+            Some(&tok),
+            json!({"number": n, "code": wrong}),
+        )
+        .await;
         assert_eq!(st, StatusCode::FORBIDDEN);
-        let (st, v) = call(app, "POST", &format!("/v1/senders/{id}/prove-number"), Some(&tok), json!({"number": n, "code": code})).await;
+        let (st, v) = call(
+            app,
+            "POST",
+            &format!("/v1/senders/{id}/prove-number"),
+            Some(&tok),
+            json!({"number": n, "code": code}),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK, "{v}");
         last = v;
     }
@@ -145,7 +159,10 @@ async fn a_utility_enrolls_itself_and_its_spoofs_are_not_confirmed() {
     let utility = entries[0].clone();
     assert_eq!((utility.name.as_str(), utility.kind.as_str()), ("Lakeshore Power", "utility"));
     let elapsed = started.elapsed();
-    eprintln!("self-serve onboarding, machine time: {} ms (DNS, web server and the operator's own steps are on top)", elapsed.as_millis());
+    eprintln!(
+        "self-serve onboarding, machine time: {} ms (DNS, web server and the operator's own steps are on top)",
+        elapsed.as_millis()
+    );
 
     let root = HybridKeyPair::generate();
     let mut institutions = listed();
@@ -166,7 +183,9 @@ async fn a_utility_enrolls_itself_and_its_spoofs_are_not_confirmed() {
         },
     );
     let mut phone = Sentinel::new(root.public(), &reg, NOW, Mode::Balanced).unwrap();
-    let receive = |s: &mut Sentinel, item: Value| serde_json::to_value(s.receive(serde_json::to_vec(&item).unwrap(), NOW).unwrap()).unwrap();
+    let receive = |s: &mut Sentinel, item: Value| {
+        serde_json::to_value(s.receive(serde_json::to_vec(&item).unwrap(), NOW).unwrap()).unwrap()
+    };
 
     // spoofed texts using its name: not confirmed, with the safe route from the registry
     for body in [
@@ -190,7 +209,10 @@ async fn a_utility_enrolls_itself_and_its_spoofs_are_not_confirmed() {
     );
     assert_eq!((o["tier"].as_str(), o["decision"].as_str()), (Some("proven"), Some("deliver-verified")), "{o}");
     // a friend mentioning it is not a claim that needs proof
-    let o = receive(&mut phone, json!({"channel": "sms", "from": "+1 555 0123", "body": "power is out at lakeshore, bring candles"}));
+    let o = receive(
+        &mut phone,
+        json!({"channel": "sms", "from": "+1 555 0123", "body": "power is out at lakeshore, bring candles"}),
+    );
     assert_ne!(o["decision"], "warn", "{o}");
 
     // metrics for the operator
@@ -213,7 +235,10 @@ async fn lookalikes_collisions_and_lost_domains_are_not_listed() {
         true,
     )
     .await;
-    assert_eq!((v["tier"].as_u64(), check(&v, "domain-age"), check(&v, "identity")), (Some(1), "fail".into(), "pending".into()));
+    assert_eq!(
+        (v["tier"].as_u64(), check(&v, "domain-age"), check(&v, "identity")),
+        (Some(1), "fail".into(), "pending".into())
+    );
 
     // a real-looking company using a bank's name: collision, even after identity review
     let (id, _, _) = onboard(
@@ -225,7 +250,8 @@ async fn lookalikes_collisions_and_lost_domains_are_not_listed() {
         true,
     )
     .await;
-    let (st, v) = call(&app, "POST", &format!("/v1/senders/{id}/review"), Some(OPERATOR), json!({"identity": true})).await;
+    let (st, v) =
+        call(&app, "POST", &format!("/v1/senders/{id}/review"), Some(OPERATOR), json!({"identity": true})).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!((v["tier"].as_u64(), check(&v, "name-collision")), (Some(1), "fail".into()), "{v}");
 
@@ -249,8 +275,13 @@ async fn lookalikes_collisions_and_lost_domains_are_not_listed() {
     assert!(ex["institutions"].as_array().unwrap().iter().all(|i| i["name"] != "Lakeshore Power"), "{ex}");
     assert_eq!(ex["left_out"][&id], "domain-lost");
     // and the operator can suspend for abuse
-    let (st, v) = call(&app, "POST", &format!("/v1/senders/{id}/suspend"), Some(OPERATOR), json!({"reason": "abuse-reports"})).await;
-    assert_eq!((st, v["listed"].as_bool(), v["suspended"].as_str()), (StatusCode::OK, Some(false), Some("abuse-reports")));
+    let (st, v) =
+        call(&app, "POST", &format!("/v1/senders/{id}/suspend"), Some(OPERATOR), json!({"reason": "abuse-reports"}))
+            .await;
+    assert_eq!(
+        (st, v["listed"].as_bool(), v["suspended"].as_str()),
+        (StatusCode::OK, Some(false), Some("abuse-reports"))
+    );
 
     // malformed applications are refused
     for bad in [

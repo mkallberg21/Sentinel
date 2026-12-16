@@ -193,7 +193,13 @@ pub enum Refusal {
 /// The institution: check a signal from the member whose secret is `k`, for the payment
 /// request with `request_nonce`. Replay is the caller's job (keep accepted nonces until
 /// they expire).
-pub fn check(k: &[u8; 32], audience: &str, request_nonce: &str, s: &Signal, now: u64) -> Result<(Level, Option<Category>), Refusal> {
+pub fn check(
+    k: &[u8; 32],
+    audience: &str,
+    request_nonce: &str,
+    s: &Signal,
+    now: u64,
+) -> Result<(Level, Option<Category>), Refusal> {
     let b = &s.body;
     if b.format != FORMAT || !nonce_ok(&b.request_nonce) || b.expires_at != b.issued_at + MAX_AGE_SECS {
         return Err(Refusal::Malformed);
@@ -212,7 +218,10 @@ pub fn check(k: &[u8; 32], audience: &str, request_nonce: &str, s: &Signal, now:
     }
     let Ok(p) = hex::decode(&s.proof) else { return Err(Refusal::Malformed) };
     let want = proof(k, b);
-    if p.len() != 32 || want.iter().zip(&p).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0 || crate::ask::tag(k, audience, b.issued_at / 60) != b.tag {
+    if p.len() != 32
+        || want.iter().zip(&p).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0
+        || crate::ask::tag(k, audience, b.issued_at / 60) != b.tag
+    {
         return Err(Refusal::BadProof);
     }
     if b.level == Level::None && b.category.is_some() {
@@ -246,7 +255,10 @@ mod tests {
         let s = make(&K, "harbor-financial", NONCE, &t, NOW + 5).unwrap();
         assert_eq!(check(&K, "harbor-financial", NONCE, &s, NOW + 6), Ok((Level::High, Some(Category::MemberAlert))));
         assert_eq!(check(&K, "summit-card", NONCE, &s, NOW + 6), Err(Refusal::WrongAudience));
-        assert_eq!(check(&K, "harbor-financial", "ffeeddccbbaa99887766554433221100", &s, NOW + 6), Err(Refusal::WrongRequest));
+        assert_eq!(
+            check(&K, "harbor-financial", "ffeeddccbbaa99887766554433221100", &s, NOW + 6),
+            Err(Refusal::WrongRequest)
+        );
         assert_eq!(check(&K, "harbor-financial", NONCE, &s, NOW + 5 + MAX_AGE_SECS), Err(Refusal::Expired));
         assert_eq!(check(&[5; 32], "harbor-financial", NONCE, &s, NOW + 6), Err(Refusal::BadProof));
         // turning "high" into "none" in transit breaks the proof
@@ -266,7 +278,10 @@ mod tests {
         let body = v["body"].as_object().unwrap();
         let mut keys: Vec<&str> = body.keys().map(String::as_str).collect();
         keys.sort();
-        assert_eq!(keys, ["audience", "category", "expires_at", "format", "issued_at", "level", "request_nonce", "tag"]);
+        assert_eq!(
+            keys,
+            ["audience", "category", "expires_at", "format", "issued_at", "level", "request_nonce", "tag"]
+        );
         // every string is the audience, a closed word, or hex
         for (k, x) in body {
             if let Some(st) = x.as_str() {

@@ -261,7 +261,13 @@ pub fn answer(k: &[u8; 32], key: &KeyPair, institution: &str, code: &str, decisi
 /// The institution: is the answer recent, for this institution, proved with `k` and signed by
 /// `key`? Returns the failing reason (only [`Reason::BadSignature`] is possible here; a bad
 /// proof means the member was not found and the caller answers 403).
-pub fn check_answer(k: &[u8; 32], institution: &str, key: &PublicKey, a: &Answer, now: u64) -> Result<(), Option<Reason>> {
+pub fn check_answer(
+    k: &[u8; 32],
+    institution: &str,
+    key: &PublicKey,
+    a: &Answer,
+    now: u64,
+) -> Result<(), Option<Reason>> {
     let b = &a.body;
     if b.format != FORMAT || b.institution != institution || !minute_ok(b.minute, now) || !six_digits(&b.code) {
         return Err(None);

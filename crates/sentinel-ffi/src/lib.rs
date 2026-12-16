@@ -311,7 +311,9 @@ impl SentinelEngine {
         let b = hex::decode(&sec1_hex).map_err(bad)?;
         let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or_else(|| bad("not a compressed P-256 key"))?;
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let r = s.member_key_request(&institution, &key, hardware, now).ok_or_else(|| bad("not enrolled with this institution"))?;
+        let r = s
+            .member_key_request(&institution, &key, hardware, now)
+            .ok_or_else(|| bad("not enrolled with this institution"))?;
         Ok(serde_json::to_string(&r).expect("serializable"))
     }
 
@@ -352,7 +354,8 @@ impl SentinelEngine {
         let der = hex::decode(&der_sig_hex).map_err(bad)?;
         let raw = sentinel_trust::sig::der_to_raw(&der).ok_or_else(|| bad("not a DER ECDSA signature"))?;
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let a = s.member_answer_seal(body, hex::encode(raw)).ok_or_else(|| bad("not enrolled with this institution"))?;
+        let a =
+            s.member_answer_seal(body, hex::encode(raw)).ok_or_else(|| bad("not enrolled with this institution"))?;
         Ok(serde_json::to_string(&a).expect("serializable"))
     }
 

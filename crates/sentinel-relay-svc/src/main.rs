@@ -128,8 +128,9 @@ async fn main() {
     }
     if let Some(f) = &a.senders_file {
         use sentinel_relay_svc::senders::{self, Providers, Senders};
-        let token = std::fs::read_to_string(a.senders_operator_token_file.as_ref().expect("--senders-operator-token-file"))
-            .expect("read operator token");
+        let token =
+            std::fs::read_to_string(a.senders_operator_token_file.as_ref().expect("--senders-operator-token-file"))
+                .expect("read operator token");
         let kf = a.senders_key_file.as_ref().expect("--senders-key-file");
         let key: [u8; 32] = match std::fs::read_to_string(kf) {
             Ok(h) => hex::decode(h.trim()).ok().and_then(|b| b.try_into().ok()).expect("senders key: 32-byte hex"),
