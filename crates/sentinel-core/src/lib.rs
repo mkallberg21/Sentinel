@@ -17,6 +17,7 @@
 //! Without it the gate refuses every item (`GateError::AllocatorMissing`).
 
 pub mod advisory;
+pub mod agent;
 pub mod ask;
 pub mod beacon;
 pub mod chain;

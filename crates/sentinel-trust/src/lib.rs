@@ -7,6 +7,8 @@
 //! * [`registry`]: the signed institution registry (S2, S3) with key revocation.
 //! * [`pass`]: the Trusted Sender Pass (S3), bound to an epoch and a recipient commitment.
 //! * [`stop`]: emergency stop notices that revoke a stolen institution key within a minute.
+//! * [`transparency`]: federated registry releases: k-of-n signers, an RFC 9162 transparency
+//!   log with witness cosigning, checked offline.
 
 pub mod directory;
 pub mod hybrid;
@@ -15,6 +17,7 @@ pub mod pq;
 pub mod registry;
 pub mod sig;
 pub mod stop;
+pub mod transparency;
 
 use hmac::{Hmac, Mac};
 use serde::Serialize;
@@ -85,6 +88,11 @@ pub enum Reason {
     Malformed,
     UnknownInstitution,
     Stale,
+    /// A federated registry release is not in the transparency log, its checkpoint lacks
+    /// enough witness cosignatures, or it does not extend the history this device saw.
+    NotLogged,
+    /// Fewer distinct pinned signers than the policy's threshold signed the release.
+    Quorum,
 }
 
 impl std::fmt::Display for Reason {

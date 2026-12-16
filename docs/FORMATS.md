@@ -20,7 +20,7 @@ Field order in the struct definitions below is for reading only; the bytes signe
 
 **Format numbers.** Every signed object has a `format` field. A verifier refuses any format number it does not know (`malformed`). A change to the fields, the canonical form or the signed message of an object needs a new format number for that object; the vectors test fails on any change to the bytes, which is the reminder.
 
-**Refusal codes.** Every refusal carries one code: `bad-signature`, `unknown-signer`, `revoked-key`, `expired`, `not-yet-valid`, `wrong-recipient`, `replayed`, `malformed`, `unknown-institution`, `stale` (`sentinel_trust::Reason`).
+**Refusal codes.** Every refusal carries one code: `bad-signature`, `unknown-signer`, `revoked-key`, `expired`, `not-yet-valid`, `wrong-recipient`, `replayed`, `malformed`, `unknown-institution`, `stale`, and for federated registry releases `not-logged` and `quorum` (`sentinel_trust::Reason`).
 
 ## 2. Keys
 
@@ -56,8 +56,11 @@ Every signature covers a message that starts with a label naming the object and 
 | Contact beacon | institution key listed in the registry | P-256 | `sentinel-beacon/v1\|` + canonical body |
 | Erasure receipt | the device's receipt key | P-256 | `sentinel-erasure-receipt/v1\|` + canonical report |
 | Threat advisories | advisory key listed in the registry | P-256 | `sentinel-advisory/v1\|` + canonical body |
+| Federated registry release, per signer | each pinned registry signer | hybrid | kind `registry-quorum`: P-256 `sentinel-registry-quorum/v1\|` + canonical body; ML-DSA as for the registry |
+| Transparency log checkpoint | the log key | P-256 | `sentinel-checkpoint/v1\|` + canonical checkpoint body |
+| Checkpoint cosignature | each witness key | P-256 | `sentinel-cosign/v1\|` + canonical checkpoint body |
 
-Hybrid keys sign only the kinds in `sentinel_trust::hybrid::KINDS`, today `registry`. Signing or verifying any other kind is refused, because the P-256 half of a hybrid signature has the same `sentinel-{kind}/v1|` form as the single-key objects (finding F-5).
+Hybrid keys sign only the kinds in `sentinel_trust::hybrid::KINDS`, today `registry` and `registry-quorum`. Signing or verifying any other kind is refused, because the P-256 half of a hybrid signature has the same `sentinel-{kind}/v1|` form as the single-key objects (finding F-5).
 
 Keyed hashes, which are not signatures, use their own labels: `sentinel-recipient/v1` (pass recipient), `sentinel-beacon/v1` (beacon token, an HMAC input, never a signed message), `sentinel-chain/v1` (on-device chain tokens, never leave the device).
 
@@ -125,6 +128,8 @@ Recipient commitment, hex of:
 
 Order of checks: format and nonce form, key (`unknown-institution`, `unknown-signer`, `revoked-key`), signature, time, channel, recipient, nonce.
 
+**Agent passes (format 2).** A pass from one of the institution's automated assistants (docs/AGENT-CONTACT.md) has `format` 2 and an `agent` field (the agent's id), and is signed by the key the registry lists for that agent (`institutions[].agents[]`: `id`, `label`, `key`, `channels`, optional `may_ask` from `code`, `password`, `payment`, `remote-access`, `card-number`, `personal-id`). A device refuses a format 2 pass whose agent and key do not match a listed, unrevoked agent (`unknown-signer`, `revoked-key`), on a channel the agent is not listed for (`wrong-recipient`), and any format 1 pass carrying `agent` or format 2 pass without it (`malformed`). Format 1 passes are unchanged (`agent` is absent from their signed form). An agent's contact is recorded in the beacon with `HMAC(K, "sentinel-beacon-agent/v1", minute, channel, origin, agent id)`, truncated like other tokens.
+
 ## 6. Contact beacon (format 1)
 
 An institution publishes one every minute. Code: `sentinel_core::beacon`.
@@ -146,7 +151,7 @@ False confirmations. A token is 32 bits and the device tests up to 6 of them aga
 
 Size: 8 hex characters per contact in the JSON, so 100,000 contacts make about 800 KB before compression (400 KB as raw bytes).
 
-**Enrollment link.** `sentinel://enroll?v=1&i=<institution id>&k=<K, 64 hex>`. A device accepts version 1 only. The link carries the secret and is shown once (QR code or deep link).
+**Enrollment link, version 2 (signed).** `sentinel://enroll?v=2&i=<institution id>&k=<K, 64 hex>&x=<expires_at, seconds>&key=<key id>&s=<signature>`. The signature is P-256 by one of the institution's registry-listed keys over `sentinel-enroll/v2|` + the canonical JSON of `{"expires_at", "format": 2, "institution", "k": h256(K), "key_id"}`; the service sets `expires_at` 24 hours after issuing. A link that reaches the device from outside the app (tapped, scanned or pasted) is accepted only in version 2, with a listed, unrevoked key, a valid signature and a time before `expires_at` that is at most 24 hours and 10 minutes ahead; repeated fields are refused. Version 1 (`v=1&i=&k=`, unsigned) is accepted only for links the app saved itself, because anyone can make one and its K would let the maker produce safe codes the phone accepts (FINDINGS F-19). The link carries the secret and is shown once (QR code or deep link).
 
 ## 7. Erasure receipt (format 1)
 
@@ -213,6 +218,7 @@ These are not signed and carry no format number; they are versioned with the app
 | Guardian alert envelope (S9): ECIES to the guardian's key, padded to 640 bytes, no content | 1 | `sentinel_core::guardian`, docs/GUARDIAN.md |
 | Threshold report of a scam store or number (S10): keyed fingerprint, week, reporter signature | 1 | `sentinel_core::shop`, docs/SHOP-CHECK.md |
 | Oblivious HTTP request and response (RFC 9458) | RFC 9458 | `sentinel-oblivious`, docs/OBLIVIOUS-RELAY.md |
-| Enrollment link `sentinel://enroll?v=1&i=<id>&k=<64 hex>` | 1 | `sentinel_core::beacon`, docs/VERIFY-CALLER.md |
+| Enrollment link `sentinel://enroll?v=2&...` (signed by the institution; version 1 only for links the app saved) | 2 | `sentinel_core::beacon`, section 6 |
+| Federated registry release, transparency log checkpoint and cosignature (RFC 9162 Merkle tree, leaf `sentinel-registry-leaf/v1\|` + canonical quorum release); library only, not yet read by the apps | 1 | `sentinel_trust::transparency`, docs/spec/verified-contact.md section 9 |
 
 Not yet specified: the zero-knowledge form of the Sender Pass (milestone 5) and a binary encoding of the beacon (the JSON form above is used everywhere today).

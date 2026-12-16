@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.5.0",
+    "version": "1.7.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md).",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md).",
     "contact": {
       "name": "K6 Labs"
     }
@@ -36,6 +36,10 @@
     {
       "name": "Branding",
       "description": "Member-facing branding as configuration"
+    },
+    {
+      "name": "Monitoring",
+      "description": "Aggregate counts for the institution's own monitoring tools."
     }
   ],
   "paths": {
@@ -535,6 +539,83 @@
           }
         }
       }
+    },
+    "/v1/report": {
+      "get": {
+        "operationId": "getReport",
+        "tags": [
+          "Monitoring"
+        ],
+        "summary": "Daily aggregate counts for the institution's SIEM",
+        "description": "Counts of what this service did on each completed UTC day: enrollments, contacts recorded per channel, Sender Passes and safe codes issued, member alerts per kind and security events per type. No member reference, number, secret or time finer than a day; counts of 1 to 4 are reported as 0 and listed in `suppressed`. Formats: `json` (default), `ndjson` (one day per line), `cef` (one line per counter per day, count in `cnt`) and `hec` (a Splunk HTTP Event Collector batch). Scope: `report`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 35
+            },
+            "description": "Completed days to return, newest last (default 7)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "ndjson",
+                "cef",
+                "hec"
+              ]
+            },
+            "description": "Output format (default json)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -691,6 +772,12 @@
           "origin": {
             "type": "string",
             "description": "The number or email domain the contact comes from"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The institution's automated assistant (its registry agent id), if one makes this contact or sends this message (docs/AGENT-CONTACT.md)."
           }
         }
       },
@@ -723,6 +810,12 @@
           "channel": {
             "type": "string",
             "description": "email, sms, app or call"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Issue the pass as this automated assistant: signed with its key (format 2). 404 if the service has no key for it."
           }
         }
       },
@@ -769,6 +862,10 @@
               },
               "nonce": {
                 "$ref": "#/components/schemas/Hex"
+              },
+              "agent": {
+                "type": "string",
+                "description": "Present on agent passes (format 2): the institution's automated assistant that sent it."
               }
             }
           },
@@ -1145,6 +1242,81 @@
               "null"
             ],
             "description": "Pass as `after` next time."
+          }
+        }
+      },
+      "ReportDay": {
+        "type": "object",
+        "required": [
+          "date",
+          "counts",
+          "suppressed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10,
+            "description": "UTC day, YYYY-MM-DD. Only completed days are reported."
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "One count per counter name; a count from 1 to 4 is reported as 0 and named in suppressed."
+          },
+          "suppressed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "enrollments",
+                "unenrollments",
+                "contacts_call",
+                "contacts_sms",
+                "contacts_email",
+                "contacts_other",
+                "passes_issued",
+                "safe_codes_issued",
+                "alerts_is_this_you",
+                "alerts_think_scammed",
+                "security_member_limit",
+                "security_spike_pause",
+                "security_paused",
+                "security_resumed",
+                "security_unknown_key",
+                "security_key_not_allowed",
+                "security_rate_limited",
+                "security_webhook_signature_invalid",
+                "security_webhook_wrong_account",
+                "security_alert_flood",
+                "security_alert_unproved",
+                "security_alert_limit",
+                "security_other"
+              ]
+            }
+          }
+        }
+      },
+      "ReportResponse": {
+        "type": "object",
+        "required": [
+          "institution",
+          "days"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "institution": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDay"
+            }
           }
         }
       }

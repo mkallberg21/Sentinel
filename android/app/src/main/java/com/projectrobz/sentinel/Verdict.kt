@@ -40,10 +40,12 @@ data class Verdict(
     val risk: String,
     val guardianAlert: Boolean,
     val erased: Boolean,
+    /** The institution's automated assistant, when it proved it sent this. */
+    val agent: String? = null,
 ) {
     val headline: String
         get() = when (decision) {
-            "deliver-verified" -> "Verified: ${institution ?: "sender"}"
+            "deliver-verified" -> if (agent != null) "Verified ${institution ?: "institution"} assistant ($agent)" else "Verified: ${institution ?: "sender"}"
             "deliver" -> "No problems found"
             "warn" -> if (institution != null) "Caution: this claims to be $institution and is not proven" else "Caution: risky pattern"
             "quarantine" -> "Blocked: this is not ${institution ?: "who it claims to be"}"
@@ -75,6 +77,8 @@ data class Verdict(
             "pass-refused" -> "its Sender Pass is invalid or reused"
             "own-domain-failed-dmarc" -> "their own email system says they did not send it"
             "carrier-says-spoofed" -> "your phone carrier says this caller ID was faked"
+            "unproven-agent-claim" -> "it claims to be their automated assistant and cannot prove it"
+            "agent-out-of-scope" -> "their assistant is asking for something it is never allowed to ask for"
             else -> code
         }
 
@@ -94,6 +98,7 @@ data class Verdict(
                 risk = o.getJSONObject("chain").getString("risk"),
                 guardianAlert = o.optBoolean("guardian_alert"),
                 erased = o.getJSONObject("receipt").getJSONObject("report").getBoolean("verified"),
+                agent = o.optString("agent").takeIf { o.has("agent") && !o.isNull("agent") },
             )
         }
 

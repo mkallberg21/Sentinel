@@ -118,6 +118,13 @@ fn impersonation_of_real_institutions_is_caught() {
         ),
         ("Medicare", "Medicare: your benefits will be cancelled today. Confirm your Medicare number at medicare-benefit-renew.com"),
         ("Truist", "Truist Alert: your debit card is locked. Verify your identity at truist-card-unlock.com now."),
+        // added from their own pages on 15 December 2026
+        (
+            "Fidelity Investments",
+            "Fidelity Investments: a withdrawal of $4,800 was requested. If this was not you, call 1-877-555-0133 now.",
+        ),
+        ("Ally Bank", "Ally Bank: your account has been locked. Verify your identity at ally-secure-verify.com today."),
+        ("Synchrony Bank", "Synchrony Bank: your card was suspended. Restore it at synchrony-card-restore.com now."),
         // spellings real scam texts use to slip past filters (IMC 2025 dataset, development half)
         ("Chase", "CHASE: a new payee has been linked to your account. If not you, visit chase-payee-review.com"),
         ("Wells Fargo", "WELLSFARGO: your account is suspended. Visit wf-restore-access.net to restore it"),
@@ -161,6 +168,11 @@ fn ordinary_mail_and_words_are_left_alone() {
         "Mom's Social Security check came in today, she's thrilled",
         "Grandpa's Medicare appointment got moved to Tuesday at 3",
         "Can you drive me to the Truist branch after lunch?",
+        // added 15 December 2026: "ally" and "fidelity" are ordinary words
+        "You have been such an ally to me this year, thank you",
+        "The new speakers have amazing fidelity, come listen tonight",
+        "I rolled my old 401k into Fidelity, it took ten minutes",
+        "Our team is working in synchrony with the night shift this week",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
