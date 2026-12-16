@@ -16,7 +16,7 @@ struct Args {
     /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
     api_key_file: Option<String>,
-    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code","alerts"],"per_minute"}].
+    /// JSON list of systems: [{"name","key_sha256","scopes":["enroll","unenroll","contacts","pass","emergency","safe_code","alerts","report"],"per_minute"}].
     #[arg(long)]
     systems_file: Option<String>,
     /// Append-only, hash-chained audit log of every API call.
@@ -60,6 +60,10 @@ struct Args {
     /// JSON lines with member references, reloaded at start (docs/MEMBER-ALERTS.md).
     #[arg(long)]
     alerts_file: Option<String>,
+    /// An automated assistant's pass signing key, as AGENT_ID=FILE (repeatable; the file is
+    /// created if missing). List each agent with its public key and scope in the registry.
+    #[arg(long)]
+    agent_key: Vec<String>,
     /// Development state file (customer secrets). Omit to keep state in memory only.
     #[arg(long)]
     state: Option<String>,
@@ -177,6 +181,22 @@ async fn main() {
             }
         };
         println!("connectors: {}", s.connector_names().join(", "));
+    }
+    for spec in &a.agent_key {
+        let Some((id, file)) = spec.split_once('=') else {
+            eprintln!("--agent-key wants AGENT_ID=FILE, got {spec}");
+            std::process::exit(1);
+        };
+        let k = match std::fs::read_to_string(file) {
+            Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad agent key file"),
+            Err(_) => {
+                let k = KeyPair::generate();
+                std::fs::write(file, k.secret_hex_dev_only()).expect("write agent key file");
+                k
+            }
+        };
+        println!("agent {id} key (list it in the registry): {}", serde_json::to_string(&k.public).unwrap());
+        s = s.with_agent(id, k);
     }
     if let Some(f) = &a.alerts_file {
         s = s.with_alerts_file(f.into()).unwrap_or_else(|e| {

@@ -59,7 +59,10 @@ impl CallerCheck {
             (Some(_), _, _) => CallerResult::CannotConfirm,
         };
         let headline = match (&name, result) {
-            (Some(n), CallerResult::Confirmed) => format!("{n} confirms it called you."),
+            (Some(n), CallerResult::Confirmed) => match &o.agent {
+                Some(a) => format!("{n} confirms its automated assistant, {a}, called you."),
+                None => format!("{n} confirms it called you."),
+            },
             (Some(n), CallerResult::NotConfirmed) => {
                 format!("{n} has no record of calling you. This is likely a scam. {}", call_back(n))
             }
@@ -70,6 +73,7 @@ impl CallerCheck {
                 let why = match o.beacon {
                     Some(BeaconResult::NotEnrolled) => "this device is not enrolled with them",
                     Some(BeaconResult::Stale) => "their latest record is too old",
+                    Some(BeaconResult::Unavailable) => "Sentinel could not get their latest call record",
                     _ => "they do not publish call records yet",
                 };
                 format!("Sentinel cannot confirm this call: {why}. To be safe, {}", call_back(n).to_lowercase_first())

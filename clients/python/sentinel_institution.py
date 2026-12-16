@@ -40,7 +40,7 @@ class Client:
     def _get(self, path):
         return self._send(path, None, "GET")
 
-    def _send(self, path, data, method):
+    def _send(self, path, data, method, raw=False):
         req = urllib.request.Request(
             self.base + path,
             data=data,
@@ -49,7 +49,8 @@ class Client:
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                return json.loads(r.read().decode())
+                body = r.read().decode()
+                return body if raw else json.loads(body)
         except urllib.error.HTTPError as e:
             raise SentinelError(e.code, {401: "unknown API key", 403: "this key may not use " + path, 429: "rate limit; retry after the minute"}.get(e.code, e.reason)) from None
 
@@ -62,11 +63,15 @@ class Client:
         """Forget the customer's pairing secret. Returns False if there was nothing to forget."""
         return self._post("/v1/unenroll", {"customer_ref": customer_ref})["removed"]
 
-    def contact(self, customer_ref, channel, origin):
+    def contact(self, customer_ref, channel, origin, agent=None):
         """Record that the institution is contacting the customer now. channel: call, sms or
-        email; origin: the number or email domain it comes from. Returns False if the
+        email; origin: the number or email domain it comes from; agent: the registry id of
+        the automated assistant making the contact, if one is. Returns False if the
         customer has not enrolled (nothing is recorded)."""
-        return self._post("/v1/contacts", {"customer_ref": customer_ref, "channel": channel, "origin": origin})["recorded"]
+        body = {"customer_ref": customer_ref, "channel": channel, "origin": origin}
+        if agent is not None:
+            body["agent"] = agent
+        return self._post("/v1/contacts", body)["recorded"]
 
     def safe_code(self, customer_ref):
         """The two-way safe code for an agent on a live call with this member: a dict with
@@ -82,12 +87,21 @@ class Client:
         r = self._get("/v1/alerts" + ("" if after is None else "?after=%d" % after))
         return r["alerts"], r.get("last")
 
-    def sender_pass(self, channel, customer_ref=None, address=None):
+    def report(self, days=7, fmt="json"):
+        """Daily aggregate counts for the institution's monitoring (GET /v1/report): completed UTC
+        days, no member data, counts of 1 to 4 reported as 0 and listed in "suppressed". fmt:
+        json (returns a dict), ndjson, cef or hec (return the text, ready for a SIEM)."""
+        path = "/v1/report?days=%d&format=%s" % (days, fmt)
+        return self._send(path, None, "GET", raw=fmt != "json")
+
+    def sender_pass(self, channel, customer_ref=None, address=None, agent=None):
         """A Sender Pass for one message, bound to an enrolled customer or to the address it
-        is sent to."""
+        is sent to. agent: issue it as that automated assistant (signed with its key)."""
         if (customer_ref is None) == (address is None):
             raise ValueError("give customer_ref or address")
         body = {"channel": channel}
+        if agent is not None:
+            body["agent"] = agent
         body["customer_ref" if customer_ref else "address"] = customer_ref or address
         return self._post("/v1/pass", body)
 

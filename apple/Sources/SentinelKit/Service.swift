@@ -47,6 +47,14 @@ public final class SentinelService {
         return id
     }
 
+    /// Enroll from a link that reached the app from outside (opened or scanned): it must be
+    /// signed by the institution and current (FINDINGS F-19). Then saved like `enroll`.
+    public func enrollFromLink(uri: String) throws -> String {
+        guard let e = engine else { throw Failure.network("engine unavailable") }
+        _ = try e.enrollFromLink(uri: uri, now: UInt64(Date().timeIntervalSince1970))
+        return try enroll(uri: uri)
+    }
+
     /// Unenroll: forget the secret in the engine and delete the saved link from the Keychain.
     @discardableResult
     public func unenroll(_ id: String) -> Bool {

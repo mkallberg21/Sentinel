@@ -35,7 +35,7 @@ def free_port():
 def main():
     svc = os.path.abspath(sys.argv[1])
     d = tempfile.mkdtemp(prefix="sentinel-inst-")
-    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD")}
+    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD", "SIEM")}
     sha = lambda k: __import__("hashlib").sha256(k.encode()).hexdigest()  # noqa: E731
     systems = [
         {"name": "enrollment-desk", "key_sha256": sha(keys["DESK"]), "scopes": ["enroll", "unenroll"]},
@@ -43,6 +43,7 @@ def main():
         {"name": "mail", "key_sha256": sha(keys["MAIL"]), "scopes": ["pass"]},
         {"name": "agent-desktop", "key_sha256": sha(keys["AGENT"]), "scopes": ["safe_code"]},
         {"name": "fraud-desk", "key_sha256": sha(keys["FRAUD"]), "scopes": ["alerts"]},
+        {"name": "siem", "key_sha256": sha(keys["SIEM"]), "scopes": ["report"]},
     ]
     with open(os.path.join(d, "systems.json"), "w") as f:
         json.dump(systems, f)
@@ -81,7 +82,12 @@ def main():
         ok(re.fullmatch(r"[0-9]{6}", sc["code"]) and sc["valid_until"] > time.time(), "agent gets a safe code")
         alerts, last = fraud.alerts()
         ok(alerts == [] and last is None, "fraud desk reads an empty alert feed")
-        for client, call, code in [(dialer, lambda c: c.alerts(), 403), (dialer, lambda c: c.safe_code("customer-123"), 403), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
+        siem = Client(base, keys["SIEM"])
+        rep = siem.report(days=7)
+        ok(rep["institution"] == "harbor-financial" and len(rep["days"]) == 7, "SIEM reads seven completed days")
+        cef = siem.report(days=1, fmt="cef")
+        ok(cef.startswith("CEF:0|Project ROBZ|") and "customer-123" not in cef, "CEF export without member references")
+        for client, call, code in [(dialer, lambda c: c.alerts(), 403), (dialer, lambda c: c.report(), 403), (dialer, lambda c: c.safe_code("customer-123"), 403), (agent, lambda c: c.safe_code("not-enrolled"), 404), (dialer, lambda c: c.enroll("x"), 403), (mail, lambda c: c.contact("x", "call", "1"), 403), (Client(base, "wrong"), lambda c: c.enroll("x"), 401)]:
             try:
                 call(client)
                 ok(False, f"expected {code}")

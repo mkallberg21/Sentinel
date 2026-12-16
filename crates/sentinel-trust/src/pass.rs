@@ -17,6 +17,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 pub const FORMAT: u32 = 1;
+/// An agent pass: signed by one of the institution's listed agents (docs/AGENT-CONTACT.md).
+/// Apps from before agent contact refuse it as `malformed`, so it is never shown as verified
+/// on them.
+pub const FORMAT_AGENT: u32 = 2;
 /// Length of a pass epoch. A pass is valid in its own epoch and the next one, which
 /// allows for clock skew and delivery delay without a long replay window.
 pub const EPOCH_SECS: u64 = 600;
@@ -58,6 +62,9 @@ pub struct PassBody {
     /// The channel the pass is for: "email", "sms", "app", "call".
     pub channel: String,
     pub nonce: String,
+    /// The agent that sent it (format 2 only). Absent from the signed form of format 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,9 +89,26 @@ impl SenderPass {
             recipient: recipient_commitment(institution, recipient),
             channel: channel.into(),
             nonce: hex::encode(n),
+            agent: None,
         };
         let sig = key.sign(message(&body));
         Self { body, sig }
+    }
+
+    /// A pass from one of the institution's agents, signed with that agent's key.
+    pub fn issue_agent(
+        key: &KeyPair,
+        institution: &str,
+        agent: &str,
+        recipient: &RecipientBinding,
+        channel: &str,
+        now: u64,
+    ) -> Self {
+        let mut p = Self::issue(key, institution, recipient, channel, now);
+        p.body.format = FORMAT_AGENT;
+        p.body.agent = Some(agent.into());
+        p.sig = key.sign(message(&p.body));
+        p
     }
 
     /// Verify on the device. `bindings` are every way this device could be the recipient
@@ -99,10 +123,20 @@ impl SenderPass {
         seen: &mut HashSet<String>,
     ) -> Result<(), Reason> {
         let b = &self.body;
-        if b.format != FORMAT || !crate::canonical_hex(&b.nonce) || b.nonce.len() != 32 {
+        if !crate::canonical_hex(&b.nonce) || b.nonce.len() != 32 {
             return Err(Reason::Malformed);
         }
-        let key = registry.active_key(&b.institution, &b.key_id)?;
+        let key = match (b.format, &b.agent) {
+            (FORMAT, None) => registry.active_key(&b.institution, &b.key_id)?,
+            (FORMAT_AGENT, Some(agent)) => {
+                let a = registry.active_agent(&b.institution, agent, &b.key_id)?;
+                if !a.channels.iter().any(|c| c == channel) {
+                    return Err(Reason::WrongRecipient);
+                }
+                &a.key
+            }
+            _ => return Err(Reason::Malformed),
+        };
         if !sig::verify(key, message(b), &self.sig) {
             return Err(Reason::BadSignature);
         }

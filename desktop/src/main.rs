@@ -45,7 +45,10 @@ pub fn headline(o: &Value) -> String {
     let who = inst.unwrap_or("who it claims to be");
     let d = o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("hold");
     let mut h = match d {
-        "deliver-verified" => format!("Verified: {}", inst.unwrap_or("sender")),
+        "deliver-verified" => match o["agent"].as_str() {
+            Some(a) => format!("Verified {} assistant ({a})", inst.unwrap_or("institution")),
+            None => format!("Verified: {}", inst.unwrap_or("sender")),
+        },
         "deliver" | "allow" => "No problems found".to_string(),
         "warn" if inst.is_some() => format!("Caution: this claims to be {who} and is not proven"),
         "warn" => "Caution: risky pattern".to_string(),
@@ -262,7 +265,8 @@ fn run_demo() -> Value {
 #[tauri::command]
 fn enroll(app: State<App>, uri: String) -> Result<String, String> {
     // the link carries the pairwise secret: it goes to the OS key store, never a file
-    let id = app.engine.enroll_from_uri(uri.clone()).map_err(|e| e.to_string())?;
+    // pasted by the member: must be signed by the institution (FINDINGS F-19)
+    let id = app.engine.enroll_from_link(uri.clone(), now()).map_err(|e| e.to_string())?;
     {
         let mut v = app.enrolled.lock().unwrap();
         if !v.contains(&id) {

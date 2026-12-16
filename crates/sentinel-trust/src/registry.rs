@@ -37,6 +37,41 @@ pub struct SafeRoute {
     pub url: String,
 }
 
+/// What one of the institution's automated assistants may ask a member for
+/// (docs/AGENT-CONTACT.md). Anything not listed is out of the agent's scope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentAsk {
+    /// One-time or verification codes.
+    Code,
+    Password,
+    Payment,
+    RemoteAccess,
+    CardNumber,
+    PersonalId,
+}
+
+/// An automated assistant (AI agent) the institution uses to contact members.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    /// Stable id, unique within the institution.
+    pub id: String,
+    /// The name members see, for example "Harbor Assistant".
+    pub label: String,
+    /// Signs this agent's Sender Passes (format 2). Revoked through the registry's `revoked`
+    /// list or an emergency stop like any institution key.
+    pub key: PublicKey,
+    /// Channels it contacts members on: "sms", "email", "app", "call", "chat".
+    pub channels: Vec<String>,
+    /// What it may ask for; empty means nothing sensitive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub may_ask: Vec<AgentAsk>,
+}
+
+/// Most agents one institution may list.
+pub const MAX_AGENTS: usize = 16;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Institution {
     /// Stable identifier, lower-case slug.
@@ -60,6 +95,10 @@ pub struct Institution {
     /// passes. Absent (and not part of the signed form) when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub emergency_keys: Vec<PublicKey>,
+    /// Automated assistants that contact members for the institution (docs/AGENT-CONTACT.md).
+    /// Absent (and not part of the signed form) when empty, so older registries verify unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<Agent>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,6 +215,18 @@ impl SignedRegistry {
         if !sorted || !unique {
             return Err(Reason::Malformed);
         }
+        let agents_ok = b.institutions.iter().all(|i| {
+            let mut ids: Vec<&str> = i.agents.iter().map(|a| a.id.as_str()).collect();
+            ids.sort();
+            i.agents.len() <= MAX_AGENTS
+                && ids.windows(2).all(|w| w[0] != w[1])
+                && i.agents
+                    .iter()
+                    .all(|a| !a.id.is_empty() && a.id.len() <= 64 && !a.label.trim().is_empty() && a.label.len() <= 64)
+        });
+        if !agents_ok {
+            return Err(Reason::Malformed);
+        }
         if b.remote_access.len() > MAX_REMOTE_TOOLS || !b.remote_access.iter().all(RemoteTool::well_formed) {
             return Err(Reason::Malformed);
         }
@@ -265,6 +316,21 @@ impl Registry {
         }
         Ok(k)
     }
+    /// The institution's agent with this id signed by this key, if listed and not revoked.
+    pub fn active_agent(&self, institution: &str, agent_id: &str, key_id: &str) -> Result<&Agent, Reason> {
+        let inst = self.get(institution).ok_or(Reason::UnknownInstitution)?;
+        let a = inst.agents.iter().find(|a| a.id == agent_id && a.key.id == key_id).ok_or(Reason::UnknownSigner)?;
+        if self.is_revoked(key_id) {
+            return Err(Reason::RevokedKey);
+        }
+        Ok(a)
+    }
+    /// The institution's agents whose keys are not revoked.
+    pub fn active_agents(&self, institution: &str) -> Vec<&Agent> {
+        self.get(institution)
+            .map(|i| i.agents.iter().filter(|a| !self.is_revoked(&a.key.id)).collect())
+            .unwrap_or_default()
+    }
     pub fn by_number(&self, number: &str) -> Option<&Institution> {
         let n = normalize_number(number);
         if n.is_empty() {
@@ -308,6 +374,7 @@ pub(crate) mod tests {
                 keys: vec![key.public.clone()],
                 beacon_url: None,
                 emergency_keys: vec![],
+                agents: vec![],
             }],
             revoked: vec![],
             advisory_keys: vec![],

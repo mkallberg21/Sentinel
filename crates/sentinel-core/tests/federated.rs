@@ -157,3 +157,25 @@ fn forged_unlogged_and_forked_bundles_are_refused_offline() {
     s.update_registry_federated(&b2, t + 70).unwrap();
     assert_eq!(s.registry().serial(), 3);
 }
+
+/// docs/RESILIENCE.md: a federated bundle that has only expired (no newer one could be
+/// fetched) still starts the engine offline, and nothing counts as proof until a newer one
+/// arrives. A bundle that fails for any other reason stays fatal.
+#[test]
+fn an_expired_bundle_still_starts_offline_and_proves_nothing() {
+    let mut ops = operators();
+    let t = demo::T0;
+    let b1 = ops.publish(2, t);
+    let after = b1.federated.release.body.expires_at + 86_400;
+    let s = Sentinel::resume_federated(ops.f.root.public(), ops.policy.clone(), &b1, None, after, Mode::Balanced)
+        .expect("an expired bundle still starts the engine");
+    assert!(s.registry_expired(after));
+    // control: a current bundle is not reported expired
+    let fresh = Sentinel::resume_federated(ops.f.root.public(), ops.policy.clone(), &b1, None, t, Mode::Balanced).unwrap();
+    assert!(!fresh.registry_expired(t));
+    // a forged quorum is still refused when expired
+    let mut forged = b1.clone();
+    forged.federated.release.sigs.truncate(1);
+    assert!(Sentinel::resume_federated(ops.f.root.public(), ops.policy.clone(), &forged, None, after, Mode::Balanced)
+        .is_err());
+}
