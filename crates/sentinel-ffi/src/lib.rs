@@ -334,6 +334,13 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).add_beacon(&b).map_err(refused)
     }
 
+    /// True once the registry has expired and no newer one could be fetched. Protection
+    /// keeps running and warns instead of verifying (docs/RESILIENCE.md); apps show
+    /// "Sentinel's institution list is out of date" until a newer release arrives.
+    pub fn registry_expired(&self, now: u64) -> bool {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).registry_expired(now)
+    }
+
     pub fn update_registry(&self, registry_json: String, now: u64) -> Result<(), SentinelError> {
         let r: SignedRegistry = serde_json::from_str(&registry_json).map_err(bad)?;
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).update_registry(&r, now).map_err(refused)

@@ -322,12 +322,36 @@ const STOPPED_KEYS_KEPT: usize = 1024;
 
 pub const DURABLE_FORMAT: u32 = 1;
 
+/// Start-up registry check that fails safe instead of failing off. A release that is only
+/// expired (signature, serial and structure all good) is still loaded, so a phone that
+/// restarts while the Sentinel service is unreachable keeps every on-device protection;
+/// while it is expired the engine grants no proof from it (`analyze`), so contacts are
+/// warned about rather than vouched for. Any other refusal still stops the start.
+fn verify_at_start(
+    root: &HybridPublic,
+    registry: &SignedRegistry,
+    now: u64,
+    last_serial: Option<u64>,
+) -> Result<Registry, Reason> {
+    match registry.verify(root, now, last_serial) {
+        Err(Reason::Expired) => registry.verify(root, registry.body.expires_at.saturating_sub(1), last_serial),
+        r => r,
+    }
+}
+
 impl Sentinel {
     /// `root` is the pinned registry root. The device receipt key is created here; the
     /// platform layer stores it in the OS key store.
     pub fn new(root: HybridPublic, registry: &SignedRegistry, now: u64, mode: Mode) -> Result<Self, EngineError> {
-        let reg = registry.verify(&root, now, None).map_err(EngineError::Registry)?;
+        let reg = verify_at_start(&root, registry, now, None).map_err(EngineError::Registry)?;
         Self::with_registry(root, reg, mode)
+    }
+
+    /// True once the registry this engine runs on has passed its expiry (a newer release
+    /// could not be fetched). Protection keeps running, but nothing counts as proof: see
+    /// [`verify_at_start`] and docs/RESILIENCE.md. Apps show "institution list out of date".
+    pub fn registry_expired(&self, now: u64) -> bool {
+        now >= self.registry.body().expires_at
     }
 
     /// Start with the state saved before a restart. A registry older than the newest one
@@ -343,7 +367,7 @@ impl Sentinel {
         if saved.format != DURABLE_FORMAT {
             return Err(EngineError::Registry(Reason::Malformed));
         }
-        let reg = registry.verify(&root, now, Some(saved.registry_serial)).map_err(EngineError::Registry)?;
+        let reg = verify_at_start(&root, registry, now, Some(saved.registry_serial)).map_err(EngineError::Registry)?;
         let mut s = Self::with_registry(root, reg, mode)?;
         let epoch = sentinel_trust::pass::epoch_of(now);
         s.advisory_serial = saved.advisory_serial;
@@ -924,6 +948,15 @@ fn analyze(
                 _ => {}
             }
             beacon = Some(r);
+        }
+    }
+    // An expired registry may still list keys, numbers or domains that a newer release
+    // (which this device could not fetch) revoked or removed, so nothing counts as proof:
+    // the contact is warned about, never vouched for (fail safe, docs/RESILIENCE.md).
+    if now >= reg.body().expires_at {
+        proofs.clear();
+        if beacon == Some(BeaconResult::Confirmed) {
+            beacon = Some(BeaconResult::Unavailable);
         }
     }
     let delta = origin::delta(reg, &c, claim.as_ref(), &proofs, denied, pass_refusal.is_some());

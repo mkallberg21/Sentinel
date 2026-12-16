@@ -363,6 +363,76 @@
         "page": "https://www.truist.com/contact",
         "label": "If you have an immediate need, dial 844-4TRUIST ( 844-487-8478"
       }
+    },
+    {
+      "id": "fidelity",
+      "name": "Fidelity Investments",
+      "aliases": [
+        "Fidelity"
+      ],
+      "kind": "brokerage",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "fidelity.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 343 3548",
+        "url": "https://www.fidelity.com/customer-service/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.fidelity.com/customer-service/contact-us",
+        "label": "For any customer service questions, call us 24/7 at: 800-343-3548"
+      }
+    },
+    {
+      "id": "ally",
+      "name": "Ally Bank",
+      "aliases": [
+        "Ally",
+        "Ally Financial"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ally.com"
+      ],
+      "safe_route": {
+        "phone": "+1 877 247 2559",
+        "url": "https://www.ally.com/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ally.com/contact-us/",
+        "label": "most common Ally Bank questions . General Bank 1-877-247-2559"
+      }
+    },
+    {
+      "id": "synchrony",
+      "name": "Synchrony Bank",
+      "aliases": [
+        "Synchrony"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "synchrony.com"
+      ],
+      "safe_route": {
+        "phone": "+1 866 226 5638",
+        "url": "https://www.synchrony.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.synchrony.com/contact-us",
+        "label": "what can our Bankers help you accomplish today? Start chat Call us 1-866-226-5638"
+      }
     }
   ]
 }
