@@ -20,7 +20,7 @@ Field order in the struct definitions below is for reading only; the bytes signe
 
 **Format numbers.** Every signed object has a `format` field. A verifier refuses any format number it does not know (`malformed`). A change to the fields, the canonical form or the signed message of an object needs a new format number for that object; the vectors test fails on any change to the bytes, which is the reminder.
 
-**Refusal codes.** Every refusal carries one code: `bad-signature`, `unknown-signer`, `revoked-key`, `expired`, `not-yet-valid`, `wrong-recipient`, `replayed`, `malformed`, `unknown-institution`, `stale` (`sentinel_trust::Reason`).
+**Refusal codes.** Every refusal carries one code: `bad-signature`, `unknown-signer`, `revoked-key`, `expired`, `not-yet-valid`, `wrong-recipient`, `replayed`, `malformed`, `unknown-institution`, `stale`, and for federated registry releases `not-logged` and `quorum` (`sentinel_trust::Reason`).
 
 ## 2. Keys
 
@@ -56,8 +56,11 @@ Every signature covers a message that starts with a label naming the object and 
 | Contact beacon | institution key listed in the registry | P-256 | `sentinel-beacon/v1\|` + canonical body |
 | Erasure receipt | the device's receipt key | P-256 | `sentinel-erasure-receipt/v1\|` + canonical report |
 | Threat advisories | advisory key listed in the registry | P-256 | `sentinel-advisory/v1\|` + canonical body |
+| Federated registry release, per signer | each pinned registry signer | hybrid | kind `registry-quorum`: P-256 `sentinel-registry-quorum/v1\|` + canonical body; ML-DSA as for the registry |
+| Transparency log checkpoint | the log key | P-256 | `sentinel-checkpoint/v1\|` + canonical checkpoint body |
+| Checkpoint cosignature | each witness key | P-256 | `sentinel-cosign/v1\|` + canonical checkpoint body |
 
-Hybrid keys sign only the kinds in `sentinel_trust::hybrid::KINDS`, today `registry`. Signing or verifying any other kind is refused, because the P-256 half of a hybrid signature has the same `sentinel-{kind}/v1|` form as the single-key objects (finding F-5).
+Hybrid keys sign only the kinds in `sentinel_trust::hybrid::KINDS`, today `registry` and `registry-quorum`. Signing or verifying any other kind is refused, because the P-256 half of a hybrid signature has the same `sentinel-{kind}/v1|` form as the single-key objects (finding F-5).
 
 Keyed hashes, which are not signatures, use their own labels: `sentinel-recipient/v1` (pass recipient), `sentinel-beacon/v1` (beacon token, an HMAC input, never a signed message), `sentinel-chain/v1` (on-device chain tokens, never leave the device).
 
@@ -205,5 +208,6 @@ These are not signed and carry no format number; they are versioned with the app
 | Threshold report of a scam store or number (S10): keyed fingerprint, week, reporter signature | 1 | `sentinel_core::shop`, docs/SHOP-CHECK.md |
 | Oblivious HTTP request and response (RFC 9458) | RFC 9458 | `sentinel-oblivious`, docs/OBLIVIOUS-RELAY.md |
 | Enrollment link `sentinel://enroll?v=1&i=<id>&k=<64 hex>` | 1 | `sentinel_core::beacon`, docs/VERIFY-CALLER.md |
+| Federated registry release, transparency log checkpoint and cosignature (RFC 9162 Merkle tree, leaf `sentinel-registry-leaf/v1\|` + canonical quorum release); library only, not yet read by the apps | 1 | `sentinel_trust::transparency`, docs/spec/verified-contact.md section 9 |
 
 Not yet specified: the zero-knowledge form of the Sender Pass (milestone 5) and a binary encoding of the beacon (the JSON form above is used everywhere today).

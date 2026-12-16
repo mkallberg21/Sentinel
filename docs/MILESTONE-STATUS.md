@@ -105,6 +105,18 @@ From the $5 value review: features only an institution-connected tool can offer.
 | One-tap card freeze and guided recovery checklist | Not built | Needs the institution's card-control API |
 | Household: one caregiver looks after up to 5 people; a person has up to 3 guardians; caregiver mode (guardians told when the person asks the fraud team for help) | Built: core alert kinds, FFI, Android (both roles), desktop (caregiver mode only, one pairing per role) | docs/GUARDIAN.md; `guardian.rs` test, Android `ServiceOnDeviceTest`. iPhone and desktop multi-pairing not built; nothing locked behind payment yet |
 
+## Beyond the milestones: verified contact standard
+
+Work toward making the verified-contact proofs an open standard. Does not change the milestone percentages.
+
+| Item | Status | Evidence and what is missing |
+|---|---|---|
+| Open specification (docs/spec/verified-contact.md) | Draft 0.1 | Written from the code, with built, library-only and GAP marked per section. Not submitted anywhere; no second implementation |
+| Registry federation: 2 of 3 signers, RFC 9162 transparency log, witness cosigning, offline device check | Library and tests | `sentinel_trust::transparency`. Missing: apps reading the federated format, log and witness services, signer tooling, the parties themselves |
+| Conformance suite | Positive vectors only | `testdata/format-vectors.json`. Missing: negative vectors with refusal codes, a runner, federated vectors |
+| Three independent test institutions interoperating | Not built | Three separately run beacon services checked by one device |
+| Named dialer, SMS and email connectors beyond Twilio and generic | Not built | Each needs the vendor's real webhook to test against |
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.

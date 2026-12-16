@@ -29,7 +29,9 @@ pub struct HybridKeyPair {
 /// `erasure-receipt`), so an open set of kinds would let a hybrid key's signature be shown as
 /// one of those if the same P-256 key were ever used for both. Signing or verifying any other
 /// kind is refused (docs/FORMATS.md, docs/FINDINGS.md F-5).
-pub const KINDS: &[&str] = &["registry"];
+/// `registry-quorum` is a federated release's per-signer signature (`transparency.rs`), kept
+/// apart from the single-root `registry` kind so one can never count as the other.
+pub const KINDS: &[&str] = &["registry", "registry-quorum"];
 
 fn ec_message(kind: &str, body: &str) -> String {
     format!("sentinel-{kind}/v1|{body}")
