@@ -45,6 +45,7 @@ pub mod alerts;
 pub mod audit;
 pub mod connectors;
 pub mod guard;
+pub mod stats;
 pub mod tenants;
 
 /// What an API key may do.
@@ -62,10 +63,20 @@ pub enum Scope {
     SafeCode,
     /// The fraud desk's feed of member alerts, `GET /v1/alerts` ([`alerts`]).
     Alerts,
+    /// Daily aggregate counts for the institution's monitoring, `GET /v1/report` ([`stats`]).
+    Report,
 }
 
-pub const ALL_SCOPES: [Scope; 7] =
-    [Scope::Enroll, Scope::Unenroll, Scope::Contacts, Scope::Pass, Scope::Emergency, Scope::SafeCode, Scope::Alerts];
+pub const ALL_SCOPES: [Scope; 8] = [
+    Scope::Enroll,
+    Scope::Unenroll,
+    Scope::Contacts,
+    Scope::Pass,
+    Scope::Emergency,
+    Scope::SafeCode,
+    Scope::Alerts,
+    Scope::Report,
+];
 
 impl Scope {
     fn name(self) -> &'static str {
@@ -77,6 +88,7 @@ impl Scope {
             Scope::Emergency => "emergency",
             Scope::SafeCode => "safe_code",
             Scope::Alerts => "alerts",
+            Scope::Report => "report",
         }
     }
 }
@@ -128,6 +140,9 @@ pub struct Inner {
     guard: guard::Guard,
     /// Member alerts for the fraud desk ([`alerts`]).
     alerts: alerts::Alerts,
+    /// Daily counts for `GET /v1/report` ([`stats`]); counted from `&Inner` too, because
+    /// security events are written there.
+    stats: std::cell::RefCell<stats::Stats>,
     clock: fn() -> u64,
 }
 
@@ -167,6 +182,7 @@ impl AppState {
             lookup_key_external: false,
             guard: guard::Guard::default(),
             alerts: alerts::Alerts::default(),
+            stats: Default::default(),
             clock,
         })))
         .with_systems(vec![System {
@@ -421,12 +437,19 @@ pub(crate) fn refuse_unknown_as(g: &mut Inner, scope: Scope, event: &str) -> Sta
         }
         g.guard.event(t, &g.institution, event, UNKNOWN, scope.name(), code.as_u16());
     }
+    count(g, &format!("security_{event}"));
     code
 }
 
 /// Write a security event for the institution's monitoring ([`guard`]).
 pub(crate) fn security_event(g: &Inner, event: &str, system: &str, scope: Scope, status: StatusCode) {
     g.guard.event((g.clock)(), &g.institution, event, system, scope.name(), status.as_u16());
+    count(g, &format!("security_{event}"));
+}
+
+/// Count one event for the daily report ([`stats`]).
+pub(crate) fn count(g: &Inner, name: &str) {
+    g.stats.borrow_mut().bump((g.clock)(), name);
 }
 
 /// Whether the beacon is paused, writing a security event when the pause file was removed.
@@ -457,6 +480,13 @@ pub(crate) fn record_contact(g: &mut Inner, who: &str, customer_ref: &str, chann
     g.publisher.record(&k, channel, origin, t);
     // the next beacon request rebuilds the filter with this contact in it
     g.latest = None;
+    let name = match channel {
+        Channel::Call => "contacts_call",
+        Channel::Sms => "contacts_sms",
+        Channel::Email => "contacts_email",
+        _ => "contacts_other",
+    };
+    count(g, name);
     true
 }
 
@@ -594,6 +624,7 @@ async fn enroll(
     }
     g.customers.insert(r.customer_ref, secret);
     g.alerts.invalidate();
+    count(&g, "enrollments");
     Ok(Json(EnrollResp { institution: g.institution.clone(), enrollment_uri: uri }))
 }
 
@@ -631,6 +662,9 @@ async fn pass(
     };
     // the status the caller gets, not the status before the outcome was known (review SR-10)
     log(&s, &who, Scope::Pass, r.customer_ref.as_deref(), p.as_ref().map_or_else(|e| *e, |_| StatusCode::OK));
+    if p.is_ok() {
+        count(&s.lock(), "passes_issued");
+    }
     p.map(Json)
 }
 
@@ -659,7 +693,39 @@ async fn unenroll(
     g.guard.forget(&r.customer_ref);
     let removed = g.customers.remove(&r.customer_ref).is_some();
     g.alerts.invalidate();
+    if removed {
+        count(&g, "unenrollments");
+    }
     Ok(Json(UnenrollResp { removed }))
+}
+
+/// `GET /v1/report?days=N&format=json|ndjson|cef|hec`: daily aggregate counts for the
+/// institution's SIEM ([`stats`], docs/INSTITUTION-EXPORT.md). Completed UTC days only, at
+/// most 35, counts of 1 to 4 suppressed, no member data. Any other query is a bad request.
+async fn report(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    axum::extract::RawQuery(raw): axum::extract::RawQuery,
+) -> Result<axum::response::Response, StatusCode> {
+    use axum::response::IntoResponse;
+    let who = authorize(&s, &h, Scope::Report)?;
+    let (mut days, mut format) = (7u64, stats::Format::Json);
+    for pair in raw.as_deref().unwrap_or("").split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("days", v)) => {
+                days = v.parse().ok().filter(|d| (1..=stats::KEPT_DAYS).contains(d)).ok_or(StatusCode::BAD_REQUEST)?
+            }
+            Some(("format", v)) => format = stats::Format::parse(v).ok_or(StatusCode::BAD_REQUEST)?,
+            _ => return Err(StatusCode::BAD_REQUEST),
+        }
+    }
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let body = stats::render(&g.institution, &g.stats.borrow().report(t, days), format);
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Report, None, 200);
+    }
+    Ok(([(axum::http::header::CONTENT_TYPE, format.content_type())], body).into_response())
 }
 
 /// 503 while paused ([`guard`]): devices then show "cannot confirm", never CONFIRMED.
@@ -719,6 +785,7 @@ async fn safe_code(
     }
     let k = result?;
     let (code, valid_until) = sentinel_core::safecode::issue(&k, &g.institution, t);
+    count(&g, "safe_codes_issued");
     Ok(Json(SafeCodeResp { institution: g.institution.clone(), code: code.to_string(), valid_until }))
 }
 
@@ -755,6 +822,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/safe-code", post(safe_code))
         .route("/v1/ask", post(alerts::post_ask).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/alerts", get(alerts::get_alerts))
+        .route("/v1/report", get(report))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))
