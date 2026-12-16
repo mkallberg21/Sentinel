@@ -21,7 +21,7 @@ Plain reading for a buyer today: strong engineering and privacy design, credible
 |---|---|---|---|---|---|
 | 1 | Verified-sender network for every business | (1) network, (3) data | Senders enrolled by tier and kind, median time to listing (`GET /v1/network/metrics`, BUILT); verified contacts per day (institution `GET /v1/report`, BRANCH); devices verifying (registry downloads per day, GAP); share of a sender's traffic verified (GAP, needs sender volume) | First | **BUILT** (onboarding, format change, acceptance test); billing, SMS provider and applicant web page GAP |
 | 2 | Call-center caller verification | (5) outcomes, (2) distribution into institutions, (4) IP | Verifications started; VERIFIED rate for real members; NOT VERIFIED by reason code (counts of `wrong-member`, `device-too-new`, `member-reports-inbound-call` are takeover attempts stopped); median seconds to answer | First | **BUILT** in core and institution service with acceptance tests; app screens and FFI GAP |
-| 3 | Embeddable SDK | (2) distribution | Institutions integrated; installs through institution apps; SDK size per ABI (built, stripped, gzip) and battery per scenario (Test Lab) | First | **DESIGN** (section 3.3) |
+| 3 | Embeddable SDK | (2) distribution | Institutions integrated; installs through institution apps; SDK size per ABI (built, stripped, gzip) and battery per scenario (Test Lab) | First | **BUILT** for Android as a library module (docs/SDK.md); iPhone package, sample app, portal and measurements GAP |
 | 4 | Sentinel Signal risk API | (3) data, (5) outcomes | Precision and false-positive rate on the synthetic held-out library and on pilot data; latency to the payment decision; payments paused | Second | **DESIGN** (reuses the workforce risk claim design) |
 | 5 | Verified payee before money moves | (5) outcomes, (1) network | Scam payees warned or blocked in the test payment flow; false warnings on the scam-free set; payee checks per day | Second | **DESIGN**; parts BUILT (`check_action` holds payments that continue a scam; threshold scam intel) |
 | 6 | Know Your Agent | (1) network, (4) IP | Agents listed; inbound agent checks; unverified agents warned | Design now | **BRANCH** for institution agents (`agent-contact`); delegation and assistant protection **DESIGN** |
@@ -47,7 +47,7 @@ Built since: FFI functions, Sentinel service forwarding and the Android key and 
 
 ### 3.3 Embeddable SDK (build now, next)
 
-What exists: the shared core is already a library with a UniFFI surface (`crates/sentinel-ffi`) that the Android and iPhone apps call; an XCFramework is built in CI; white-label branding per institution (`crates/sentinel-branding`, `GET /v1/branding`). What an SDK adds:
+Built since: the Android library module `android/sentinel-sdk` with checks, Link Guard, enrollment, safe code, panic routes and caller verification (docs/SDK.md). What existed before: the shared core is already a library with a UniFFI surface (`crates/sentinel-ffi`) that the Android and iPhone apps call; an XCFramework is built in CI; white-label branding per institution (`crates/sentinel-branding`, `GET /v1/branding`). What an SDK adds:
 
 | Item | Plan | Days |
 |---|---|---|

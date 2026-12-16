@@ -114,7 +114,8 @@ From the acquirer plan (docs/ACQUIRER-PLAN.md). Not part of the milestone price,
 | Open registry kinds (any organization; unknown kinds kept exactly) | Built | `kinds_round_trip_exactly_including_ones_this_build_does_not_know`; format vectors unchanged |
 | Self-serve sender onboarding (domain and number proofs, identity, tiers, export, suspension, metrics) | Built in the Sentinel service; tested with fakes | `crates/sentinel-relay-svc/tests/senders.rs`. Missing: SMS provider account, billing, applicant page, a real organization |
 | Caller verification for contact centers | Built in core, institution service (OpenAPI 1.6.0), Sentinel service forwarding, FFI and Android | `crates/sentinel-beacon-svc/tests/member_verify.rs`, `crates/sentinel-relay-svc/tests/member_forward.rs`. Missing: iPhone and desktop screens, key attestation, contact-center integrations, a run on real phones |
-| Embeddable SDK, Sentinel Signal, verified payee | Designed | docs/ACQUIRER-PLAN.md sections 3.3 to 3.5 |
+| Embeddable SDK | Android library module built (docs/SDK.md) | Missing: iPhone package, sample app, developer portal, size and battery measurements |
+| Sentinel Signal, verified payee | Designed | docs/ACQUIRER-PLAN.md sections 3.4 and 3.5 |
 | Know Your Agent, verified human credentials | Designed (institution agents on a branch) | docs/ACQUIRER-PLAN.md sections 3.6 and 3.7 |
 
 ## Beyond the milestones: billing
