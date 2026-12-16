@@ -244,6 +244,14 @@ impl SentinelEngine {
         Ok(inst)
     }
 
+    /// Enroll from a link that reached the app from outside (deep link, QR code, paste): it
+    /// must be signed by the institution with a registry-listed key and not expired, so a
+    /// scammer cannot plant their own secret (FINDINGS F-19). Use `enroll_from_uri` only to
+    /// restore links the app saved itself.
+    pub fn enroll_from_link(&self, uri: String, now: u64) -> Result<String, SentinelError> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).enroll_from_link(&uri, now).map_err(refused)
+    }
+
     /// Forget the pairwise secret for an institution. The app must also delete the saved
     /// enrollment link from the key store. Returns false if it was not enrolled.
     pub fn unenroll(&self, institution: String) -> bool {

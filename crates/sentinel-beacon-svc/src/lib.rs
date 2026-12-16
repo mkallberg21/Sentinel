@@ -32,7 +32,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-pub use sentinel_core::beacon::{enrollment_uri, parse_enrollment_uri};
+pub use sentinel_core::beacon::{enrollment_uri, parse_enrollment_uri, signed_enrollment_uri};
 use sentinel_core::beacon::{BeaconPublisher, SignedBeacon};
 use sentinel_core::Channel;
 use sentinel_trust::pass::{RecipientBinding, SenderPass};
@@ -583,7 +583,8 @@ async fn enroll(
     let mut secret = Zeroizing::new([0u8; 32]);
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, secret.as_mut());
     let mut g = s.lock();
-    let uri = enrollment_uri(&g.institution, &secret);
+    // signed, so a phone accepts it from outside the app (FINDINGS F-19)
+    let uri = signed_enrollment_uri(&g.institution, &secret, &g.pass_key, (g.clock)());
     forget_phones(&mut g, &r.customer_ref);
     for d in digits.unwrap_or_default() {
         let k = connectors::phone_key(&g.lookup_key, &d);

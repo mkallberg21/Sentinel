@@ -199,27 +199,130 @@ pub fn enrollment_uri(institution: &str, secret: &[u8; 32]) -> String {
     format!("sentinel://enroll?v=1&i={institution}&k={}", hex::encode(secret))
 }
 
-/// Parse an enrollment link on the device: (institution, secret). Strict: version 1 only.
-pub fn parse_enrollment_uri(u: &str) -> Option<(String, [u8; 32])> {
+/// How long a signed enrollment link stays usable after the institution issues it.
+pub const ENROLL_LINK_SECS: u64 = 24 * 3600;
+const ENROLL_LABEL: &str = "sentinel-enroll/v2|";
+
+fn enroll_message(institution: &str, key_id: &str, expires_at: u64, secret: &[u8; 32]) -> String {
+    let body = serde_json::json!({
+        "expires_at": expires_at,
+        "format": 2,
+        "institution": institution,
+        "k": sentinel_trust::h256(secret),
+        "key_id": key_id,
+    });
+    format!("{ENROLL_LABEL}{}", sentinel_trust::canon(&body))
+}
+
+/// The signed link an institution's service issues (version 2, finding F-19):
+/// `sentinel://enroll?v=2&i=<institution>&k=<secret>&x=<expires_at>&key=<key id>&s=<signature>`.
+/// The signature, by one of the institution's registry-listed keys, covers the institution,
+/// the key id, the expiry and a hash of the secret, so nobody else can make a link a phone
+/// accepts from outside the app.
+pub fn signed_enrollment_uri(institution: &str, secret: &[u8; 32], key: &KeyPair, now: u64) -> String {
+    let x = now + ENROLL_LINK_SECS;
+    let s = key.sign(enroll_message(institution, &key.public.id, x, secret));
+    format!("sentinel://enroll?v=2&i={institution}&k={}&x={x}&key={}&s={s}", hex::encode(secret), key.public.id)
+}
+
+struct Link<'a> {
+    v: &'a str,
+    i: String,
+    k: [u8; 32],
+    x: Option<u64>,
+    key: Option<&'a str>,
+    s: Option<&'a str>,
+}
+
+fn parse_link(u: &str) -> Option<Link<'_>> {
     let q = u.trim().strip_prefix("sentinel://enroll?")?;
-    let (mut v, mut i, mut k) = (None, None, None);
+    let (mut v, mut i, mut k, mut x, mut key, mut s) = (None, None, None, None, None, None);
     for part in q.split('&') {
         let (a, b) = part.split_once('=')?;
-        match a {
-            "v" => v = Some(b),
-            "i" => i = Some(b.to_string()),
-            "k" => k = hex::decode(b).ok().and_then(|x| <[u8; 32]>::try_from(x).ok()),
-            _ => {}
+        let slot_taken = match a {
+            "v" => v.replace(b).is_some(),
+            "i" => i.replace(b.to_string()).is_some(),
+            "k" => k.replace(hex::decode(b).ok().and_then(|x| <[u8; 32]>::try_from(x).ok())?).is_some(),
+            "x" => x.replace(b.parse::<u64>().ok()?).is_some(),
+            "key" => key.replace(b).is_some(),
+            "s" => s.replace(b).is_some(),
+            _ => false,
+        };
+        if slot_taken {
+            return None; // a repeated field could mean two different things to two readers
         }
     }
-    (v == Some("1")).then_some(())?;
-    Some((i?, k?))
+    let l = Link { v: v?, i: i?, k: k?, x, key, s };
+    match l.v {
+        "1" => Some(l),
+        "2" if l.x.is_some() && l.key.is_some() && l.s.is_some() => Some(l),
+        _ => None,
+    }
+}
+
+/// Parse an enrollment link without checking who made it: (institution, secret). For links
+/// the app saved itself and the institution's own tools; never for a link from outside the
+/// app, which must go through [`verify_enrollment_link`].
+pub fn parse_enrollment_uri(u: &str) -> Option<(String, [u8; 32])> {
+    parse_link(u).map(|l| (l.i, l.k))
+}
+
+/// Check a link that reached the device from outside the app (tapped, scanned or pasted):
+/// version 2, signed by a key the registry lists for that institution and has not revoked,
+/// and not expired. An unsigned version 1 link is refused (`malformed`), because anyone can
+/// make one and its secret would let the maker produce safe codes this phone accepts.
+pub fn verify_enrollment_link(u: &str, reg: &Registry, now: u64) -> Result<(String, [u8; 32]), Reason> {
+    let l = parse_link(u).ok_or(Reason::Malformed)?;
+    let (Some(x), Some(key_id), Some(s)) = (l.x, l.key, l.s) else {
+        return Err(Reason::Malformed);
+    };
+    if !sentinel_trust::canonical_hex(s) || x > now + ENROLL_LINK_SECS + 600 {
+        return Err(Reason::Malformed);
+    }
+    let key = reg.active_key(&l.i, key_id)?;
+    if !sig::verify(key, enroll_message(&l.i, key_id, x, &l.k), s) {
+        return Err(Reason::BadSignature);
+    }
+    if now >= x {
+        return Err(Reason::Expired);
+    }
+    Ok((l.i, l.k))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use sentinel_trust::hybrid::HybridKeyPair;
+
+    #[test]
+    fn only_signed_current_links_from_a_listed_key_enroll() {
+        let k = KeyPair::generate();
+        let r = reg(&k);
+        let inst = r.institutions()[0].id.clone();
+        let secret = [3u8; 32];
+        let now = 10_000;
+        let good = signed_enrollment_uri(&inst, &secret, &k, now);
+        assert_eq!(verify_enrollment_link(&good, &r, now + 60), Ok((inst.clone(), secret)));
+        assert_eq!(parse_enrollment_uri(&good), Some((inst.clone(), secret)), "the app can restore its saved link");
+        // an unsigned link of the old form is refused from outside the app
+        assert_eq!(verify_enrollment_link(&enrollment_uri(&inst, &secret), &r, now), Err(Reason::Malformed));
+        // a scammer's own key, a changed secret, a changed expiry, another institution
+        let scammer = signed_enrollment_uri(&inst, &secret, &KeyPair::generate(), now);
+        assert_eq!(verify_enrollment_link(&scammer, &r, now), Err(Reason::UnknownSigner));
+        let swapped = good.replace(&hex::encode(secret), &hex::encode([4u8; 32]));
+        assert_eq!(verify_enrollment_link(&swapped, &r, now), Err(Reason::BadSignature));
+        let later =
+            good.replace(&format!("x={}", now + ENROLL_LINK_SECS), &format!("x={}", now + ENROLL_LINK_SECS - 1));
+        assert_eq!(verify_enrollment_link(&later, &r, now), Err(Reason::BadSignature));
+        let elsewhere = good.replace(&format!("i={inst}"), "i=nobody");
+        assert_eq!(verify_enrollment_link(&elsewhere, &r, now), Err(Reason::UnknownInstitution));
+        // expired, too far in the future, repeated fields
+        assert_eq!(verify_enrollment_link(&good, &r, now + ENROLL_LINK_SECS), Err(Reason::Expired));
+        let far = signed_enrollment_uri(&inst, &secret, &k, now + 10 * ENROLL_LINK_SECS);
+        assert_eq!(verify_enrollment_link(&far, &r, now), Err(Reason::Malformed));
+        assert_eq!(verify_enrollment_link(&format!("{good}&i=nobody"), &r, now), Err(Reason::Malformed));
+        assert!(parse_enrollment_uri(&format!("{good}&k={}", hex::encode([5u8; 32]))).is_none());
+    }
     use sentinel_trust::registry::{Institution, InstitutionKind, RegistryBody, SafeRoute, SignedRegistry};
 
     fn reg(key: &KeyPair) -> Registry {
