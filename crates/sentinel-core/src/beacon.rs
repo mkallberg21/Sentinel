@@ -53,6 +53,23 @@ pub fn token(k: &[u8; 32], minute: u64, channel: Channel, origin: &str) -> u32 {
     u32::from_be_bytes([h[0], h[1], h[2], h[3]])
 }
 
+/// The token of a contact made by one of the institution's agents (docs/AGENT-CONTACT.md):
+/// its own label and the agent id, so a human contact and an agent contact never share one.
+pub fn agent_token(k: &[u8; 32], minute: u64, channel: Channel, origin: &str, agent: &str) -> u32 {
+    let o = origin_norm(channel, origin);
+    let h = sentinel_trust::hmac256(
+        k,
+        &[
+            b"sentinel-beacon-agent/v1",
+            &minute.to_be_bytes(),
+            channel.as_str().as_bytes(),
+            o.as_bytes(),
+            agent.as_bytes(),
+        ],
+    );
+    u32::from_be_bytes([h[0], h[1], h[2], h[3]])
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BeaconBody {
     pub format: u32,
@@ -92,6 +109,11 @@ impl BeaconPublisher {
     pub fn record(&mut self, customer_secret: &[u8; 32], channel: Channel, origin: &str, now: u64) {
         let m = minute(now);
         self.contacts.push((m, token(customer_secret, m, channel, origin)));
+    }
+    /// A contact made by one of the institution's agents.
+    pub fn record_agent(&mut self, customer_secret: &[u8; 32], channel: Channel, origin: &str, agent: &str, now: u64) {
+        let m = minute(now);
+        self.contacts.push((m, agent_token(customer_secret, m, channel, origin, agent)));
     }
     pub fn publish(&mut self, now: u64) -> SignedBeacon {
         let to = minute(now);
@@ -185,6 +207,20 @@ impl Beacon {
         }
         BeaconResult::NotConfirmed
     }
+    /// Whether the institution's agent `agent` made this contact.
+    pub fn check_agent(&self, k: &[u8; 32], channel: Channel, origin: &str, agent: &str, now: u64) -> BeaconResult {
+        let m = minute(now);
+        if self.to_minute + MAX_AGE_MINUTES < m {
+            return BeaconResult::Stale;
+        }
+        let lo = m.saturating_sub(LOOKBACK_MINUTES).max(self.from_minute);
+        let hi = m.min(self.to_minute);
+        if (lo..=hi).any(|mm| self.fps.binary_search(&agent_token(k, mm, channel, origin, agent)).is_ok()) {
+            BeaconResult::Confirmed
+        } else {
+            BeaconResult::NotConfirmed
+        }
+    }
     pub fn len(&self) -> usize {
         self.fps.len()
     }
@@ -241,6 +277,7 @@ mod tests {
                 keys: vec![key.public.clone()],
                 beacon_url: Some("https://beacon.harborfinancial.example".into()),
                 emergency_keys: vec![],
+                agents: vec![],
             }],
             revoked: vec![],
             advisory_keys: vec![],

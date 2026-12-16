@@ -62,11 +62,15 @@ class Client:
         """Forget the customer's pairing secret. Returns False if there was nothing to forget."""
         return self._post("/v1/unenroll", {"customer_ref": customer_ref})["removed"]
 
-    def contact(self, customer_ref, channel, origin):
+    def contact(self, customer_ref, channel, origin, agent=None):
         """Record that the institution is contacting the customer now. channel: call, sms or
-        email; origin: the number or email domain it comes from. Returns False if the
+        email; origin: the number or email domain it comes from; agent: the registry id of
+        the automated assistant making the contact, if one is. Returns False if the
         customer has not enrolled (nothing is recorded)."""
-        return self._post("/v1/contacts", {"customer_ref": customer_ref, "channel": channel, "origin": origin})["recorded"]
+        body = {"customer_ref": customer_ref, "channel": channel, "origin": origin}
+        if agent is not None:
+            body["agent"] = agent
+        return self._post("/v1/contacts", body)["recorded"]
 
     def safe_code(self, customer_ref):
         """The two-way safe code for an agent on a live call with this member: a dict with
@@ -82,12 +86,14 @@ class Client:
         r = self._get("/v1/alerts" + ("" if after is None else "?after=%d" % after))
         return r["alerts"], r.get("last")
 
-    def sender_pass(self, channel, customer_ref=None, address=None):
+    def sender_pass(self, channel, customer_ref=None, address=None, agent=None):
         """A Sender Pass for one message, bound to an enrolled customer or to the address it
-        is sent to."""
+        is sent to. agent: issue it as that automated assistant (signed with its key)."""
         if (customer_ref is None) == (address is None):
             raise ValueError("give customer_ref or address")
         body = {"channel": channel}
+        if agent is not None:
+            body["agent"] = agent
         body["customer_ref" if customer_ref else "address"] = customer_ref or address
         return self._post("/v1/pass", body)
 

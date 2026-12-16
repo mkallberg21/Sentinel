@@ -45,7 +45,10 @@ pub fn headline(o: &Value) -> String {
     let who = inst.unwrap_or("who it claims to be");
     let d = o["decision"].as_str().or(o["intervention"].as_str()).unwrap_or("hold");
     let mut h = match d {
-        "deliver-verified" => format!("Verified: {}", inst.unwrap_or("sender")),
+        "deliver-verified" => match o["agent"].as_str() {
+            Some(a) => format!("Verified {} assistant ({a})", inst.unwrap_or("institution")),
+            None => format!("Verified: {}", inst.unwrap_or("sender")),
+        },
         "deliver" | "allow" => "No problems found".to_string(),
         "warn" if inst.is_some() => format!("Caution: this claims to be {who} and is not proven"),
         "warn" => "Caution: risky pattern".to_string(),

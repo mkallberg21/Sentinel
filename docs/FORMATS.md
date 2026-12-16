@@ -116,6 +116,8 @@ Recipient commitment, hex of:
 
 Order of checks: format and nonce form, key (`unknown-institution`, `unknown-signer`, `revoked-key`), signature, time, channel, recipient, nonce.
 
+**Agent passes (format 2).** A pass from one of the institution's automated assistants (docs/AGENT-CONTACT.md) has `format` 2 and an `agent` field (the agent's id), and is signed by the key the registry lists for that agent (`institutions[].agents[]`: `id`, `label`, `key`, `channels`, optional `may_ask` from `code`, `password`, `payment`, `remote-access`, `card-number`, `personal-id`). A device refuses a format 2 pass whose agent and key do not match a listed, unrevoked agent (`unknown-signer`, `revoked-key`), on a channel the agent is not listed for (`wrong-recipient`), and any format 1 pass carrying `agent` or format 2 pass without it (`malformed`). Format 1 passes are unchanged (`agent` is absent from their signed form). An agent's contact is recorded in the beacon with `HMAC(K, "sentinel-beacon-agent/v1", minute, channel, origin, agent id)`, truncated like other tokens.
+
 ## 6. Contact beacon (format 1)
 
 An institution publishes one every minute. Code: `sentinel_core::beacon`.

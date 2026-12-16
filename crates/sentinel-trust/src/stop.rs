@@ -83,7 +83,7 @@ impl SignedStop {
         }
         let inst = body.institutions.iter().find(|i| i.id == s.institution).ok_or(Reason::UnknownInstitution)?;
         // only an emergency key, and never one that also signs beacons or passes
-        if inst.keys.iter().any(|k| k.id == s.key_id) {
+        if inst.keys.iter().chain(inst.agents.iter().map(|a| &a.key)).any(|k| k.id == s.key_id) {
             return Err(Reason::UnknownSigner);
         }
         let key = inst
@@ -98,8 +98,9 @@ impl SignedStop {
         if !sig::verify(key, message(s), &self.sig) {
             return Err(Reason::BadSignature);
         }
-        // a notice can only revoke this institution's own signing keys
-        if !s.revoke.iter().all(|id| inst.keys.iter().any(|k| &k.id == id)) {
+        // a notice can only revoke this institution's own signing keys, its agents' included
+        let own = |id: &String| inst.keys.iter().any(|k| &k.id == id) || inst.agents.iter().any(|a| &a.key.id == id);
+        if !s.revoke.iter().all(own) {
             return Err(Reason::Malformed);
         }
         Ok(&s.revoke)

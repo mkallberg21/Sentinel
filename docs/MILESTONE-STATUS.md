@@ -105,6 +105,12 @@ From the $5 value review: features only an institution-connected tool can offer.
 | One-tap card freeze and guided recovery checklist | Not built | Needs the institution's card-control API |
 | Household: one caregiver looks after up to 5 people; a person has up to 3 guardians; caregiver mode (guardians told when the person asks the fraud team for help) | Built: core alert kinds, FFI, Android (both roles), desktop (caregiver mode only, one pairing per role) | docs/GUARDIAN.md; `guardian.rs` test, Android `ServiceOnDeviceTest`. iPhone and desktop multi-pairing not built; nothing locked behind payment yet |
 
+## Beyond the milestones: verified AI-agent contact
+
+| Item | Status | Evidence and what is missing |
+|---|---|---|
+| Institutions list their automated assistants with keys and scope; agent passes and agent beacon records; "Verified [Institution] assistant"; unproven and out-of-scope assistants contradicted; offline revocation | Built | docs/AGENT-CONTACT.md; worked example A1 to A5; `tests/agent_contact.rs`. Missing: the assistant's name on iPhone; a real institution's agent using it |
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.

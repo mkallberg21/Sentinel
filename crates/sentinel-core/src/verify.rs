@@ -59,7 +59,10 @@ impl CallerCheck {
             (Some(_), _, _) => CallerResult::CannotConfirm,
         };
         let headline = match (&name, result) {
-            (Some(n), CallerResult::Confirmed) => format!("{n} confirms it called you."),
+            (Some(n), CallerResult::Confirmed) => match &o.agent {
+                Some(a) => format!("{n} confirms its automated assistant, {a}, called you."),
+                None => format!("{n} confirms it called you."),
+            },
             (Some(n), CallerResult::NotConfirmed) => {
                 format!("{n} has no record of calling you. This is likely a scam. {}", call_back(n))
             }

@@ -37,6 +37,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             keys: vec![harbor_key.public.clone()],
             beacon_url: Some("https://beacon.harborfinancial.example/v1".into()),
             emergency_keys: vec![],
+            agents: vec![],
         },
         Institution {
             id: "summit-card".into(),
@@ -50,6 +51,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             keys: vec![KeyPair::generate().public],
             beacon_url: None,
             emergency_keys: vec![],
+            agents: vec![],
         },
         Institution {
             id: "lakeside-pay".into(),
@@ -63,6 +65,7 @@ pub fn institutions(harbor_key: &KeyPair) -> Vec<Institution> {
             keys: vec![KeyPair::generate().public],
             beacon_url: None,
             emergency_keys: vec![],
+            agents: vec![],
         },
     ]
 }
@@ -442,7 +445,116 @@ pub fn run() -> Vec<Check> {
     reported_number_checks(&mut out, &f);
     chat_and_report_checks(&mut out, &f);
     safe_code_checks(&mut out, &f);
+    agent_checks(&mut out, &f);
     out
+}
+
+/// Verified AI-agent contact (docs/AGENT-CONTACT.md): Harbor lists an assistant that may send
+/// texts and email and call, and may not ask for codes, passwords or payments.
+fn agent_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use sentinel_trust::registry::{Agent, AgentAsk};
+    let agent_key = KeyPair::generate();
+    let mut body = f.registry.body.clone();
+    body.serial += 1;
+    body.institutions.iter_mut().find(|i| i.id == "harbor-financial").unwrap().agents = vec![Agent {
+        id: "harbor-assistant".into(),
+        label: "Harbor Assistant".into(),
+        key: agent_key.public.clone(),
+        channels: vec!["sms".into(), "email".into(), "call".into()],
+        may_ask: vec![AgentAsk::CardNumber],
+    }];
+    let reg = SignedRegistry::sign(&f.root, body.clone());
+    let mut s = Sentinel::new(f.root.public(), &reg, T0, Mode::Balanced).expect("engine");
+    let me = [0x61u8; 32];
+    s.enroll("harbor-financial", me).unwrap();
+    let t = T0 + 40 * 60;
+    let pass = |text: &str, at: u64| {
+        let mut c = comm(Channel::Email, "assistant@harbor-mail.example", text);
+        c.subject = "Harbor Financial".into();
+        c.evidence.sender_pass = Some(SenderPass::issue_agent(
+            &agent_key,
+            "harbor-financial",
+            "harbor-assistant",
+            &RecipientBinding::Enrolled(&me),
+            "email",
+            at,
+        ));
+        c
+    };
+    let o =
+        s.receive(json(&pass("Harbor Financial: your new card has shipped and should arrive Friday.", t)), t).unwrap();
+    check(
+        out,
+        "A1",
+        "Harbor's listed assistant, with its own pass: verified assistant",
+        (Tier::Proven, Decision::DeliverVerified, Some("Harbor Assistant".to_string())),
+        (o.tier, o.decision, o.agent.clone()),
+    );
+    let o = s
+        .receive(
+            json(&pass("Harbor Financial: to finish, reply with the 6 digit code we just sent you.", t + 5)),
+            t + 5,
+        )
+        .unwrap();
+    check(
+        out,
+        "A2",
+        "the real assistant asks for a one-time code, outside its signed scope: contradicted",
+        (Tier::Contradicted, true, None::<String>),
+        (o.tier, o.contradictions.contains(&Contradiction::AgentOutOfScope), o.agent.clone()),
+    );
+    let o = s
+        .receive(json(&pass("Harbor Financial: please confirm the last four of your card number.", t + 8)), t + 8)
+        .unwrap();
+    check(out, "A2", "control: an ask inside its scope stays verified", Decision::DeliverVerified, o.decision);
+    let spoof = comm(
+        Channel::Sms,
+        "+1 555 0177",
+        "Hi, this is Harbor Financial's virtual assistant. To keep your account open, reply with the code we sent you.",
+    );
+    let o = s.receive(json(&spoof), t + 10).unwrap();
+    check(
+        out,
+        "A3",
+        "a spoofed 'Harbor virtual assistant' text with no proof: contradicted",
+        (Tier::Contradicted, true),
+        (o.tier, o.contradictions.contains(&Contradiction::UnprovenAgentClaim)),
+    );
+    // agent calls, through the beacon
+    let mut harbor = BeaconPublisher::new(
+        "harbor-financial",
+        KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap(),
+    );
+    harbor.record_agent(&me, Channel::Call, "+1 800 555 0142", "harbor-assistant", t + 20);
+    s.add_beacon(&harbor.publish(t + 20)).unwrap();
+    let o = s.receive(json(&comm(Channel::Call, "+1 800 555 0142", "")), t + 25).unwrap();
+    check(
+        out,
+        "A4",
+        "a call Harbor's assistant placed: beacon confirms, shown as the assistant",
+        (Some(crate::beacon::BeaconResult::Confirmed), Some("Harbor Assistant".to_string())),
+        (o.beacon, o.agent.clone()),
+    );
+    // revoke the agent's key (a new release); offline from then on
+    body.serial += 1;
+    body.revoked = vec![agent_key.public.id.clone()];
+    s.update_registry(&SignedRegistry::sign(&f.root, body), t + 30).unwrap();
+    let o = s.receive(json(&pass("Harbor Financial: your new card has shipped.", t + 31)), t + 31).unwrap();
+    check(
+        out,
+        "A5",
+        "revoked assistant: its pass is refused",
+        (Some(Reason::RevokedKey), false),
+        (o.pass_refusal, o.decision == Decision::DeliverVerified),
+    );
+    let o = s.receive(json(&comm(Channel::Call, "+1 800 555 0142", "")), t + 32).unwrap();
+    check(
+        out,
+        "A5",
+        "revoked assistant: its calls no longer confirm",
+        true,
+        o.beacon != Some(crate::beacon::BeaconResult::Confirmed) && o.agent.is_none(),
+    );
 }
 
 /// Two-way safe code: the code an agent at Harbor reads out matches on the member's phone;
