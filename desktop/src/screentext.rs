@@ -33,6 +33,9 @@ pub fn read_grey(width: usize, height: usize, grey: &[u8]) -> Result<String, Str
     let read = engine.RecognizeAsync(&bitmap).and_then(|op| op.join()).map_err(e);
 
     // Zero the two copies Windows holds: the buffer written above and the bitmap's own.
+    // SAFETY: recognition has finished (joined above). Each pointer comes from the object's
+    // own byte-access interface together with its length, and the object is alive and
+    // locked for writing (the bitmap) while its bytes are zeroed.
     unsafe {
         if let Ok(access) = buffer.cast::<IBufferByteAccess>() {
             if let (Ok(p), Ok(n)) = (access.Buffer(), buffer.Length()) {

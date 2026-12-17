@@ -45,6 +45,7 @@ pub struct Tokens {
     pub current: Vec<Token>,
     pub previous: Vec<Token>,
 }
+// SAFETY: two Vecs of 16-byte arrays; clone copies every byte into new buffers.
 unsafe impl sentinel_erasure::Export for Tokens {}
 
 #[derive(Clone, Debug)]

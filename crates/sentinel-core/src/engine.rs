@@ -76,7 +76,8 @@ pub struct Analysis {
     /// The institution's agent proven to have sent this (agent pass or agent beacon record).
     pub agent: Option<String>,
 }
-// Every field is plain data or a String/Vec of plain data.
+// SAFETY: every field is plain data, a String, or a Vec/Option of types built the same way
+// (derived Clone, no Rc, Arc, Cow or references), so clone is a deep copy.
 unsafe impl Export for Analysis {}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

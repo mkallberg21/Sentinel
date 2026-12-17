@@ -12,7 +12,10 @@ pub struct KeyStore {
     pub lock: LockStatus,
     platform: cpu::Platform,
 }
+// SAFETY: `base` is a mapping owned by this KeyStore alone; slots are written only through
+// `&mut self` and read through `&self`, so Rust's borrow rules keep access exclusive.
 unsafe impl Send for KeyStore {}
+// SAFETY: `&KeyStore` only reads slots (`get`); writes need `&mut KeyStore`.
 unsafe impl Sync for KeyStore {}
 
 const SLOT: usize = 32;
@@ -40,27 +43,35 @@ impl KeyStore {
         if !self.used[slot] {
             return None;
         }
+        // SAFETY: `used[slot]` above panics unless slot < slots, and the mapping holds at
+        // least slots * SLOT bytes; the reference borrows `self`, so no write can overlap it.
         Some(unsafe { &*(self.base.add(slot * SLOT) as *const [u8; SLOT]) })
     }
     fn slot_mut(&mut self, slot: usize) -> &mut [u8; SLOT] {
         assert!(slot < self.used.len(), "slot out of range");
+        // SAFETY: slot < slots (asserted), the mapping holds slots * SLOT bytes, and the
+        // reference borrows `self` mutably, so it is the only one.
         unsafe { &mut *(self.base.add(slot * SLOT) as *mut [u8; SLOT]) }
     }
     /// Overwrite, flush and read back one slot. True when the slot reads back as zeros.
     pub fn destroy(&mut self, slot: usize) -> bool {
         assert!(slot < self.used.len(), "slot out of range");
+        // SAFETY: one slot inside the mapping (slot asserted in range), with `&mut self`.
         unsafe {
             let p = self.base.add(slot * SLOT);
             cpu::zero_nontemporal(p, SLOT);
             cpu::flush_and_fence(p, SLOT, &self.platform);
         }
         self.used[slot] = false;
+        // SAFETY: the same slot, read after the writes above, still under `&mut self`.
         unsafe { std::slice::from_raw_parts(self.base.add(slot * SLOT), SLOT) }.iter().all(|b| *b == 0)
     }
 }
 
 impl Drop for KeyStore {
     fn drop(&mut self) {
+        // SAFETY: the whole mapping from `create`, dropped once; no slot reference can
+        // outlive `self`.
         unsafe {
             cpu::zero_nontemporal(self.base, self.len);
             cpu::flush_and_fence(self.base, self.len, &self.platform);
