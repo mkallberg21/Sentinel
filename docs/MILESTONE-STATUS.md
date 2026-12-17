@@ -113,7 +113,7 @@ Work toward making the verified-contact proofs an open standard. Does not change
 |---|---|---|
 | Open specification (docs/spec/verified-contact.md) | Draft 0.1 | Written from the code, with built, library-only and GAP marked per section. Not submitted anywhere; no second implementation |
 | Registry federation: 2 of 3 signers, RFC 9162 transparency log, witness cosigning, offline device check | Library and tests | `sentinel_trust::transparency`. Missing: apps reading the federated format, log and witness services, signer tooling, the parties themselves |
-| Conformance suite | Positive vectors only | `testdata/format-vectors.json`. Missing: negative vectors with refusal codes, a runner, federated vectors |
+| Conformance suite | Built: 31 fixed cases with expected answers, including refusal codes, and a runner | `crates/sentinel-core/testdata/conformance.json`, docs/spec/conformance.md, `tests/conformance.rs`. Missing: federated bundles and agent passes in the suite; a second implementation written from the spec |
 | Three independent test institutions interoperating | Not built | Three separately run beacon services checked by one device |
 | Named dialer, SMS and email connectors beyond Twilio and generic | Not built | Each needs the vendor's real webhook to test against |
 
