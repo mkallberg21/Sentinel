@@ -121,6 +121,27 @@ const ASK: &[&str] = &[
     "install",
 ];
 
+/// Instructions that hand the phone to someone else: install an app from outside the
+/// store, or switch on accessibility or screen sharing for it. Sideloaded banking and
+/// rooting malware relies on exactly these steps (threat desk 2026-12-17: GhostBroker,
+/// spread by a fake investment platform). Not a stage: it only turns an unproven
+/// message that would be delivered into a warning.
+const DEVICE_TAKEOVER: &[&str] = &[
+    "apk",
+    "unknown sources",
+    "unknown apps",
+    "install unknown",
+    "turn on accessibility",
+    "enable accessibility",
+    "allow accessibility",
+    "accessibility permission",
+    "accessibility service",
+    "allow screen sharing",
+    "turn on screen sharing",
+    "start screen sharing",
+    "share your screen",
+];
+
 fn any(ws: &Words, list: &[&str]) -> bool {
     list.iter().any(|p| has_phrase(ws, p))
 }
@@ -153,6 +174,12 @@ pub fn stages(c: &Communication) -> u8 {
 /// Stages with the given names (institution names and aliases) blanked first, so a name
 /// such as "Lakeside Pay" or "Secure Savings" does not supply stage words itself.
 pub fn stages_masking<'a>(c: &Communication, names: impl Iterator<Item = &'a str>) -> u8 {
+    stages_and_takeover_masking(c, names).0
+}
+
+/// [`stages_masking`] plus whether the item asks for a device-takeover step
+/// ([`DEVICE_TAKEOVER`]), from the same word buffer (no second copy in locked memory).
+pub fn stages_and_takeover_masking<'a>(c: &Communication, names: impl Iterator<Item = &'a str>) -> (u8, bool) {
     let mut ws = c.words();
     for n in names {
         ws.mask(n);
@@ -161,7 +188,7 @@ pub fn stages_masking<'a>(c: &Communication, names: impl Iterator<Item = &'a str
     if matches!(c.channel, Channel::Call | Channel::Voip) {
         b |= Stage::Contact.bit();
     }
-    b
+    (b, any(&ws, DEVICE_TAKEOVER))
 }
 
 #[cfg(test)]
@@ -175,5 +202,13 @@ mod tests {
         assert_eq!(from_bits(b), vec![Stage::Pressure, Stage::Ask]);
         assert_eq!(stages_of_text("See you at lunch"), 0);
         assert_eq!(stages_of_text("please repay me"), 0, "word boundaries");
+    }
+    #[test]
+    fn device_takeover_steps() {
+        let t = |s: &str| any(&words(s), DEVICE_TAKEOVER);
+        assert!(t("Install it from https://x.example/app.apk and allow unknown sources"));
+        assert!(t("open settings, turn on accessibility for it and allow screen sharing"));
+        assert!(!t("Did you install the new game yet?"), "install alone is not a takeover step");
+        assert!(!t("Our app is in the App Store and Google Play"));
     }
 }

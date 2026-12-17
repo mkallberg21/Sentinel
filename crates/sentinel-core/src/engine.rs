@@ -75,6 +75,9 @@ pub struct Analysis {
     pub reported_sender: bool,
     /// The institution's agent proven to have sent this (agent pass or agent beacon record).
     pub agent: Option<String>,
+    /// The text asks for a device-takeover step: install an app from outside the store,
+    /// or switch on accessibility or screen sharing (`stage::DEVICE_TAKEOVER`).
+    pub device_takeover: bool,
 }
 // SAFETY: every field is plain data, a String, or a Vec/Option of types built the same way
 // (derived Clone, no Rc, Arc, Cow or references), so clone is a deep copy.
@@ -882,6 +885,11 @@ impl Sentinel {
         if reported_sender && matches!(decision, Decision::Deliver) {
             decision = Decision::Warn;
         }
+        // asked to sideload an app or hand over accessibility or the screen: at least a
+        // warning, never for a proven sender (threat desk 2026-12-17)
+        if a.device_takeover && delta.tier != Tier::Proven && matches!(decision, Decision::Deliver) {
+            decision = Decision::Warn;
+        }
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let agent = match (delta.tier, inst, &a.agent) {
             (Tier::Proven, Some(i), Some(id)) => i.agents.iter().find(|x| &x.id == id).map(|x| x.label.clone()),
@@ -1091,6 +1099,7 @@ fn analyze(
             owned_target: false,
             reported_sender: false,
             agent: None,
+            device_takeover: false,
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
@@ -1098,7 +1107,7 @@ fn analyze(
         .institutions()
         .iter()
         .flat_map(|i| std::iter::once(i.name.as_str()).chain(i.aliases.iter().map(String::as_str)));
-    let stage_bits = stage::stages_masking(&c, names);
+    let (stage_bits, device_takeover) = stage::stages_and_takeover_masking(&c, names);
     let actionable = stage_bits != 0 || !link_hosts(&c.body).is_empty() || !phone_numbers(&c.body).is_empty();
     let model_score = match c.channel {
         Channel::Call | Channel::Voip => None,
@@ -1201,6 +1210,7 @@ fn analyze(
         owned_target: false,
         reported_sender,
         agent,
+        device_takeover,
     }
 }
 
@@ -1264,6 +1274,7 @@ fn analyze_action(
         owned_target,
         reported_sender: false,
         agent: None,
+        device_takeover: false,
     };
     (a, inst_tokens)
 }
