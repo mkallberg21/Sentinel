@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/sentinel-trust", "crates/sentinel-erasure", "crates/sentinel-core", "crates/sentinel-cli", "crates/sentinel-ffi", "crates/sentinel-beacon-svc", "crates/sentinel-relay-svc", "crates/sentinel-oblivious", "crates/sentinel-mail", "crates/sentinel-watchtower", "crates/sentinel-zk", "crates/sentinel-branding", "crates/sentinel-shield"]
-exclude = ["third_party/mail-parser"]
+exclude = ["third_party/mail-parser", "fuzz"]
 
 [workspace.package]
 version = "0.1.0"
