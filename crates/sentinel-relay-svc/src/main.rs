@@ -28,6 +28,9 @@ struct Args {
     /// see docs/BREACH-CONTAINMENT.md.
     #[arg(long)]
     stops_file: Option<String>,
+    /// Federated registry bundle to serve at /v1/registry/federated (`sentinel registry publish`).
+    #[arg(long)]
+    federated_registry_file: Option<String>,
     /// Signed registry to serve at /v1/registry.
     #[arg(long)]
     registry_file: Option<String>,
@@ -100,6 +103,9 @@ async fn main() {
     let mut app = router(r);
     if let Some(f) = &a.advisories_file {
         app = sentinel_relay_svc::with_advisories(app, f.into());
+    }
+    if let Some(f) = &a.federated_registry_file {
+        app = sentinel_relay_svc::with_federated_registry(app, f.into());
     }
     let mut stops = None;
     if let Some(f) = &a.registry_file {
