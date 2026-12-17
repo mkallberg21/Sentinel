@@ -11,6 +11,15 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(checks.count, 29)
     }
 
+    /// The sample registry lives 30 days; one issued 60 days ago has expired.
+    func testOutOfDateRegistryIsShownAndACurrentOneIsNot() throws {
+        let now = Sentinel.now()
+        let old = try SentinelEngine.sample(modeName: "balanced", now: now - 60 * 86_400)
+        XCTAssertEqual(Sentinel.registryNotice(old, now: now), Sentinel.registryOutOfDate)
+        let current = try SentinelEngine.sample(modeName: "balanced", now: now)
+        XCTAssertNil(Sentinel.registryNotice(current, now: now))
+    }
+
     func testErasureStatus() throws {
         let s = try JSONSerialization.jsonObject(with: Data(erasureStatus().utf8)) as! [String: Any]
         print("SENTINEL erasure status: \(erasureStatus())")

@@ -31,6 +31,9 @@ function show(el, v, url) {
 
 async function refresh() {
   const s = await invoke("status");
+  const notice = $("registry-notice");
+  notice.hidden = !s.registry_notice;
+  notice.textContent = s.registry_notice || "";
   $("lock").textContent = s.locked
     ? `Protected memory: locked in RAM (${s.arch}).`
     : `Protected memory: not locked (${s.lock_detail}).`;

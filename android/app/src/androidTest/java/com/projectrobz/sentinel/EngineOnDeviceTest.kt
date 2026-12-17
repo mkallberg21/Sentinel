@@ -30,6 +30,15 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun anOutOfDateRegistryIsShownAndACurrentOneIsNot() {
+        // the sample registry lives 30 days; one issued 60 days ago has expired
+        val old = SentinelEngine.sample("balanced", nowSecs() - 60u * 86_400u)
+        assertEquals(RegistryNotice.TEXT, RegistryNotice.text(old, nowSecs()))
+        val current = SentinelEngine.sample("balanced", nowSecs())
+        assertEquals(null, RegistryNotice.text(current, nowSecs()))
+    }
+
+    @Test
     fun savedStateRestoresOnTheDevice() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val saved = e.durableState()
