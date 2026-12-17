@@ -168,6 +168,8 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         Text("Sentinel", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
 
+        RegistryNoticeCard(app)
+
         PanicCard(app)
 
         Card(Modifier.fillMaxWidth()) {

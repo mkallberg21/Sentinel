@@ -325,6 +325,11 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let e = model.engine, let notice = Sentinel.registryNotice(e) {
+                    Section("Institution list out of date") {
+                        Text(notice).foregroundStyle(.orange)
+                    }
+                }
                 Section {
                     Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
                     Text(model.status).font(.footnote)
