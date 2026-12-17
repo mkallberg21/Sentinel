@@ -29,13 +29,23 @@ use zeroize::Zeroize;
 /// # Safety
 /// The implementer guarantees that `Clone` performs a deep copy.
 pub unsafe trait Export: Clone {}
+// SAFETY: (), bool, u64 and byte arrays hold no pointers; String's clone allocates a new
+// buffer and copies every byte; Vec, Option and pairs clone each element, which is itself
+// Export, so the copy reaches no arena memory.
 unsafe impl Export for () {}
+// SAFETY: see above.
 unsafe impl Export for bool {}
+// SAFETY: see above.
 unsafe impl Export for u64 {}
+// SAFETY: see above.
 unsafe impl Export for String {}
+// SAFETY: see above.
 unsafe impl<T: Export> Export for Vec<T> {}
+// SAFETY: see above.
 unsafe impl<T: Export> Export for Option<T> {}
+// SAFETY: see above.
 unsafe impl<A: Export, B: Export> Export for (A, B) {}
+// SAFETY: see above.
 unsafe impl<const N: usize> Export for [u8; N] {}
 
 /// Faults compiled only with the `fault-injection` feature, which also changes the
@@ -58,6 +68,7 @@ pub enum Fault {
 pub fn probe(item: &[u8]) -> u64 {
     let mut v = vec![0u8; 100_000];
     for x in v.iter_mut() {
+        // SAFETY: `x` is a valid, exclusive reference into `v`.
         unsafe { std::ptr::write_volatile(x, item[0]) };
     }
     std::hint::black_box(&v);
@@ -152,6 +163,8 @@ pub struct Gate {
 impl Drop for Gate {
     fn drop(&mut self) {
         let g = self.inner.get_mut().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the arena's own mapping; `&mut self` means no inspection is running, and
+        // the arena is released right after, so nothing uses its blocks again.
         unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), g.arena.len()) };
         g.arena.release();
     }
@@ -243,6 +256,8 @@ impl Gate {
     /// Recreate after a refusal (the arena is erased again first).
     pub fn clear_poison(&self) {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the arena's own mapping, with the gate mutex held so no inspection is
+        // running; every value from the refused item was dropped inside the inspection.
         unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), g.arena.len()) };
         g.arena.reset();
         g.poisoned = None;
@@ -300,9 +315,12 @@ impl Gate {
             Fault::None => len,
         };
         if span > 0 {
+            // SAFETY: `span` is at most the arena length; the inspection has returned and the
+            // gate mutex is held, so no arena block is in use.
             unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), span) };
         }
         steps.push(Step { step: 612, name: "zero".into(), detail: format!("{span} of {len} B, non-temporal stores") });
+        // SAFETY: the arena's own mapping, `len` bytes; flushing does not change contents.
         let used = unsafe { cpu::flush_and_fence(g.arena.base_ptr(), len, &self.platform) };
         steps.push(Step { step: 614, name: "flush".into(), detail: used.into() });
         let scrubbed = cpu::scrub_stack(STACK_SCRUB_BYTES);

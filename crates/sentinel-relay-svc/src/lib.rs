@@ -25,6 +25,8 @@
 //! Not built yet: per-sender rate limits, and running it behind the oblivious relay so the
 //! relay also cannot see IP addresses.
 
+#![forbid(unsafe_code)]
+
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;

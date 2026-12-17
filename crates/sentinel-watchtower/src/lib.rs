@@ -15,6 +15,8 @@
 //! 4. **Publish** what passed, signed with the advisory key the registry lists; write the
 //!    rest to the report for a person.
 
+#![forbid(unsafe_code)]
+
 use sentinel_core::advisory::{Advisory, SignedAdvisories};
 use sentinel_core::eval;
 use sentinel_core::{Decision, Mode, Sentinel};

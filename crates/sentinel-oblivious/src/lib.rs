@@ -9,6 +9,8 @@
 //!
 //! The inner request and response are binary HTTP (RFC 9292).
 
+#![forbid(unsafe_code)]
+
 use bhttp::{Message, Mode, StatusCode};
 use ohttp::hpke::{Aead, Kdf, Kem};
 use ohttp::{ClientRequest, ClientResponse, KeyConfig, Server, SymmetricSuite};

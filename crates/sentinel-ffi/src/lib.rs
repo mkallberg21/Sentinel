@@ -10,6 +10,8 @@
 //!
 //! This library installs the domain allocator for all Rust code in the process.
 
+#![forbid(unsafe_code)]
+
 /// For the desktop app (Rust, not exported to Kotlin or Swift): the call-level voice rule.
 pub use sentinel_core::voice::CallMonitor as VoiceCallMonitor;
 use sentinel_core::{demo, Action, Mode, Sentinel};

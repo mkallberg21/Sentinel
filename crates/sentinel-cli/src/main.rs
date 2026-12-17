@@ -5,6 +5,8 @@
 //!                   enrollment link, the beacon fetched through the service (and the oblivious
 //!                   relay when given), as a phone does it (docs/pilot-package/TEST-ENVIRONMENT.md).
 
+#![forbid(unsafe_code)]
+
 use clap::{Parser, Subcommand};
 use sentinel_core::{demo, Channel, Communication, Evidence, Mode, Sentinel};
 
