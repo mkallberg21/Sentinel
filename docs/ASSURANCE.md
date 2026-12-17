@@ -15,7 +15,7 @@ with what closes it).
 
 | Item | Status |
 |---|---|
-| libFuzzer targets for every parser that reads outside bytes | **Built**: 14 targets in `fuzz/` (table below) |
+| libFuzzer targets for every parser that reads outside bytes | **Built**: 15 targets in `fuzz/` (table below) |
 | Seed corpus from real formats and edge cases | **Built**: `fuzz-seeds corpus`, from the fixture's signed objects, real email header shapes (multipart, quoted-printable, base64, nested messages, forged `Authentication-Results`), IDN and userinfo URLs, real QR codes, a binary HTTP request and a real oblivious request |
 | Crashes deduplicated | **Built**: `fuzz/assurance.py triage` buckets by failure kind, location and the first frames in our crates |
 | Every crash becomes a regression test | **Built**: the minimized input goes to `fuzz/regressions/<target>/<signature>`; `cargo test` in `fuzz/` (stable compiler, no libFuzzer) replays all of them |
@@ -30,6 +30,7 @@ Targets and what each one asserts beyond "no panic":
 | `engine_text` | free text on every channel (texts, chat, email, links, QR payloads, pasted and screenshot text) | same |
 | `engine_surfaces` | actions, store pages, caller checks, safe codes, alert kinds, call audio | same |
 | `mail_raw` | raw RFC 5322 and MIME through the patched mail parser, then the engine | same |
+| `imap_server` | whatever an IMAP server replies, through a whole Inbox Check session (`sentinel_mail::imap`) | no message handed back is larger than the response cap |
 | `links` | URLs, domains, numbers, enrollment and guardian pairing links | a signed enrollment link is accepted only for Harbor with the exact signed secret |
 | `qr_image` | greyscale images through the QR decoder the desktop uses | |
 | `registry` | signed registry releases | accepted only if the signed content is exactly what the root signed |
