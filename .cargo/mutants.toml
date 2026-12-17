@@ -1,0 +1,28 @@
+# Mutation testing of the security-critical modules (docs/ASSURANCE.md). A mutant that
+# survives (no test fails when the code is changed) is a test gap.
+examine_globs = [
+    # registry verification, signatures, passes, stop notices
+    "crates/sentinel-trust/src/registry.rs",
+    "crates/sentinel-trust/src/sig.rs",
+    "crates/sentinel-trust/src/hybrid.rs",
+    "crates/sentinel-trust/src/pass.rs",
+    "crates/sentinel-trust/src/stop.rs",
+    # claims and proof of origin
+    "crates/sentinel-core/src/origin.rs",
+    "crates/sentinel-core/src/verify.rs",
+    "crates/sentinel-core/src/beacon.rs",
+    "crates/sentinel-core/src/advisory.rs",
+    "crates/sentinel-core/src/safecode.rs",
+    # the action interlock (scam chain and payment holds)
+    "crates/sentinel-core/src/chain.rs",
+    # proofs
+    "crates/sentinel-zk/src/lib.rs",
+    "crates/sentinel-core/src/guardian.rs",
+    # erasure gate
+    "crates/sentinel-erasure/src/gate.rs",
+    "crates/sentinel-erasure/src/arena.rs",
+    "crates/sentinel-erasure/src/keystore.rs",
+]
+# Display text and debug output are not security behaviour.
+exclude_re = ["impl Display", "impl Debug", "fn fmt\\b", "fn describe\\b"]
+timeout_multiplier = 3.0

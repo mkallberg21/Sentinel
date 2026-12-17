@@ -263,6 +263,10 @@ impl From<GateError> for EngineError {
 }
 
 pub struct Sentinel {
+    /// Federation policy pinned in the app (None: single registry root).
+    federation: Option<sentinel_trust::transparency::FederationPolicy>,
+    /// Last transparency-log checkpoint accepted with a federated registry.
+    checkpoint: Option<sentinel_trust::transparency::CheckpointBody>,
     root: HybridPublic,
     registry: Registry,
     gate: &'static Gate,
@@ -302,6 +306,10 @@ const RECEIPTS_KEPT: usize = 1000;
 pub struct Durable {
     pub format: u32,
     pub registry_serial: u64,
+    /// The last transparency-log checkpoint this device accepted with a federated registry
+    /// (docs/spec/verified-contact.md section 9): later releases must extend it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkpoint: Option<sentinel_trust::transparency::CheckpointBody>,
     pub pass_seen: std::collections::BTreeMap<String, u64>,
     /// Newest threat-advisory serial accepted (no rollback to fewer warnings).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -374,14 +382,96 @@ impl Sentinel {
             return Err(EngineError::Registry(Reason::Malformed));
         }
         let reg = verify_at_start(&root, registry, now, Some(saved.registry_serial)).map_err(EngineError::Registry)?;
+        let s = Self::with_registry(root, reg, mode)?;
+        Ok(s.restore(saved, now))
+    }
+
+    /// Start on a federated registry (2 of 3 signers, transparency log, witnesses), from the
+    /// bundle saved before a restart or a newer one. The checkpoint and serial the device
+    /// accepted before are enforced, so a restart cannot roll the device back or onto a fork.
+    pub fn resume_federated(
+        root: HybridPublic,
+        policy: sentinel_trust::transparency::FederationPolicy,
+        bundle: &sentinel_trust::transparency::Bundle,
+        saved: Option<&Durable>,
+        now: u64,
+        mode: Mode,
+    ) -> Result<Self, EngineError> {
+        if saved.is_some_and(|d| d.format != DURABLE_FORMAT) || !policy.well_formed() {
+            return Err(EngineError::Registry(Reason::Malformed));
+        }
+        let prior = sentinel_trust::transparency::Accepted {
+            serial: saved.map(|d| d.registry_serial),
+            checkpoint: saved.and_then(|d| d.checkpoint.clone()),
+        };
+        // Same rule as `verify_at_start`: a bundle that has only expired still starts the
+        // engine offline, and `registry_expired` then turns proofs into warnings.
+        let (reg, kept) = match bundle.verify(&policy, now, &prior) {
+            Err(Reason::Expired) => {
+                bundle.verify(&policy, bundle.federated.release.body.expires_at.saturating_sub(1), &prior)
+            }
+            r => r,
+        }
+        .map_err(EngineError::Registry)?;
         let mut s = Self::with_registry(root, reg, mode)?;
+        s.federation = Some(policy);
+        s.checkpoint = kept.checkpoint;
+        Ok(match saved {
+            Some(d) => s.restore(d, now),
+            None => s,
+        })
+    }
+
+    /// Pin the federation policy built into the app; from then on registry updates must come
+    /// as federated bundles ([`Self::update_registry_federated`]).
+    pub fn set_federation_policy(
+        &mut self,
+        policy: sentinel_trust::transparency::FederationPolicy,
+    ) -> Result<(), Reason> {
+        if !policy.well_formed() {
+            return Err(Reason::Malformed);
+        }
+        self.federation = Some(policy);
+        Ok(())
+    }
+
+    /// Replace the registry with a newer federated release, checked offline: quorum of
+    /// signers, inclusion in a witnessed log checkpoint that extends the one this device
+    /// accepted, then the usual time and serial checks.
+    pub fn update_registry_federated(
+        &mut self,
+        bundle: &sentinel_trust::transparency::Bundle,
+        now: u64,
+    ) -> Result<(), Reason> {
+        let policy = self.federation.as_ref().ok_or(Reason::UnknownSigner)?;
+        let prior = sentinel_trust::transparency::Accepted {
+            serial: Some(self.registry.serial()),
+            checkpoint: self.checkpoint.clone(),
+        };
+        let (reg, kept) = bundle.verify(policy, now, &prior)?;
+        self.registry = reg;
+        self.registry.revoke_locally(&self.stopped_keys);
+        self.checkpoint = kept.checkpoint;
+        Ok(())
+    }
+
+    /// The last accepted checkpoint's log size (None on a single-root registry).
+    pub fn log_size(&self) -> Option<u64> {
+        self.checkpoint.as_ref().map(|c| c.size)
+    }
+
+    fn restore(mut self, saved: &Durable, now: u64) -> Self {
+        let s = &mut self;
         let epoch = sentinel_trust::pass::epoch_of(now);
         s.advisory_serial = saved.advisory_serial;
         s.stopped_keys = saved.stopped_keys.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.registry.revoke_locally(&s.stopped_keys);
         s.stopped_secrets = saved.stopped_secrets.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
-        Ok(s)
+        if s.checkpoint.is_none() {
+            s.checkpoint = saved.checkpoint.clone();
+        }
+        self
     }
 
     /// The state to save (see [`Durable`]).
@@ -389,6 +479,7 @@ impl Sentinel {
         Durable {
             format: DURABLE_FORMAT,
             registry_serial: self.registry.serial(),
+            checkpoint: self.checkpoint.clone(),
             advisory_serial: self.advisory_serial,
             stopped_keys: self.stopped_keys.clone(),
             stopped_secrets: self.stopped_secrets.clone(),
@@ -400,6 +491,8 @@ impl Sentinel {
         Ok(Self {
             root,
             registry: reg,
+            federation: None,
+            checkpoint: None,
             gate: Gate::shared(),
             chain: Chain::new().map_err(|e| EngineError::Gate(GateError::Poisoned(e)))?,
             enrollments: HashMap::new(),
@@ -434,6 +527,10 @@ impl Sentinel {
 
     /// Replace the registry with a newer signed one (rollback refused).
     pub fn update_registry(&mut self, s: &SignedRegistry, now: u64) -> Result<(), Reason> {
+        // once federated, the single root alone can no longer change the registry
+        if self.federation.is_some() {
+            return Err(Reason::Quorum);
+        }
         self.registry = s.verify(&self.root, now, Some(self.registry.serial()))?;
         self.registry.revoke_locally(&self.stopped_keys);
         Ok(())

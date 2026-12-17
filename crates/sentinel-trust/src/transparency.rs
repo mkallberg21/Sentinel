@@ -473,6 +473,69 @@ impl FederatedRegistry {
     }
 }
 
+/// What a service serves and a device downloads: a federated release plus a consistency
+/// proof from every earlier size of the log, so a device that accepted any earlier checkpoint
+/// can check this one offline without asking for a proof made for it (which would tell the
+/// server which release it had).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bundle {
+    pub format: u32,
+    pub federated: FederatedRegistry,
+    /// Earlier log size (decimal) to the consistency proof from it to this checkpoint.
+    pub consistency: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl Bundle {
+    /// The device check for a downloaded bundle (see [`FederatedRegistry::verify`]).
+    pub fn verify(
+        &self,
+        policy: &FederationPolicy,
+        now: u64,
+        prior: &Accepted,
+    ) -> Result<(Registry, Accepted), Reason> {
+        if self.format != FORMAT || self.consistency.len() > 4096 {
+            return Err(Reason::Malformed);
+        }
+        let proof = match &prior.checkpoint {
+            Some(cp) if cp.size < self.federated.checkpoint.body.size => {
+                self.consistency.get(&cp.size.to_string()).ok_or(Reason::NotLogged)?.as_slice()
+            }
+            _ => &[],
+        };
+        self.federated.verify(policy, now, prior, proof)
+    }
+}
+
+impl Log {
+    /// The log rebuilt from every release ever appended, oldest first.
+    pub fn from_releases(key: KeyPair, origin: &str, releases: &[QuorumRelease]) -> Self {
+        let mut l = Self::new(key, origin);
+        for r in releases {
+            l.append(r);
+        }
+        l
+    }
+
+    /// A bundle for the release at `index`, with a checkpoint cosigned elsewhere.
+    pub fn bundle(&self, release: &QuorumRelease, index: u64, checkpoint: SignedCheckpoint) -> Bundle {
+        let size = checkpoint.body.size;
+        let consistency =
+            (1..size).map(|m| (m.to_string(), self.consistency(m).iter().map(hex::encode).collect())).collect();
+        Bundle {
+            format: FORMAT,
+            federated: FederatedRegistry {
+                format: FORMAT,
+                release: release.clone(),
+                index,
+                inclusion: self.inclusion(index),
+                checkpoint,
+            },
+            consistency,
+        }
+    }
+}
+
 fn hashes(v: &[String]) -> Result<Vec<Hash>, Reason> {
     if v.len() > MAX_PROOF {
         return Err(Reason::Malformed);

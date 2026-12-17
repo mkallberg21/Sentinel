@@ -136,6 +136,14 @@ pub fn with_registry(app: Router, file: std::path::PathBuf) -> Router {
     serve_file(app, "/v1/registry", file)
 }
 
+/// `GET /v1/registry/federated`: the newest federated registry bundle (2 of 3 signers, a
+/// witnessed transparency-log checkpoint and consistency proofs from every earlier log size;
+/// docs/spec/verified-contact.md section 9), served as published. Devices check it offline,
+/// so the service cannot forge it, hide it from the log or fork the history.
+pub fn with_federated_registry(app: Router, file: std::path::PathBuf) -> Router {
+    serve_file(app, "/v1/registry/federated", file)
+}
+
 fn serve_file(app: Router, route: &'static str, file: std::path::PathBuf) -> Router {
     let serve = move || {
         let file = file.clone();

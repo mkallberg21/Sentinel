@@ -194,7 +194,7 @@ async fn password_check(password: String) -> Result<Value, String> {
 
 /// Shown while the registry has expired and no newer one could be downloaded
 /// (docs/RESILIENCE.md): protection keeps running, nothing is shown as verified.
-const REGISTRY_OUT_OF_DATE: &str = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and keep Sentinel open to update it.";
+const REGISTRY_OUT_OF_DATE: &str = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and open Sentinel to update it.";
 
 fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
     engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)

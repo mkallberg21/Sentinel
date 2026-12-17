@@ -1,0 +1,7 @@
+^index\.crates\.io$
+^static\.crates\.io$
+^crates\.io$
+^github\.com$
+^codeload\.github\.com$
+^objects\.githubusercontent\.com$
+^static\.rust-lang\.org$
