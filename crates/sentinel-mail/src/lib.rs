@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use zeroize::Zeroize;
 
+pub mod imap;
+
 /// Header an institution adds to carry a Sentinel Sender Pass: base64url (no padding)
 /// of the pass JSON.
 pub const PASS_HEADER: &str = "Sentinel-Pass";
@@ -428,42 +430,52 @@ pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> 
     }
     let addr = (acct.host.as_str(), acct.port);
     let mut out = Vec::new();
-    macro_rules! run {
-        ($client:expr) => {{
-            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
-            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
-            if mb.exists > 0 {
-                let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
-                let msgs = s.fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
-                for f in msgs.iter() {
-                    if let Some(body) = f.body() {
-                        if let Some(v) = check_raw_with(
-                            body.to_vec(),
-                            f.uid.unwrap_or(0),
-                            &acct.user,
-                            acct.authserv().as_deref(),
-                            check,
-                        ) {
-                            out.push(v);
-                        }
-                    }
-                }
+    let mut s = open(acct, addr)?;
+    s.login(&acct.user, &acct.password)?;
+    let mb = s.examine("INBOX")?;
+    if mb.exists > 0 {
+        let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
+        s.fetch_bodies(&format!("{first}:*"), false, |uid, body| {
+            if let Some(v) =
+                check_raw_with(body.to_vec(), uid.unwrap_or(0), &acct.user, acct.authserv().as_deref(), check)
+            {
+                out.push(v);
             }
-            let _ = s.logout();
-        }};
+        })?;
     }
-    if acct.plain {
-        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
-        let mut c = imap::Client::new(tcp);
-        c.read_greeting().map_err(|e| e.to_string())?;
-        run!(c);
-    } else {
-        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
-        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
-        run!(c);
-    }
+    let _ = s.logout();
     out.reverse(); // newest first
     Ok(out)
+}
+
+/// How long a mail server may take to answer before Inbox Check gives up.
+const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Connects (TLS unless `plain`, which the callers allow only to this computer) and reads
+/// the greeting.
+fn open(acct: &Account, addr: (&str, u16)) -> Result<imap::Session<Box<dyn imap::Stream>>, String> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let mut last = String::from("the mail server's address did not resolve");
+    let mut tcp = None;
+    for a in addr.to_socket_addrs().map_err(|e| e.to_string())? {
+        match TcpStream::connect_timeout(&a, IO_TIMEOUT) {
+            Ok(t) => {
+                tcp = Some(t);
+                break;
+            }
+            Err(e) => last = e.to_string(),
+        }
+    }
+    let tcp = tcp.ok_or(last)?;
+    tcp.set_read_timeout(Some(IO_TIMEOUT)).map_err(|e| e.to_string())?;
+    tcp.set_write_timeout(Some(IO_TIMEOUT)).map_err(|e| e.to_string())?;
+    let stream: Box<dyn imap::Stream> = if acct.plain {
+        Box::new(tcp)
+    } else {
+        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
+        Box::new(tls.connect(acct.host.as_str(), tcp).map_err(|e| e.to_string())?)
+    };
+    imap::Session::new(stream)
 }
 
 /// Where new-mail watching left off: the mailbox's UIDVALIDITY and the next UID expected.
@@ -490,50 +502,31 @@ pub fn scan_new(
     }
     let addr = (acct.host.as_str(), acct.port);
     let mut out = Vec::new();
-    let cursor;
-    macro_rules! run {
-        ($client:expr) => {{
-            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
-            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
-            let now = Cursor {
-                uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
-                uid_next: mb.uid_next.ok_or("the server gave no UIDNEXT")?,
-            };
-            match since {
-                Some(c) if c.uid_validity == now.uid_validity && now.uid_next > c.uid_next => {
-                    let first = c.uid_next.max(now.uid_next.saturating_sub(acct.limit.max(1)));
-                    let msgs = s.uid_fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
-                    for f in msgs.iter() {
-                        // "n:*" also returns the newest message when n is past the end
-                        let uid = f.uid.unwrap_or(0);
-                        if uid < first {
-                            continue;
-                        }
-                        if let Some(body) = f.body() {
-                            if let Some(v) =
-                                check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check)
-                            {
-                                out.push(v);
-                            }
-                        }
-                    }
+    let mut s = open(acct, addr)?;
+    s.login(&acct.user, &acct.password)?;
+    let mb = s.examine("INBOX")?;
+    let now = Cursor {
+        uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
+        uid_next: mb.uid_next.ok_or("the server gave no UIDNEXT")?,
+    };
+    match since {
+        Some(c) if c.uid_validity == now.uid_validity && now.uid_next > c.uid_next => {
+            let first = c.uid_next.max(now.uid_next.saturating_sub(acct.limit.max(1)));
+            s.fetch_bodies(&format!("{first}:*"), true, |uid, body| {
+                // "n:*" also returns the newest message when n is past the end
+                let uid = uid.unwrap_or(0);
+                if uid < first {
+                    return;
                 }
-                _ => {}
-            }
-            cursor = now;
-            let _ = s.logout();
-        }};
+                if let Some(v) = check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check) {
+                    out.push(v);
+                }
+            })?;
+        }
+        _ => {}
     }
-    if acct.plain {
-        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
-        let mut c = imap::Client::new(tcp);
-        c.read_greeting().map_err(|e| e.to_string())?;
-        run!(c);
-    } else {
-        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
-        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
-        run!(c);
-    }
+    let cursor = now;
+    let _ = s.logout();
     out.sort_by_key(|v| std::cmp::Reverse(v.uid));
     Ok((out, cursor))
 }

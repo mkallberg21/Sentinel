@@ -10,7 +10,9 @@ description = "Inbox Check: read-only IMAP fetch and the email-to-item conversio
 serde.workspace = true
 serde_json.workspace = true
 zeroize.workspace = true
-imap = "2.4"
+# IMAP responses are parsed by imap-proto (the parser the imap and async-imap clients use);
+# the client around it is our own, read-only and synchronous (src/imap.rs)
+imap-proto = "0.17"
 native-tls = "0.2"
 mail-parser = "0.11"
 base64 = "0.22"

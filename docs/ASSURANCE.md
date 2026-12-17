@@ -15,7 +15,7 @@ with what closes it).
 
 | Item | Status |
 |---|---|
-| libFuzzer targets for every parser that reads outside bytes | **Built**: 14 targets in `fuzz/` (table below) |
+| libFuzzer targets for every parser that reads outside bytes | **Built**: 15 targets in `fuzz/` (table below) |
 | Seed corpus from real formats and edge cases | **Built**: `fuzz-seeds corpus`, from the fixture's signed objects, real email header shapes (multipart, quoted-printable, base64, nested messages, forged `Authentication-Results`), IDN and userinfo URLs, real QR codes, a binary HTTP request and a real oblivious request |
 | Crashes deduplicated | **Built**: `fuzz/assurance.py triage` buckets by failure kind, location and the first frames in our crates |
 | Every crash becomes a regression test | **Built**: the minimized input goes to `fuzz/regressions/<target>/<signature>`; `cargo test` in `fuzz/` (stable compiler, no libFuzzer) replays all of them |
@@ -30,6 +30,7 @@ Targets and what each one asserts beyond "no panic":
 | `engine_text` | free text on every channel (texts, chat, email, links, QR payloads, pasted and screenshot text) | same |
 | `engine_surfaces` | actions, store pages, caller checks, safe codes, alert kinds, call audio | same |
 | `mail_raw` | raw RFC 5322 and MIME through the patched mail parser, then the engine | same |
+| `imap_server` | whatever an IMAP server replies, through a whole Inbox Check session (`sentinel_mail::imap`) | no message handed back is larger than the response cap |
 | `links` | URLs, domains, numbers, enrollment and guardian pairing links | a signed enrollment link is accepted only for Harbor with the exact signed secret |
 | `qr_image` | greyscale images through the QR decoder the desktop uses | |
 | `registry` | signed registry releases | accepted only if the signed content is exactly what the root signed |
@@ -181,11 +182,13 @@ after a speed fix. 854,608 inputs in all; 2 distinct crashes.
 | `range_proof` | 226 | 3,513 | 628 |
 | `ohttp` | 230 | 1,893 | 188 |
 | `ffi_boundary` | 24 | 11,435 | 730 |
+| `imap_server` (17 December, two 15-minute runs) | 24 | 1,594 | 516 |
 
 | Crash | Triage said | What it was | Now |
 |---|---|---|---|
 | `qr_image` d2692931204c | medium: panic on outside input | A real defect in the QR decoder the desktop uses (rqrr 0.11.0): a crafted 37 by 37 image panics it | **Fixed**, F-22: the desktop catches it and still zeroes the screenshot; input stored as a regression |
 | `guardian` b0a445fdbb53 | **critical**: an envelope the device never sent was accepted | A mistake in the fuzz target, not in Sentinel: the fuzzer changed one hex digit to upper case, which decodes to the same ciphertext, and the target compared text instead of bytes | Target fixed to compare bytes; input stored as a regression |
+| `imap_server` 6c9830ebefd0 (17 December) | medium: panic on outside input | A real defect in the IMAP response parser the new Inbox Check client uses (imap-proto 0.17.0): an 8-bit byte after a response code panics it | **Fixed** before merge, F-25: the client masks 8-bit bytes outside literals; second run of 22,160 inputs found nothing; input stored as a regression |
 | `engine_surfaces` (timeout) | not reproduced | 2 seconds of call audio took over 10 s under the sanitizer and 0.63 s without it | Target limited to half a second of audio; triage now times every hang without the sanitizer before calling it a product hang |
 
 The second row is why severity from fixed rules is only a starting point: a person read the

@@ -11,30 +11,12 @@
       "review_by": "2027-03-01"
     },
     {
-      "id": "RUSTSEC-2023-0086",
-      "crate": "lexical-core 0.7.6",
-      "path": "nom 5 > imap 2.4.1 and imap-proto 0.10.2 > sentinel-mail (Inbox Check: desktop, and iPhone through the sentinel-ffi `mail` feature; not Android)",
-      "verdict": "accepted for now",
-      "reason": "Unsound code in number parsing; no exploit is known. Inbox Check only connects over TLS to a mail server the person chose and reads headers. imap 2.4 is the newest stable release.",
-      "action": "Move sentinel-mail to an IMAP client without nom 5 (for example imap 3 or async-imap) before Inbox Check is offered beyond the pilot.",
-      "review_by": "2027-03-01"
-    },
-    {
       "id": "RUSTSEC-2026-0283",
       "crate": "clear_on_drop 0.2.5",
       "path": "bulletproofs 5.0.0 > sentinel-zk",
       "verdict": "accepted for now",
       "reason": "Unmaintained, not known to be vulnerable. Used by bulletproofs to wipe proof secrets; guardian summaries prove a band, never counts.",
       "action": "Same move as RUSTSEC-2026-0620.",
-      "review_by": "2027-06-01"
-    },
-    {
-      "id": "RUSTSEC-2026-0543",
-      "crate": "chrono 0.4.x",
-      "path": "imap 2.4.1 > sentinel-mail",
-      "verdict": "accepted for now",
-      "reason": "Unmaintained, not known to be vulnerable. Used by imap for message dates only.",
-      "action": "Goes away with the IMAP client move under RUSTSEC-2023-0086.",
       "review_by": "2027-06-01"
     },
     {

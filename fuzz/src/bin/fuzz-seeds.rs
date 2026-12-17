@@ -131,6 +131,19 @@ fn corpus(dir: &Path) {
         put(dir, "mail_raw", &format!("mail-{i}"), m);
     }
 
+    // a whole IMAP session as a server answers it, with each mail as a FETCH literal
+    let mut session = b"* OK [CAPABILITY IMAP4rev1] ready\r\n+ go ahead\r\ns1 OK LOGIN completed\r\n\
+* 2 EXISTS\r\n* OK [UIDVALIDITY 1700000000] valid\r\n* OK [UIDNEXT 43] next\r\ns2 OK [READ-ONLY] done\r\n"
+        .to_vec();
+    for (i, m) in mails.iter().take(3).enumerate() {
+        session.extend_from_slice(format!("* {} FETCH (UID {} BODY[] {{{}}}\r\n", i + 1, 40 + i, m.len()).as_bytes());
+        session.extend_from_slice(m);
+        session.extend_from_slice(b")\r\n");
+    }
+    session.extend_from_slice(b"s3 OK Fetch completed\r\n* BYE bye\r\ns4 OK LOGOUT completed\r\n");
+    put(dir, "imap_server", "session", &session);
+    put(dir, "imap_server", "refused", b"* OK ready\r\ns1 NO [AUTHENTICATIONFAILED] Invalid credentials\r\n");
+
     // links and codes
     let pairing = w.inbox().pairing_uri();
     let links = [
@@ -222,6 +235,7 @@ fn main() {
                 "engine_text" => targets::engine_text,
                 "engine_surfaces" => targets::engine_surfaces,
                 "mail_raw" => targets::mail_raw,
+                "imap_server" => targets::imap_server,
                 "links" => targets::links,
                 "qr_image" => targets::qr_image,
                 "registry" => targets::registry,
