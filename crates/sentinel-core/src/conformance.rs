@@ -361,7 +361,10 @@ pub fn generate() -> Suite {
     beacon_case(&mut cases, "beacon-ok", "a valid beacon", beacon.clone(), "ok");
     let mut b = beacon.clone();
     let fp = b["body"]["fingerprints"].as_str().unwrap().to_string();
-    let flipped = if fp.starts_with('0') { format!("1{}", &fp[1..]) } else { format!("0{}", &fp[1..]) };
+    let flipped = match fp.strip_prefix('0') {
+        Some(rest) => format!("1{rest}"),
+        None => format!("0{}", &fp[1..]),
+    };
     b["body"]["fingerprints"] = json!(flipped);
     beacon_case(&mut cases, "beacon-edited", "a fingerprint changed after signing", b, "bad-signature");
     let mut b = beacon.clone();
