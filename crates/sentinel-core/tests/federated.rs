@@ -171,7 +171,8 @@ fn an_expired_bundle_still_starts_offline_and_proves_nothing() {
         .expect("an expired bundle still starts the engine");
     assert!(s.registry_expired(after));
     // control: a current bundle is not reported expired
-    let fresh = Sentinel::resume_federated(ops.f.root.public(), ops.policy.clone(), &b1, None, t, Mode::Balanced).unwrap();
+    let fresh =
+        Sentinel::resume_federated(ops.f.root.public(), ops.policy.clone(), &b1, None, t, Mode::Balanced).unwrap();
     assert!(!fresh.registry_expired(t));
     // a forged quorum is still refused when expired
     let mut forged = b1.clone();
