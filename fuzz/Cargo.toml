@@ -1,0 +1,164 @@
+[package]
+name = "sentinel-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Proprietary"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: the fuzz targets need a nightly compiler and libFuzzer, which the main
+# gate does not use (docs/ASSURANCE.md).
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = { version = "0.4", optional = true }
+sentinel-core = { path = "../crates/sentinel-core" }
+sentinel-trust = { path = "../crates/sentinel-trust" }
+sentinel-erasure = { path = "../crates/sentinel-erasure" }
+sentinel-mail = { path = "../crates/sentinel-mail" }
+sentinel-oblivious = { path = "../crates/sentinel-oblivious" }
+sentinel-zk = { path = "../crates/sentinel-zk" }
+sentinel-ffi = { path = "../crates/sentinel-ffi" }
+ohttp = { version = "0.8", default-features = false, features = ["client", "server", "rust-hpke"] }
+rqrr = "0.11.0"
+qrcode = { version = "0.14", default-features = false }
+bhttp = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hex = "0.4"
+rand = "0.8"
+
+[features]
+# cargo fuzz builds with --features libfuzzer; the regression tests build without it, so
+# they run on the stable compiler with no C++ toolchain.
+libfuzzer = ["dep:libfuzzer-sys"]
+
+[patch.crates-io]
+mail-parser = { path = "../third_party/mail-parser" }
+
+[profile.release]
+debug = 1
+
+[profile.release.package.fips204]
+opt-level = 3
+
+[[bin]]
+name = "fuzz-seeds"
+path = "src/bin/fuzz-seeds.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "engine_item"
+path = "fuzz_targets/engine_item.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_text"
+path = "fuzz_targets/engine_text.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_surfaces"
+path = "fuzz_targets/engine_surfaces.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mail_raw"
+path = "fuzz_targets/mail_raw.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "links"
+path = "fuzz_targets/links.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "qr_image"
+path = "fuzz_targets/qr_image.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry"
+path = "fuzz_targets/registry.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "beacon_stop"
+path = "fuzz_targets/beacon_stop.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sender_pass"
+path = "fuzz_targets/sender_pass.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "advisories"
+path = "fuzz_targets/advisories.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "guardian"
+path = "fuzz_targets/guardian.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "range_proof"
+path = "fuzz_targets/range_proof.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ohttp"
+path = "fuzz_targets/ohttp.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_boundary"
+path = "fuzz_targets/ffi_boundary.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false

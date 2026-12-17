@@ -118,6 +118,78 @@ enum RegistryCmd {
         root: String,
         registry: String,
     },
+    /// Federated releases (docs/spec/verified-contact.md section 9). Start one: an unsigned
+    /// release from a source file, written to --out for each signer to sign in turn.
+    QuorumStart {
+        #[arg(long)]
+        source: String,
+        #[arg(long)]
+        serial: u64,
+        #[arg(long, default_value_t = 90)]
+        days: u64,
+        #[arg(long)]
+        revoke: Vec<String>,
+        #[arg(long)]
+        out: String,
+    },
+    /// One signer adds its signature (hybrid key from `registry keygen`), on its own machine.
+    QuorumSign {
+        #[arg(long)]
+        key: String,
+        #[arg(long)]
+        release: String,
+    },
+    /// Make a P-256 key for the transparency log or a witness: secret to --out, public key
+    /// to --out with .pub.json added.
+    LogKeygen {
+        #[arg(long)]
+        out: String,
+    },
+    /// The policy the apps pin: signers' public keys, threshold, log key and origin,
+    /// witnesses' public keys and how many must cosign.
+    Policy {
+        #[arg(long)]
+        signer: Vec<String>,
+        #[arg(long, default_value_t = 2)]
+        threshold: usize,
+        #[arg(long)]
+        log_key: String,
+        #[arg(long)]
+        origin: String,
+        #[arg(long)]
+        witness: Vec<String>,
+        #[arg(long, default_value_t = 2)]
+        witness_threshold: usize,
+        #[arg(long)]
+        out: String,
+    },
+    /// Append a signed release to the log (a JSON-lines file of every release), sign a
+    /// checkpoint with the log key, have each witness check and cosign it (witness state kept
+    /// next to each witness key, so a witness refuses a fork), and write the bundle devices
+    /// download. Development form: production witnesses run on their operators' machines.
+    Publish {
+        #[arg(long)]
+        log: String,
+        #[arg(long)]
+        log_key: String,
+        #[arg(long)]
+        origin: String,
+        #[arg(long)]
+        witness_key: Vec<String>,
+        #[arg(long)]
+        release: String,
+        #[arg(long)]
+        out: String,
+    },
+    /// Check a bundle as a device would, against a policy (and optionally the checkpoint a
+    /// device already accepted, from an earlier bundle).
+    VerifyFederated {
+        #[arg(long)]
+        policy: String,
+        #[arg(long)]
+        since: Option<String>,
+        bundle: String,
+    },
 }
 
 fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
@@ -181,6 +253,141 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 "registry serial {serial} with {} institutions and {} added remote-access tools signed to {out}",
                 signed.body.institutions.len(),
                 signed.body.remote_access.len()
+            ))
+        }
+        RegistryCmd::QuorumStart { source, serial, days, revoke, out } => {
+            use sentinel_trust::transparency::QuorumRelease;
+            let src: serde_json::Value = serde_json::from_str(&read(&source)?).map_err(|e| e.to_string())?;
+            let institutions: Vec<Institution> =
+                serde_json::from_value(src["institutions"].clone()).map_err(|e| format!("institutions: {e}"))?;
+            let remote_access: Vec<sentinel_trust::registry::RemoteTool> = match src.get("remote_access") {
+                Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("remote_access: {e}"))?,
+                None => vec![],
+            };
+            let t = now();
+            let body = RegistryBody {
+                format: FORMAT,
+                serial,
+                issued_at: t,
+                expires_at: t + days * 86_400,
+                institutions,
+                revoked: revoke,
+                advisory_keys: vec![],
+                remote_access,
+                billing_keys: vec![],
+                emergency_keys: vec![],
+            };
+            let r = QuorumRelease::new(body);
+            std::fs::write(&out, serde_json::to_string_pretty(&r).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "unsigned release serial {serial} with {} institutions written to {out}",
+                r.body.institutions.len()
+            ))
+        }
+        RegistryCmd::QuorumSign { key, release } => {
+            use sentinel_trust::transparency::QuorumRelease;
+            let k = HybridKeyPair::from_dev_string(read(&key)?.trim()).ok_or("not a signer key file")?;
+            let mut r: QuorumRelease = serde_json::from_str(&read(&release)?).map_err(|e| e.to_string())?;
+            if r.sigs.iter().any(|s| s.signer == k.ec.public.id) {
+                return Err("this signer already signed".into());
+            }
+            r.add_signature(&k);
+            std::fs::write(&release, serde_json::to_string_pretty(&r).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("signed by {}; {} signature(s) now", k.ec.public.id, r.sigs.len()))
+        }
+        RegistryCmd::LogKeygen { out } => {
+            if std::path::Path::new(&out).exists() {
+                return Err(format!("{out} exists; not overwriting a key"));
+            }
+            let k = sentinel_trust::sig::KeyPair::generate();
+            std::fs::write(&out, k.secret_hex_dev_only()).map_err(|e| e.to_string())?;
+            let pub_path = format!("{out}.pub.json");
+            std::fs::write(&pub_path, serde_json::to_string_pretty(&k.public).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("key written to {out} and {pub_path}"))
+        }
+        RegistryCmd::Policy { signer, threshold, log_key, origin, witness, witness_threshold, out } => {
+            use sentinel_trust::transparency::FederationPolicy;
+            let mut signers = vec![];
+            for f in &signer {
+                signers.push(serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?);
+            }
+            let mut witnesses = vec![];
+            for f in &witness {
+                witnesses.push(serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?);
+            }
+            let log = serde_json::from_str(&read(&log_key)?).map_err(|e| format!("{log_key}: {e}"))?;
+            let p = FederationPolicy { signers, threshold, log, origin, witnesses, witness_threshold };
+            if !p.well_formed() {
+                return Err(
+                    "policy refused: needs a threshold of at least 2 distinct signers and at least 1 witness".into()
+                );
+            }
+            std::fs::write(&out, serde_json::to_string_pretty(&p).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "policy: {threshold} of {} signers, {witness_threshold} of {} witnesses, written to {out}",
+                signer.len(),
+                witness.len()
+            ))
+        }
+        RegistryCmd::Publish { log, log_key, origin, witness_key, release, out } => {
+            use sentinel_trust::sig::KeyPair;
+            use sentinel_trust::transparency::{CheckpointBody, Log, QuorumRelease, Witness};
+            let new: QuorumRelease = serde_json::from_str(&read(&release)?).map_err(|e| e.to_string())?;
+            let mut all: Vec<QuorumRelease> = match std::fs::read_to_string(&log) {
+                Ok(t) => t
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .map(serde_json::from_str)
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| e.to_string())?,
+                Err(_) => vec![],
+            };
+            let lk = KeyPair::from_secret_hex(read(&log_key)?.trim()).ok_or("not a log key file")?;
+            all.push(new.clone());
+            let l = Log::from_releases(lk, &origin, &all);
+            let index = l.size() - 1;
+            let mut cp = l.checkpoint(now());
+            for wf in &witness_key {
+                let wk = KeyPair::from_secret_hex(read(wf)?.trim()).ok_or("not a witness key file")?;
+                let state = format!("{wf}.state.json");
+                let last: Option<CheckpointBody> =
+                    std::fs::read_to_string(&state).ok().and_then(|t| serde_json::from_str(&t).ok());
+                let proof = last.as_ref().map(|c| l.consistency(c.size)).unwrap_or_default();
+                let mut w = Witness { key: wk, log: l.key.public.clone(), origin: origin.clone(), last };
+                let c = w.cosign(&cp, &proof).map_err(|r| format!("witness {wf} refused: {r:?}"))?;
+                cp.cosigs.push(c);
+                std::fs::write(&state, serde_json::to_string(&w.last).unwrap()).map_err(|e| e.to_string())?;
+            }
+            let b = l.bundle(&new, index, cp);
+            let line = serde_json::to_string(&new).unwrap();
+            let mut text = std::fs::read_to_string(&log).unwrap_or_default();
+            text.push_str(&line);
+            text.push('\n');
+            std::fs::write(&log, text).map_err(|e| e.to_string())?;
+            std::fs::write(&out, serde_json::to_string_pretty(&b).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("release serial {} logged at index {index}, checkpoint cosigned by {} witness(es), bundle written to {out}", new.body.serial, witness_key.len()))
+        }
+        RegistryCmd::VerifyFederated { policy, since, bundle } => {
+            use sentinel_trust::transparency::{Accepted, Bundle, FederationPolicy};
+            let p: FederationPolicy = serde_json::from_str(&read(&policy)?).map_err(|e| e.to_string())?;
+            let b: Bundle = serde_json::from_str(&read(&bundle)?).map_err(|e| e.to_string())?;
+            let prior = match &since {
+                Some(f) => {
+                    let earlier: Bundle = serde_json::from_str(&read(f)?).map_err(|e| e.to_string())?;
+                    Accepted {
+                        serial: Some(earlier.federated.release.body.serial),
+                        checkpoint: Some(earlier.federated.checkpoint.body),
+                    }
+                }
+                None => Accepted::default(),
+            };
+            let (r, kept) = b.verify(&p, now(), &prior).map_err(|e| format!("refused: {e:?}"))?;
+            Ok(format!(
+                "valid: serial {}, {} institutions, {} signers, log size {}",
+                r.serial(),
+                r.institutions().len(),
+                b.federated.release.sigs.len(),
+                kept.checkpoint.map(|c| c.size).unwrap_or(0)
             ))
         }
         RegistryCmd::Verify { root, registry } => {

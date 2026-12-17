@@ -1,0 +1,222 @@
+[
+  {
+    "code": "unsafe impl sentinel_erasure::Export for Tokens {}",
+    "file": "crates/sentinel-core/src/chain.rs"
+  },
+  {
+    "code": "unsafe impl Export for Analysis {}",
+    "file": "crates/sentinel-core/src/engine.rs"
+  },
+  {
+    "code": "unsafe impl sentinel_erasure::Export for ShopVerdict {}",
+    "file": "crates/sentinel-core/src/shop.rs"
+  },
+  {
+    "code": "let (pre, mid, post) = unsafe { s.align_to::<u64>() };",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "let ok = unsafe { os::retire(self.base, self.len) };",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "let s = unsafe { self.bytes() };",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "pub unsafe fn retire(p: *mut u8, len: usize) -> bool {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "pub unsafe fn retire(p: *mut u8, len: usize) -> bool {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe fn alloc(&self, l: Layout) -> *mut u8 {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe fn dealloc(&self, p: *mut u8, l: Layout) {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe fn wipe(p: *mut u8, len: usize) {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe impl GlobalAlloc for DomainAllocator {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe impl Send for Arena {}",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe impl Sync for Arena {}",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "unsafe { os::retire(self.base, self.len) }",
+    "file": "crates/sentinel-erasure/src/arena.rs"
+  },
+  {
+    "code": "pub unsafe fn flush(ptr: *const u8, len: usize) -> &'static str {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "pub unsafe fn flush(ptr: *const u8, len: usize, pf: &Platform) -> &'static str {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "pub unsafe fn nt_zero(ptr: *mut u8, len: usize) {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "pub unsafe fn nt_zero(ptr: *mut u8, len: usize) {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe fn clear_and_check_avx512() -> u64 {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe fn clear_avx512(out: *mut u8) {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe fn clear_vectors(out: *mut u8) {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe fn verw() {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe fn vzeroall() {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe { clear_vectors(buf.as_mut_ptr()) };",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe { std::ptr::write_volatile(b, 0) };",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "unsafe { std::ptr::write_volatile(b, 0) };",
+    "file": "crates/sentinel-erasure/src/cpu.rs"
+  },
+  {
+    "code": "let used = unsafe { cpu::flush_and_fence(g.arena.base_ptr(), len, &self.platform) };",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe impl<A: Export, B: Export> Export for (A, B) {}",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe impl<T: Export> Export for Option<T> {}",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe impl<T: Export> Export for Vec<T> {}",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe impl<const N: usize> Export for [u8; N] {}",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), g.arena.len()) };",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), g.arena.len()) };",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe { cpu::zero_nontemporal(g.arena.base_ptr(), span) };",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "unsafe { std::ptr::write_volatile(x, item[0]) };",
+    "file": "crates/sentinel-erasure/src/gate.rs"
+  },
+  {
+    "code": "Some(unsafe { &*(self.base.add(slot * SLOT) as *const [u8; SLOT]) })",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe impl Send for KeyStore {}",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe impl Sync for KeyStore {}",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe { &mut *(self.base.add(slot * SLOT) as *mut [u8; SLOT]) }",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe { std::slice::from_raw_parts(self.base.add(slot * SLOT), SLOT) }.iter().all(|b| *b == 0)",
+    "file": "crates/sentinel-erasure/src/keystore.rs"
+  },
+  {
+    "code": "unsafe fn alloc(&self, l: Layout) -> *mut u8 {",
+    "file": "crates/sentinel-mail/tests/heap_residue.rs"
+  },
+  {
+    "code": "unsafe fn dealloc(&self, p: *mut u8, l: Layout) {",
+    "file": "crates/sentinel-mail/tests/heap_residue.rs"
+  },
+  {
+    "code": "unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {",
+    "file": "crates/sentinel-mail/tests/heap_residue.rs"
+  },
+  {
+    "code": "unsafe impl GlobalAlloc for Spy {",
+    "file": "crates/sentinel-mail/tests/heap_residue.rs"
+  },
+  {
+    "code": "unsafe {",
+    "file": "desktop/src/screentext.rs"
+  }
+]
