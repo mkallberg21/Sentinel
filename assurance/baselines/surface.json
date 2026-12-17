@@ -186,6 +186,14 @@
     }
   },
   "ios": {
+    "apple/App/PrivacyManifest/PrivacyInfo.xcprivacy": {
+      "collected": [
+        "NSPrivacyCollectedDataTypeOtherDataTypes linked=False tracking=False"
+      ],
+      "required_reason_apis": [],
+      "tracking": false,
+      "tracking_domains": []
+    },
     "apple/App/project.yml": {
       "arbitrary_loads": false,
       "entitlements": [
@@ -202,6 +210,15 @@
       ],
       "usage_descriptions": []
     },
-    "privacy_manifest_present": false
+    "apple/Sources/SentinelKit/PrivacyInfo.xcprivacy": {
+      "collected": [],
+      "required_reason_apis": [
+        "NSPrivacyAccessedAPICategorySystemBootTime: 35F9.1",
+        "NSPrivacyAccessedAPICategoryUserDefaults: CA92.1,1C8F.1"
+      ],
+      "tracking": false,
+      "tracking_domains": []
+    },
+    "privacy_manifest_present": true
   }
 }

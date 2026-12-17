@@ -71,7 +71,7 @@ part of the pull request, so a person sees and approves it.
 | `storage` | world-readable files, WebView bridges, trust-all certificate code, backups, secrets in plain preferences or `UserDefaults`, disabled App Transport Security, `eval` in the extension, disabled TLS checks | **Built**, rule-based |
 | `sbom` | CycloneDX 1.5 SBOM of the Rust workspaces and Android libraries (`assurance/sbom.cdx.json`), licence policy, dependency diff | **Built**. Android licences come from their POMs: GAP |
 | `cbom` | which cryptography is used where, with crate versions (`assurance/cbom.json`), diffed | **Built** |
-| Known vulnerabilities in dependencies (RustSec) | | GAP: `cargo-deny` or `cargo-audit` in the scan image through the egress proxy (section 5); not installed yet |
+| `advisories` | known vulnerabilities, unsound and unmaintained crates and yanked versions in both Rust workspaces (`cargo audit` against the RustSec database; the local copy when the latest cannot be fetched, with a note). Each one present must be reviewed in `assurance/advisories-reviewed.json` with a reason, an action and a review-by date; an unreviewed or expired one fails | **Built** on this PC (cargo-audit installed). First run: FINDINGS F-23. GAP: cargo-audit in the scan image through the egress proxy (section 5); Android libraries are not checked against an advisory database |
 | Strict lints | `clippy -D warnings` in the gate | **Built** (existing gate); a stricter pedantic set is GAP |
 | Mobile analyzers | Android lint in the gate | **Built** for Android; iPhone static analysis needs Xcode, so CI (paused until 2027-01-01) |
 
@@ -204,5 +204,5 @@ have stopped binding the body without any test noticing.
 **Scans.** No secrets in tracked files (two allowlisted test fixtures). 55 `unsafe` sites with
 no `SAFETY` comment (F-20, open). No insecure storage or transport pattern. App surfaces,
 749 dependencies and 9 cryptographic assets recorded as baselines. 14 MPL-2.0 dependencies
-await licence review (section 6). The iPhone app has no privacy manifest (VERIFY whether it
-needs one).
+await licence review (section 6). The iPhone app had no privacy manifest; it now has two (docs/APP-PRIVACY.md), and
+`surface` records what each declares.

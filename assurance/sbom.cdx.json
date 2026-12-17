@@ -313,23 +313,6 @@
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "name": "arbitrary",
-   "properties": [
-    {
-     "name": "sentinel:workspace",
-     "value": "Cargo.toml"
-    }
-   ],
-   "purl": "pkg:cargo/arbitrary@1.5.0",
-   "type": "library",
-   "version": "1.5.0"
-  },
-  {
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
    "name": "arboard",
    "properties": [
     {
@@ -1422,7 +1405,7 @@
    "properties": [
     {
      "name": "sentinel:workspace",
-     "value": "desktop/Cargo.toml"
+     "value": "Cargo.toml"
     }
    ],
    "purl": "pkg:cargo/cfg_aliases@0.2.2",
@@ -1738,6 +1721,23 @@
   {
    "licenses": [
     {
+     "expression": "CC0-1.0 OR MIT-0 OR Apache-2.0"
+    }
+   ],
+   "name": "constant_time_eq",
+   "properties": [
+    {
+     "name": "sentinel:workspace",
+     "value": "Cargo.toml"
+    }
+   ],
+   "purl": "pkg:cargo/constant_time_eq@0.6.2",
+   "type": "library",
+   "version": "0.6.2"
+  },
+  {
+   "licenses": [
+    {
      "expression": "MIT"
     }
    ],
@@ -2000,7 +2000,7 @@
    "properties": [
     {
      "name": "sentinel:workspace",
-     "value": "Cargo.toml"
+     "value": "desktop/Cargo.toml"
     }
    ],
    "purl": "pkg:cargo/crossbeam-utils@0.8.23",
@@ -2363,23 +2363,6 @@
    "purl": "pkg:cargo/deranged@0.5.9",
    "type": "library",
    "version": "0.5.9"
-  },
-  {
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "name": "derive_arbitrary",
-   "properties": [
-    {
-     "name": "sentinel:workspace",
-     "value": "Cargo.toml"
-    }
-   ],
-   "purl": "pkg:cargo/derive_arbitrary@1.5.0",
-   "type": "library",
-   "version": "1.5.0"
   },
   {
    "licenses": [
@@ -2785,23 +2768,6 @@
      "value": "Cargo.toml"
     }
    ],
-   "purl": "pkg:cargo/ecdsa@0.17.0",
-   "type": "library",
-   "version": "0.17.0"
-  },
-  {
-   "licenses": [
-    {
-     "expression": "Apache-2.0 OR MIT"
-    }
-   ],
-   "name": "ecdsa",
-   "properties": [
-    {
-     "name": "sentinel:workspace",
-     "value": "desktop/Cargo.toml"
-    }
-   ],
    "purl": "pkg:cargo/ecdsa@0.17.1",
    "type": "library",
    "version": "0.17.1"
@@ -3193,9 +3159,9 @@
      "value": "Cargo.toml"
     }
    ],
-   "purl": "pkg:cargo/fips204@0.5.0",
+   "purl": "pkg:cargo/fips204@0.5.1",
    "type": "library",
-   "version": "0.5.0"
+   "version": "0.5.1"
   },
   {
    "licenses": [
@@ -5933,6 +5899,23 @@
    "purl": "pkg:cargo/nix@0.29.0",
    "type": "library",
    "version": "0.29.0"
+  },
+  {
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "name": "nix",
+   "properties": [
+    {
+     "name": "sentinel:workspace",
+     "value": "Cargo.toml"
+    }
+   ],
+   "purl": "pkg:cargo/nix@0.32.0",
+   "type": "library",
+   "version": "0.32.0"
   },
   {
    "licenses": [
@@ -9918,6 +9901,23 @@
      "expression": "MIT OR Apache-2.0"
     }
    ],
+   "name": "typed-path",
+   "properties": [
+    {
+     "name": "sentinel:workspace",
+     "value": "Cargo.toml"
+    }
+   ],
+   "purl": "pkg:cargo/typed-path@0.13.0",
+   "type": "library",
+   "version": "0.13.0"
+  },
+  {
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
    "name": "typeid",
    "properties": [
     {
@@ -12424,9 +12424,9 @@
      "value": "Cargo.toml"
     }
    ],
-   "purl": "pkg:cargo/zip@2.6.1",
+   "purl": "pkg:cargo/zip@9.9.0",
    "type": "library",
-   "version": "2.6.1"
+   "version": "9.9.0"
   },
   {
    "licenses": [

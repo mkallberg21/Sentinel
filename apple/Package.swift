@@ -11,7 +11,8 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "sentinel_ffiFFI", path: "SentinelFFI.xcframework"),
-        .target(name: "SentinelKit", dependencies: ["sentinel_ffiFFI"], path: "Sources/SentinelKit"),
+        .target(name: "SentinelKit", dependencies: ["sentinel_ffiFFI"], path: "Sources/SentinelKit",
+                resources: [.copy("PrivacyInfo.xcprivacy")]),
         .testTarget(name: "SentinelKitTests", dependencies: ["SentinelKit"], path: "Tests/SentinelKitTests"),
     ]
 )
