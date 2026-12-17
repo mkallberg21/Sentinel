@@ -162,13 +162,14 @@ fn assert_matches(spec: &Value, schema: &Value, v: &Value, what: &str) {
 fn served_routes() -> BTreeSet<(String, String)> {
     let src = include_str!("../src/lib.rs");
     let mut out = BTreeSet::new();
-    for line in src.lines() {
-        let l = line.trim();
-        if let Some(rest) = l.strip_prefix(".route(\"") {
-            let path = &rest[..rest.find('"').unwrap()];
-            let method = if rest.contains("get(") { "get" } else { "post" };
-            out.insert((method.to_string(), path.to_string()));
-        }
+    // rustfmt may wrap a long `.route(` call, so read the path and handler across line breaks
+    for (i, _) in src.match_indices(".route(") {
+        let rest = src[i + ".route(".len()..].trim_start();
+        let Some(rest) = rest.strip_prefix('"') else { continue };
+        let path = &rest[..rest.find('"').unwrap()];
+        let call = &rest[..rest.find("))").unwrap_or(rest.len())];
+        let method = if call.contains("get(") { "get" } else { "post" };
+        out.insert((method.to_string(), path.to_string()));
     }
     out
 }

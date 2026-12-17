@@ -74,7 +74,7 @@ async fn enroll(app: &axum::Router, member: &str) -> [u8; 32] {
     assert_eq!(st, StatusCode::OK);
     let (inst, secret) = parse_enrollment_uri(e["enrollment_uri"].as_str().unwrap()).unwrap();
     assert_eq!(inst, INST);
-    *secret
+    secret
 }
 
 async fn phone(app: &axum::Router, member: &str) -> Phone {
