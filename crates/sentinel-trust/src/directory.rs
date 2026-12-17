@@ -446,7 +446,7 @@ impl Directory {
         let host = a.split_once('@').map(|(_, d)| d.to_string())?;
         self.entries
             .iter()
-            .find(|e| e.addresses.iter().any(|x| *x == a))
+            .find(|e| e.addresses.contains(&a))
             .or_else(|| self.entries.iter().find(|e| e.domains.iter().any(|d| domain_matches(&host, d))))
             .map(|entry| Match { directory: self, entry })
     }
