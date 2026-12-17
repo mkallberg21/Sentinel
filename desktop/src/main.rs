@@ -1097,13 +1097,9 @@ mod tests {
     #[test]
     fn the_notices_list_every_component_with_its_licence_text() {
         assert!(NOTICES.starts_with("Sentinel for desktop"));
-        for c in ["tauri ", "sentinel-mail", "p256 ", "fips204 "] {
-            if c == "sentinel-mail" {
-                assert!(!NOTICES.contains(c), "our own crates are not third-party");
-            } else {
-                assert!(NOTICES.contains(&format!("
-{c}")), "{c} missing");
-            }
+        assert!(!NOTICES.contains("sentinel-mail"), "our own crates are not third-party");
+        for c in ["tauri ", "serde ", "zeroize "] {
+            assert!(NOTICES.contains(&format!("\n{c}")), "{c} missing");
         }
         assert!(NOTICES.contains("Apache License") && NOTICES.contains("Permission is hereby granted"));
     }
