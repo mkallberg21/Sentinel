@@ -18,6 +18,7 @@
       "crates/sentinel-core/src/shop.rs",
       "crates/sentinel-core/src/subscription.rs",
       "crates/sentinel-core/tests/agent_contact.rs",
+      "crates/sentinel-core/tests/federated.rs",
       "crates/sentinel-core/tests/format_vectors.rs",
       "crates/sentinel-core/tests/fuzz.rs",
       "crates/sentinel-core/tests/safe_code.rs",
