@@ -45,9 +45,9 @@ pub mod alerts;
 pub mod audit;
 pub mod connectors;
 pub mod guard;
-pub mod stats;
 pub mod member_verify;
 pub mod signal;
+pub mod stats;
 pub mod tenants;
 
 /// What an API key may do.

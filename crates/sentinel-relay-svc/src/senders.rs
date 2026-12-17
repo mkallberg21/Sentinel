@@ -691,6 +691,8 @@ async fn export(State(s): State<Senders>, h: HeaderMap) -> Result<Json<Export>, 
             keys: a.pass_keys,
             beacon_url: None,
             emergency_keys: vec![],
+            // self-serve senders cannot list automated assistants yet (docs/AGENT-CONTACT.md)
+            agents: vec![],
         });
     }
     institutions.sort_by(|a, b| a.id.cmp(&b.id));
