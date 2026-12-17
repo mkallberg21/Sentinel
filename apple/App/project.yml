@@ -14,7 +14,11 @@ targets:
       properties:
         com.apple.security.application-groups: [group.com.projectrobz.sentinel]
     platform: iOS
-    sources: [Sources]
+    sources:
+      - Sources
+      # App Store privacy manifest (docs/APP-PRIVACY.md); SentinelKit carries its own
+      - path: PrivacyManifest/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: SentinelKit
       - target: SentinelMessageFilter

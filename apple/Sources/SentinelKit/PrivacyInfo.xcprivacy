@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  SentinelKit privacy manifest (docs/APP-PRIVACY.md). SentinelKit is linked into the app and
+  all four extensions, so this file travels with the code that calls these APIs:
+  - UserDefaults: settings (SentinelService) and the App Group store the app shares with its
+    extensions (SharedState).
+  - System boot time: the engine (Rust, through the XCFramework) measures how long each check
+    took with a monotonic clock (erasure gate, guardian). Elapsed time inside the app only;
+    never sent anywhere. VERIFY with Xcode's privacy report that this category is needed.
+  SentinelKit tracks nobody and collects nothing by itself; the app's own manifest declares
+  what the app sends.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,86 @@
+{
+  "about": "Advisories from cargo audit that a person has reviewed (scripts/assurance/scan.py advisories). Each entry says why it is acceptable for now and when to look again. Remove an entry once the crate is gone or fixed. Reviews are proposals until a person approves the pull request that adds them.",
+  "reviewed": [
+    {
+      "id": "RUSTSEC-2026-0620",
+      "crate": "curve25519-dalek 4.1.3",
+      "path": "bulletproofs 5.0.0 > sentinel-zk (guardian summary range proofs)",
+      "verdict": "not affected",
+      "reason": "Only the AVX-512 backend is wrong. In 4.0.0 to 4.1.3 that backend exists only when built with a nightly compiler; rust-toolchain.toml pins stable 1.100.0, and the phones are ARM. Fixed in 5.1.0, which bulletproofs 5.0.0 cannot use yet. Do not build with nightly or set curve25519_dalek_backend.",
+      "action": "Move to a bulletproofs release on curve25519-dalek 5.1 or later when one ships.",
+      "review_by": "2027-03-01"
+    },
+    {
+      "id": "RUSTSEC-2023-0086",
+      "crate": "lexical-core 0.7.6",
+      "path": "nom 5 > imap 2.4.1 and imap-proto 0.10.2 > sentinel-mail (Inbox Check: desktop, and iPhone through the sentinel-ffi `mail` feature; not Android)",
+      "verdict": "accepted for now",
+      "reason": "Unsound code in number parsing; no exploit is known. Inbox Check only connects over TLS to a mail server the person chose and reads headers. imap 2.4 is the newest stable release.",
+      "action": "Move sentinel-mail to an IMAP client without nom 5 (for example imap 3 or async-imap) before Inbox Check is offered beyond the pilot.",
+      "review_by": "2027-03-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0283",
+      "crate": "clear_on_drop 0.2.5",
+      "path": "bulletproofs 5.0.0 > sentinel-zk",
+      "verdict": "accepted for now",
+      "reason": "Unmaintained, not known to be vulnerable. Used by bulletproofs to wipe proof secrets; guardian summaries prove a band, never counts.",
+      "action": "Same move as RUSTSEC-2026-0620.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0543",
+      "crate": "chrono 0.4.x",
+      "path": "imap 2.4.1 > sentinel-mail",
+      "verdict": "accepted for now",
+      "reason": "Unmaintained, not known to be vulnerable. Used by imap for message dates only.",
+      "action": "Goes away with the IMAP client move under RUSTSEC-2023-0086.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0374",
+      "crate": "basic-toml 0.1.10",
+      "path": "askama_derive (UniFFI binding generation, build time only)",
+      "verdict": "accepted for now",
+      "reason": "Unmaintained, not known to be vulnerable. Runs only when building, on our own templates; not shipped in any app.",
+      "action": "Follow UniFFI upgrades.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0192",
+      "crate": "ttf-parser 0.25.1",
+      "path": "ab_glyph (desktop dev-dependency, test images only)",
+      "verdict": "accepted for now",
+      "reason": "Unmaintained, not known to be vulnerable. Used only by desktop tests to draw text into test images; not shipped.",
+      "action": "None needed unless it moves into a shipped dependency.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0370",
+      "crate": "zvariant 4.2.0 and 5.15.1",
+      "path": "zbus > tauri-plugin-notification and Tauri (desktop on Linux only)",
+      "verdict": "accepted for now",
+      "reason": "Unmaintained, not known to be vulnerable. D-Bus support for Linux desktop notifications; checked with cargo tree that the Windows and macOS builds do not include it, and no Linux desktop build is offered yet.",
+      "action": "Follow Tauri upgrades; review again before offering a Linux desktop build.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0371",
+      "crate": "zbus_names 3.0.0 and 4.3.5",
+      "path": "zbus (desktop on Linux only)",
+      "verdict": "accepted for now",
+      "reason": "As RUSTSEC-2026-0370.",
+      "action": "As RUSTSEC-2026-0370.",
+      "review_by": "2027-06-01"
+    },
+    {
+      "id": "RUSTSEC-2026-0372",
+      "crate": "zvariant_derive 4.2.0 and 5.15.1",
+      "path": "zbus (desktop on Linux only)",
+      "verdict": "accepted for now",
+      "reason": "As RUSTSEC-2026-0370.",
+      "action": "As RUSTSEC-2026-0370.",
+      "review_by": "2027-06-01"
+    }
+  ]
+}
