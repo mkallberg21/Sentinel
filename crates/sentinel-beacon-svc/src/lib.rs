@@ -28,6 +28,8 @@
 //! production the signing key lives in an HSM and the customer secrets in the
 //! institution's own database, encrypted; both are milestone 3 deployment work.
 
+#![forbid(unsafe_code)]
+
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};

@@ -10,6 +10,8 @@
 //! * [`transparency`]: federated registry releases: k-of-n signers, an RFC 9162 transparency
 //!   log with witness cosigning, checked offline.
 
+#![forbid(unsafe_code)]
+
 pub mod hybrid;
 pub mod pass;
 pub mod pq;

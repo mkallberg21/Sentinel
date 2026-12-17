@@ -9,6 +9,8 @@
 //! Patent guardrails (docs/SHIELD.md): no rule here listens to a call, reads its content, or
 //! scores the calling number; "call in progress" is a yes or no from the platform.
 
+#![forbid(unsafe_code)]
+
 pub mod breach;
 pub mod catalog;
 pub mod scan;

@@ -66,7 +66,7 @@ part of the pull request, so a person sees and approves it.
 | Check | What it does | Status |
 |---|---|---|
 | `secrets` | private key blocks, cloud, GitHub, Stripe, Slack, Google and Twilio tokens, secret-looking assignments, key files; `--history` scans all of git history | **Built**. Allowlist `assurance/secrets-allowlist.txt`, one reason per line |
-| `unsafe` | every `unsafe` in our Rust needs a `SAFETY` comment; new undocumented ones fail; lists crates that could `forbid(unsafe_code)` | **Built**. 55 existing undocumented sites tracked (section 7) |
+| `unsafe` | every `unsafe` in our Rust needs a `SAFETY` comment; new undocumented ones fail; lists crates that could `forbid(unsafe_code)` | **Built**. All 55 sites documented (F-20, fixed; the review found F-24); the baseline is empty, so any new undocumented one fails |
 | `surface` | Android permissions, exported components, intent filters, backup and cleartext settings, network security config; iPhone entitlements, extension points, usage descriptions, privacy manifest; browser extension permissions and CSP; desktop CSP and capabilities | **Built**. Any drift fails until a person updates the baseline |
 | `storage` | world-readable files, WebView bridges, trust-all certificate code, backups, secrets in plain preferences or `UserDefaults`, disabled App Transport Security, `eval` in the extension, disabled TLS checks | **Built**, rule-based |
 | `sbom` | CycloneDX 1.5 SBOM of the Rust workspaces and Android libraries (`assurance/sbom.cdx.json`), licence policy, dependency diff | **Built**. Android licences come from their POMs: GAP |
@@ -202,7 +202,7 @@ survivor was a real gap and is closed (F-21): the classical half of a hybrid sig
 have stopped binding the body without any test noticing.
 
 **Scans.** No secrets in tracked files (two allowlisted test fixtures). 55 `unsafe` sites with
-no `SAFETY` comment (F-20, open). No insecure storage or transport pattern. App surfaces,
+no `SAFETY` comment (F-20; since documented, and F-24 fixed). No insecure storage or transport pattern. App surfaces,
 749 dependencies and 9 cryptographic assets recorded as baselines. 14 MPL-2.0 dependencies
 await licence review (section 6). The iPhone app had no privacy manifest; it now has two (docs/APP-PRIVACY.md), and
 `surface` records what each declares.

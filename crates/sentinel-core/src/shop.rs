@@ -119,6 +119,8 @@ pub struct ShopVerdict {
     pub site: String,
     pub headline: String,
 }
+// SAFETY: Strings, Options of Strings, plain enums and a Vec of a plain enum; derived Clone
+// copies every byte, with no Rc, Arc, Cow or references.
 unsafe impl sentinel_erasure::Export for ShopVerdict {}
 
 pub const DANGER_AT: u32 = 5;
