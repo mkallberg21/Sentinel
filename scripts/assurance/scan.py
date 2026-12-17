@@ -9,6 +9,9 @@ and nightly.
   scan.py storage               insecure storage and transport patterns in the app code
   scan.py sbom                  regenerate assurance/sbom.cdx.json, check licences, diff
   scan.py cbom                  regenerate assurance/cbom.json (cryptography in use), diff
+  scan.py advisories            known vulnerabilities and unmaintained or unsound crates
+                                (cargo audit, both workspaces); each one must be reviewed in
+                                assurance/advisories-reviewed.json, and reviews expire
   scan.py all                   everything above; exit 1 if anything needs a person
   scan.py <check> --accept      write the current state as the new baseline (a person reviews
                                 the diff in the pull request)
@@ -19,6 +22,7 @@ import fnmatch
 import json
 import os
 import re
+import datetime
 import subprocess
 import sys
 
@@ -414,8 +418,69 @@ def scan_cbom():
     return [f"cryptography change (needs a person): {x}" for x in d]
 
 
+# ---------------------------------------------------------------- advisories
+
+
+def cargo_audit(workspace):
+    """cargo audit as JSON for one workspace. Uses the local advisory database when the
+    latest cannot be fetched, and says so."""
+    cwd = os.path.join(ROOT, workspace)
+    notes = []
+    for extra in ([], ["--no-fetch"]):
+        try:
+            r = subprocess.run(["cargo", "audit", "--json", "-q", *extra], cwd=cwd, capture_output=True, timeout=600)
+        except FileNotFoundError:
+            return None, ["cargo audit is not installed (cargo install cargo-audit --locked)"]
+        except subprocess.TimeoutExpired:
+            notes.append("cargo audit timed out")
+            continue
+        try:
+            return json.loads(r.stdout.decode("utf-8", "replace")), notes
+        except ValueError:
+            notes.append(f"advisory database not updated ({workspace or '.'}); used the local copy")
+    return None, notes + [f"cargo audit gave no result for {workspace or '.'}"]
+
+
+def scan_advisories():
+    path = os.path.join(BASE, "advisories-reviewed.json")
+    reviewed = {r["id"]: r for r in json.load(open(path, encoding="utf-8"))["reviewed"]} if os.path.exists(path) else {}
+    today = datetime.date.today().isoformat()
+    problems, seen = [], set()
+    for ws in ("", "desktop"):
+        report, notes = cargo_audit(ws)
+        for n in notes:
+            print(f"  note: {n}")
+        if report is None:
+            problems.append(f"advisories not checked for {ws or 'the main workspace'}: {notes[-1]}")
+            continue
+        found = [("vulnerability", v) for v in report["vulnerabilities"]["list"]]
+        found += [(kind, w) for kind, ws_ in report.get("warnings", {}).items() for w in ws_ if w.get("advisory")]
+        for kind, v in found:
+            a, pkg = v["advisory"], v["package"]
+            key = (a["id"], pkg["name"], pkg["version"])
+            if key in seen:
+                continue
+            seen.add(key)
+            r = reviewed.get(a["id"])
+            where = f"{a['id']} {pkg['name']} {pkg['version']} ({kind}): {a['title'][:90]}"
+            if r is None:
+                problems.append(f"advisory not reviewed (needs a person): {where}")
+            elif r.get("review_by", "") < today:
+                problems.append(f"advisory review expired {r.get('review_by')} (needs a person): {where}")
+            else:
+                print(f"  reviewed, {r['verdict']} until {r['review_by']}: {where}")
+        # yanked crates carry no advisory; a lockfile update usually fixes them
+        for w in report.get("warnings", {}).get("yanked", []):
+            p = w["package"]
+            problems.append(f"yanked crate in {ws or 'main'} Cargo.lock: {p['name']} {p['version']}")
+    live = {k[0] for k in seen}
+    for gone in sorted(set(reviewed) - live):
+        print(f"  no longer present, remove the review: {gone}")
+    return problems
+
+
 CHECKS = {"secrets": scan_secrets, "unsafe": scan_unsafe, "surface": scan_surface, "storage": scan_storage,
-          "sbom": scan_sbom, "cbom": scan_cbom}
+          "sbom": scan_sbom, "cbom": scan_cbom, "advisories": scan_advisories}
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
