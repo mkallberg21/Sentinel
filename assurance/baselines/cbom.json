@@ -11,6 +11,7 @@
       "crates/sentinel-core/examples/real_sms.rs",
       "crates/sentinel-core/src/advisory.rs",
       "crates/sentinel-core/src/beacon.rs",
+      "crates/sentinel-core/src/conformance.rs",
       "crates/sentinel-core/src/demo.rs",
       "crates/sentinel-core/src/engine.rs",
       "crates/sentinel-core/src/guardian.rs",
