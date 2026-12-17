@@ -19,6 +19,9 @@ targets:
       # App Store privacy manifest (docs/APP-PRIVACY.md); SentinelKit carries its own
       - path: PrivacyManifest/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # open-source notices (scripts/notices/generate.py)
+      - path: Notices/third-party-notices.txt
+        buildPhase: resources
     dependencies:
       - package: SentinelKit
       - target: SentinelMessageFilter

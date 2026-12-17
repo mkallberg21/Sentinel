@@ -440,8 +440,26 @@ struct ContentView: View {
                     if !model.demo.isEmpty { Text(model.demo) }
                 }
                 Section { Text("Sample registry (fictional institutions)").font(.footnote) }
+                Section { NavigationLink("Open-source licences") { NoticesView() } }
             }
             .navigationTitle("Sentinel")
         }
+    }
+}
+
+/// Open-source notices for the third-party software built into the app
+/// (Notices/third-party-notices.txt, made by scripts/notices/generate.py).
+struct NoticesView: View {
+    private let paragraphs: [String] = {
+        guard let url = Bundle.main.url(forResource: "third-party-notices", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return ["The notices file is missing from this build."] }
+        return text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .newlines) }.filter { !$0.isEmpty }
+    }()
+
+    var body: some View {
+        List(Array(paragraphs.enumerated()), id: \.offset) { p in
+            Text(p.element).font(.caption2)
+        }
+        .navigationTitle("Open-source licences")
     }
 }

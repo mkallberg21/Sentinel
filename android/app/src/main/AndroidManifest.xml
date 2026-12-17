@@ -83,6 +83,10 @@
         </activity>
 
         <!-- Share-to-check: any text or link can be shared to Sentinel from any app. -->
+        <!-- open-source notices; internal only -->
+        <activity
+            android:name=".NoticesActivity"
+            android:exported="false" />
         <activity
             android:name=".ShareActivity"
             android:exported="true"

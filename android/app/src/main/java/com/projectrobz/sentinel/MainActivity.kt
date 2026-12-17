@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
                         onPermissions = {
                             permissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.POST_NOTIFICATIONS))
                         },
+                        onNotices = { NoticesActivity.open(this@MainActivity) },
                     )
                     }
                 }
@@ -153,7 +154,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, onLinkGuard: (Boolean) -> Unit, onPermissions: () -> Unit) {
+private fun Home(
+    app: SentinelApp,
+    onScreening: () -> Unit,
+    onScan: () -> Unit,
+    onLinkGuard: (Boolean) -> Unit,
+    onPermissions: () -> Unit,
+    onNotices: () -> Unit,
+) {
     var mode by remember { mutableStateOf("balanced") }
     var input by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<Verdict?>(null) }
@@ -303,5 +311,7 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         for (e in app.history.reversed().take(20)) {
             Text("${e.channel}: ${e.verdict.headline}", style = MaterialTheme.typography.bodySmall)
         }
+
+        TextButton(onClick = onNotices) { Text("Open-source licences") }
     }
 }
