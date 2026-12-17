@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Sentinel app privacy manifest. What each declaration rests on: docs/APP-PRIVACY.md.
+  No tracking, no tracking domains, no advertising or analytics code.
+  Collected (leaves the phone and is kept by the Sentinel service), not linked to the person:
+  - scam reports: a keyed fingerprint of a reported store or number, signed with a report-only
+    key, plus that key's one-time registration;
+  - Family Guardian alerts: sealed on the phone for the guardian's device (AES-256-GCM), held
+    by the service until collected; the service cannot read them.
+  Both are declared as Other Data Types for App Functionality. Owner to confirm against the
+  App Store Connect answers before submission (VERIFY).
+  Required-reason APIs are declared in SentinelKit's own manifest.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>

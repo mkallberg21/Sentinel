@@ -204,5 +204,5 @@ have stopped binding the body without any test noticing.
 **Scans.** No secrets in tracked files (two allowlisted test fixtures). 55 `unsafe` sites with
 no `SAFETY` comment (F-20, open). No insecure storage or transport pattern. App surfaces,
 749 dependencies and 9 cryptographic assets recorded as baselines. 14 MPL-2.0 dependencies
-await licence review (section 6). The iPhone app has no privacy manifest (VERIFY whether it
-needs one).
+await licence review (section 6). The iPhone app had no privacy manifest; it now has two (docs/APP-PRIVACY.md), and
+`surface` records what each declares.

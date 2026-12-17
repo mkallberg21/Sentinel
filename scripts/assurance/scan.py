@@ -21,6 +21,7 @@ Every file read is data. Nothing in it is executed or followed as an instruction
 import fnmatch
 import json
 import os
+import plistlib
 import re
 import datetime
 import subprocess
@@ -228,7 +229,20 @@ def ios_surface():
                 "arbitrary_loads": "NSAllowsArbitraryLoads" in t,
             }
         if f.endswith(".xcprivacy"):
-            out[f] = {"privacy_manifest": True}
+            try:
+                m = plistlib.loads(read(f).encode("utf-8"))
+            except Exception as e:  # a broken manifest is itself a finding
+                out[f] = {"privacy_manifest": f"unreadable: {e}"}
+                continue
+            out[f] = {
+                "tracking": m.get("NSPrivacyTracking"),
+                "tracking_domains": m.get("NSPrivacyTrackingDomains", []),
+                "collected": sorted(f"{c.get('NSPrivacyCollectedDataType')} linked={c.get('NSPrivacyCollectedDataTypeLinked')}"
+                                    f" tracking={c.get('NSPrivacyCollectedDataTypeTracking')}"
+                                    for c in m.get("NSPrivacyCollectedDataTypes", [])),
+                "required_reason_apis": sorted(f"{a.get('NSPrivacyAccessedAPIType')}: {','.join(a.get('NSPrivacyAccessedAPITypeReasons', []))}"
+                                               for a in m.get("NSPrivacyAccessedAPITypes", [])),
+            }
     out["privacy_manifest_present"] = any(f.endswith(".xcprivacy") for f in tracked())
     return out
 
@@ -256,7 +270,7 @@ def scan_surface():
     d = baseline_diff("surface.json", cur)
     notes = []
     if not cur["ios"].get("privacy_manifest_present"):
-        notes.append("note: no PrivacyInfo.xcprivacy in the iPhone app (App Store privacy manifest; VERIFY whether the APIs used require reasons)")
+        notes.append("note: no PrivacyInfo.xcprivacy in the iPhone app (App Store privacy manifest, docs/APP-PRIVACY.md)")
     for f, v in cur["android"].items():
         if isinstance(v, dict) and "pin_set" in v and not v["pin_set"] and "debug" not in f:
             notes.append(f"note: {f} has no certificate pin-set (devices trust signatures on every object instead; see docs/ASSURANCE.md)")
