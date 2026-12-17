@@ -8,6 +8,12 @@
 //! without limit), untagged responses the parser does not know are skipped rather than
 //! ending the session, and every consumed byte of the read buffer is zeroed before it is
 //! released, since it holds mail content and the password echo-free command text.
+//!
+//! Bytes above 0x7F outside literals are replaced with `?` before parsing. RFC 3501 allows
+//! only 7-bit text there (mail content arrives in literals, which are left untouched), and
+//! `imap-proto` 0.17 panics on a response code followed by a multi-byte character, so a
+//! greeting of `* OK [READ-ONLY]` and one 8-bit byte crashed the client (finding F-25,
+//! found by the `imap_server` fuzz target).
 
 use std::io::{Read, Write};
 
@@ -86,6 +92,21 @@ fn literal_len(line: &[u8]) -> Result<Option<usize>, String> {
         return Err("the mail server sent a response that is too large".into());
     }
     Ok(Some(std::str::from_utf8(digits).unwrap_or("0").parse().unwrap_or(usize::MAX)))
+}
+
+/// Replaces bytes above 0x7F outside literals in one complete response with `?`.
+fn mask_8bit_outside_literals(frame: &mut [u8]) {
+    let mut pos = 0;
+    while pos < frame.len() {
+        let nl = frame[pos..].windows(2).position(|w| w == b"\r\n").map_or(frame.len(), |n| pos + n);
+        let literal = literal_len(&frame[pos..nl]).ok().flatten();
+        for b in &mut frame[pos..nl] {
+            if *b > 0x7f {
+                *b = b'?';
+            }
+        }
+        pos = nl + 2 + literal.unwrap_or(0);
+    }
 }
 
 fn quotable(s: &[u8]) -> bool {
@@ -264,6 +285,7 @@ impl<S: Stream> Session<S> {
     fn read_frame(&mut self) -> Result<usize, String> {
         loop {
             if let Some(n) = frame_len(&self.buf)? {
+                mask_8bit_outside_literals(&mut self.buf[..n]);
                 return Ok(n);
             }
             // size the buffer once for an announced literal, so it does not grow (and leave
@@ -473,6 +495,31 @@ s4 LOGOUT\r\n"
         assert!(e.contains("too large"), "{e}");
         assert!(s.buf.capacity() < 1024 * 1024);
         assert_eq!(frame_len(format!("* 1 FETCH (BODY[] {{{}}}\r\n", MAX_RESPONSE + 1).as_bytes()).unwrap_err(), e);
+    }
+
+    #[test]
+    fn eight_bit_text_after_a_response_code_does_not_crash_the_client() {
+        // F-25: the fuzzer's minimized input; imap-proto 0.17 panicked slicing the text
+        let mut script = Script::new(b"* OK [READ-ONLY]\x8b\r\n", 64);
+        assert!(Session::new(&mut script).is_ok());
+        let mut script = Script::new(b"* OK ready\r\ns1 NO [AUTHENTICATIONFAILED]\xc3\xa9chec\r\n", 64);
+        let mut s = Session::new(&mut script).unwrap();
+        assert_eq!(s.login("a", "b").unwrap_err(), "sign-in failed: [AUTHENTICATIONFAILED]??chec");
+    }
+
+    #[test]
+    fn eight_bit_bytes_inside_a_message_are_left_alone() {
+        let body = "From: a@b.example\r\nSubject: caf\u{e9}\r\n\r\nna\u{ef}ve {3}\r\n".as_bytes();
+        let mut reply = b"* OK ready\r\ns1 OK in\r\n".to_vec();
+        reply.extend_from_slice(format!("* 1 FETCH (UID 7 BODY[] {{{}}}\r\n", body.len()).as_bytes());
+        reply.extend_from_slice(body);
+        reply.extend_from_slice(b")\r\ns2 OK done \xff\r\n");
+        let mut script = Script::new(&reply, 5);
+        let mut s = Session::new(&mut script).unwrap();
+        s.login("a", "b").unwrap();
+        let mut got = Vec::new();
+        s.fetch_bodies("1:*", false, |uid, b| got.push((uid, b.to_vec()))).unwrap();
+        assert_eq!(got, vec![(Some(7), body.to_vec())]);
     }
 
     #[test]

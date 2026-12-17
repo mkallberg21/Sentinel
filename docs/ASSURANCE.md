@@ -182,11 +182,13 @@ after a speed fix. 854,608 inputs in all; 2 distinct crashes.
 | `range_proof` | 226 | 3,513 | 628 |
 | `ohttp` | 230 | 1,893 | 188 |
 | `ffi_boundary` | 24 | 11,435 | 730 |
+| `imap_server` (17 December, two 15-minute runs) | 24 | 1,594 | 516 |
 
 | Crash | Triage said | What it was | Now |
 |---|---|---|---|
 | `qr_image` d2692931204c | medium: panic on outside input | A real defect in the QR decoder the desktop uses (rqrr 0.11.0): a crafted 37 by 37 image panics it | **Fixed**, F-22: the desktop catches it and still zeroes the screenshot; input stored as a regression |
 | `guardian` b0a445fdbb53 | **critical**: an envelope the device never sent was accepted | A mistake in the fuzz target, not in Sentinel: the fuzzer changed one hex digit to upper case, which decodes to the same ciphertext, and the target compared text instead of bytes | Target fixed to compare bytes; input stored as a regression |
+| `imap_server` 6c9830ebefd0 (17 December) | medium: panic on outside input | A real defect in the IMAP response parser the new Inbox Check client uses (imap-proto 0.17.0): an 8-bit byte after a response code panics it | **Fixed** before merge, F-25: the client masks 8-bit bytes outside literals; second run of 22,160 inputs found nothing; input stored as a regression |
 | `engine_surfaces` (timeout) | not reproduced | 2 seconds of call audio took over 10 s under the sanitizer and 0.63 s without it | Target limited to half a second of audio; triage now times every hang without the sanitizer before calling it a product hang |
 
 The second row is why severity from fixed rules is only a starting point: a person read the
