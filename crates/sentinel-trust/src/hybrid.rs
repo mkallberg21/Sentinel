@@ -94,6 +94,25 @@ mod tests {
         mixed.ec = other.sign("registry", "body").ec;
         assert!(!verify(&k.public(), "registry", "body", &mixed), "a valid EC half from another key");
     }
+    /// Each half binds the body and the kind on its own, so a forgery needs both schemes
+    /// broken. Found by mutation testing: with the classical message emptied, every other
+    /// test still passed because the post-quantum half alone refused (docs/ASSURANCE.md).
+    #[test]
+    fn each_half_binds_the_body_by_itself() {
+        let k = HybridKeyPair::generate();
+        assert_eq!(ec_message("registry", "b"), "sentinel-registry/v1|b", "classical message form");
+        let a = k.sign("registry", "body A");
+        let b = k.sign("registry", "body B");
+        // the classical half from body A with a valid post-quantum half for body B
+        let ec_only = HybridSig { ec: a.ec.clone(), pq: b.pq.clone() };
+        assert!(!verify(&k.public(), "registry", "body B", &ec_only), "classical half must bind the body");
+        let pq_only = HybridSig { ec: b.ec.clone(), pq: a.pq.clone() };
+        assert!(!verify(&k.public(), "registry", "body B", &pq_only), "post-quantum half must bind the body");
+        // and the kind: a quorum signature's classical half is not a registry one
+        let q = k.sign("registry-quorum", "body B");
+        let kind_mix = HybridSig { ec: q.ec, pq: b.pq };
+        assert!(!verify(&k.public(), "registry", "body B", &kind_mix), "classical half must bind the kind");
+    }
     #[test]
     #[should_panic(expected = "hybrid keys sign only")]
     fn signing_another_kind_is_refused() {

@@ -141,7 +141,13 @@ This is not new cryptography; each piece is used as its source specifies.
 
 The construction (RFC 9162 trees, witness cosigning in the style of the C2SP tlog-witness protocol, k-of-n multisignature) is to be reviewed in the external crypto audit (milestone 6) like the rest of the trust layer.
 
-Status: **Library and tests only** (`sentinel_trust::transparency`): RFC 9162 tree hashing checked against the Certificate Transparency reference vectors, every inclusion and consistency proof for trees of 1 to 40 leaves plus wrong-leaf, wrong-index, wrong-size, truncated-path and forked-history controls, 2-of-3 quorum, witness cosigning, fork refusal and the offline refusal of forged and unlogged releases. **GAP**: the apps still pin a single root and verify format 1 releases; the log server, witness service, the `/v1/registry` route serving a federated release with its consistency proof, the device state for the accepted checkpoint, the FFI entry point and the CLI tooling for signers are not built.
+**Bundle.** What a service serves (`GET /v1/registry/federated`) and a device downloads: `{format: 1, federated, consistency}`, where `consistency` maps every earlier log size (decimal) to the consistency proof from it to this checkpoint, so a device checks the bundle against whatever checkpoint it accepted before without asking for a proof made for it.
+
+**Device state.** The engine keeps the last accepted checkpoint with the registry serial (`Durable.checkpoint`), starts from a saved bundle (`Sentinel::resume_federated`, FFI `resume_federated`), takes newer bundles (`update_registry_federated`), and once a federation policy is pinned refuses single-root updates (`quorum`), so the old root alone can no longer change the registry.
+
+**Operator tooling.** `sentinel registry quorum-start | quorum-sign | log-keygen | policy | publish | verify-federated`: a release is started from a source file, each signer adds its signature on its own machine, the log appends it, signs a checkpoint and has the witnesses check consistency and cosign (development form: witnesses run in the same command with their state kept beside their keys), and the bundle is written for the relay service (`--federated-registry-file`).
+
+Status: **Built in the engine, FFI, relay service and CLI** (`tests/federated.rs`: one history across updates and restarts, rollback, single-root updates refused; forged, one-signer, proof-stripped and forked bundles refused; `sentinel-cli/tests/federated_release.rs`: the operator cycle end to end). **Library and tests** (`sentinel_trust::transparency`): RFC 9162 tree hashing checked against the Certificate Transparency reference vectors, every inclusion and consistency proof for trees of 1 to 40 leaves plus wrong-leaf, wrong-index, wrong-size, truncated-path and forked-history controls, 2-of-3 quorum, witness cosigning, fork refusal and the offline refusal of forged and unlogged releases. **GAP**: the Android, iPhone and desktop apps do not yet pin a federation policy, because none exists until the three signers and the witnesses do (they keep using the single root); witnesses as separate services run by independent operators; log monitoring.
 
 ## 10. Platform evidence used alongside
 
@@ -195,7 +201,7 @@ What an implementer can check today:
 |---|---|
 | Registry, enrollment, beacon, Sender Pass, safe code, emergency stop | Built and tested, in the apps |
 | Oblivious relay for beacon and registry downloads | Built; production needs a separate relay operator |
-| Federated registry (quorum, transparency log, witnesses) | Library and tests; not in the apps; no signers, log or witnesses operating |
+| Federated registry (quorum, transparency log, witnesses) | Engine, FFI, relay route and operator CLI built and tested; apps not switched over until the signers and witnesses exist |
 | Conformance suite | Positive format vectors only |
 | Multi-CDN mirrors and institution-hosted copies | GAP: releases are self-verifying, so any copy works, but no mirror is set up |
 | Independent implementation, external audit | GAP |
