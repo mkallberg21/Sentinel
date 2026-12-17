@@ -38,6 +38,7 @@ pub mod gateway;
 pub mod intel;
 pub mod proxy;
 pub mod report;
+pub mod senders;
 pub use intel::Intel;
 use std::sync::{Arc, Mutex};
 
@@ -263,20 +264,26 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
             }
         }
     };
-    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve))).merge(ask_forwarder(sources_for_ask))
+    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve)))
+        .merge(forwarder(sources_for_ask.clone(), "/v1/ask/{institution}", "/ask"))
+        .merge(forwarder(sources_for_ask.clone(), "/v1/member-key/{institution}", "/member-key"))
+        .merge(forwarder(sources_for_ask, "/v1/member-verify/answer/{institution}", "/member-verify/answer"))
 }
 
-/// `POST /v1/ask/{institution}`: a member alert for the institution's fraud team
-/// (docs/MEMBER-ALERTS.md), forwarded to the institution's service next to its beacon
-/// (`.../v1/beacon` becomes `.../v1/ask`). Reached through the oblivious relay, so the
-/// institution never sees the phone's address; this service sees a tag that changes every
-/// minute and cannot tell which member sent it. Still forwarded during an emergency stop:
-/// members reaching their institution matter most then.
-fn ask_forwarder(sources: Arc<HashMap<String, String>>) -> Router {
+/// Member requests forwarded to the institution's service next to its beacon
+/// (`.../v1/beacon` becomes `.../v1<suffix>`): `POST /v1/ask/{institution}`, a member alert
+/// for the fraud team (docs/MEMBER-ALERTS.md); `POST /v1/member-key/{institution}` and
+/// `POST /v1/member-verify/answer/{institution}`, caller verification
+/// (docs/CALLER-VERIFICATION.md). Reached through the oblivious relay, so the institution
+/// never sees the phone's address; this service sees a tag that changes every minute and
+/// cannot tell which member sent it. Still forwarded during an emergency stop: members
+/// reaching their institution matter most then.
+fn forwarder(sources: Arc<HashMap<String, String>>, route: &'static str, suffix: &'static str) -> Router {
     let forward = move |Path(id): Path<String>, body: axum::body::Bytes| {
         let sources = sources.clone();
         async move {
-            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}/ask")) else {
+            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}{suffix}"))
+            else {
                 return StatusCode::NOT_FOUND.into_response();
             };
             if serde_json::from_slice::<serde_json::Value>(&body).is_err() {
@@ -305,7 +312,7 @@ fn ask_forwarder(sources: Arc<HashMap<String, String>>) -> Router {
             }
         }
     };
-    Router::new().route("/v1/ask/{institution}", post(forward)).layer(DefaultBodyLimit::max(4096))
+    Router::new().route(route, post(forward)).layer(DefaultBodyLimit::max(4096))
 }
 
 type RangeCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;

@@ -34,6 +34,16 @@ struct Args {
     /// Signed registry to serve at /v1/registry.
     #[arg(long)]
     registry_file: Option<String>,
+    /// Serve self-serve sender onboarding (docs/SENDER-NETWORK.md), keeping applications in
+    /// this file. Needs --senders-operator-token-file and --senders-key-file.
+    #[arg(long)]
+    senders_file: Option<String>,
+    /// The operator's bearer token for review, suspend, export and metrics.
+    #[arg(long)]
+    senders_operator_token_file: Option<String>,
+    /// 32-byte hex key for domain proof tokens (created if missing).
+    #[arg(long)]
+    senders_key_file: Option<String>,
     /// JSON object of institution id to beacon URL; serves /v1/beacon/{id} from them.
     #[arg(long)]
     beacon_sources: Option<String>,
@@ -121,6 +131,41 @@ async fn main() {
             serde_json::from_str(&std::fs::read_to_string(f).expect("read beacon sources"))
                 .expect("beacon sources JSON");
         app = sentinel_relay_svc::with_beacon_proxy_and_stops(app, m, stops.clone());
+    }
+    if let Some(f) = &a.senders_file {
+        use sentinel_relay_svc::senders::{self, Providers, Senders};
+        let token =
+            std::fs::read_to_string(a.senders_operator_token_file.as_ref().expect("--senders-operator-token-file"))
+                .expect("read operator token");
+        let kf = a.senders_key_file.as_ref().expect("--senders-key-file");
+        let key: [u8; 32] = match std::fs::read_to_string(kf) {
+            Ok(h) => hex::decode(h.trim()).ok().and_then(|b| b.try_into().ok()).expect("senders key: 32-byte hex"),
+            Err(_) => {
+                let mut k = [0u8; 32];
+                rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+                std::fs::write(kf, hex::encode(k)).expect("write senders key");
+                k
+            }
+        };
+        // organizations already listed, for the name-collision check
+        let listed = a
+            .registry_file
+            .as_ref()
+            .and_then(|r| std::fs::read_to_string(r).ok())
+            .and_then(|t| serde_json::from_str::<sentinel_trust::registry::SignedRegistry>(&t).ok())
+            .map(|r| r.body.institutions)
+            .unwrap_or_default();
+        let providers = Providers {
+            fetch_well_known: senders::fetch_well_known,
+            // no SMS or voice provider account yet: number proofs cannot be sent (GAP)
+            send_code: senders::no_sms,
+            rdap: sentinel_relay_svc::intel::rdap_lookup,
+            lei_name: senders::gleif_lei_name,
+            clock: now,
+        };
+        let s = Senders::new(providers, listed, token.trim(), key).with_file(f.into()).expect("senders file");
+        println!("sender onboarding: {} applications", s.count());
+        app = senders::with_senders(app, s);
     }
     if !a.breach_upstream.is_empty() {
         app = sentinel_relay_svc::with_breach_proxy(app, a.breach_upstream.clone());

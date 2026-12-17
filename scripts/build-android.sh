@@ -17,3 +17,6 @@ cargo run -q -p sentinel-ffi --features cli --bin uniffi-bindgen -- \
   generate --library "$LIB" --language kotlin --no-format --out-dir "$APP/uniffi"
 ls -R "$APP/jniLibs" | head -20
 echo "bindings: $(find "$APP/uniffi" -name '*.kt')"
+# the SDK library module builds from the same generated sources (docs/SDK.md)
+SDK="$ROOT/android/sentinel-sdk/build/generated"
+rm -rf "$SDK" && mkdir -p "$SDK" && cp -r "$ROOT/android/app/build/generated/jniLibs" "$ROOT/android/app/build/generated/uniffi" "$SDK/"

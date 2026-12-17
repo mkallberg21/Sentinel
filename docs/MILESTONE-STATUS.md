@@ -123,6 +123,20 @@ Work toward making the verified-contact proofs an open standard. Does not change
 |---|---|---|
 | Institutions list their automated assistants with keys and scope; agent passes and agent beacon records; "Verified [Institution] assistant"; unproven and out-of-scope assistants contradicted; offline revocation | Built | docs/AGENT-CONTACT.md; worked example A1 to A5; `tests/agent_contact.rs`. Missing: the assistant's name on iPhone; a real institution's agent using it |
 
+## Beyond the milestones: network and caller verification
+
+From the acquirer plan (docs/ACQUIRER-PLAN.md). Not part of the milestone price, so the percentages above leave it out.
+
+| Item | State | Evidence or what is missing |
+|---|---|---|
+| Open registry kinds (any organization; unknown kinds kept exactly) | Built | `kinds_round_trip_exactly_including_ones_this_build_does_not_know`; format vectors unchanged |
+| Self-serve sender onboarding (domain and number proofs, identity, tiers, export, suspension, metrics) | Built in the Sentinel service; tested with fakes | `crates/sentinel-relay-svc/tests/senders.rs`. Missing: SMS provider account, billing, applicant page, a real organization |
+| Caller verification for contact centers | Built in core, institution service (OpenAPI 1.6.0), Sentinel service forwarding, FFI and Android | `crates/sentinel-beacon-svc/tests/member_verify.rs`, `crates/sentinel-relay-svc/tests/member_forward.rs`. Missing: iPhone and desktop screens, key attestation, contact-center integrations, a run on real phones |
+| Embeddable SDK | Android library module built (docs/SDK.md) | Missing: iPhone package, sample app, developer portal, size and battery measurements |
+| Sentinel Signal | Built in core, FFI and institution service | docs/SENTINEL-SIGNAL.md, `crates/sentinel-core/tests/signal.rs`. Missing: sending from the apps and SDK, real-data rates |
+| Verified payee | Designed | docs/ACQUIRER-PLAN.md section 3.5 |
+| Know Your Agent, verified human credentials | Designed (institution agents on a branch) | docs/ACQUIRER-PLAN.md sections 3.6 and 3.7 |
+
 ## Beyond the milestones: continuous assurance
 
 Not in the milestone plan; the percentages above do not change. docs/ASSURANCE.md: 14 coverage-guided fuzz targets with a seed corpus, crash triage and stored regressions (`fuzz/`, `scripts/fuzz.sh`); scans for secrets, `unsafe` without a safety comment, app permission drift, insecure storage, SBOM and licences, and cryptography in use (`scripts/assurance/scan.py`); mutation testing of the security modules (`.cargo/mutants.toml`); a publisher that turns an agent's proposal into a draft pull request only, and an egress allowlist for the containers. First results: 854,608 fuzz inputs, one real defect (F-22, fixed), one test gap from mutation testing (F-21, fixed), 55 undocumented `unsafe` sites (F-20, open). Missing: a dedicated runner, a dependency vulnerability database check, the fix agent's model, a repository token and a ruleset on main (owner decisions).

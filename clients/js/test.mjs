@@ -16,6 +16,10 @@ await assert.rejects(new Client(base, "wrong").contact("x", "call", "1"), (e) =>
 const agent = new Client(base, process.env.AGENT_KEY);
 assert.match((await agent.safeCode("js-customer")).code, /^[0-9]{6}$/);
 await assert.rejects(dialer.safeCode("js-customer"), (e) => e.status === 403);
+const v = await agent.verifyMember("js-customer");
+assert.deepEqual([v.status, v.reason], ["not-verified", "no-device"]);
+assert.equal((await agent.memberVerifyStatus(v.id)).reason, "no-device");
+await assert.rejects(dialer.verifyMember("js-customer"), (e) => e.status === 403);
 const fraud = new Client(base, process.env.FRAUD_KEY);
 assert.ok(Array.isArray((await fraud.alerts()).alerts));
 await assert.rejects(dialer.alerts(), (e) => e.status === 403);

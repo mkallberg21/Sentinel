@@ -45,6 +45,8 @@ pub mod alerts;
 pub mod audit;
 pub mod connectors;
 pub mod guard;
+pub mod member_verify;
+pub mod signal;
 pub mod stats;
 pub mod tenants;
 
@@ -63,11 +65,16 @@ pub enum Scope {
     SafeCode,
     /// The fraud desk's feed of member alerts, `GET /v1/alerts` ([`alerts`]).
     Alerts,
+    /// Caller verification for the contact center ([`member_verify`]).
+    #[serde(rename = "member_verify")]
+    MemberVerify,
+    /// The fraud engine checks Sentinel Signals ([`signal`]).
+    Signal,
     /// Daily aggregate counts for the institution's monitoring, `GET /v1/report` ([`stats`]).
     Report,
 }
 
-pub const ALL_SCOPES: [Scope; 8] = [
+pub const ALL_SCOPES: [Scope; 10] = [
     Scope::Enroll,
     Scope::Unenroll,
     Scope::Contacts,
@@ -76,6 +83,8 @@ pub const ALL_SCOPES: [Scope; 8] = [
     Scope::SafeCode,
     Scope::Alerts,
     Scope::Report,
+    Scope::MemberVerify,
+    Scope::Signal,
 ];
 
 impl Scope {
@@ -89,6 +98,8 @@ impl Scope {
             Scope::SafeCode => "safe_code",
             Scope::Alerts => "alerts",
             Scope::Report => "report",
+            Scope::MemberVerify => "member_verify",
+            Scope::Signal => "signal",
         }
     }
 }
@@ -146,6 +157,10 @@ pub struct Inner {
     /// Daily counts for `GET /v1/report` ([`stats`]); counted from `&Inner` too, because
     /// security events are written there.
     stats: std::cell::RefCell<stats::Stats>,
+    /// Caller verification: device keys and open challenges ([`member_verify`]).
+    verify: member_verify::Verifications,
+    /// Request nonces of accepted Sentinel Signals, until they expire ([`signal`]).
+    signals_seen: HashMap<String, u64>,
     clock: fn() -> u64,
 }
 
@@ -187,6 +202,8 @@ impl AppState {
             alerts: alerts::Alerts::default(),
             agents: HashMap::new(),
             stats: Default::default(),
+            verify: member_verify::Verifications::default(),
+            signals_seen: HashMap::new(),
             clock,
         })))
         .with_systems(vec![System {
@@ -272,6 +289,12 @@ impl AppState {
     pub fn with_alerts_file(self, f: std::path::PathBuf) -> Result<Self, String> {
         self.lock().alerts.open(f)?;
         Ok(self)
+    }
+
+    /// Caller verification policy (cooling period for new device keys, hardware keys only).
+    pub fn with_member_verify_policy(self, p: member_verify::Policy) -> Self {
+        self.lock().verify.policy = p;
+        self
     }
 
     /// Whether the beacon is paused now.
@@ -371,6 +394,7 @@ impl AppState {
         let mut v = serde_json::json!({
             "customers": g.customers.iter().map(|(k, v)| (k.clone(), hex::encode(v.as_ref()))).collect::<HashMap<_, _>>(),
             "phones": phones,
+            "device_keys": &g.verify.keys,
         });
         if !g.lookup_key_external {
             v["lookup_key"] = hex::encode(g.lookup_key.as_ref()).into();
@@ -395,6 +419,9 @@ impl AppState {
             v["lookup_key"].as_str().and_then(|h| hex::decode(h).ok()).and_then(|b| <[u8; 32]>::try_from(b).ok())
         {
             *g.lookup_key = k;
+        }
+        if let Ok(k) = serde_json::from_value::<HashMap<String, member_verify::DeviceKey>>(v["device_keys"].clone()) {
+            g.verify.keys = k;
         }
         if let Ok(p) = serde_json::from_value::<HashMap<String, Vec<String>>>(v["phones"].clone()) {
             for (h, refs) in p {
@@ -555,7 +582,7 @@ pub(crate) fn authorize(s: &AppState, h: &HeaderMap, scope: Scope) -> Result<Str
     result
 }
 
-fn log(s: &AppState, system: &str, scope: Scope, customer_ref: Option<&str>, status: StatusCode) {
+pub(crate) fn log(s: &AppState, system: &str, scope: Scope, customer_ref: Option<&str>, status: StatusCode) {
     let mut g = s.lock();
     let t = (g.clock)();
     if let Some(a) = g.audit.as_mut() {
@@ -617,7 +644,12 @@ pub struct PassReq {
 /// Authentication is checked before the body is parsed, so an unauthenticated caller
 /// learns nothing about the request format. A body that does not parse is answered 400 and
 /// written to the audit log as 400 (it used to go unlogged).
-fn parse<T: serde::de::DeserializeOwned>(s: &AppState, who: &str, scope: Scope, b: &[u8]) -> Result<T, StatusCode> {
+pub(crate) fn parse<T: serde::de::DeserializeOwned>(
+    s: &AppState,
+    who: &str,
+    scope: Scope,
+    b: &[u8],
+) -> Result<T, StatusCode> {
     serde_json::from_slice(b).map_err(|_| {
         log(s, who, scope, None, StatusCode::BAD_REQUEST);
         StatusCode::BAD_REQUEST
@@ -650,6 +682,8 @@ async fn enroll(
             refs.push(r.customer_ref.clone());
         }
     }
+    // a new enrollment secret means a new device key, which waits out the cooling period
+    g.verify.forget(&r.customer_ref);
     g.customers.insert(r.customer_ref, secret);
     g.alerts.invalidate();
     count(&g, "enrollments");
@@ -730,6 +764,7 @@ async fn unenroll(
     let mut g = s.lock();
     forget_phones(&mut g, &r.customer_ref);
     g.guard.forget(&r.customer_ref);
+    g.verify.forget(&r.customer_ref);
     let removed = g.customers.remove(&r.customer_ref).is_some();
     g.alerts.invalidate();
     if removed {
@@ -862,6 +897,14 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/ask", post(alerts::post_ask).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/alerts", get(alerts::get_alerts))
         .route("/v1/report", get(report))
+        .route("/v1/member-key", post(member_verify::post_key).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/v1/member-verify", post(member_verify::start))
+        .route(
+            "/v1/member-verify/answer",
+            post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route("/v1/member-verify/{id}", get(member_verify::status))
+        .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
         .route("/v1/branding", get(branding))

@@ -302,9 +302,90 @@ impl SentinelEngine {
     /// `/v1/ask/{institution}`; it carries no message, number or name (docs/MEMBER-ALERTS.md).
     pub fn ask_request(&self, institution: String, kind: String, now: u64) -> Result<String, SentinelError> {
         let k = sentinel_core::ask::AskKind::parse(&kind).ok_or_else(|| bad("unknown alert kind"))?;
-        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let r = s.ask_request(&institution, k, now).ok_or_else(|| bad("not enrolled with this institution"))?;
+        s.note_member_alert(now);
         Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
+    /// Sentinel Signal (docs/SENTINEL-SIGNAL.md): the signed statement for an enrolled
+    /// institution's payment request. `request_nonce` is the hex nonce from that request.
+    /// Returns the JSON to send with the request.
+    pub fn signal(&self, institution: String, request_nonce: String, now: u64) -> Result<String, SentinelError> {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let sig = s
+            .signal(&institution, &request_nonce, now)
+            .ok_or_else(|| bad("not enrolled with this institution, or the nonce is not 8 to 64 bytes of hex"))?;
+        Ok(serde_json::to_string(&sig).expect("serializable"))
+    }
+
+    /// The platform saw a remote-access tool running during a call (a yes or no; nothing
+    /// about the call). Raises the Sentinel Signal for 30 minutes.
+    pub fn note_remote_access_during_call(&self, now: u64) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).note_remote_access_during_call(now);
+    }
+
+    /// Caller verification (docs/CALLER-VERIFICATION.md): the registration of the phone's
+    /// device-bound key with an enrolled institution. `sec1_hex` is the compressed P-256
+    /// public key from the platform key store; `hardware` whether the key store reports it in
+    /// secure hardware. Returns the JSON to POST to `/v1/member-key/{institution}` on the
+    /// Sentinel service.
+    pub fn member_key_request(
+        &self,
+        institution: String,
+        sec1_hex: String,
+        hardware: bool,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let b = hex::decode(&sec1_hex).map_err(bad)?;
+        let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or_else(|| bad("not a compressed P-256 key"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let r = s
+            .member_key_request(&institution, &key, hardware, now)
+            .ok_or_else(|| bad("not enrolled with this institution"))?;
+        Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
+    /// Caller verification: the answer to the code the agent read out. `decision` is
+    /// `approve`, `deny` or `they-called-me`; `sec1_hex` the device key. Returns JSON
+    /// `{"body": ..., "signing_bytes": hex}`: sign `signing_bytes` with the device key (after
+    /// the biometric or PIN) and pass the body and the DER signature to
+    /// [`Self::member_answer_seal`].
+    pub fn member_answer_body(
+        &self,
+        institution: String,
+        code: String,
+        decision: String,
+        sec1_hex: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        use sentinel_core::member_verify::{signing_bytes, Decision};
+        let d = match decision.as_str() {
+            "approve" => Decision::Approve,
+            "deny" => Decision::Deny,
+            "they-called-me" => Decision::TheyCalledMe,
+            _ => return Err(bad("unknown decision")),
+        };
+        let b = hex::decode(&sec1_hex).map_err(bad)?;
+        let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or_else(|| bad("not a compressed P-256 key"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let body = s
+            .member_answer_body(&institution, code.trim(), d, &key.id, now)
+            .ok_or_else(|| bad("not enrolled with this institution, or not a six-digit code"))?;
+        let bytes = hex::encode(signing_bytes(&body));
+        Ok(serde_json::json!({"body": body, "signing_bytes": bytes}).to_string())
+    }
+
+    /// Caller verification: the answer to POST to `/v1/member-verify/answer/{institution}`,
+    /// from the body of [`Self::member_answer_body`] and the device key's DER signature.
+    pub fn member_answer_seal(&self, body_json: String, der_sig_hex: String) -> Result<String, SentinelError> {
+        let body: sentinel_core::member_verify::AnswerBody = serde_json::from_str(&body_json).map_err(bad)?;
+        let der = hex::decode(&der_sig_hex).map_err(bad)?;
+        let raw = sentinel_trust::sig::der_to_raw(&der).ok_or_else(|| bad("not a DER ECDSA signature"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let a =
+            s.member_answer_seal(body, hex::encode(raw)).ok_or_else(|| bad("not enrolled with this institution"))?;
+        Ok(serde_json::to_string(&a).expect("serializable"))
     }
 
     /// Panic help: hang up and call the verified number. JSON array of

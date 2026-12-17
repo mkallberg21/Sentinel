@@ -188,7 +188,7 @@ pub struct Finished {
 }
 
 fn kind_of(reg: &Registry, name: &str) -> Option<InstitutionKind> {
-    reg.institutions().iter().find(|i| i.name == name).map(|i| i.kind)
+    reg.institutions().iter().find(|i| i.name == name).map(|i| i.kind.clone())
 }
 
 impl Tally {
@@ -238,12 +238,17 @@ impl Tally {
         if flagged {
             if let Some(k) = o.institution.as_deref().and_then(|n| kind_of(reg, n)) {
                 let p = &mut self.current.posed_as;
+                // businesses outside finance and government (verified-sender network) have
+                // no row in the weekly email yet, so they are not counted as banks
                 let slot = match k {
-                    InstitutionKind::Government => &mut p.government,
-                    InstitutionKind::PaymentApp => &mut p.payment_app,
-                    _ => &mut p.bank,
+                    InstitutionKind::Government => Some(&mut p.government),
+                    InstitutionKind::PaymentApp => Some(&mut p.payment_app),
+                    k if k.is_financial() => Some(&mut p.bank),
+                    _ => None,
                 };
-                *slot = slot.saturating_add(1);
+                if let Some(slot) = slot {
+                    *slot = slot.saturating_add(1);
+                }
             }
         }
         finished

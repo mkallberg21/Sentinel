@@ -50,6 +50,8 @@ class SentinelApp : Application() {
         if (id !in enrolled) enrolled.add(id)
         val saved = savedEnrollments().filterNot { enrollmentLinkInstitution(it) == id } + uri
         SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
+        // caller verification: register this phone's key now, so its cooling period starts
+        kotlin.concurrent.thread { CallerVerification.register(this, id) }
         id
     } catch (e: Exception) {
         null
@@ -59,6 +61,7 @@ class SentinelApp : Application() {
     fun unenroll(id: String): Boolean {
         val had = engine.unenroll(id)
         enrolled.remove(id)
+        CallerVerification.forget(this, id)
         val saved = savedEnrollments().filterNot { enrollmentLinkInstitution(it) == id }
         SecureStore.put(this, "enrollments", org.json.JSONArray(saved).toString())
         return had

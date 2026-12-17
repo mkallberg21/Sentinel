@@ -16,8 +16,12 @@ use serde::{Deserialize, Serialize};
 pub const FORMAT: u32 = 1;
 const KIND: &str = "registry";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+/// What sort of organization a registry entry is. Written as a lower-case word in the signed
+/// form. Kinds added after a build (the verified-sender network opens the registry to any
+/// organization that contacts consumers) are kept as [`InstitutionKind::Unlisted`] with their
+/// exact word, so the canonical form, and with it the registry signature, is unchanged and an
+/// older app keeps the whole release instead of refusing it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum InstitutionKind {
     Bank,
     CreditUnion,
@@ -28,6 +32,102 @@ pub enum InstitutionKind {
     /// A government agency or service, such as the IRS or the Postal Service, which scam
     /// texts impersonate as often as banks.
     Government,
+    /// Power, gas and water companies.
+    Utility,
+    /// Hospitals, clinics, pharmacies and health plans.
+    Healthcare,
+    Retailer,
+    /// Phone, cable and internet providers.
+    Telecom,
+    /// Parcel and delivery companies.
+    Delivery,
+    /// Software and device companies (the "tech support" pretext).
+    Technology,
+    /// A kind this build does not know: a lower-case slug of at most 40 characters.
+    Unlisted(String),
+}
+
+impl InstitutionKind {
+    const KNOWN: [(&'static str, InstitutionKind); 13] = [
+        ("bank", InstitutionKind::Bank),
+        ("credit-union", InstitutionKind::CreditUnion),
+        ("card-issuer", InstitutionKind::CardIssuer),
+        ("brokerage", InstitutionKind::Brokerage),
+        ("insurer", InstitutionKind::Insurer),
+        ("payment-app", InstitutionKind::PaymentApp),
+        ("government", InstitutionKind::Government),
+        ("utility", InstitutionKind::Utility),
+        ("healthcare", InstitutionKind::Healthcare),
+        ("retailer", InstitutionKind::Retailer),
+        ("telecom", InstitutionKind::Telecom),
+        ("delivery", InstitutionKind::Delivery),
+        ("technology", InstitutionKind::Technology),
+    ];
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            InstitutionKind::Unlisted(s) => s,
+            k => Self::KNOWN.iter().find(|(_, v)| v == k).map(|(s, _)| *s).expect("every known kind is listed"),
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        if let Some((_, k)) = Self::KNOWN.iter().find(|(w, _)| *w == s) {
+            return Some(k.clone());
+        }
+        let slug = !s.is_empty()
+            && s.len() <= 40
+            && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            && !s.starts_with('-')
+            && !s.ends_with('-');
+        slug.then(|| InstitutionKind::Unlisted(s.to_string()))
+    }
+
+    /// Financial institutions (the kinds the member product was built for).
+    pub fn is_financial(&self) -> bool {
+        matches!(
+            self,
+            InstitutionKind::Bank
+                | InstitutionKind::CreditUnion
+                | InstitutionKind::CardIssuer
+                | InstitutionKind::Brokerage
+                | InstitutionKind::Insurer
+                | InstitutionKind::PaymentApp
+        )
+    }
+}
+
+impl Serialize for InstitutionKind {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for InstitutionKind {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        InstitutionKind::parse(&s).ok_or_else(|| serde::de::Error::custom("institution kind must be a lower-case slug"))
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+
+    #[test]
+    fn kinds_round_trip_exactly_including_ones_this_build_does_not_know() {
+        for (w, k) in InstitutionKind::KNOWN.iter() {
+            assert_eq!(serde_json::to_string(k).unwrap(), format!("\"{w}\""));
+            assert_eq!(&serde_json::from_str::<InstitutionKind>(&format!("\"{w}\"")).unwrap(), k);
+        }
+        let future: InstitutionKind = serde_json::from_str("\"airline\"").unwrap();
+        assert_eq!(future, InstitutionKind::Unlisted("airline".into()));
+        assert_eq!(serde_json::to_string(&future).unwrap(), "\"airline\"");
+        for bad in ["\"Airline\"", "\"\"", "\"-x\"", "\"a b\"", "1"] {
+            assert!(serde_json::from_str::<InstitutionKind>(bad).is_err(), "{bad}");
+        }
+        assert!(InstitutionKind::CreditUnion.is_financial() && !InstitutionKind::Utility.is_financial());
+    }
 }
 
 /// Where Sentinel sends the user instead of the number or link in a suspicious message.

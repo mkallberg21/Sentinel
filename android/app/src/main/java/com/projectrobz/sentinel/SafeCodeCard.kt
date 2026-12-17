@@ -139,3 +139,58 @@ fun SafeCodeCard(app: SentinelApp) {
         }
     }
 }
+
+/**
+ * Caller verification (docs/CALLER-VERIFICATION.md): the member called their institution and
+ * the agent reads six digits; the member enters them here and confirms with the biometric or
+ * PIN. "They called me" is for a caller who says they are the institution and asks for a code:
+ * the institution is told, and the member is told to hang up.
+ */
+@Composable
+fun CallerVerificationCard(app: SentinelApp) {
+    if (app.enrolled.isEmpty()) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var chosen by remember { mutableStateOf(app.enrolled.first()) }
+    var code by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("") }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("You called your bank or credit union", fontWeight = FontWeight.Bold)
+            Text(
+                "If the agent reads you a six-digit code to confirm it is you, type it here. " +
+                    "If someone called YOU and asked you to enter a code, choose \"They called me\".",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (!CallerVerification.canUse(app)) {
+                Text("Set a screen lock on this phone to use this.", style = MaterialTheme.typography.bodySmall)
+                return@Column
+            }
+            if (chosen !in app.enrolled) chosen = app.enrolled.first()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (id in app.enrolled) {
+                    FilterChip(selected = chosen == id, onClick = { chosen = id; result = "" }, label = { Text(MemberAlerts.nameOf(app, id)) })
+                }
+            }
+            OutlinedTextField(
+                value = code,
+                onValueChange = { v -> code = v.filter { it.isDigit() }.take(6); result = "" },
+                modifier = Modifier.fillMaxWidth().testTag("caller-verify-input"),
+                singleLine = true,
+                label = { Text("6-digit code the agent reads to you") },
+            )
+            val send = { decision: String ->
+                val activity = context as? android.app.Activity
+                if (activity != null) {
+                    result = "Waiting..."
+                    CallerVerification.confirmAndAnswer(activity, app, chosen, code, decision) { result = it }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { send("approve") }, enabled = code.length == 6, modifier = Modifier.testTag("caller-verify-approve")) { Text("It's me") }
+                OutlinedButton(onClick = { send("deny") }, enabled = code.length == 6) { Text("Not me") }
+                OutlinedButton(onClick = { send("they-called-me") }, enabled = code.length == 6, modifier = Modifier.testTag("caller-verify-they-called")) { Text("They called me") }
+            }
+            if (result.isNotEmpty()) Text(result, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("caller-verify-result"))
+        }
+    }
+}
