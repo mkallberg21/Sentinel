@@ -200,6 +200,15 @@ fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
     engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)
 }
 
+/// Open-source notices for the third-party software built into this app
+/// (scripts/notices/generate.py; the scan fails when they are out of date).
+const NOTICES: &str = include_str!("../third-party-notices.txt");
+
+#[tauri::command]
+fn notices() -> &'static str {
+    NOTICES
+}
+
 #[tauri::command]
 fn status(app: State<App>) -> Value {
     let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
@@ -1008,6 +1017,7 @@ fn main() {
             voice: Arc::new(AtomicBool::new(false)),
         })
         .invoke_handler(tauri::generate_handler![
+            notices,
             device_scan,
             password_check,
             status,
@@ -1082,6 +1092,16 @@ mod tests {
         let v = check_text(&e, secret.into()).unwrap();
         assert!(!v["headline"].as_str().unwrap().contains("991827"));
         assert_eq!(v["level"], "danger");
+    }
+
+    #[test]
+    fn the_notices_list_every_component_with_its_licence_text() {
+        assert!(NOTICES.starts_with("Sentinel for desktop"));
+        assert!(!NOTICES.contains("sentinel-mail"), "our own crates are not third-party");
+        for c in ["tauri ", "serde ", "zeroize "] {
+            assert!(NOTICES.contains(&format!("\n{c}")), "{c} missing");
+        }
+        assert!(NOTICES.contains("Apache License") && NOTICES.contains("Permission is hereby granted"));
     }
 
     #[test]

@@ -41,6 +41,13 @@
           "tag": "activity"
         },
         {
+          "exported": "false",
+          "filters": [],
+          "name": ".NoticesActivity",
+          "permission": null,
+          "tag": "activity"
+        },
+        {
           "exported": "true",
           "filters": [
             [

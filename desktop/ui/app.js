@@ -435,3 +435,9 @@ listen("mail-new", (ev) => {
 });
 listen("mail-watch-error", (ev) => { $("m-watch-out").textContent = "Last check failed: " + ev.payload; });
 invoke("mail_watch_status").then(watchShow);
+
+// Open-source notices: loaded the first time the section is opened.
+$("notices").addEventListener("toggle", async () => {
+  const pre = $("notices-text");
+  if ($("notices").open && !pre.textContent) pre.textContent = await invoke("notices");
+});

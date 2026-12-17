@@ -35,3 +35,4 @@ ul.alerts li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; backgr
 .result ul.why { font-weight: 400; margin: 6px 0; }
 .result button { margin-top: 8px; }
 .notice { padding: 8px 10px; border-radius: 6px; }
+.notices { white-space: pre-wrap; font-size: 11px; max-height: 60vh; overflow: auto; }

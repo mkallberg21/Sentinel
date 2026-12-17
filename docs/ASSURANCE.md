@@ -72,6 +72,7 @@ part of the pull request, so a person sees and approves it.
 | `sbom` | CycloneDX 1.5 SBOM of the Rust workspaces and Android libraries (`assurance/sbom.cdx.json`), licence policy, dependency diff | **Built**. Android licences come from their POMs: GAP |
 | `cbom` | which cryptography is used where, with crate versions (`assurance/cbom.json`), diffed | **Built** |
 | `advisories` | known vulnerabilities, unsound and unmaintained crates and yanked versions in both Rust workspaces (`cargo audit` against the RustSec database; the local copy when the latest cannot be fetched, with a note). Each one present must be reviewed in `assurance/advisories-reviewed.json` with a reason, an action and a review-by date; an unreviewed or expired one fails | **Built** on this PC (cargo-audit installed). First run: FINDINGS F-23. GAP: cargo-audit in the scan image through the egress proxy (section 5); Android libraries are not checked against an advisory database |
+| `notices` | each app's open-source notices (`android/app/src/main/assets/third-party-notices.txt`, `apple/App/Notices/`, `desktop/third-party-notices.txt`) match the third-party code built into it: Rust crates for every target the app ships to, from `cargo metadata`, with each crate's own licence and notice files (the standard SPDX text where a crate ships none), and on Android the release runtime libraries with licences from their Maven POMs. Shown in each app under "Open-source licences" | **Built** (`scripts/notices/generate.py`; `--android-libraries` refreshes the Android list from Gradle, and the check fails when the Android build files changed since). The iPhone screen is not yet run (CI) |
 | Strict lints | `clippy -D warnings` in the gate | **Built** (existing gate); a stricter pedantic set is GAP |
 | Mobile analyzers | Android lint in the gate | **Built** for Android; iPhone static analysis needs Xcode, so CI (paused until 2027-01-01) |
 
@@ -151,9 +152,11 @@ protected path.
    scans; or the CI runners once Actions return on 2027-01-01 (nightly only, not 24/7).
 2. **Which model the fix agent uses**, and that the egress allowlist gets its API host.
 3. **A repository token for the publisher** and a ruleset on `main` (section 5).
-4. **Licence review** of the MPL-2.0 dependencies (UniFFI and the CSS parser pulled in by the
-   desktop app): file-level copyleft, normally fine for unmodified use, but counsel should
-   confirm how the apps' notices point to the source.
+4. **Licence review** of the MPL-2.0 dependencies (UniFFI, and the CSS parser and `option-ext`
+   pulled in by the desktop app): file-level copyleft, normally fine for unmodified use. The
+   apps now carry open-source notices that list each MPL-2.0 component with its source address
+   and say it is used unmodified (`notices` check); counsel should confirm that wording
+   satisfies MPL-2.0 section 3.2 before launch.
 
 ## 7. First results (16 December 2026)
 

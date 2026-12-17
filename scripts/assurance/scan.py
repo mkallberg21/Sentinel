@@ -9,6 +9,8 @@ and nightly.
   scan.py storage               insecure storage and transport patterns in the app code
   scan.py sbom                  regenerate assurance/sbom.cdx.json, check licences, diff
   scan.py cbom                  regenerate assurance/cbom.json (cryptography in use), diff
+  scan.py notices               the apps' open-source notices match the dependencies built
+                                into them (scripts/notices/generate.py --check)
   scan.py advisories            known vulnerabilities and unmaintained or unsound crates
                                 (cargo audit, both workspaces); each one must be reviewed in
                                 assurance/advisories-reviewed.json, and reviews expire
@@ -493,8 +495,23 @@ def scan_advisories():
     return problems
 
 
+# ---------------------------------------------------------------- notices
+
+
+def scan_notices():
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "notices", "generate.py"), "--check"],
+                       capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        print(line)
+    if r.returncode:
+        detail = (r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or ["failed"])[-1]
+        return [f"open-source notices out of date (needs regenerating and review): {detail.strip()}"]
+    return []
+
+
 CHECKS = {"secrets": scan_secrets, "unsafe": scan_unsafe, "surface": scan_surface, "storage": scan_storage,
-          "sbom": scan_sbom, "cbom": scan_cbom, "advisories": scan_advisories}
+          "sbom": scan_sbom, "cbom": scan_cbom, "advisories": scan_advisories,
+          "notices": scan_notices}
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
