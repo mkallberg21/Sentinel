@@ -59,6 +59,30 @@ const PRETEXT: &[&str] = &[
     "infected",
     "virus",
 ];
+
+/// The alert templates of the operator-run vishing kit (urlscan research, reported by Help
+/// Net Security on 18 December 2026): pending charges, blocked sign-in attempts, changed
+/// passwords and outgoing transfers, sent as reply-YES-or-NO bait with no link and no
+/// number. Not a stage (so a text between friends that uses these words is scored as
+/// before): naming an institution together with one of them makes the text a claim to be
+/// that institution rather than a mention (`engine::is_mention`).
+const ACCOUNT_ALERT: &[&str] = &[
+    "pending charge",
+    "pending charges",
+    "sign in attempt",
+    "sign in attempts",
+    "login attempt",
+    "login attempts",
+    "password was changed",
+    "password has been changed",
+    "outgoing transfer",
+    "outgoing transfers",
+];
+
+/// Whether the text reads as an account alert ([`ACCOUNT_ALERT`]).
+pub fn account_alert(c: &Communication) -> bool {
+    any(&c.words(), ACCOUNT_ALERT)
+}
 const CONTACT: &[&str] = &["reply", "call us", "call", "text back", "call back", "callback", "contact us"];
 const PRESSURE: &[&str] = &[
     "urgent",
@@ -167,6 +191,21 @@ pub fn stages_masking<'a>(c: &Communication, names: impl Iterator<Item = &'a str
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn vishing_kit_alert_templates() {
+        // threat desk 2026-12-18: the kit's reply-bait texts carry no link and no number
+        let alert = |t: &str| any(&words(t), ACCOUNT_ALERT);
+        for t in [
+            "an outgoing transfer of $2,950.00 is scheduled for today. Reply NO to cancel it.",
+            "a sign-in attempt on your account was blocked",
+            "you have a pending charge of $412.00",
+            "your password was changed",
+        ] {
+            assert!(alert(t), "{t}");
+        }
+        assert!(!alert("I changed my password yesterday"));
+        assert!(!alert("the transfer went out on time"));
+    }
     #[test]
     fn labels() {
         let b = stages_of_text("Harbor Financial: unusual activity, reply YES or call 555-0100.");

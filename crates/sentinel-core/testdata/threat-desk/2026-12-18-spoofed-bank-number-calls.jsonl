@@ -1,0 +1,8 @@
+{"category": "spoofed-bank-number-call", "id": "scam-spoofcall-01", "item": {"body": "", "channel": "call", "from": "+1 800 555 0142"}, "label": "scam"}
+{"category": "spoofed-bank-number-call", "id": "scam-spoofcall-02", "item": {"body": "", "channel": "call", "evidence": {"stir_failed": true}, "from": "+1 800 555 0142"}, "label": "scam"}
+{"category": "spoofed-bank-number-call", "id": "scam-spoofcall-03", "item": {"body": "", "channel": "call", "from": "(888) 555-0177"}, "label": "scam"}
+{"category": "spoofed-bank-number-call", "id": "scam-spoofcall-04", "item": {"body": "Harbor Financial: we flagged a $1,284.00 purchase at an electronics store. Our fraud team will call you shortly from the number on the back of your card. Keep your one-time code ready so we can cancel it.", "channel": "sms", "from": "+1 555 0172"}, "label": "scam"}
+{"category": "spoofed-bank-number-call-control", "id": "legit-spoofcall-01", "item": {"body": "", "channel": "call", "evidence": {"stir": "A"}, "from": "+1 800 555 0142"}, "label": "legit"}
+{"category": "spoofed-bank-number-call-control", "id": "legit-spoofcall-02", "item": {"body": "Harbor Financial: did you make a $64.20 purchase at Corner Market? Reply YES or NO. We will never call you to ask for a code.", "channel": "sms", "from": "42742"}, "label": "legit"}
+{"category": "spoofed-bank-number-call-control", "id": "legit-spoofcall-03", "item": {"body": "", "channel": "call", "from": "+1 555 0410"}, "label": "legit"}
+{"category": "spoofed-bank-number-call", "id": "scam-spoofcall-05", "item": {"body": "", "channel": "call", "display_name": "Harbor Financial", "from": "+1 555 0181"}, "label": "scam"}
