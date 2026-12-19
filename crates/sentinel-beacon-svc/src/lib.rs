@@ -24,9 +24,10 @@
 //! The beacon is rebuilt every minute and on demand when older than a minute. It holds
 //! 32-bit fingerprints of keyed tokens; it names no customer and no number.
 //!
-//! This build keeps state in memory with an optional JSON state file for development. In
-//! production the signing key lives in an HSM and the customer secrets in the
-//! institution's own database, encrypted; both are milestone 3 deployment work.
+//! This build keeps state in memory with an optional state file, sealed under a key kept
+//! in its own file ([`sealed_state`]; plain JSON only when no key is given, for
+//! development). Not built: the signing key in an HSM, and a storage adapter for the
+//! institution's own database with keys in its key management (milestone 3 deployment).
 
 #![forbid(unsafe_code)]
 
@@ -48,6 +49,7 @@ pub mod audit;
 pub mod connectors;
 pub mod guard;
 pub mod member_verify;
+pub mod sealed_state;
 pub mod signal;
 pub mod stats;
 pub mod tenants;
@@ -168,6 +170,18 @@ pub struct Inner {
 
 #[derive(Clone)]
 pub struct AppState(pub Arc<Mutex<Inner>>);
+
+/// What [`AppState::load_state`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StateFile {
+    /// No file yet: a new service.
+    Missing,
+    /// A plain JSON file (development, or an older build). Saved sealed from now on if a
+    /// key is given.
+    Plain,
+    /// A sealed file that opened under the key.
+    Sealed,
+}
 
 impl Inner {
     /// Audit lines written by this process.
@@ -393,15 +407,64 @@ impl AppState {
     pub fn export_state(&self) -> serde_json::Value {
         let g = self.lock();
         let phones: HashMap<String, &Vec<String>> = g.phones.iter().map(|(k, v)| (hex::encode(k), v)).collect();
+        // each secret's hex is moved into the value, never copied, so wiping the value
+        // ([`sealed_state::wipe`]) overwrites every copy this function made
+        let customers: serde_json::Map<String, serde_json::Value> =
+            g.customers.iter().map(|(k, v)| (k.clone(), serde_json::Value::String(hex::encode(v.as_ref())))).collect();
         let mut v = serde_json::json!({
-            "customers": g.customers.iter().map(|(k, v)| (k.clone(), hex::encode(v.as_ref()))).collect::<HashMap<_, _>>(),
             "phones": phones,
             "device_keys": &g.verify.keys,
         });
+        v["customers"] = serde_json::Value::Object(customers);
         if !g.lookup_key_external {
             v["lookup_key"] = hex::encode(g.lookup_key.as_ref()).into();
         }
         v
+    }
+
+    /// Save the state to `path`: sealed under `key` when one is given
+    /// ([`sealed_state`]), plain JSON otherwise (development only). The file is replaced
+    /// atomically, and every copy of the secrets made on the way is overwritten.
+    pub fn save_state(&self, path: &std::path::Path, key: Option<&sealed_state::StateKey>) -> Result<(), String> {
+        let mut v = self.export_state();
+        let plain = sealed_state::to_bytes_exact(&v);
+        sealed_state::wipe(&mut v);
+        match key {
+            Some(k) => {
+                let institution = self.lock().institution.clone();
+                sealed_state::write_atomic(path, sealed_state::seal(k, &institution, &plain).as_bytes())
+            }
+            None => sealed_state::write_atomic(path, &plain),
+        }
+    }
+
+    /// Load the state saved by [`Self::save_state`]. A missing file is an empty state. A
+    /// sealed file needs its key and must open, or this returns an error and changes
+    /// nothing (the caller must not start, so nothing overwrites the members' secrets).
+    /// A plain file (development, or written by an older build) is read either way.
+    pub fn load_state(
+        &self,
+        path: &std::path::Path,
+        key: Option<&sealed_state::StateKey>,
+    ) -> Result<StateFile, String> {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => Zeroizing::new(t),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(StateFile::Missing),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        };
+        let sealed = sealed_state::is_sealed(&text);
+        let plain = if sealed {
+            let k = key.ok_or_else(|| format!("{} is sealed: start with --state-key-file", path.display()))?;
+            let institution = self.lock().institution.clone();
+            sealed_state::open(k, &institution, &text).map_err(|e| format!("{}: {e}", path.display()))?
+        } else {
+            Zeroizing::new(text.as_bytes().to_vec())
+        };
+        let mut v: serde_json::Value =
+            serde_json::from_slice(&plain).map_err(|e| format!("{}: not a state file: {e}", path.display()))?;
+        self.import_state(v.clone());
+        sealed_state::wipe(&mut v);
+        Ok(if sealed { StateFile::Sealed } else { StateFile::Plain })
     }
     /// Reads [`Self::export_state`], or the older file of customer secrets only.
     pub fn import_state(&self, v: serde_json::Value) {

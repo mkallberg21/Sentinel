@@ -86,6 +86,7 @@
       "crates/sentinel-beacon-svc/tests/report.rs",
       "crates/sentinel-beacon-svc/tests/safe_code.rs",
       "crates/sentinel-beacon-svc/tests/service.rs",
+      "crates/sentinel-beacon-svc/tests/state_at_rest.rs",
       "crates/sentinel-core/src/guardian.rs",
       "crates/sentinel-core/src/model.rs",
       "crates/sentinel-core/src/shop.rs",
@@ -109,6 +110,7 @@
     "used_in": [
       "crates/sentinel-beacon-svc/src/audit.rs",
       "crates/sentinel-beacon-svc/src/connectors.rs",
+      "crates/sentinel-beacon-svc/src/sealed_state.rs",
       "crates/sentinel-core/src/ask.rs",
       "crates/sentinel-core/src/beacon.rs",
       "crates/sentinel-core/src/chain.rs",
@@ -138,6 +140,7 @@
     "crate": "aes-gcm",
     "purpose": "guardian alert and secret sealing",
     "used_in": [
+      "crates/sentinel-beacon-svc/src/sealed_state.rs",
       "crates/sentinel-core/src/guardian.rs"
     ],
     "versions": [

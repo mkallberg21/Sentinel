@@ -4,7 +4,8 @@
 
 ```
 sentinel-beacon-svc --institution harbor-financial --key-file harbor.key --api-key-file api.key \
-                    --state state.json --listen 127.0.0.1:8787
+                    --state state.json --state-key-file /run/secrets/state.key \
+                    --listen 127.0.0.1:8787
 ```
 
 On first start it creates the signing key and prints the public key. That key must be listed for the institution in the signed registry, or every beacon and pass it signs is refused on devices (`unknown-signer`).
@@ -120,7 +121,7 @@ Not built yet: the apps reading `/v1/branding` (today the phone and desktop scre
 | Item | This build | Production (milestone 3) |
 |---|---|---|
 | Signing key | Hex file on disk | HSM (the ROBZ PKCS#11 work can be reused) |
-| Customer secrets | Memory, plus an optional plain JSON state file | The institution's database, encrypted, with deletion when a customer leaves |
+| Customer secrets | Memory, plus an optional state file sealed under a key in its own file (`--state-key-file`; docs/BREACH-CONTAINMENT.md section 3.3). Plain JSON only without the key, for development | The institution's database, with the key in its key management, and deletion when a customer leaves |
 | Beacon downloads | Direct HTTPS | Through an oblivious relay run by a separate company, so neither the institution nor K6 learns which customer checked |
 | API keys | Per-system keys with routes and rate limits | Add rotation and mutual TLS |
 | Audit log | Hash-chained file, verified on start | Copy to the institution's log store (write once) |
