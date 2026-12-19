@@ -23,7 +23,7 @@
 
 use crate::{audit, AppState, System};
 use axum::Router;
-use sentinel_trust::sig::KeyPair;
+use sentinel_trust::sig::{KeyPair, KeySigner};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -35,8 +35,11 @@ pub struct TenantConfig {
     pub id: String,
     /// Registry id of the institution, for example harbor-financial.
     pub institution: String,
-    /// Signing key as hex (development; created if missing). Production: an HSM per tenant.
-    pub key_file: String,
+    /// Signing key as hex (development; created if missing). Give this or `pkcs11_key`.
+    pub key_file: Option<String>,
+    /// Label of the tenant's signing key in the HSM (build with the `pkcs11` feature; the
+    /// token comes from SENTINEL_PKCS11_* as for one institution). Give this or `key_file`.
+    pub pkcs11_key: Option<String>,
     pub systems_file: String,
     pub audit_log: Option<String>,
     pub audit_key_file: Option<String>,
@@ -128,7 +131,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             return Err(fail(format!("institution {} is already served by another tenant", c.institution)));
         }
         let shared = [
-            Some(&c.key_file),
+            c.key_file.as_ref(),
             Some(&c.systems_file),
             c.audit_log.as_ref(),
             c.audit_key_file.as_ref(),
@@ -147,15 +150,18 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                 return Err(fail(format!("{f} is used by another tenant")));
             }
         }
-        let key = match std::fs::read_to_string(at(&c.key_file)) {
-            Ok(h) => {
-                KeyPair::from_secret_hex(h.trim()).ok_or_else(|| fail("key file does not hold a valid key".into()))?
-            }
-            Err(_) => {
-                let k = KeyPair::generate();
-                std::fs::write(at(&c.key_file), k.secret_hex_dev_only()).map_err(|e| fail(e.to_string()))?;
-                k
-            }
+        let key: std::sync::Arc<dyn KeySigner> = match (&c.key_file, &c.pkcs11_key) {
+            (Some(kf), None) => std::sync::Arc::new(match std::fs::read_to_string(at(kf)) {
+                Ok(h) => KeyPair::from_secret_hex(h.trim())
+                    .ok_or_else(|| fail("key file does not hold a valid key".into()))?,
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(at(kf), k.secret_hex_dev_only()).map_err(|e| fail(e.to_string()))?;
+                    k
+                }
+            }),
+            (None, Some(label)) => hsm_key(label).map_err(fail)?,
+            _ => return Err(fail("give exactly one of key_file and pkcs11_key".into())),
         };
         let systems: Vec<System> = serde_json::from_str(
             &std::fs::read_to_string(at(&c.systems_file)).map_err(|e| fail(format!("systems file: {e}")))?,
@@ -169,11 +175,11 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                 return Err(fail(format!("API key of system {} is also used elsewhere", s.name)));
             }
         }
-        if !key_ids.insert(key.id().to_string()) {
+        if !key_ids.insert(key.key_id().to_string()) {
             return Err(fail("signing key is the same as another tenant's".into()));
         }
         // no shared key: only the systems file's keys work
-        let mut st = AppState::new(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
+        let mut st = AppState::with_signer(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
         if let Some(log) = &c.audit_log {
             let kf = c.audit_key_file.as_ref().ok_or_else(|| fail("audit_log needs audit_key_file".into()))?;
             let k = match std::fs::read_to_string(at(kf)) {
@@ -247,6 +253,17 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }
     Ok(out)
+}
+
+#[cfg(feature = "pkcs11")]
+fn hsm_key(label: &str) -> Result<std::sync::Arc<dyn KeySigner>, String> {
+    let cfg = crate::hsm::Pkcs11Config::from_env()?;
+    Ok(std::sync::Arc::new(crate::hsm::Pkcs11Signer::open(&cfg, label)?))
+}
+
+#[cfg(not(feature = "pkcs11"))]
+fn hsm_key(_label: &str) -> Result<std::sync::Arc<dyn KeySigner>, String> {
+    Err("pkcs11_key needs a build with the pkcs11 feature".into())
 }
 
 /// Every tenant's routes under `/t/{tenant}/`, plus `/healthz`.

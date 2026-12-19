@@ -36,7 +36,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 pub use sentinel_core::beacon::{enrollment_uri, parse_enrollment_uri, signed_enrollment_uri};
-use sentinel_core::beacon::{BeaconPublisher, SignedBeacon};
+use sentinel_core::beacon::{try_signed_enrollment_uri, BeaconPublisher, SignedBeacon};
 use sentinel_core::Channel;
 use sentinel_trust::pass::{RecipientBinding, SenderPass};
 use sentinel_trust::sig::KeyPair;
@@ -48,6 +48,8 @@ pub mod alerts;
 pub mod audit;
 pub mod connectors;
 pub mod guard;
+#[cfg(feature = "pkcs11")]
+pub mod hsm;
 pub mod member_verify;
 pub mod sealed_state;
 pub mod signal;
@@ -133,7 +135,9 @@ use zeroize::Zeroizing;
 pub struct Inner {
     pub institution: String,
     publisher: BeaconPublisher,
-    pass_key: KeyPair,
+    /// The institution's signing key (the same key the beacon is signed with), in memory or
+    /// in an HSM ([`hsm`]).
+    pass_key: Arc<dyn sentinel_trust::sig::KeySigner>,
     customers: HashMap<String, Zeroizing<[u8; 32]>>,
     latest: Option<SignedBeacon>,
     systems: Vec<(System, [u8; 32])>,
@@ -200,12 +204,24 @@ pub fn now() -> u64 {
 
 impl AppState {
     pub fn new(institution: &str, key: KeyPair, api_key: &str, clock: fn() -> u64) -> Self {
-        let pass_key = KeyPair::from_secret_hex(&key.secret_hex_dev_only()).expect("same key");
+        Self::with_signer(institution, Arc::new(key), api_key, clock)
+    }
+
+    /// A service whose signing key may be in an HSM: beacons, Sender Passes and enrollment
+    /// links are all signed through `key`. If it fails, those routes answer 503 and write a
+    /// `signing_failed` security event; nothing is signed another way.
+    pub fn with_signer(
+        institution: &str,
+        key: Arc<dyn sentinel_trust::sig::KeySigner>,
+        api_key: &str,
+        clock: fn() -> u64,
+    ) -> Self {
+        let pass_key = key.clone();
         let mut lookup_key = Zeroizing::new([0u8; 32]);
         rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, lookup_key.as_mut());
         Self(Arc::new(Mutex::new(Inner {
             institution: institution.into(),
-            publisher: BeaconPublisher::new(institution, key),
+            publisher: BeaconPublisher::with_signer(institution, key),
             pass_key,
             customers: HashMap::new(),
             latest: None,
@@ -392,14 +408,26 @@ impl AppState {
 
     /// Rebuild the beacon if it is missing or more than a minute old.
     pub fn refresh(&self) -> SignedBeacon {
+        self.try_refresh().expect("signing the beacon failed")
+    }
+
+    /// The beacon for this minute, signed now if it is not yet. If the signer fails the
+    /// last beacon is not served in its place (phones then show "cannot confirm"); a
+    /// `signing_failed` security event is written.
+    pub fn try_refresh(&self) -> Result<SignedBeacon, String> {
         let mut g = self.lock();
         let t = (g.clock)();
         let fresh = g.latest.as_ref().is_some_and(|b| b.body.to_minute == sentinel_core::beacon::minute(t));
         if !fresh {
-            let b = g.publisher.publish(t);
-            g.latest = Some(b);
+            match g.publisher.try_publish(t) {
+                Ok(b) => g.latest = Some(b),
+                Err(e) => {
+                    security_event(&g, "signing_failed", "beacon", Scope::Contacts, StatusCode::SERVICE_UNAVAILABLE);
+                    return Err(e);
+                }
+            }
         }
-        g.latest.clone().expect("just published")
+        Ok(g.latest.clone().expect("just published"))
     }
 
     /// Development state file: customer secrets as hex. Production keeps these in the
@@ -817,7 +845,15 @@ async fn enroll(
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, secret.as_mut());
     let mut g = s.lock();
     // signed, so a phone accepts it from outside the app (FINDINGS F-19)
-    let uri = signed_enrollment_uri(&g.institution, &secret, &g.pass_key, (g.clock)());
+    let uri = match try_signed_enrollment_uri(&g.institution, &secret, g.pass_key.as_ref(), (g.clock)()) {
+        Ok(u) => u,
+        Err(e) => {
+            // nothing is stored: no secret without a link the member can use
+            eprintln!("enrollment link not signed: {e}");
+            security_event(&g, "signing_failed", &who, Scope::Enroll, StatusCode::SERVICE_UNAVAILABLE);
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+    };
     forget_phones(&mut g, &r.customer_ref);
     for d in digits.unwrap_or_default() {
         let k = connectors::phone_key(&g.lookup_key, &d);
@@ -875,7 +911,11 @@ async fn pass(
         let g = s.lock();
         let t = (g.clock)();
         let issue = |b: &RecipientBinding| match &r.agent {
-            None => Ok(SenderPass::issue(&g.pass_key, &g.institution, b, &r.channel, t)),
+            None => SenderPass::try_issue(g.pass_key.as_ref(), &g.institution, b, &r.channel, t).map_err(|e| {
+                eprintln!("Sender Pass not signed: {e}");
+                security_event(&g, "signing_failed", &who, Scope::Pass, StatusCode::SERVICE_UNAVAILABLE);
+                StatusCode::SERVICE_UNAVAILABLE
+            }),
             Some(a) => g
                 .agents
                 .get(a)
@@ -969,7 +1009,10 @@ async fn beacon(State(s): State<AppState>) -> Result<Json<SignedBeacon>, StatusC
     if s.paused() {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
-    Ok(Json(s.refresh()))
+    s.try_refresh().map(Json).map_err(|e| {
+        eprintln!("beacon not signed: {e}");
+        StatusCode::SERVICE_UNAVAILABLE
+    })
 }
 
 #[derive(Deserialize)]
