@@ -59,6 +59,9 @@ pub struct TenantConfig {
     /// Key sealing the state file (hex; created if missing). Required with `state_file`:
     /// a hosted service never keeps member secrets in plain form. One key per tenant.
     pub state_key_file: Option<String>,
+    /// Key rotation: the tenant's previous state key; a file sealed under it is saved under
+    /// `state_key_file` at start. Remove it from the file once the service has started.
+    pub previous_state_key_file: Option<String>,
 }
 
 pub struct Tenant {
@@ -137,6 +140,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.alerts_file.as_ref(),
             c.state_file.as_ref(),
             c.state_key_file.as_ref(),
+            c.previous_state_key_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
@@ -219,12 +223,25 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                 if !state_keys.insert(k.id()) {
                     return Err(fail("state key is the same as another tenant's".into()));
                 }
-                st = st.with_state_store(at(f), Some(k)).map_err(fail)?.0;
+                let previous = match &c.previous_state_key_file {
+                    Some(pf) => {
+                        let p = crate::sealed_state::StateKey::from_existing_file(&at(pf)).map_err(fail)?;
+                        if p.id() != k.id() && !state_keys.insert(p.id()) {
+                            return Err(fail("previous state key is the same as another tenant's".into()));
+                        }
+                        Some(p)
+                    }
+                    None => None,
+                };
+                st = st.with_state_store_rotating(at(f), Some(k), previous).map_err(fail)?.0;
             }
             (Some(_), None) => {
                 return Err(fail("state_file needs state_key_file: member secrets are kept sealed".into()))
             }
             (None, Some(_)) => return Err(fail("state_key_file without state_file".into())),
+            _ if c.previous_state_key_file.is_some() && c.state_file.is_none() => {
+                return Err(fail("previous_state_key_file without state_file".into()))
+            }
             (None, None) => {}
         }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });

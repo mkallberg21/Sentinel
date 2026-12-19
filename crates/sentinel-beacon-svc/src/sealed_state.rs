@@ -59,6 +59,14 @@ impl StateKey {
         }
     }
 
+    /// Read a key that must already exist (a previous key is never created).
+    pub fn from_existing_file(f: &Path) -> Result<Self, String> {
+        if !f.exists() {
+            return Err(format!("{}: no such key file", f.display()));
+        }
+        Self::from_file(f)
+    }
+
     /// A short public name for the key (keyed hash, 8 bytes in hex), written beside the
     /// ciphertext so an operator can tell which key a file needs. It reveals nothing of the
     /// key.
@@ -95,6 +103,15 @@ pub fn seal(key: &StateKey, institution: &str, plain: &[u8]) -> String {
         "ciphertext": base64::engine::general_purpose::STANDARD.encode(ct),
     })
     .to_string()
+}
+
+/// The key id a sealed file names (it says which key it needs; it is not a secret).
+pub fn key_id_of(text: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    if v.get("format").and_then(|f| f.as_str()) != Some(FORMAT) {
+        return None;
+    }
+    v.get("key_id").and_then(|k| k.as_str()).map(String::from)
 }
 
 /// True if the file text is a sealed state file (of any institution or key).

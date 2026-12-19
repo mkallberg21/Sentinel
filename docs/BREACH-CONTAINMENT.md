@@ -85,14 +85,14 @@ Tested (`tests/tenant_state.rs`, 3 tests, and `tests/member_verify.rs` `a_regist
 
 Cost: each save rewrites the whole file (modelled from the format with a 17-character member reference: about 120 bytes per member sealed, about 530 with a phone number and a device key, so 50,000 members is about 6 to 27 MB per change; not measured at that size). Fine for a pilot; a credit union with heavy enrollment traffic needs the database adapter below.
 
-Where to keep the key: on different storage from the state file (a secrets mount, or the institution's key management delivering it as a file). Rotating the key is not built: today it means stopping the service, starting once with the old key and a plain save, then with the new key.
+Where to keep the key: on different storage from the state file (a secrets mount, or the institution's key management delivering it as a file). Changing the key: put the current key file aside, give the service a new `--state-key-file` (created if missing) and the old one as `--previous-state-key-file` (in a tenants file, `previous_state_key_file`), and restart once. A file sealed under the previous key is opened with it and saved under the new key before the service listens; the service says so, and the old key file can then be destroyed and the option removed. The save is atomic, so a crash leaves the file under the old key and the same start can be repeated. Refused: a file under neither key, a previous key equal to the new one, a previous key file that does not exist (never created), and a previous key that is another tenant's file or key. Tested in `tests/state_key_rotation.rs` (4 tests, one driving the real binary: the start with both keys reseals and serves, then the new key alone serves). Rotation on a timetable, and keys from the institution's key management, are not built.
 
 ## 5. Not built yet
 
 | Item | What closes it |
 |---|---|
 | Signing keys in an HSM | PKCS#11 signing (the code from Project ROBZ can be reused) and an HSM at the host |
-| Member secrets in the institution's own database, with the sealing key in its key management (the state file is sealed today; section 3.3) | A storage adapter for the institution's database, and a key management adapter (a cloud KMS or HSM unwrapping the sealing key) instead of a key file; key rotation |
+| Member secrets in the institution's own database, with the sealing key in its key management (the state file is sealed today; section 3.3) | A storage adapter for the institution's database, and a key management adapter (a cloud KMS or HSM unwrapping the sealing key) instead of a key file. Key rotation is built (section 3.3) |
 | Registry root key ceremony and rotation | HSM, ceremony script and witnesses (threat model T-8) |
 | Ready-made connectors for monitoring products | Per-product setup notes tested against a real Splunk or Microsoft Sentinel workspace |
 | A registry release reaching phones faster than on app open | The stop notice covers revocation within a minute; other registry changes still arrive when the app fetches |

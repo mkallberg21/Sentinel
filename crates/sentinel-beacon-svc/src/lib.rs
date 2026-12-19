@@ -183,6 +183,8 @@ pub enum StateFile {
     Plain,
     /// A sealed file that opened under the key.
     Sealed,
+    /// A sealed file that opened under the previous key; saved under the new key at once.
+    Rotated,
 }
 
 impl Inner {
@@ -449,8 +451,28 @@ impl AppState {
         path: std::path::PathBuf,
         key: Option<sealed_state::StateKey>,
     ) -> Result<(Self, StateFile), String> {
-        let found = self.load_state(&path, key.as_ref())?;
-        let seal_now = found == StateFile::Plain && key.is_some();
+        self.with_state_store_rotating(path, key, None)
+    }
+
+    /// As [`Self::with_state_store`], and also accept a file sealed under `previous`: it is
+    /// opened with the previous key and saved under `key` at once (key rotation). The save
+    /// is atomic, so a crash leaves the file under the old key and the same start can be
+    /// repeated. The previous key must differ from the new one.
+    pub fn with_state_store_rotating(
+        self,
+        path: std::path::PathBuf,
+        key: Option<sealed_state::StateKey>,
+        previous: Option<sealed_state::StateKey>,
+    ) -> Result<(Self, StateFile), String> {
+        if let Some(p) = &previous {
+            match &key {
+                None => return Err("a previous state key needs a state key to rotate to".into()),
+                Some(k) if k.id() == p.id() => return Err("the previous state key is the same as the state key".into()),
+                _ => {}
+            }
+        }
+        let found = self.load_state_rotating(&path, key.as_ref(), previous.as_ref())?;
+        let seal_now = matches!(found, StateFile::Plain | StateFile::Rotated) && key.is_some();
         self.lock().state_store = Some(Arc::new(sealed_state::StateStore::new(path, key)));
         if seal_now {
             self.persist()?;
@@ -482,14 +504,32 @@ impl AppState {
         path: &std::path::Path,
         key: Option<&sealed_state::StateKey>,
     ) -> Result<StateFile, String> {
+        self.load_state_rotating(path, key, None)
+    }
+
+    /// As [`Self::load_state`]; a sealed file naming the previous key is opened with it
+    /// ([`StateFile::Rotated`]). The caller saves it under the new key.
+    pub fn load_state_rotating(
+        &self,
+        path: &std::path::Path,
+        key: Option<&sealed_state::StateKey>,
+        previous: Option<&sealed_state::StateKey>,
+    ) -> Result<StateFile, String> {
         let text = match std::fs::read_to_string(path) {
             Ok(t) => Zeroizing::new(t),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(StateFile::Missing),
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
         let sealed = sealed_state::is_sealed(&text);
+        let mut rotated = false;
         let plain = if sealed {
-            let k = key.ok_or_else(|| format!("{} is sealed: start with --state-key-file", path.display()))?;
+            let mut k = key.ok_or_else(|| format!("{} is sealed: start with --state-key-file", path.display()))?;
+            if let Some(p) = previous {
+                if sealed_state::key_id_of(&text).as_deref() == Some(p.id().as_str()) {
+                    k = p;
+                    rotated = true;
+                }
+            }
             let institution = self.lock().institution.clone();
             sealed_state::open(k, &institution, &text).map_err(|e| format!("{}: {e}", path.display()))?
         } else {
@@ -499,7 +539,11 @@ impl AppState {
             serde_json::from_slice(&plain).map_err(|e| format!("{}: not a state file: {e}", path.display()))?;
         self.import_state(v.clone());
         sealed_state::wipe(&mut v);
-        Ok(if sealed { StateFile::Sealed } else { StateFile::Plain })
+        Ok(match (sealed, rotated) {
+            (true, true) => StateFile::Rotated,
+            (true, false) => StateFile::Sealed,
+            _ => StateFile::Plain,
+        })
     }
     /// Reads [`Self::export_state`], or the older file of customer secrets only.
     pub fn import_state(&self, v: serde_json::Value) {
