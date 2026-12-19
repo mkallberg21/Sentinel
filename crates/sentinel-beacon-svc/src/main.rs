@@ -217,42 +217,33 @@ async fn main() {
         })
     });
     if let Some(p) = &a.state {
-        let p = std::path::Path::new(p);
+        let path = std::path::PathBuf::from(p);
         // fail closed: a sealed file that does not open stops the service, and is left as
-        // it is, so the save below never replaces the members' secrets with an empty state
-        let found = s.load_state(p, state_key.as_ref()).unwrap_or_else(|e| {
+        // it is, so no save can replace the members' secrets with an empty state
+        let (st, found) = s.with_state_store(path.clone(), state_key).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(1);
         });
-        match (&state_key, found) {
-            (Some(k), StateFile::Plain) => {
-                s.save_state(p, Some(k)).unwrap_or_else(|e| {
-                    eprintln!("{e}");
-                    std::process::exit(1);
-                });
-                eprintln!("state file {} was plain; it is now sealed (key {})", p.display(), k.id());
+        s = st;
+        match (s.state_key_id(), found) {
+            (Some(id), StateFile::Plain) => {
+                eprintln!("state file {} was plain; it is now sealed (key {id})", path.display())
             }
             (None, _) => eprintln!(
                 "warning: state file {} holds member secrets in plain form; pass --state-key-file \
                  (a key on different storage) to seal it",
-                p.display()
+                path.display()
             ),
             _ => {}
         }
     }
-    // rebuild the beacon every minute and save state
+    // rebuild the beacon every minute (state is saved by each change, not on a timer)
     let bg = s.clone();
-    let state_path = a.state.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
         loop {
             tick.tick().await;
             bg.refresh();
-            if let Some(p) = &state_path {
-                if let Err(e) = bg.save_state(std::path::Path::new(p), state_key.as_ref()) {
-                    eprintln!("state not saved: {e}");
-                }
-            }
         }
     });
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");

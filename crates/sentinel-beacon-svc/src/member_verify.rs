@@ -156,6 +156,8 @@ pub async fn post_key(State(s): State<AppState>, body: axum::body::Bytes) -> Res
     if let Some(a) = g.audit.as_mut() {
         a.record(t, WHO, Scope::MemberVerify, Some(&cref), 200);
     }
+    drop(g);
+    crate::saved_or_503(&s, WHO, Scope::MemberVerify)?;
     Ok(Json(KeyResp { registered: true, usable_from }))
 }
 

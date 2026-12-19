@@ -87,6 +87,7 @@
       "crates/sentinel-beacon-svc/tests/safe_code.rs",
       "crates/sentinel-beacon-svc/tests/service.rs",
       "crates/sentinel-beacon-svc/tests/state_at_rest.rs",
+      "crates/sentinel-beacon-svc/tests/tenant_state.rs",
       "crates/sentinel-core/src/guardian.rs",
       "crates/sentinel-core/src/model.rs",
       "crates/sentinel-core/src/shop.rs",
