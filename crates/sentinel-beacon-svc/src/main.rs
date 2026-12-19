@@ -73,6 +73,11 @@ struct Args {
     /// from the state file (a secrets mount or the institution's key management).
     #[arg(long, requires = "state")]
     state_key_file: Option<String>,
+    /// Key rotation: the key the state file is sealed under now. If the file names this key
+    /// it is opened with it and saved under --state-key-file at once. Destroy the previous
+    /// key file once the service has started.
+    #[arg(long, requires = "state_key_file")]
+    previous_state_key_file: Option<String>,
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: String,
 }
@@ -220,7 +225,14 @@ async fn main() {
         let path = std::path::PathBuf::from(p);
         // fail closed: a sealed file that does not open stops the service, and is left as
         // it is, so no save can replace the members' secrets with an empty state
-        let (st, found) = s.with_state_store(path.clone(), state_key).unwrap_or_else(|e| {
+        let previous = a.previous_state_key_file.as_ref().map(|f| {
+            StateKey::from_existing_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1);
+            })
+        });
+        let previous_id = previous.as_ref().map(|k| k.id());
+        let (st, found) = s.with_state_store_rotating(path.clone(), state_key, previous).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(1);
         });
@@ -229,6 +241,11 @@ async fn main() {
             (Some(id), StateFile::Plain) => {
                 eprintln!("state file {} was plain; it is now sealed (key {id})", path.display())
             }
+            (Some(id), StateFile::Rotated) => eprintln!(
+                "state file {} resealed under key {id} (was {}); the previous key file can now be destroyed",
+                path.display(),
+                previous_id.unwrap_or_default()
+            ),
             (None, _) => eprintln!(
                 "warning: state file {} holds member secrets in plain form; pass --state-key-file \
                  (a key on different storage) to seal it",
