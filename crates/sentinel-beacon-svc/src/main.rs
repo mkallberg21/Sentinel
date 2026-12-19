@@ -1,5 +1,6 @@
 use clap::Parser;
-use sentinel_beacon_svc::{now, router, AppState};
+use sentinel_beacon_svc::sealed_state::StateKey;
+use sentinel_beacon_svc::{now, router, AppState, StateFile};
 use sentinel_trust::sig::KeyPair;
 
 #[derive(Parser)]
@@ -64,9 +65,14 @@ struct Args {
     /// created if missing). List each agent with its public key and scope in the registry.
     #[arg(long)]
     agent_key: Vec<String>,
-    /// Development state file (customer secrets). Omit to keep state in memory only.
+    /// State file (member secrets, device keys, keyed phone hashes). Omit to keep state in
+    /// memory only. Sealed when --state-key-file is given; plain JSON otherwise.
     #[arg(long)]
     state: Option<String>,
+    /// Key that seals the state file (hex; created if missing). Keep it on different storage
+    /// from the state file (a secrets mount or the institution's key management).
+    #[arg(long, requires = "state")]
+    state_key_file: Option<String>,
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: String,
 }
@@ -204,9 +210,34 @@ async fn main() {
             std::process::exit(1);
         });
     }
+    let state_key = a.state_key_file.as_ref().map(|f| {
+        StateKey::from_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        })
+    });
     if let Some(p) = &a.state {
-        if let Ok(t) = std::fs::read_to_string(p) {
-            s.import_state(serde_json::from_str(&t).expect("state file"));
+        let p = std::path::Path::new(p);
+        // fail closed: a sealed file that does not open stops the service, and is left as
+        // it is, so the save below never replaces the members' secrets with an empty state
+        let found = s.load_state(p, state_key.as_ref()).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        });
+        match (&state_key, found) {
+            (Some(k), StateFile::Plain) => {
+                s.save_state(p, Some(k)).unwrap_or_else(|e| {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                });
+                eprintln!("state file {} was plain; it is now sealed (key {})", p.display(), k.id());
+            }
+            (None, _) => eprintln!(
+                "warning: state file {} holds member secrets in plain form; pass --state-key-file \
+                 (a key on different storage) to seal it",
+                p.display()
+            ),
+            _ => {}
         }
     }
     // rebuild the beacon every minute and save state
@@ -218,7 +249,9 @@ async fn main() {
             tick.tick().await;
             bg.refresh();
             if let Some(p) = &state_path {
-                let _ = std::fs::write(p, serde_json::to_string(&bg.export_state()).unwrap());
+                if let Err(e) = bg.save_state(std::path::Path::new(p), state_key.as_ref()) {
+                    eprintln!("state not saved: {e}");
+                }
             }
         }
     });

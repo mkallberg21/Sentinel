@@ -12,7 +12,7 @@ For the security team of an institution that uses Sentinel, and for its examiner
 | What is breached | What the attacker gets | What they can do through Sentinel | What stops or limits it | Status |
 |---|---|---|---|---|
 | The institution's beacon **signing key** | The ability to sign contact beacons and Sender Passes | Without members' secrets: a beacon full of random entries so most calls match by chance. With them: CONFIRMED on chosen members' phones | Phones refuse a beacon over 100,000 entries or longer than the 5-minute window, so a forged beacon can do no worse than the honest worst case (about 1 false confirmation in 7,000 checks, not aimable; `beacon.rs` `a_stolen_key_cannot_sign_an_oversized_or_long_filter`). **Emergency stop** revokes the key on every phone at its next routine download, about a minute (section 3) | **Built** |
-| The beacon service's **stored member secrets** (state or database copied) | Each enrolled member's 32-byte secret | Combined with the signing key or a contacts key: CONFIRMED for chosen members. Alone: test whether the institution contacted a member in the last 5 minutes | Emergency stop (signing key); per-member limit (contacts key); re-enrollment issues new secrets | **Built**; encrypted storage in the institution's database **Not built** |
+| The beacon service's **stored member secrets** (state or database copied) | Each enrolled member's 32-byte secret | Combined with the signing key or a contacts key: CONFIRMED for chosen members. Alone: test whether the institution contacted a member in the last 5 minutes | The state file is sealed (AES-256-GCM, fresh nonce per write, bound to the institution) under a key in its own file (`--state-key-file`), so a copy of the state file alone gives nothing; a file that does not open stops the service and is never overwritten (`tests/state_at_rest.rs`). If the key is taken too: emergency stop (signing key); per-member limit (contacts key); re-enrollment issues new secrets | **Built**; the key in the institution's key management, and storage in its own database, **Not built** |
 | A **dialer, texting or mail system API key**, or the **Twilio auth token** | Recording contacts | Make the next scam call to a chosen member show CONFIRMED | At most 20 confirmations per member per hour (configurable); an institution-wide spike over 20,000 a minute pauses the service; every refusal and bad signature is a security event; a Twilio connector can be pinned to one account (`AccountSid`) | **Built** (`tests/containment.rs`) |
 | The **member phone lookup data** (keyed phone hashes, for connectors) | Hashes of member phone numbers | Without the key, nothing. With the key, the numbers can be recovered by trying every number (about 10 billion: seconds on a graphics card) | The key lives in its own file (`--lookup-key-file`), never in the state file; a copy of the state alone is useless (`the_phone_lookup_key_stays_out_of_the_state_file...`). Production: a secret store or HSM separate from the database | **Built**; separate secret store **Institution's** |
 | An **agent desktop key** (`safe_code` scope) | Two-way safe codes for members | Make a scam caller look genuine to a chosen member, if the scammer can also reach that member's call | Codes count against the same per-member limit; refused while paused; audited; after an emergency stop, phones refuse codes from the secrets they held (docs/SAFE-CODE.md) | **Built** (`tests/safe_code.rs`) |
@@ -40,7 +40,7 @@ For the security team of an institution that uses Sentinel, and for its examiner
 
 ### 3.2 Limits, kill switch and event feed (the institution's service)
 
-`crates/sentinel-beacon-svc/src/guard.rs`; options `--member-contacts-per-hour`, `--max-contacts-per-minute`, `--pause-file`, `--security-log`, `--lookup-key-file` (or the same fields per tenant).
+`crates/sentinel-beacon-svc/src/guard.rs`; options `--member-contacts-per-hour`, `--max-contacts-per-minute`, `--pause-file`, `--security-log`, `--lookup-key-file` (or the same fields per tenant), and `--state-key-file` (section 3.3).
 
 | Control | Behaviour |
 |---|---|
@@ -64,12 +64,29 @@ For the institution's incident response plan. Steps 1 to 3 take minutes.
 5. **Resume.** Delete the pause file on the host. The `resumed` event is written.
 6. **Review.** The audit log (hash-chained, `--verify-audit`) and the security log show which systems called what and when.
 
+### 3.3 Member secrets sealed at rest
+
+`crates/sentinel-beacon-svc/src/sealed_state.rs`; option `--state-key-file` with `--state`.
+
+| Control | Behaviour |
+|---|---|
+| Sealed state file | Member secrets, caller-verification device keys and keyed phone hashes are written sealed with AES-256-GCM under a 32-byte key read from its own file (created if missing). A fresh random nonce on every write. In clear the file shows only the format, the institution id, a key id (a keyed hash that names the key without revealing it), the nonce and the ciphertext: no member reference, secret or phone hash |
+| Bound to the institution | The format name and the institution id are the associated data: a file moved to another institution's service, or with the institution rewritten, does not open |
+| Fail closed | A sealed file that does not open (wrong key, another institution, any changed byte, or no key given) stops the service before it listens, and the file is left exactly as it was, so the save that runs every minute cannot replace the members' secrets with an empty state |
+| Older plain files | A plain file from an older build is read, then saved sealed at once; the service says so. Without `--state-key-file` the service still runs on a plain file (development) and warns at every start |
+| Atomic save | Every save writes a temporary file and renames it into place, so a crash or full disk mid-write cannot leave a half-written file (the earlier build wrote in place) |
+| Copies in memory | The JSON made for a save is built in a buffer sized once and every string in it is overwritten after use |
+
+Tested (`tests/state_at_rest.rs`, 6 tests): nothing readable in the sealed file, with a control showing the plain form does contain the planted values; a restart with the key restores every member and phone hash; a wrong key, no key, another institution, the institution renamed in the file and one changed ciphertext character are each refused, load nothing and leave the file unchanged; plain files (current and oldest format) migrate; the key file is created once and never replaced; and the real service binary refuses to start on a wrong key, leaves the file unchanged, and starts with the right key.
+
+Where to keep the key: on different storage from the state file (a secrets mount, or the institution's key management delivering it as a file). Rotating the key is not built: today it means stopping the service, starting once with the old key and a plain save, then with the new key.
+
 ## 5. Not built yet
 
 | Item | What closes it |
 |---|---|
 | Signing keys in an HSM | PKCS#11 signing (the code from Project ROBZ can be reused) and an HSM at the host |
-| Member secrets encrypted in the institution's database | A storage adapter for the institution's database, with encryption keys in its key management |
+| Member secrets in the institution's own database, with the sealing key in its key management (the state file is sealed today; section 3.3) | A storage adapter for the institution's database, and a key management adapter (a cloud KMS or HSM unwrapping the sealing key) instead of a key file; key rotation |
 | Registry root key ceremony and rotation | HSM, ceremony script and witnesses (threat model T-8) |
 | Ready-made connectors for monitoring products | Per-product setup notes tested against a real Splunk or Microsoft Sentinel workspace |
 | A registry release reaching phones faster than on app open | The stop notice covers revocation within a minute; other registry changes still arrive when the app fetches |
