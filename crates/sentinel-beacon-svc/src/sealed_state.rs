@@ -184,3 +184,17 @@ pub fn to_bytes_exact(v: &serde_json::Value) -> Zeroizing<Vec<u8>> {
     debug_assert_eq!(out.len(), out.capacity());
     out
 }
+
+/// Where a service saves its state, and the key that seals it. Saves are serialised by
+/// the store's own lock, so two changes saved at once never race on the temporary file.
+pub struct StateStore {
+    pub path: std::path::PathBuf,
+    pub key: Option<StateKey>,
+    pub(crate) writing: std::sync::Mutex<()>,
+}
+
+impl StateStore {
+    pub fn new(path: std::path::PathBuf, key: Option<StateKey>) -> Self {
+        Self { path, key, writing: std::sync::Mutex::new(()) }
+    }
+}

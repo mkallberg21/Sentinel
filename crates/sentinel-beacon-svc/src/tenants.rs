@@ -9,6 +9,9 @@
 //!   institution is unknown (401) on another's routes and is logged in that tenant's
 //!   audit log only;
 //! - customer secrets, contacts, beacons and rate counters live in the tenant's state;
+//!   with `state_file` and `state_key_file` the secrets are saved after every change,
+//!   sealed under the tenant's own key ([`crate::sealed_state`]), and a tenant whose file
+//!   does not open stops the whole service at start;
 //! - loading refuses an API key, signing key, signing key file, audit log, audit key,
 //!   systems file or branding file shared by two tenants, two tenants claiming one
 //!   institution, and invalid branding, before anything is served. Files are compared by
@@ -49,6 +52,13 @@ pub struct TenantConfig {
     pub max_contacts_per_minute: Option<u32>,
     /// Member alerts for the fraud desk ([`crate::alerts`]).
     pub alerts_file: Option<String>,
+    /// State file for this tenant's member secrets, device keys and keyed phone hashes,
+    /// saved after every change. Without it the tenant's state is in memory only and a
+    /// restart forgets every enrollment.
+    pub state_file: Option<String>,
+    /// Key sealing the state file (hex; created if missing). Required with `state_file`:
+    /// a hosted service never keeps member secrets in plain form. One key per tenant.
+    pub state_key_file: Option<String>,
 }
 
 pub struct Tenant {
@@ -104,6 +114,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
     }
     let (mut ids, mut api_keys, mut files) = (HashSet::new(), HashSet::new(), HashSet::new());
     let (mut institutions, mut key_ids, mut audit_keys) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut state_keys = HashSet::new();
     let mut out = Vec::new();
     for c in configs {
         let fail = |m: String| format!("tenant {}: {m}", c.id);
@@ -124,6 +135,8 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.security_log.as_ref(),
             c.lookup_key_file.as_ref(),
             c.alerts_file.as_ref(),
+            c.state_file.as_ref(),
+            c.state_key_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
@@ -199,6 +212,20 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         }
         if let Some(f) = &c.alerts_file {
             st = st.with_alerts_file(at(f)).map_err(fail)?;
+        }
+        match (&c.state_file, &c.state_key_file) {
+            (Some(f), Some(kf)) => {
+                let k = crate::sealed_state::StateKey::from_file(&at(kf)).map_err(fail)?;
+                if !state_keys.insert(k.id()) {
+                    return Err(fail("state key is the same as another tenant's".into()));
+                }
+                st = st.with_state_store(at(f), Some(k)).map_err(fail)?.0;
+            }
+            (Some(_), None) => {
+                return Err(fail("state_file needs state_key_file: member secrets are kept sealed".into()))
+            }
+            (None, Some(_)) => return Err(fail("state_key_file without state_file".into())),
+            (None, None) => {}
         }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }

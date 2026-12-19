@@ -240,3 +240,31 @@ async fn software_keys_are_refused_when_hardware_is_required() {
     assert_eq!(answer(&app, &p, c["code"].as_str().unwrap(), Decision::Approve).await, StatusCode::OK);
     assert_eq!(result(&app, &c).await, ("not-verified".into(), Some("key-not-hardware".into())));
 }
+
+/// A member's device key is on disk before the phone is told it is registered, so a restart
+/// right after does not leave the member unable to pass caller verification.
+#[tokio::test]
+async fn a_registered_device_key_is_saved_before_the_phone_is_answered() {
+    let _one = SERIAL.lock().await;
+    let d = tempdir("saved");
+    let f = demo::fixture(demo::T0);
+    let key = KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap();
+    let sk = || sentinel_beacon_svc::sealed_state::StateKey::from_bytes([5u8; 32]);
+    let state = d.join("state.json");
+    let st = AppState::new(INST, key, "unused", clock).with_systems(vec![System {
+        name: "desk".into(),
+        key_sha256: hex::encode(sentinel_trust::sha256("desk-key")),
+        scopes: vec![Scope::Enroll, Scope::Unenroll],
+        per_minute: 1_000,
+    }]);
+    let (st, _) = st.with_state_store(state.clone(), Some(sk())).unwrap();
+    let app = router(st);
+    let p = phone(&app, "member-saved").await;
+
+    let text = std::fs::read_to_string(&state).unwrap();
+    let plain = sentinel_beacon_svc::sealed_state::open(&sk(), INST, &text).unwrap();
+    let v: Value = serde_json::from_slice(&plain).unwrap();
+    let saved = &v["device_keys"]["member-saved"];
+    assert!(saved.is_object(), "device key not saved: {v}");
+    assert_eq!(saved["key"], serde_json::to_value(&p.key.public).unwrap());
+}

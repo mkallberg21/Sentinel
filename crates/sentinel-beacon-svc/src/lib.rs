@@ -165,6 +165,8 @@ pub struct Inner {
     verify: member_verify::Verifications,
     /// Request nonces of accepted Sentinel Signals, until they expire ([`signal`]).
     signals_seen: HashMap<String, u64>,
+    /// Where the state is saved after every change ([`AppState::with_state_store`]).
+    state_store: Option<Arc<sealed_state::StateStore>>,
     clock: fn() -> u64,
 }
 
@@ -220,6 +222,7 @@ impl AppState {
             stats: Default::default(),
             verify: member_verify::Verifications::default(),
             signals_seen: HashMap::new(),
+            state_store: None,
             clock,
         })))
         .with_systems(vec![System {
@@ -436,6 +439,38 @@ impl AppState {
             }
             None => sealed_state::write_atomic(path, &plain),
         }
+    }
+
+    /// Load the state from `path` (fail closed, as [`Self::load_state`]) and from then on
+    /// save it there after every change to what it holds: an enrollment, an unenrollment, a
+    /// member's device key. A plain file is saved sealed at once when a key is given.
+    pub fn with_state_store(
+        self,
+        path: std::path::PathBuf,
+        key: Option<sealed_state::StateKey>,
+    ) -> Result<(Self, StateFile), String> {
+        let found = self.load_state(&path, key.as_ref())?;
+        let seal_now = found == StateFile::Plain && key.is_some();
+        self.lock().state_store = Some(Arc::new(sealed_state::StateStore::new(path, key)));
+        if seal_now {
+            self.persist()?;
+        }
+        Ok((self, found))
+    }
+
+    /// Save the state now, if a store is set. Called by every route that changes it, after
+    /// the change and before answering, so what the caller is told is on disk.
+    pub fn persist(&self) -> Result<(), String> {
+        let Some(store) = self.lock().state_store.clone() else {
+            return Ok(());
+        };
+        let _one_at_a_time = store.writing.lock().unwrap_or_else(|e| e.into_inner());
+        self.save_state(&store.path, store.key.as_ref())
+    }
+
+    /// The key id sealing the state file, if there is a store with a key.
+    pub fn state_key_id(&self) -> Option<String> {
+        self.lock().state_store.as_ref().and_then(|s| s.key.as_ref().map(|k| k.id()))
     }
 
     /// Load the state saved by [`Self::save_state`]. A missing file is an empty state. A
@@ -751,8 +786,23 @@ async fn enroll(
     g.verify.forget(&r.customer_ref);
     g.customers.insert(r.customer_ref, secret);
     g.alerts.invalidate();
-    count(&g, "enrollments");
-    Ok(Json(EnrollResp { institution: g.institution.clone(), enrollment_uri: uri }))
+    let resp = EnrollResp { institution: g.institution.clone(), enrollment_uri: uri };
+    drop(g);
+    // the link is given out only once the secret behind it is saved: a link whose secret
+    // a restart has lost would leave the member's phone unable to confirm anything
+    saved_or_503(&s, &who, Scope::Enroll)?;
+    count(&s.lock(), "enrollments");
+    Ok(Json(resp))
+}
+
+/// Save the state after a change; if the save fails, write a `state_not_saved` security
+/// event and answer 503 so the institution's system retries.
+pub(crate) fn saved_or_503(s: &AppState, who: &str, scope: Scope) -> Result<(), StatusCode> {
+    s.persist().map_err(|e| {
+        eprintln!("state not saved: {e}");
+        security_event(&s.lock(), "state_not_saved", who, scope, StatusCode::SERVICE_UNAVAILABLE);
+        StatusCode::SERVICE_UNAVAILABLE
+    })
 }
 
 async fn contact(
@@ -832,8 +882,11 @@ async fn unenroll(
     g.verify.forget(&r.customer_ref);
     let removed = g.customers.remove(&r.customer_ref).is_some();
     g.alerts.invalidate();
+    drop(g);
+    // the member's secret leaves the disk before the institution is told it is gone
+    saved_or_503(&s, &who, Scope::Unenroll)?;
     if removed {
-        count(&g, "unenrollments");
+        count(&s.lock(), "unenrollments");
     }
     Ok(Json(UnenrollResp { removed }))
 }
