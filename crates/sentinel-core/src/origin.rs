@@ -24,6 +24,24 @@ pub enum ClaimBasis {
     /// A call shows the institution's published customer number (its safe route). Real
     /// institutions rarely list the numbers they call from, and scammers spoof this one.
     PublishedNumber,
+    /// The email comes from a domain that is not the institution's but carries its name as
+    /// a whole word ("summitcard-travel.example"), and the text names the institution too.
+    /// Counted only together with [`ClaimBasis::NameInText`] (threat desk 2026-12-19).
+    NameInSenderDomain,
+}
+
+/// The sender domain carries one of the institution's names as whole words, or the name
+/// written together as one whole word of at least five letters. Never a substring: a
+/// domain word that merely contains a name ("purchase" holds "chase") does not count.
+fn name_in_sender_domain(domain: &str, names: impl Iterator<Item = impl AsRef<str>>) -> bool {
+    let dw = words(domain);
+    let all = 0..dw.len();
+    names.into_iter().any(|name| {
+        let name = name.as_ref();
+        let joined: String = words(name).concat();
+        has_phrase_in(&dw, all.clone(), name)
+            || (joined.len() >= 5 && all.clone().any(|i| dw.get(i).is_some_and(|w| w == joined)))
+    })
 }
 
 /// The number is the institution's published customer number (the registry safe route),
@@ -225,6 +243,13 @@ pub fn asserted_identity(reg: &Registry, c: &Communication) -> Option<Claim> {
             if reg.owns_domain(&inst.id, &d) {
                 basis.push(ClaimBasis::SenderDomain);
                 longest = longest.max(100);
+            } else if basis.contains(&ClaimBasis::NameInText)
+                && name_in_sender_domain(&d, std::iter::once(&inst.name).chain(inst.aliases.iter()))
+            {
+                // a lookalike sender domain plus the name in the text is a claim, never a
+                // mention: travel-breach follow-ups asked for a card's security code with
+                // no link and no number (threat desk 2026-12-19)
+                basis.push(ClaimBasis::NameInSenderDomain);
             }
         }
         if !basis.is_empty() && best.as_ref().is_none_or(|(l, _)| longest > *l) {

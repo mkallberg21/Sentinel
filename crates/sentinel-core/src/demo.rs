@@ -447,7 +447,63 @@ pub fn run() -> Vec<Check> {
     safe_code_checks(&mut out, &f);
     agent_checks(&mut out, &f);
     resilience_checks(&mut out);
+    lookalike_sender_checks(&mut out, &f);
     out
+}
+
+/// Threat desk 2026-12-19 (travel identity-verification breach, Malwarebytes Labs, 18
+/// December 2026): a follow-up email from a domain that carries the institution's name
+/// ("summitcard-travel.example") asks for a photo of the card and its security code, with
+/// no link and no number. It names the institution, so it is a claim and the sender domain
+/// contradicts it. Controls: the genuine institution, a domain that only contains the name
+/// inside a longer word, and a domain carrying the name in an email that does not name it.
+fn lookalike_sender_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::origin::ClaimBasis;
+    let t = T0 + 55 * 60;
+    let ask = "Summit Card travel desk: your passport details were exposed in a travel site breach. \
+               Reply to this email with a photo of your card and its security code so we can reissue it.";
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&comm(Channel::Email, "travel@summitcard-travel.example", ask)), t).unwrap();
+    check(
+        out,
+        "LS1",
+        "lookalike sender domain naming Summit Card: held, sender domain not theirs",
+        (Decision::Quarantine, true, true),
+        (
+            o.decision,
+            o.contradictions.contains(&Contradiction::SenderDomainNotTheirs),
+            o.claim_basis.contains(&ClaimBasis::NameInSenderDomain),
+        ),
+    );
+    let mut genuine = comm(
+        Channel::Email,
+        "service@summitcard.example",
+        "Travelling soon? Add a travel notice in the Summit Card app. We never ask for your security code.",
+    );
+    genuine.evidence.dkim_domain = Some("summitcard.example".into());
+    genuine.evidence.dmarc_pass = true;
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&genuine), t + 1).unwrap();
+    check(out, "LS1", "control: genuine Summit Card email still verified", Decision::DeliverVerified, o.decision);
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&comm(Channel::Email, "travel@summitcardinals.example", ask)), t + 2).unwrap();
+    check(
+        out,
+        "LS1",
+        "control: a longer word that only contains the name is not a lookalike",
+        false,
+        o.claim_basis.contains(&ClaimBasis::NameInSenderDomain),
+    );
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let note = "Hi Alex, your table for two is booked for Friday at 7 pm. See you then!";
+    let o = s.receive(json(&comm(Channel::Email, "bookings@harbor-bistro.example", note)), t + 3).unwrap();
+    check(
+        out,
+        "LS1",
+        "control: a name in the domain alone, not in the text, is not a claim",
+        (Decision::Deliver, None::<String>),
+        (o.decision, o.institution),
+    );
 }
 
 /// Verified AI-agent contact (docs/AGENT-CONTACT.md): Harbor lists an assistant that may send
