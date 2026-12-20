@@ -22,6 +22,9 @@ targets:
       # open-source notices (scripts/notices/generate.py)
       - path: Notices/third-party-notices.txt
         buildPhase: resources
+      # app icon and color assets
+      - path: Sources/Assets.xcassets
+        buildPhase: resources
     dependencies:
       - package: SentinelKit
       - target: SentinelMessageFilter
