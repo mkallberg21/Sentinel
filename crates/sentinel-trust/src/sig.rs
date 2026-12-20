@@ -129,6 +129,28 @@ impl KeyPair {
     }
 }
 
+/// Something that signs with an institution's P-256 key: a key in memory ([`KeyPair`]) or a
+/// key that never leaves a hardware security module. Signatures are ECDSA P-256 over
+/// SHA-256 of the message, as hex r || s with low s, exactly as [`KeyPair::sign`] makes them.
+pub trait KeySigner: Send + Sync {
+    fn public(&self) -> &PublicKey;
+    /// Fails only when the device holding the key does (an HSM that is unreachable or
+    /// refuses); a [`KeyPair`] never fails.
+    fn try_sign(&self, msg: &[u8]) -> Result<String, String>;
+    fn key_id(&self) -> &str {
+        &self.public().id
+    }
+}
+
+impl KeySigner for KeyPair {
+    fn public(&self) -> &PublicKey {
+        &self.public
+    }
+    fn try_sign(&self, msg: &[u8]) -> Result<String, String> {
+        Ok(self.sign(msg))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

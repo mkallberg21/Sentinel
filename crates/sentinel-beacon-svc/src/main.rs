@@ -1,7 +1,7 @@
 use clap::Parser;
 use sentinel_beacon_svc::sealed_state::StateKey;
 use sentinel_beacon_svc::{now, router, AppState, StateFile};
-use sentinel_trust::sig::KeyPair;
+use sentinel_trust::sig::{KeyPair, KeySigner};
 
 #[derive(Parser)]
 #[command(name = "sentinel-beacon-svc", about = "Contact beacon and Sender Pass service for one institution")]
@@ -11,8 +11,17 @@ struct Args {
     institution: Option<String>,
     /// File with the signing key as hex (development). Created if missing; its public key
     /// must be listed for the institution in the registry.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "pkcs11_key")]
     key_file: Option<String>,
+    /// Sign with the key of this label in an HSM over PKCS#11 instead of a key file (build
+    /// with the `pkcs11` feature; token from SENTINEL_PKCS11_MODULE, SENTINEL_PKCS11_TOKEN and
+    /// SENTINEL_PKCS11_PIN_FILE or SENTINEL_PKCS11_PIN).
+    #[arg(long)]
+    pkcs11_key: Option<String>,
+    /// With --pkcs11-key: create the key inside the token (once), print its public key and
+    /// exit.
+    #[arg(long, requires = "pkcs11_key")]
+    pkcs11_provision: bool,
     /// File holding one API key for all routes (development). Use --systems-file instead
     /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
@@ -121,23 +130,31 @@ async fn main() {
         return;
     }
     let institution = a.institution.clone().expect("--institution");
-    let key_file = a.key_file.clone().expect("--key-file");
-    let key = match std::fs::read_to_string(&key_file) {
-        Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad key file"),
-        Err(_) => {
-            let k = KeyPair::generate();
-            std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write key file");
-            k
+    let key: std::sync::Arc<dyn KeySigner> = match &a.pkcs11_key {
+        Some(label) => hsm_signer(label, a.pkcs11_provision),
+        None => {
+            let key_file = a.key_file.clone().expect("--key-file or --pkcs11-key");
+            std::sync::Arc::new(match std::fs::read_to_string(&key_file) {
+                Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad key file"),
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write key file");
+                    k
+                }
+            })
         }
     };
-    println!("institution {} signing key id {}", institution, key.public.id);
-    println!("public key (list it in the registry): {}", serde_json::to_string(&key.public).unwrap());
+    println!("institution {} signing key id {}", institution, key.key_id());
+    println!("public key (list it in the registry): {}", serde_json::to_string(key.public()).unwrap());
+    if a.pkcs11_provision {
+        return;
+    }
     let api_key = match &a.api_key_file {
         Some(f) => std::fs::read_to_string(f).expect("read api key file").trim().to_string(),
         // no shared key: only the systems file's keys work
         None => hex::encode(random32()),
     };
-    let mut s = AppState::new(&institution, key, &api_key, now);
+    let mut s = AppState::with_signer(&institution, key, &api_key, now);
     if let Some(f) = &a.systems_file {
         let systems: Vec<sentinel_beacon_svc::System> =
             serde_json::from_str(&std::fs::read_to_string(f).expect("read systems file")).expect("systems file JSON");
@@ -266,6 +283,30 @@ async fn main() {
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("listening on {}", a.listen);
     axum::serve(l, router(s)).await.expect("serve");
+}
+
+/// The signing key in the HSM (provisioned first if asked). Exits if it cannot be used.
+#[cfg(feature = "pkcs11")]
+fn hsm_signer(label: &str, provision: bool) -> std::sync::Arc<dyn KeySigner> {
+    use sentinel_beacon_svc::hsm::{Pkcs11Config, Pkcs11Signer};
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(1);
+    };
+    let cfg = Pkcs11Config::from_env().unwrap_or_else(|e| fail(e));
+    if provision {
+        Pkcs11Signer::provision(&cfg, label).unwrap_or_else(|e| fail(e));
+        eprintln!("created signing key '{label}' inside token '{}'", cfg.token_label);
+    }
+    let s = Pkcs11Signer::open(&cfg, label).unwrap_or_else(|e| fail(e));
+    eprintln!("signing with HSM key '{label}' on token '{}' (sensitive, never extractable)", cfg.token_label);
+    std::sync::Arc::new(s)
+}
+
+#[cfg(not(feature = "pkcs11"))]
+fn hsm_signer(_label: &str, _provision: bool) -> std::sync::Arc<dyn KeySigner> {
+    eprintln!("--pkcs11-key needs a build with the pkcs11 feature (cargo build --features pkcs11)");
+    std::process::exit(1);
 }
 
 fn random32() -> [u8; 32] {

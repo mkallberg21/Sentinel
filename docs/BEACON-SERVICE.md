@@ -120,7 +120,7 @@ Not built yet: the apps reading `/v1/branding` (today the phone and desktop scre
 
 | Item | This build | Production (milestone 3) |
 |---|---|---|
-| Signing key | Hex file on disk | HSM (the ROBZ PKCS#11 work can be reused) |
+| Signing key | Hex file on disk, or a key inside an HSM over PKCS#11 (`--pkcs11-key`, `pkcs11` feature; docs/BREACH-CONTAINMENT.md section 3.4), tested against SoftHSM only | An HSM at the host |
 | Customer secrets | Memory, plus an optional state file sealed under a key in its own file (`--state-key-file`; docs/BREACH-CONTAINMENT.md section 3.3). Plain JSON only without the key, for development | The institution's database, with the key in its key management, and deletion when a customer leaves |
 | Beacon downloads | Direct HTTPS | Through an oblivious relay run by a separate company, so neither the institution nor K6 learns which customer checked |
 | API keys | Per-system keys with routes and rate limits | Add rotation and mutual TLS |

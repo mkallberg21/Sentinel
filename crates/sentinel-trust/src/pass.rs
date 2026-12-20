@@ -79,20 +79,31 @@ fn message(b: &PassBody) -> String {
 
 impl SenderPass {
     pub fn issue(key: &KeyPair, institution: &str, recipient: &RecipientBinding, channel: &str, now: u64) -> Self {
+        Self::try_issue(key, institution, recipient, channel, now).expect("a key in memory always signs")
+    }
+
+    /// [`Self::issue`] with any signer, including a key in an HSM; fails only if it does.
+    pub fn try_issue(
+        key: &dyn crate::sig::KeySigner,
+        institution: &str,
+        recipient: &RecipientBinding,
+        channel: &str,
+        now: u64,
+    ) -> Result<Self, String> {
         let mut n = [0u8; 16];
         rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut n);
         let body = PassBody {
             format: FORMAT,
             institution: institution.into(),
-            key_id: key.public.id.clone(),
+            key_id: key.key_id().to_string(),
             epoch: epoch_of(now),
             recipient: recipient_commitment(institution, recipient),
             channel: channel.into(),
             nonce: hex::encode(n),
             agent: None,
         };
-        let sig = key.sign(message(&body));
-        Self { body, sig }
+        let sig = key.try_sign(message(&body).as_bytes())?;
+        Ok(Self { body, sig })
     }
 
     /// A pass from one of the institution's agents, signed with that agent's key.

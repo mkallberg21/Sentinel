@@ -47,7 +47,7 @@ For the security team of an institution that uses Sentinel, and for its examiner
 | Per-member limit | At most 20 contacts recorded per member per hour (default). More are answered `recorded: false` and written as a `member_limit` event |
 | Spike pause | More than 20,000 contacts in one minute (default; the rate at which the beacon reaches the size phones accept) pauses the service and writes `spike_pause` |
 | Kill switch | `POST /v1/pause` with a key that has the `emergency` scope. While paused, `GET /v1/beacon` answers 503 and phones show cannot confirm. **There is no resume route**: with a pause file, only deleting the file on the host resumes, and a restart does not; a stolen key can pause but never resume |
-| Security events | One JSON line per event in the security log: `unknown_key`, `key_not_allowed`, `rate_limited`, `webhook_signature_invalid`, `webhook_wrong_account`, `member_limit` (route `contacts` or `safe_code`), `spike_pause`, `paused`, `resumed`, `alert_unproved`, `alert_limit`, `alert_flood`, `state_not_saved`. Fields: `time`, `institution`, `event`, `system`, `route`, `status`; never a member reference, a number or a secret (checked field by field in `tests/containment.rs`). Unknown-key events are written at most twice a minute, so a guesser cannot flood the log |
+| Security events | One JSON line per event in the security log: `unknown_key`, `key_not_allowed`, `rate_limited`, `webhook_signature_invalid`, `webhook_wrong_account`, `member_limit` (route `contacts` or `safe_code`), `spike_pause`, `paused`, `resumed`, `alert_unproved`, `alert_limit`, `alert_flood`, `state_not_saved`, `signing_failed`. Fields: `time`, `institution`, `event`, `system`, `route`, `status`; never a member reference, a number or a secret (checked field by field in `tests/containment.rs`). Unknown-key events are written at most twice a minute, so a guesser cannot flood the log |
 | Separate lookup key | The phone lookup key is read from its own file and never written to the state file |
 | Twilio account pin | `account_sid` in a Twilio connector refuses events from any other account, even correctly signed ones |
 
@@ -87,11 +87,27 @@ Cost: each save rewrites the whole file (modelled from the format with a 17-char
 
 Where to keep the key: on different storage from the state file (a secrets mount, or the institution's key management delivering it as a file). Changing the key: put the current key file aside, give the service a new `--state-key-file` (created if missing) and the old one as `--previous-state-key-file` (in a tenants file, `previous_state_key_file`), and restart once. A file sealed under the previous key is opened with it and saved under the new key before the service listens; the service says so, and the old key file can then be destroyed and the option removed. The save is atomic, so a crash leaves the file under the old key and the same start can be repeated. Refused: a file under neither key, a previous key equal to the new one, a previous key file that does not exist (never created), and a previous key that is another tenant's file or key. Tested in `tests/state_key_rotation.rs` (4 tests, one driving the real binary: the start with both keys reseals and serves, then the new key alone serves). Rotation on a timetable, and keys from the institution's key management, are not built.
 
+### 3.4 Signing key in an HSM
+
+`crates/sentinel-beacon-svc/src/hsm.rs`, built with the `pkcs11` feature; options `--pkcs11-key LABEL` and `--pkcs11-provision` (per tenant: `pkcs11_key`), with the token from `SENTINEL_PKCS11_MODULE`, `SENTINEL_PKCS11_TOKEN` and `SENTINEL_PKCS11_PIN_FILE` (or `SENTINEL_PKCS11_PIN`).
+
+| Control | Behaviour |
+|---|---|
+| Key made in the HSM | `--pkcs11-provision` creates the institution's P-256 key inside the token, sensitive and not extractable, prints its public key for the registry and exits; a label already in use is refused, so a key is never silently replaced |
+| Signed inside the HSM | Beacons, Sender Passes and enrollment links are signed with CKM_ECDSA inside the token over SHA-256 of the message (low s, as the key-file build signs). The private key never reaches the service, so a copy of the host's disk or memory does not give it away |
+| Weak keys refused | The service will not use a key the token does not report as sensitive, not extractable, always sensitive and never extractable: a key made outside and imported, or one that was ever exportable, is refused at start, with the reason |
+| Fails closed | If the HSM fails or cannot be reached, the beacon, Sender Pass and enrollment routes answer 503 and write a `signing_failed` event; phones then show cannot confirm, and an enrollment whose link could not be signed stores no secret. Nothing is signed another way |
+| One library load | The PKCS#11 module is loaded once per process and never finalized, so several tenants' keys on one module cannot break each other |
+
+What it does not stop: someone in control of the host can still ask the HSM to sign while they are there. The emergency stop (section 3.1) and the HSM's own audit log are what limit that. The Sender Pass keys of automated assistants (`--agent-key`) are still key files.
+
+Tested: `tests/signer.rs` (any signer, not only a key in memory, gives a beacon, enrollment link and Sender Pass a phone accepts, with a control registry that accepts none; a failing signer gives 503 on all three, stores no secret and writes three `signing_failed` events with no member data) runs everywhere. `tests/hsm.rs` runs against SoftHSM on Linux (`SENTINEL_TEST_SOFTHSM=1 cargo test -p sentinel-beacon-svc --features pkcs11 --test hsm`): the three signed in the token are accepted on the phone; the private key value cannot be read out; an extractable key and an imported key are refused; a second provision of a label is refused; the service binary provisions the key, starts with it, refuses a key file given as well, and stops before listening on a wrong PIN. Ten runs in a row passed. SoftHSM is a program: these tests show the code is right, not that any device protects a key.
+
 ## 5. Not built yet
 
 | Item | What closes it |
 |---|---|
-| Signing keys in an HSM | PKCS#11 signing (the code from Project ROBZ can be reused) and an HSM at the host |
+| Signing keys in an HSM | Built and tested against SoftHSM (section 3.4). Needed: an HSM at the host, and a run of the tests against it; the automated assistants' keys in it too |
 | Member secrets in the institution's own database, with the sealing key in its key management (the state file is sealed today; section 3.3) | A storage adapter for the institution's database, and a key management adapter (a cloud KMS or HSM unwrapping the sealing key) instead of a key file. Key rotation is built (section 3.3) |
 | Registry root key ceremony and rotation | HSM, ceremony script and witnesses (threat model T-8) |
 | Ready-made connectors for monitoring products | Per-product setup notes tested against a real Splunk or Microsoft Sentinel workspace |
