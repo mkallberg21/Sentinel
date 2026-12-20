@@ -11,6 +11,8 @@ As v5 (train_v5.py: same model, rooms, noise, gain, group-balanced batches), wit
 The epoch is chosen on dev (mean balanced equal error rate over the 5 conditions). No test set is read.
 
 Writes <voice-data>/v6/models/ft-<model>.pt and ft-<model>-dev.json.
+v7 (docs/VOICE-V7-PLAN.md) runs the same script with --round v7 --dev-fa 0.015: its manifest adds
+the training clones, and each band's threshold leaves 1.5% of real dev clips flagged.
 """
 import argparse
 import glob
@@ -91,12 +93,12 @@ def dev_scores(model, loader, dev):
     return s, np.concatenate(bands).reshape(-1, NC)
 
 
-def band_thresholds(s, nb, y):
-    """At most 2% of the real dev clips in each band flagged."""
+def band_thresholds(s, nb, y, fa=TARGET_FA):
+    """At most fa (2% unless set) of the real dev clips in each band flagged."""
     out = {}
     for name, mask in (("wide", ~nb), ("narrow", nb)):
         real = np.sort(s[(y[:, None] == 0) & mask])[::-1]
-        out[name] = float(real[int(np.floor(TARGET_FA * len(real)))]) if len(real) else float("inf")
+        out[name] = float(real[int(np.floor(fa * len(real)))]) if len(real) else float("inf")
     return out
 
 
@@ -113,11 +115,13 @@ def main():
     ap.add_argument("--workers", type=int, default=7)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--limit", type=int, default=0, help="smoke test: this many clips per split, from those on disk")
+    ap.add_argument("--round", default="v6", choices=["v6", "v7"])
+    ap.add_argument("--dev-fa", type=float, default=TARGET_FA, help="share of real dev clips flagged at the threshold")
     a = ap.parse_args()
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(a.root, "v6", "manifest.tsv"))]
+    rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(a.root, a.round, "manifest.tsv"))]
     tr = [r for r in rows if r[1] == "train"]
     dv = [r for r in rows if r[1] == "dev"]
     if a.limit:
@@ -126,7 +130,8 @@ def main():
         tr = [tr[i] for i in rng.choice(len(tr), min(a.limit, len(tr)), replace=False)]
         dv = [dv[i] for i in rng.choice(len(dv), min(a.limit, len(dv)), replace=False)]
     skipped = set()
-    for f in glob.glob(os.path.join(a.root, "v5", "skipped-*.tsv")) + glob.glob(os.path.join(a.root, "v6", "skipped-*.tsv")):
+    for f in glob.glob(os.path.join(a.root, "v5", "skipped-*.tsv")) + glob.glob(os.path.join(a.root, "v6", "skipped-*.tsv")) + (
+            glob.glob(os.path.join(a.root, "v7", "skipped-*.tsv")) if a.round == "v7" else []):
         skipped |= {l.split("\t")[0] for l in open(f)}
     tr = [r for r in tr if r[0] not in skipped]
     dv = [r for r in dv if r[0] not in skipped]
@@ -155,7 +160,7 @@ def main():
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[a.lr, 1e-3], total_steps=a.epochs * len(train_loader), pct_start=0.1)
     loss_fn = nn.BCEWithLogitsLoss()
     best = (9.0, None, -1, None, None)
-    out = os.path.join(a.root, "v6", "models")
+    out = os.path.join(a.root, a.round, "models")
     os.makedirs(out, exist_ok=True)
     names = [n for n, _ in channels.EVAL]
     for epoch in range(a.epochs):
@@ -182,9 +187,9 @@ def main():
             best = (float(np.mean(bal)), {k: v.detach().cpu().to(torch.float16) for k, v in model.state_dict().items()},
                     epoch + 1, s, nb)
     _, state, ep, s, nb = best
-    thr = band_thresholds(s, nb, ydv)
+    thr = band_thresholds(s, nb, ydv, a.dev_fa)
     fl = flagged(s, nb, thr)
-    rep = {"model": f"v6-ft-{a.model}", "base": v5.MODELS[a.model], "chosen_epoch": ep, "thresholds": thr,
+    rep = {"model": f"{a.round}-ft-{a.model}", "dev_fa": a.dev_fa, "base": v5.MODELS[a.model], "chosen_epoch": ep, "thresholds": thr,
            "narrow_share_rule": channels.NARROW_SHARE, "train_clips": len(tr), "dev_clips": len(dv), "dev": {}}
     for c, name in enumerate(names):
         rep["dev"][name] = {"caught": round(float(fl[ydv == 1, c].mean()), 4), "false_alarms": round(float(fl[ydv == 0, c].mean()), 4),
