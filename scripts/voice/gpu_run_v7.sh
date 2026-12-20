@@ -31,8 +31,7 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   for t in code:sentinel data:tools v5:tools v6models:tools/voice-data; do
     tar --no-same-owner -xf $W/${t%%:*}.tar -C $W/${t##*:} || die "unpack ${t%%:*}"
   done
-  (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
-  step "download v6 and v7 real speech (VoxPopuli en, MLS English, LibriSpeech test-other)"
+  step "download v6 and v7 real speech (VoxPopuli en, MLS English, LibriSpeech test-other) and room impulse responses"
   mkdir -p $R/v6-src/voxpopuli $R/v6-src/mls $R/v7-src/voxpopuli $R/v7-src/mls $R/v7-src/librispeech
   fetch() { curl -sfL --retry 5 -o "$2.part" "$1" && mv "$2.part" "$2"; }
   pids=""
@@ -47,7 +46,13 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   fetch https://huggingface.co/datasets/facebook/voxpopuli/resolve/$VP/en/validation-00000-of-00001.parquet $R/v7-src/voxpopuli/validation-00000-of-00001.parquet & pids="$pids $!"
   fetch https://huggingface.co/datasets/parler-tts/mls_eng/resolve/$ML/data/dev-00000-of-00001.parquet $R/v7-src/mls/dev-00000-of-00001.parquet & pids="$pids $!"
   fetch https://www.openslr.org/resources/12/test-other.tar.gz $R/v7-src/librispeech/test-other.tar.gz & pids="$pids $!"
+  # room impulse responses (openslr.org/28, Apache 2.0), fetched here rather than packed: too slow to the PC
+  mkdir -p $R/v5-src/rir
+  ( for m in https://us.openslr.org https://www.openslr.org https://openslr.elda.org; do
+      fetch $m/resources/28/rirs_noises.zip $R/v5-src/rir/rirs_noises.zip && exit 0
+    done; exit 1 ) & pids="$pids $!"
   for p in $pids; do wait $p || die "download"; done
+  (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
   tar -xzf $R/v7-src/librispeech/test-other.tar.gz -C $R/v7-src/librispeech && rm $R/v7-src/librispeech/test-other.tar.gz || die "untar test-other"
   step "install"
   apt-get update -qq >> $L 2>&1 && apt-get install -y -qq espeak-ng >> $L 2>&1 || die "espeak-ng"
