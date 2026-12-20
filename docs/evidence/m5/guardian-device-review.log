@@ -1,0 +1,9 @@
+# Milestone 5 sign-off item 1: GuardianDeviceReviewTest on an Android 15 emulator (x86_64), Sentinel service and oblivious relay from scripts/pilot-test-env.py on Windows 11, commit 8deefb1 plus this change, 2026-12-20.
+# One emulator plays both roles; the review covers what the guardian role stores (guardian.xml raw, decrypted guardian.* SecureStore entries, alerts on screen).
+
+12-20 03:21:05.137  3927  3942 I SentinelTest: guardian review: alerts received: 3; on screen: Grandma: Paired. You will be told when a high-risk scam attempt reaches them. | Grandma: At 09:21 UTC, a high-risk scam attempt across 1 channel reached the payment or code request stage. Consider calling them. | Grandma: At 09:21 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+12-20 03:21:05.169  3927  3942 I SentinelTest: guardian review: reviewed 948 characters (guardian.xml 235, 1 decrypted SecureStore entries, 3 alerts); planted values found: none
+12-20 03:21:05.188  3927  3942 I SentinelTest: guardian review: control: a value planted in guardian.xml is found by the same search
+
+
+JUnit result (no failure element): <testcase name="theGuardiansDeviceHoldsNoContentNumbersOrNames" classname="com.projectrobz.sentinel.GuardianDeviceReviewTest" time="1.061" />
