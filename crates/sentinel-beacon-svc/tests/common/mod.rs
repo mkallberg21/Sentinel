@@ -12,7 +12,9 @@ use sentinel_core::beacon::{verify_enrollment_link, SignedBeacon};
 use sentinel_core::demo;
 use sentinel_trust::hybrid::HybridKeyPair;
 use sentinel_trust::pass::{RecipientBinding, SenderPass};
-use sentinel_trust::registry::{Institution, InstitutionKind, Registry, RegistryBody, SafeRoute, SignedRegistry};
+use sentinel_trust::registry::{
+    Agent, Institution, InstitutionKind, Registry, RegistryBody, SafeRoute, SignedRegistry,
+};
 use sentinel_trust::sig::{KeySigner, PublicKey};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -24,8 +26,15 @@ pub fn clock() -> u64 {
     demo::T0
 }
 
+pub const AGENT: &str = "harbor-assistant";
+
 /// A registry listing `key` for the institution, as phones receive it.
 pub fn registry(key: &PublicKey) -> Registry {
+    registry_with_agent(key, None)
+}
+
+/// As [`registry`], also listing the assistant [`AGENT`] with `agent_key` (email only).
+pub fn registry_with_agent(key: &PublicKey, agent_key: Option<&PublicKey>) -> Registry {
     let root = HybridKeyPair::generate();
     let body = RegistryBody {
         format: 1,
@@ -44,7 +53,16 @@ pub fn registry(key: &PublicKey) -> Registry {
             keys: vec![key.clone()],
             beacon_url: Some("https://beacon.harborfinancial.example".into()),
             emergency_keys: vec![],
-            agents: vec![],
+            agents: agent_key
+                .map(|k| Agent {
+                    id: AGENT.into(),
+                    label: "Harbor Assistant".into(),
+                    key: k.clone(),
+                    channels: vec!["email".into()],
+                    may_ask: vec![],
+                })
+                .into_iter()
+                .collect(),
         }],
         revoked: vec![],
         advisory_keys: vec![],
@@ -56,6 +74,20 @@ pub fn registry(key: &PublicKey) -> Registry {
 }
 
 pub fn service(signer: Arc<dyn KeySigner>, security_log: Option<std::path::PathBuf>) -> axum::Router {
+    router(state(signer, security_log))
+}
+
+/// As [`service`], with an automated assistant whose pass key is `agent`.
+pub fn service_with_agent(
+    signer: Arc<dyn KeySigner>,
+    id: &str,
+    agent: Arc<dyn KeySigner>,
+    security_log: Option<std::path::PathBuf>,
+) -> axum::Router {
+    router(state(signer, security_log).with_agent_signer(id, agent))
+}
+
+fn state(signer: Arc<dyn KeySigner>, security_log: Option<std::path::PathBuf>) -> AppState {
     let sys = |name: &str, key: &str, scopes: Vec<Scope>| System {
         name: name.into(),
         key_sha256: hex::encode(sentinel_trust::sha256(key)),
@@ -69,7 +101,7 @@ pub fn service(signer: Arc<dyn KeySigner>, security_log: Option<std::path::PathB
     if let Some(f) = security_log {
         st = st.with_security_log(f);
     }
-    router(st)
+    st
 }
 
 pub async fn call(app: &axum::Router, method: &str, path: &str, key: Option<&str>, body: Value) -> (StatusCode, Value) {
@@ -82,6 +114,22 @@ pub async fn call(app: &axum::Router, method: &str, path: &str, key: Option<&str
     let st = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
     (st, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+/// Ask the service for a Sender Pass from the assistant [`AGENT`] to an address; the status,
+/// and whether the phone at that address accepts the pass against `reg`.
+pub async fn agent_pass(app: &axum::Router, reg: &Registry) -> (StatusCode, bool) {
+    let addr = "pat@example.com";
+    let (s, p) =
+        call(app, "POST", "/v1/pass", Some("dialer-key"), json!({"address": addr, "channel": "email", "agent": AGENT}))
+            .await;
+    if s != StatusCode::OK {
+        return (s, false);
+    }
+    let pass: SenderPass = serde_json::from_value(p).unwrap();
+    assert_eq!(pass.body.agent.as_deref(), Some(AGENT));
+    let mut seen = std::collections::HashSet::new();
+    (s, pass.verify(reg, &[RecipientBinding::Address(addr)], "email", clock(), &mut seen).is_ok())
 }
 
 /// Enroll a member, fetch the beacon, issue a Sender Pass; check all three on the "phone"

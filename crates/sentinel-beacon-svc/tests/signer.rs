@@ -4,7 +4,7 @@
 mod common;
 
 use axum::http::StatusCode;
-use common::{accepted_on_phone, call, registry, service};
+use common::{accepted_on_phone, agent_pass, call, registry, registry_with_agent, service, service_with_agent, AGENT};
 use sentinel_trust::sig::{KeyPair, KeySigner, PublicKey};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -72,4 +72,36 @@ async fn when_the_signer_fails_nothing_is_signed_nothing_is_stored_and_it_is_rep
         events.iter().filter(|e| e["event"] == "signing_failed").map(|e| e["route"].as_str().unwrap()).collect();
     assert_eq!(failed, ["contacts", "enroll", "pass"], "{log}");
     assert!(!log.contains("m-1") && !log.contains("m@example.com"), "no member data in security events");
+}
+
+#[tokio::test]
+async fn an_assistants_pass_signed_through_another_signer_is_accepted_and_a_failure_is_closed() {
+    let agent = Remote(KeyPair::generate());
+    let reg = registry_with_agent(&KeyPair::generate().public, Some(&agent.0.public));
+    let inst = || -> Arc<dyn KeySigner> { Arc::new(Remote(KeyPair::generate())) };
+
+    // no assistant configured: not found
+    assert_eq!(agent_pass(&service(inst(), None), &reg).await, (StatusCode::NOT_FOUND, false));
+    // the assistant's key in a signer of its own: accepted on the phone
+    assert_eq!(
+        agent_pass(&service_with_agent(inst(), AGENT, Arc::new(agent), None), &reg).await,
+        (StatusCode::OK, true)
+    );
+    // control: an assistant key the registry does not list is refused on the phone
+    let stranger = service_with_agent(inst(), AGENT, Arc::new(Remote(KeyPair::generate())), None);
+    assert_eq!(agent_pass(&stranger, &reg).await, (StatusCode::OK, false));
+
+    // the assistant's signer fails: 503, reported with no member data, nothing signed another way
+    let d = std::env::temp_dir().join(format!("sentinel-agent-signer-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let failing = service_with_agent(
+        inst(),
+        AGENT,
+        Arc::new(Unreachable(KeyPair::generate().public)),
+        Some(d.join("security.jsonl")),
+    );
+    assert_eq!(agent_pass(&failing, &reg).await, (StatusCode::SERVICE_UNAVAILABLE, false));
+    let log = std::fs::read_to_string(d.join("security.jsonl")).unwrap();
+    assert!(log.contains("signing_failed") && !log.contains("pat@example.com"), "{log}");
 }

@@ -20,7 +20,9 @@ struct Args {
     pkcs11_key: Option<String>,
     /// With --pkcs11-key: create the key inside the token (once), print its public key and
     /// exit.
-    #[arg(long, requires = "pkcs11_key")]
+    /// With --pkcs11-key or --agent-pkcs11-key: create those keys inside the token (once),
+    /// print their public keys and exit.
+    #[arg(long)]
     pkcs11_provision: bool,
     /// File holding one API key for all routes (development). Use --systems-file instead
     /// to give each institution system its own key, routes and rate limit.
@@ -74,6 +76,10 @@ struct Args {
     /// created if missing). List each agent with its public key and scope in the registry.
     #[arg(long)]
     agent_key: Vec<String>,
+    /// An automated assistant's pass signing key inside the HSM, as AGENT_ID=LABEL
+    /// (repeatable; `pkcs11` feature, token as for --pkcs11-key).
+    #[arg(long)]
+    agent_pkcs11_key: Vec<String>,
     /// State file (member secrets, device keys, keyed phone hashes). Omit to keep state in
     /// memory only. Sealed when --state-key-file is given; plain JSON otherwise.
     #[arg(long)]
@@ -146,7 +152,12 @@ async fn main() {
     };
     println!("institution {} signing key id {}", institution, key.key_id());
     println!("public key (list it in the registry): {}", serde_json::to_string(key.public()).unwrap());
+    let agents = agent_signers(&a, key.key_id());
     if a.pkcs11_provision {
+        if a.pkcs11_key.is_none() && a.agent_pkcs11_key.is_empty() {
+            eprintln!("--pkcs11-provision needs --pkcs11-key or --agent-pkcs11-key");
+            std::process::exit(1);
+        }
         return;
     }
     let api_key = match &a.api_key_file {
@@ -210,21 +221,8 @@ async fn main() {
         };
         println!("connectors: {}", s.connector_names().join(", "));
     }
-    for spec in &a.agent_key {
-        let Some((id, file)) = spec.split_once('=') else {
-            eprintln!("--agent-key wants AGENT_ID=FILE, got {spec}");
-            std::process::exit(1);
-        };
-        let k = match std::fs::read_to_string(file) {
-            Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad agent key file"),
-            Err(_) => {
-                let k = KeyPair::generate();
-                std::fs::write(file, k.secret_hex_dev_only()).expect("write agent key file");
-                k
-            }
-        };
-        println!("agent {id} key (list it in the registry): {}", serde_json::to_string(&k.public).unwrap());
-        s = s.with_agent(id, k);
+    for (id, k) in agents {
+        s = s.with_agent_signer(&id, k);
     }
     if let Some(f) = &a.alerts_file {
         s = s.with_alerts_file(f.into()).unwrap_or_else(|e| {
@@ -285,6 +283,50 @@ async fn main() {
     axum::serve(l, router(s)).await.expect("serve");
 }
 
+/// The automated assistants' pass keys, from files (--agent-key) or the HSM
+/// (--agent-pkcs11-key). Exits on a malformed option, a repeated agent id, or a key that is
+/// also the institution's or another agent's: devices refuse an agent pass signed with the
+/// institution's own key, and one key for two agents would let either speak as the other.
+fn agent_signers(a: &Args, institution_key_id: &str) -> Vec<(String, std::sync::Arc<dyn KeySigner>)> {
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(1);
+    };
+    let mut out: Vec<(String, std::sync::Arc<dyn KeySigner>)> = Vec::new();
+    let mut ids = std::collections::HashSet::new();
+    let mut keys = std::collections::HashSet::from([institution_key_id.to_string()]);
+    let specs = a.agent_key.iter().map(|s| (s, false)).chain(a.agent_pkcs11_key.iter().map(|s| (s, true)));
+    for (spec, in_hsm) in specs {
+        let opt = if in_hsm { "--agent-pkcs11-key wants AGENT_ID=LABEL" } else { "--agent-key wants AGENT_ID=FILE" };
+        let Some((id, place)) = spec.split_once('=').filter(|(i, p)| !i.is_empty() && !p.is_empty()) else {
+            fail(format!("{opt}, got {spec}"));
+        };
+        if !ids.insert(id.to_string()) {
+            fail(format!("agent {id} is given more than once"));
+        }
+        let k: std::sync::Arc<dyn KeySigner> = if in_hsm {
+            hsm_signer(place, a.pkcs11_provision)
+        } else {
+            std::sync::Arc::new(match std::fs::read_to_string(place) {
+                Ok(h) => {
+                    KeyPair::from_secret_hex(h.trim()).unwrap_or_else(|| fail(format!("bad agent key file {place}")))
+                }
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(place, k.secret_hex_dev_only()).unwrap_or_else(|e| fail(format!("{place}: {e}")));
+                    k
+                }
+            })
+        };
+        if !keys.insert(k.key_id().to_string()) {
+            fail(format!("agent {id} uses a key that is already the institution's or another agent's"));
+        }
+        println!("agent {id} key (list it in the registry): {}", serde_json::to_string(k.public()).unwrap());
+        out.push((id.to_string(), k));
+    }
+    out
+}
+
 /// The signing key in the HSM (provisioned first if asked). Exits if it cannot be used.
 #[cfg(feature = "pkcs11")]
 fn hsm_signer(label: &str, provision: bool) -> std::sync::Arc<dyn KeySigner> {
@@ -305,7 +347,9 @@ fn hsm_signer(label: &str, provision: bool) -> std::sync::Arc<dyn KeySigner> {
 
 #[cfg(not(feature = "pkcs11"))]
 fn hsm_signer(_label: &str, _provision: bool) -> std::sync::Arc<dyn KeySigner> {
-    eprintln!("--pkcs11-key needs a build with the pkcs11 feature (cargo build --features pkcs11)");
+    eprintln!(
+        "--pkcs11-key and --agent-pkcs11-key need a build with the pkcs11 feature (cargo build --features pkcs11)"
+    );
     std::process::exit(1);
 }
 

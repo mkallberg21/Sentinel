@@ -161,7 +161,7 @@ pub struct Inner {
     alerts: alerts::Alerts,
     /// Signing keys of the institution's automated assistants, by agent id: agent Sender
     /// Passes (docs/AGENT-CONTACT.md). Each must be listed in the registry with its scope.
-    agents: HashMap<String, KeyPair>,
+    agents: HashMap<String, Arc<dyn sentinel_trust::sig::KeySigner>>,
     /// Daily counts for `GET /v1/report` ([`stats`]); counted from `&Inner` too, because
     /// security events are written there.
     stats: std::cell::RefCell<stats::Stats>,
@@ -254,6 +254,11 @@ impl AppState {
     /// Replace the API keys with one key per institution system.
     /// Add one of the institution's automated assistants and its pass signing key.
     pub fn with_agent(self, id: &str, key: KeyPair) -> Self {
+        self.with_agent_signer(id, Arc::new(key))
+    }
+
+    /// An automated assistant whose pass key is any signer, such as a key in an HSM.
+    pub fn with_agent_signer(self, id: &str, key: Arc<dyn sentinel_trust::sig::KeySigner>) -> Self {
         self.lock().agents.insert(id.into(), key);
         self
     }
@@ -910,17 +915,17 @@ async fn pass(
     let p = {
         let g = s.lock();
         let t = (g.clock)();
+        let unsigned = |e: String| {
+            eprintln!("Sender Pass not signed: {e}");
+            security_event(&g, "signing_failed", &who, Scope::Pass, StatusCode::SERVICE_UNAVAILABLE);
+            StatusCode::SERVICE_UNAVAILABLE
+        };
         let issue = |b: &RecipientBinding| match &r.agent {
-            None => SenderPass::try_issue(g.pass_key.as_ref(), &g.institution, b, &r.channel, t).map_err(|e| {
-                eprintln!("Sender Pass not signed: {e}");
-                security_event(&g, "signing_failed", &who, Scope::Pass, StatusCode::SERVICE_UNAVAILABLE);
-                StatusCode::SERVICE_UNAVAILABLE
-            }),
-            Some(a) => g
-                .agents
-                .get(a)
-                .map(|k| SenderPass::issue_agent(k, &g.institution, a, b, &r.channel, t))
-                .ok_or(StatusCode::NOT_FOUND),
+            None => SenderPass::try_issue(g.pass_key.as_ref(), &g.institution, b, &r.channel, t).map_err(unsigned),
+            Some(a) => {
+                let k = g.agents.get(a).ok_or(StatusCode::NOT_FOUND)?;
+                SenderPass::try_issue_agent(k.as_ref(), &g.institution, a, b, &r.channel, t).map_err(unsigned)
+            }
         };
         match (&r.customer_ref, &r.address) {
             (Some(c), _) => g

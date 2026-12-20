@@ -89,7 +89,7 @@ Where to keep the key: on different storage from the state file (a secrets mount
 
 ### 3.4 Signing key in an HSM
 
-`crates/sentinel-beacon-svc/src/hsm.rs`, built with the `pkcs11` feature; options `--pkcs11-key LABEL` and `--pkcs11-provision` (per tenant: `pkcs11_key`), with the token from `SENTINEL_PKCS11_MODULE`, `SENTINEL_PKCS11_TOKEN` and `SENTINEL_PKCS11_PIN_FILE` (or `SENTINEL_PKCS11_PIN`).
+`crates/sentinel-beacon-svc/src/hsm.rs`, built with the `pkcs11` feature; options `--pkcs11-key LABEL`, `--agent-pkcs11-key AGENT_ID=LABEL` and `--pkcs11-provision` (per tenant: `pkcs11_key`), with the token from `SENTINEL_PKCS11_MODULE`, `SENTINEL_PKCS11_TOKEN` and `SENTINEL_PKCS11_PIN_FILE` (or `SENTINEL_PKCS11_PIN`).
 
 | Control | Behaviour |
 |---|---|
@@ -97,17 +97,18 @@ Where to keep the key: on different storage from the state file (a secrets mount
 | Signed inside the HSM | Beacons, Sender Passes and enrollment links are signed with CKM_ECDSA inside the token over SHA-256 of the message (low s, as the key-file build signs). The private key never reaches the service, so a copy of the host's disk or memory does not give it away |
 | Weak keys refused | The service will not use a key the token does not report as sensitive, not extractable, always sensitive and never extractable: a key made outside and imported, or one that was ever exportable, is refused at start, with the reason |
 | Fails closed | If the HSM fails or cannot be reached, the beacon, Sender Pass and enrollment routes answer 503 and write a `signing_failed` event; phones then show cannot confirm, and an enrollment whose link could not be signed stores no secret. Nothing is signed another way |
+| Automated assistants | Each assistant's Sender Pass key can be in the HSM as well (`--agent-pkcs11-key`; `--pkcs11-provision` creates it with the institution's), signed and failing closed the same way. The service refuses to start if an assistant's key is the institution's own or another assistant's, or an assistant id is given twice, whether the keys are files or in the HSM: phones refuse an assistant pass signed with the institution's key, and a shared key would let one assistant speak as another |
 | One library load | The PKCS#11 module is loaded once per process and never finalized, so several tenants' keys on one module cannot break each other |
 
-What it does not stop: someone in control of the host can still ask the HSM to sign while they are there. The emergency stop (section 3.1) and the HSM's own audit log are what limit that. The Sender Pass keys of automated assistants (`--agent-key`) are still key files.
+What it does not stop: someone in control of the host can still ask the HSM to sign while they are there. The emergency stop (section 3.1) and the HSM's own audit log are what limit that.
 
-Tested: `tests/signer.rs` (any signer, not only a key in memory, gives a beacon, enrollment link and Sender Pass a phone accepts, with a control registry that accepts none; a failing signer gives 503 on all three, stores no secret and writes three `signing_failed` events with no member data) runs everywhere. `tests/hsm.rs` runs against SoftHSM on Linux (`SENTINEL_TEST_SOFTHSM=1 cargo test -p sentinel-beacon-svc --features pkcs11 --test hsm`): the three signed in the token are accepted on the phone; the private key value cannot be read out; an extractable key and an imported key are refused; a second provision of a label is refused; the service binary provisions the key, starts with it, refuses a key file given as well, and stops before listening on a wrong PIN. Ten runs in a row passed. SoftHSM is a program: these tests show the code is right, not that any device protects a key.
+Tested: `tests/signer.rs` (any signer, not only a key in memory, gives a beacon, enrollment link and Sender Pass a phone accepts, with a control registry that accepts none; a failing signer gives 503 on all three, stores no secret and writes three `signing_failed` events with no member data; the same for an assistant's pass, with a control key the registry does not list) and `tests/agent_keys.rs` (the real binary refuses a reused or repeated assistant key before listening) run everywhere. `tests/hsm.rs` runs against SoftHSM on Linux (`SENTINEL_TEST_SOFTHSM=1 cargo test -p sentinel-beacon-svc --features pkcs11 --test hsm`): the three signed in the token are accepted on the phone; the private key value cannot be read out; an extractable key and an imported key are refused; a second provision of a label is refused; the service binary provisions the key, starts with it, refuses a key file given as well, and stops before listening on a wrong PIN. Ten runs in a row passed. SoftHSM is a program: these tests show the code is right, not that any device protects a key.
 
 ## 5. Not built yet
 
 | Item | What closes it |
 |---|---|
-| Signing keys in an HSM | Built and tested against SoftHSM (section 3.4). Needed: an HSM at the host, and a run of the tests against it; the automated assistants' keys in it too |
+| Signing keys in an HSM | Built for the institution's key and its assistants' keys, tested against SoftHSM (section 3.4). Needed: an HSM at the host, and a run of the tests against it |
 | Member secrets in the institution's own database, with the sealing key in its key management (the state file is sealed today; section 3.3) | A storage adapter for the institution's database, and a key management adapter (a cloud KMS or HSM unwrapping the sealing key) instead of a key file. Key rotation is built (section 3.3) |
 | Registry root key ceremony and rotation | HSM, ceremony script and witnesses (threat model T-8) |
 | Ready-made connectors for monitoring products | Per-product setup notes tested against a real Splunk or Microsoft Sentinel workspace |

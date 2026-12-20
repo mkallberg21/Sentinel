@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::{accepted_on_phone, registry, service};
+use common::{accepted_on_phone, agent_pass, registry, registry_with_agent, service, service_with_agent, AGENT};
 use cryptoki::mechanism::Mechanism;
 use cryptoki::object::{Attribute, AttributeType, KeyType, ObjectClass};
 use cryptoki::session::Session;
@@ -77,6 +77,15 @@ async fn beacons_links_and_passes_signed_in_the_hsm_are_accepted_on_the_phone() 
     let reg = registry(&public);
     let app = service(Arc::new(signer), None);
     assert_eq!(accepted_on_phone(&app, &reg).await, 3, "beacon, enrollment link and Sender Pass");
+
+    // an automated assistant whose pass key is in the HSM too
+    let la = label("assistant");
+    Pkcs11Signer::provision(&cfg(&m), &la).unwrap();
+    let agent = Pkcs11Signer::open(&cfg(&m), &la).unwrap();
+    let reg = registry_with_agent(&public, Some(agent.public()));
+    let inst = Arc::new(Pkcs11Signer::open(&cfg(&m), &l).unwrap());
+    let app = service_with_agent(inst, AGENT, Arc::new(agent), None);
+    assert_eq!(agent_pass(&app, &reg).await, (axum::http::StatusCode::OK, true), "assistant pass signed in the HSM");
     // reopening the same label gives the same key
     assert_eq!(Pkcs11Signer::open(&cfg(&m), &l).unwrap().public().id, public.id);
     // a second provision of the label is refused, so a key is never silently replaced
@@ -185,10 +194,16 @@ fn the_service_provisions_and_signs_with_the_hsm_key() {
             .env_remove("SENTINEL_PKCS11_PIN");
         c
     };
-    let out = run(&["--pkcs11-provision"]).output().unwrap();
+    let la = format!("{l}-assistant");
+    let agent_opt = format!("{AGENT}={la}");
+    let out = run(&["--pkcs11-provision", "--agent-pkcs11-key", &agent_opt]).output().unwrap();
     let (so, se) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(out.status.success(), "{so}{se}");
     assert!(so.contains("public key (list it in the registry)") && se.contains("created signing key"), "{so}{se}");
+    assert!(
+        so.contains(&format!("agent {AGENT} key")) && se.contains(&format!("created signing key '{la}'")),
+        "{so}{se}"
+    );
     // the key id as the provisioning run printed it; this process's view of the token may
     // not show a key another process just made, so the serving run below must match it
     let id = so
@@ -198,7 +213,7 @@ fn the_service_provisions_and_signs_with_the_hsm_key() {
         .expect("key id printed");
 
     // serving: starts with the HSM key, and the key file option cannot be given as well
-    let mut child = run(&["--listen", "127.0.0.1:0"])
+    let mut child = run(&["--listen", "127.0.0.1:0", "--agent-pkcs11-key", &agent_opt])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
@@ -217,8 +232,13 @@ fn the_service_provisions_and_signs_with_the_hsm_key() {
     let out = child.wait_with_output().unwrap();
     assert!(seen.contains("listening on") && seen.contains(&id), "{seen}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("never extractable"));
+    assert!(seen.contains(&format!("agent {AGENT} key")), "{seen}");
     let both = run(&["--key-file", "x.key"]).output().unwrap();
     assert!(!both.status.success());
+    // the institution's own HSM key named as the assistant's is refused before listening
+    let same = run(&["--listen", "127.0.0.1:0", "--agent-pkcs11-key", &format!("{AGENT}={l}")]).output().unwrap();
+    assert!(!same.status.success());
+    assert!(String::from_utf8_lossy(&same.stderr).contains("already the institution's"));
 
     // a wrong PIN stops the service before it listens
     std::fs::write(d.join("pin"), "9999").unwrap();
