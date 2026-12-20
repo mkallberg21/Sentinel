@@ -25,6 +25,8 @@ Last updated with the institution service's sealed member secrets, state saved p
 | Sentinel threat model | 95 | docs/THREAT-MODEL.md: 25 threats incl. spoofing, replay, relay abuse (T-23), beacon timing (T-21, T-22), lost phones (T-24), voice (T-25); statuses brought up to date. To put in the shared folder |
 | Scope confirmed in writing for milestones 2 to 5 | 100 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets. **Signed by Project ROBZ on 2026-12-11** (signed copy held by Project ROBZ); two items stay provisional on device tests |
 
+Sign-off evidence for every item, in the order of the Milestone Agreement, is in docs/evidence/m1/README.md. The 11 December version of the agreement adds six setup items to the four above; the pack covers them too: the build pipeline is met (docs/evidence/m1/ci-pipeline.log), the key ceremony procedure is written and rehearsed on SoftHSM (docs/KEY-CEREMONY.md), and the rest wait on accounts, hosting, an HSM, a pilot institution and a recording. The scores above cover the four items only.
+
 ## Milestone 2: Shared core, Android and desktop
 
 | Item | Score | Evidence or what is missing |
