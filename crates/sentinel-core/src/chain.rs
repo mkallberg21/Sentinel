@@ -7,13 +7,13 @@
 //! token made with it stops matching anything (crypto-shredding), and its events are
 //! dropped.
 
-use zeroize::{Zeroize, Zeroizing};
 use crate::item::Channel;
 use crate::origin::Tier;
 use crate::stage::{self, Stage};
 use sentinel_erasure::KeyStore;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use zeroize::{Zeroize, Zeroizing};
 
 pub type Token = [u8; 16];
 

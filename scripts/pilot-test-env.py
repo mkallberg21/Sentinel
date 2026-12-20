@@ -115,8 +115,16 @@ class Recorder(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def serve_for_device(a, w, desk_key, dialer_key, bp, sp, op):
-    """Publish what a device needs at http://<host>:<serve+4>/env.json and run until killed."""
+def serve_for_device(a, w, desk_key, dialer_key, bp, sp, op, cli=None):
+    """Publish what a device needs at http://<host>:<serve+4>/env.json and run until killed.
+
+    POST /revoke?after=<seconds> publishes, after that delay, registry release 2 revoking the
+    institution's signing key (the service serves the new file from then on). A device test
+    asks for it, goes offline, and checks the key is refused once it syncs again.
+    POST /restore publishes the next release without the revocation, so later tests in the
+    same run see a working institution again (test environments only: a real revocation is
+    never taken back)."""
+    serial = [1]
     h = a.device_host
     env = {
         "institution": INSTITUTION, "number": BANK_NUMBER,
@@ -130,6 +138,37 @@ def serve_for_device(a, w, desk_key, dialer_key, bp, sp, op):
             body = {"/env.json": env, "/seen.json": Recorder.seen}.get(self.path)
             data = json.dumps(body).encode() if body is not None else b"not found"
             self.send_response(200 if body is not None else 404)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self):
+            if not self.path.startswith(("/revoke", "/restore")):
+                self.send_response(404)
+                self.end_headers()
+                return
+            after = float(self.path.split("after=", 1)[1]) if "after=" in self.path else 0.0
+            key_id = json.load(open(w("registry-source.json")))["institutions"][0]["keys"][0]["id"]
+            revoke = self.path.startswith("/revoke")
+            serial[0] += 1
+            n = serial[0]
+
+            def publish():
+                time.sleep(after)
+                extra = ["--revoke", key_id] if revoke else []
+                subprocess.run([cli, "registry", "sign", "--root-key", w("root.key"), "--source", w("registry-source.json"),
+                                "--serial", str(n), "--days", "7", *extra, "--out", w("registry-next.json")],
+                               capture_output=True, text=True, check=True)
+                os.replace(w("registry-next.json"), w("registry.json"))
+                print(f"registry release {n} published, {'revoking' if revoke else 'not revoking'} {key_id}", flush=True)
+
+            if revoke:
+                threading.Thread(target=publish, daemon=True).start()
+            else:
+                publish()
+            data = json.dumps({"revoking" if revoke else "restored": key_id, "serial": n, "after_seconds": after}).encode()
+            self.send_response(200)
             self.send_header("content-type", "application/json")
             self.send_header("content-length", str(len(data)))
             self.end_headers()
@@ -214,7 +253,7 @@ def main():
         print(f"environment up in {work}\n  institution {bank}  (recorded at 127.0.0.1:{rp})\n  service {service}\n  oblivious relay {relay}\n", flush=True)
 
         if a.serve:
-            serve_for_device(a, w, desk_key, dialer_key, bp, sp, op)
+            serve_for_device(a, w, desk_key, dialer_key, bp, sp, op, cli)
             return
 
         # the institution enrolls two customers and calls one of them
