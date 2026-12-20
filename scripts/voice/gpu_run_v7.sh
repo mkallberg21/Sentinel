@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Voice v7 on a rented GPU (Runpod, runpod/pytorch CUDA 12.8 image). docs/VOICE-V7-PLAN.md.
 # Expects in /workspace: code.tar (scripts/voice, docs/*.json), data.tar and v5.tar (as in v6),
-# v5models.tar (unused here, kept for the v6 layout) and v6models.tar (v6/models/ft-xlsr.pt, for
-# comparison). Downloads the v6 and v7 real speech itself, rebuilds the v6 training data (as v6
+# and v6models.tar (v6/models/ft-xlsr.pt, for comparison). Downloads the v6 and v7 real speech itself, rebuilds the v6 training data (as v6
 # did: nothing from v6 was kept), adds the Zonos and Chatterbox training clones, makes the
 # CosyVoice2 blind clones, trains two models and scores the test sets once.
 # Any failure stops the run. Log: /workspace/run.log. SKIP_SETUP=1 skips unpacking, downloads and
@@ -29,7 +28,7 @@ CLONE_WORKERS=3
 if [ "${SKIP_SETUP:-0}" != 1 ]; then
   step "unpack"
   mkdir -p $W/sentinel $W/tools
-  for t in code:sentinel data:tools v5:tools v5models:tools/voice-data v6models:tools/voice-data; do
+  for t in code:sentinel data:tools v5:tools v6models:tools/voice-data; do
     tar --no-same-owner -xf $W/${t%%:*}.tar -C $W/${t##*:} || die "unpack ${t%%:*}"
   done
   (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
