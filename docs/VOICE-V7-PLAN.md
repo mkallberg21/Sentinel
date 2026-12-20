@@ -1,6 +1,6 @@
 # Voice model v7: plan, data and blind test (committed before any v7 training)
 
-Status: **waiting for the owner's approval of the budget.** Scripts are written and smoke-tested on a CPU (see the end). Licences were read from each model's licence file or Hugging Face record on 20 December 2026; every code and weight version is pinned below.
+Status: **approved 20 December 2026; running on a Runpod A40.** Scripts are written and smoke-tested on a CPU (see the end). Licences were read from each model's licence file or Hugging Face record on 20 December 2026; every code and weight version is pinned below.
 
 ## Why
 
@@ -86,5 +86,13 @@ It also found three faults, fixed before any result:
 
 ## Needs the owner
 
-- Approve the budget, up to 15 USD, and top up Runpod.
+- ~~Approve the budget, up to 15 USD, and top up Runpod.~~ Approved 20 December 2026. The Runpod balance was not topped up (11.18 USD), so the watcher deletes the pod after 17.5 hours (10.50 USD), before the balance can run dry.
 - Accept, as for v6, that the blind real clips are not real phone calls (GAP: a licensed telephone corpus or consented pilot recordings would close it).
+
+## Amendment, before any result
+
+Recorded while the clones and training data were still being generated; no model had been trained or scored.
+
+1. **Fewer training clones than planned.** The lists made on the pod hold 2,499 clones from 417 speakers (Zonos 1,251: 984 training and 267 dev; Chatterbox 1,248: 991 and 257), not about 4,000. VoxPopuli speakers have few clips each, the cap is 10 clones per speaker, and MLS clips with repeated ids are left out. The cap and the rules are unchanged; the rule that each system needs at least 1,000 clones on disk still applies.
+2. **Blind speakers.** 600 blind pairs as planned, 200 per corpus, from 31 VoxPopuli, 42 MLS and 28 LibriSpeech speakers. 38 VoxPopuli validation speakers were dropped because they also appear in v6 data or v6 source files.
+3. **Run fixes.** Three fixes to `gpu_run_v7.sh` during setup, each committed before the restart: the LibriSpeech archive is unpacked without file owners (the pod's network volume refuses them); setup steps resume after a failure; and CosyVoice runs on the image's torch 2.8 (openai-whisper's Linux requirement of triton below 3 had made pip install torch 2.3.1 into its environment; whisper is now installed without its dependencies, since CosyVoice uses only its log-mel function).
