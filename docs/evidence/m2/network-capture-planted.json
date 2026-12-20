@@ -1,0 +1,36 @@
+{
+  "phase_a": {
+    "texts": [
+      {
+        "from": "2025550161",
+        "body": "Harbor Financial: unusual activity on your account. Call 202-555-0177 now. Ref QX7PLANT01"
+      },
+      {
+        "from": "2025550162",
+        "body": "Hi its Dana, dinner at Marisols at 7? PLANTFRIEND02"
+      },
+      {
+        "from": "2025550163",
+        "body": "Your package is held: https://parcel-plant03.example/track?id=PLANT03PATH"
+      },
+      {
+        "from": "8005550142",
+        "body": "Harbor Financial: your statement is ready PLANTSTMT04"
+      }
+    ],
+    "calls": [
+      "2025550188",
+      "8005550142"
+    ],
+    "contact": {
+      "name": "Plantina Contactova",
+      "number": "2025550199"
+    }
+  },
+  "phase_b": {
+    "checked_message": "Harbor alert PLANTPASTE05 sign in at https://bad-plant05.example/login?acct=PLANT05PATH",
+    "may_leave": [
+      "bad-plant05.example"
+    ]
+  }
+}

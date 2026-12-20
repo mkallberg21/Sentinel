@@ -1,0 +1,8 @@
+{"t": 1797750835.260097, "conn": 2, "dir": "open", "len": 0, "data": "127.0.0.1:52261"}
+{"t": 1797750835.3891008, "conn": 2, "dir": "up", "len": 192, "data": "GET /v1/intel/shops HTTP/1.1\r\nUser-Agent: Dalvik/2.1.0 (Linux; U; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043)\r\nHost: 10.0.2.2:8791\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"}
+{"t": 1797750836.338424, "conn": 2, "dir": "up", "len": 189, "data": "GET /v1/registry HTTP/1.1\r\nUser-Agent: Dalvik/2.1.0 (Linux; U; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043)\r\nHost: 10.0.2.2:8791\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"}
+{"t": 1797750836.4720504, "conn": 2, "dir": "up", "len": 191, "data": "GET /v1/advisories HTTP/1.1\r\nUser-Agent: Dalvik/2.1.0 (Linux; U; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043)\r\nHost: 10.0.2.2:8791\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"}
+{"t": 1797751200.5413167, "conn": 3, "dir": "open", "len": 0, "data": "127.0.0.1:49732"}
+{"t": 1797751200.5631196, "conn": 3, "dir": "up", "len": 211, "data": "GET /v1/domain-age/bad-plant05.example HTTP/1.1\r\nUser-Agent: Dalvik/2.1.0 (Linux; U; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043)\r\nHost: 10.0.2.2:8791\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"}
+{"t": 1797751390.9719555, "conn": 4, "dir": "open", "len": 0, "data": "127.0.0.1:53196"}
+{"t": 1797751390.9743934, "conn": 4, "dir": "up", "len": 38, "data": "GET /control?m=QX7PLANT01 HTTP/1.0\r\n\r\n"}

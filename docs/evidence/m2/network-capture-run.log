@@ -1,0 +1,23 @@
+2026-12-20T01:12:29 sdk_gphone64_x86_64, Android 15
+2026-12-20T01:12:38 installed; Sentinel uid 10209
+2026-12-20T01:12:41 call screening role: com.projectrobz.sentinel
+2026-12-20T01:12:41 connection owner log started
+2026-12-20T01:13:58 service address saved in the app's settings: http://10.0.2.2:8791
+2026-12-20T01:13:58 PHASE A start
+2026-12-20T01:14:10 contact planted: Plantina Contactova
+2026-12-20T01:14:21 text received from 2025550161
+2026-12-20T01:14:29 text received from 2025550162
+2026-12-20T01:14:38 text received from 2025550163
+2026-12-20T01:14:46 text received from 8005550142
+2026-12-20T01:14:54 incoming call from 2025550188
+2026-12-20T01:15:09 incoming call from 8005550142
+2026-12-20T01:15:23 notifications shown: Missed calls | Missed calls | Missed call | (800 | (202 | (202 | (202 | Missed call | Missed call | Missed call | Missed call | Missed call | Missed call | Missed call | Caution: this claims to be Harbor Financial and is not proven | Caution: this claims to be Harbor Financial and is not proven | Blocked: this is not Harbor Financial | Serial console enabled
+2026-12-20T01:15:23 PHASE A idle: 3 minutes with Sentinel in the background
+2026-12-20T01:18:23 PHASE A end
+2026-12-20T01:18:23 PHASE B start
+2026-12-20T01:19:32 message checked: Check | Blocked: this is not Harbor Financial | the link goes to a site they do not own. Contact Harbor Financial at +1 800 555 0142 or https://harborfinancial.example. This matches a scam pattern across your calls, texts and links
+2026-12-20T01:20:10 link checked: Check | Caution: this claims to be Harbor Financial and is not proven | Contact Harbor Financial at +1 800 555 0142 or https://harborfinancial.example | Scam-store reports
+2026-12-20T01:20:10 PHASE B idle: 3 minutes
+2026-12-20T01:23:10 PHASE B end
+2026-12-20T01:23:10 CONTROL leak sent by the shell user
+2026-12-20T01:23:14 per-app traffic counters saved

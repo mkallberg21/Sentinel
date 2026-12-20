@@ -1,0 +1,64 @@
+# Milestone 2 sign-off item 3: after the rotating key's window ends, a memory dump holds none of the earlier tokens, and every item checked has an erasure receipt.
+# scripts/chain-memory-dump.py on Windows 11 (x86_64), test program crates/sentinel-core/examples/chain_memory.rs (--features reviewer-test, release), commit 4f5e366 plus the F-26 fix.
+# Full-memory dumps with Windows MiniDumpWriteDump. Tokens searched as 16 raw bytes and as hex; planted message text, link and numbers searched in UTF-8 and UTF-16 (the harness first checks none of them occurs in the program file).
+# Ten runs in a row:
+## run 1
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,312,512 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,320,640 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 2
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,344,511 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,344,447 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 3
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,348,607 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,348,543 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 4
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,324,031 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,323,967 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 5
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,356,799 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,356,735 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 6
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,340,415 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,340,351 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 7
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,332,223 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,352,639 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 8
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,308,416 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,308,352 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 9
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,316,608 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,316,544 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
+## run 10
+  program: HOLDING 8 tokens, 3 items checked, 3 receipts
+  dump 1, tokens held (control): dump 25,332,223 bytes; tokens found 5 of 5; message text found: none
+  program: AFTER chain events 1, held tokens 1, key destructions read back zero 1 failed 0, receipts 4 (all verified: true)
+  dump 2, after both windows: dump 25,332,159 bytes; tokens found 0 of 5; message text found: none
+  RESULT: PASS: control found 5 of 5 tokens while held; after the windows 0 tokens and 0 message strings remain
