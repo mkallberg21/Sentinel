@@ -59,6 +59,7 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   [ -d $R/v5-src/rir/RIRS_NOISES/simulated_rirs ] || (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
   # --no-same-owner: the network volume refuses the archive's owners (as for the packs above)
   tar --no-same-owner -xzf $R/v7-src/librispeech/test-other.tar.gz -C $R/v7-src/librispeech || die "untar test-other"
+  if [ -f $W/.installed ]; then step "install already done (restart)"; else
   step "install"
   apt-get update -qq >> $L 2>&1 && apt-get install -y -qq espeak-ng >> $L 2>&1 || die "espeak-ng"
   pip install -q --break-system-packages "transformers==5.27.1" soundfile "av==18.1.1" scipy scikit-learn "vocos==0.1.0" librosa \
@@ -93,17 +94,19 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
   [ -d $W/CosyVoice/.git ] || git clone -q --recursive https://github.com/FunAudioLLM/CosyVoice.git $W/CosyVoice || die "cosyvoice clone"
   git -C $W/CosyVoice checkout -q $COSYVOICE && git -C $W/CosyVoice submodule update -q --init --recursive || die "cosyvoice checkout"
   python -m venv --system-site-packages $W/cosy-venv
-  # openai-whisper 20231117 needs pkg_resources to build, which setuptools 81 removed (found in
-  # the CPU smoke test): build it against an older setuptools, without build isolation
-  $W/cosy-venv/bin/pip install -q "setuptools<81" wheel >> $L 2>&1 && \
-    $W/cosy-venv/bin/pip install -q --no-build-isolation "openai-whisper==20231117" >> $L 2>&1 || die "whisper install"
-  $W/cosy-venv/bin/pip install -q "conformer==0.3.2" "diffusers==0.29.0" "hydra-core==1.3.2" "HyperPyYAML==1.2.3" "inflect==7.3.1" \
-    "librosa==0.10.2" "omegaconf==2.3.0" "onnxruntime-gpu==1.18.0" "openai-whisper==20231117" "transformers==4.51.3" \
-    "x-transformers==2.11.24" "wetext==0.0.4" "modelscope==1.20.0" "lightning==2.2.4" "numpy==1.26.4" soundfile scipy \
-    rich "gdown==5.1.0" "wget==3.2" "pyworld==0.3.4" "pyarrow==18.1.0" >> $L 2>&1 || die "cosyvoice install"
-  # CosyVoice loads audio with torchaudio.load, which from torchaudio 2.9 needs TorchCodec: the
-  # image's torch 2.8 is required (checked here, so a newer image fails at once)
-  $W/cosy-venv/bin/python -c "import torchaudio; assert torchaudio.__version__.startswith('2.8'), torchaudio.__version__" >> $L 2>&1 || die "cosyvoice needs torchaudio 2.8"
+  # The environment must use the image's torch 2.8: torchaudio 2.9 needs TorchCodec to load audio
+  # (CPU smoke test), and openai-whisper 20231117 requires triton below 3 on Linux, which made pip
+  # install torch 2.3.1 and CUDA 12.1 libraries into the environment (first pod run). Pin torch to
+  # the image's versions and install whisper without its dependencies: CosyVoice uses only its
+  # log-mel function, which needs no triton.
+  python -c "import torch, torchaudio, torchvision; print(f'torch=={torch.__version__}
+torchaudio=={torchaudio.__version__}
+torchvision=={torchvision.__version__}')" > $W/cosy-constraints.txt || die "constraints"
+  $W/cosy-venv/bin/pip install -q "setuptools<81" wheel >> $L 2>&1 &&     $W/cosy-venv/bin/pip install -q --no-deps --no-build-isolation "openai-whisper==20231117" >> $L 2>&1 || die "whisper install"
+  $W/cosy-venv/bin/pip install -q -c $W/cosy-constraints.txt tiktoken more-itertools numba tqdm     "conformer==0.3.2" "diffusers==0.29.0" "hydra-core==1.3.2" "HyperPyYAML==1.2.3" "inflect==7.3.1"     "librosa==0.10.2" "omegaconf==2.3.0" "onnxruntime-gpu==1.18.0" "transformers==4.51.3"     "x-transformers==2.11.24" "wetext==0.0.4" "modelscope==1.20.0" "lightning==2.2.4" "numpy==1.26.4" soundfile scipy     rich "gdown==5.1.0" "wget==3.2" "pyworld==0.3.4" "pyarrow==18.1.0" >> $L 2>&1 || die "cosyvoice install"
+  $W/cosy-venv/bin/python -c "import torch, torchaudio, whisper; assert torchaudio.__version__.startswith('2.8') and torch.cuda.is_available(), torchaudio.__version__" >> $L 2>&1 || die "cosyvoice needs the image's torch 2.8 with CUDA"
+  touch $W/.installed
+  fi
 fi
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | tee -a $L
 export COSYVOICE_DIR=$W/CosyVoice
