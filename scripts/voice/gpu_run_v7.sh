@@ -26,14 +26,18 @@ COSYVOICE=06becc8476ae40d1cb9afe8143e7311e650a301c
 CLONE_WORKERS=3
 
 if [ "${SKIP_SETUP:-0}" != 1 ]; then
-  step "unpack"
+  # each setup step is skipped when already done, so a restart after a setup failure resumes
   mkdir -p $W/sentinel $W/tools
-  for t in code:sentinel data:tools v5:tools v6models:tools/voice-data; do
-    tar --no-same-owner -xf $W/${t%%:*}.tar -C $W/${t##*:} || die "unpack ${t%%:*}"
-  done
+  if [ -f $W/.unpacked ]; then step "unpack already done (restart)"; else
+    step "unpack"
+    for t in code:sentinel data:tools v5:tools v6models:tools/voice-data; do
+      tar --no-same-owner -xf $W/${t%%:*}.tar -C $W/${t##*:} || die "unpack ${t%%:*}"
+    done
+    touch $W/.unpacked
+  fi
   step "download v6 and v7 real speech (VoxPopuli en, MLS English, LibriSpeech test-other) and room impulse responses"
   mkdir -p $R/v6-src/voxpopuli $R/v6-src/mls $R/v7-src/voxpopuli $R/v7-src/mls $R/v7-src/librispeech
-  fetch() { curl -sfL --retry 5 -o "$2.part" "$1" && mv "$2.part" "$2"; }
+  fetch() { [ -s "$2" ] && return 0; curl -sfL --retry 5 -o "$2.part" "$1" && mv "$2.part" "$2"; }
   pids=""
   for f in train-00000-of-00030 train-00015-of-00030 test-00000-of-00001; do
     fetch https://huggingface.co/datasets/facebook/voxpopuli/resolve/$VP/en/$f.parquet $R/v6-src/voxpopuli/$f.parquet & pids="$pids $!"
@@ -52,8 +56,9 @@ if [ "${SKIP_SETUP:-0}" != 1 ]; then
       fetch $m/resources/28/rirs_noises.zip $R/v5-src/rir/rirs_noises.zip && exit 0
     done; exit 1 ) & pids="$pids $!"
   for p in $pids; do wait $p || die "download"; done
-  (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
-  tar -xzf $R/v7-src/librispeech/test-other.tar.gz -C $R/v7-src/librispeech && rm $R/v7-src/librispeech/test-other.tar.gz || die "untar test-other"
+  [ -d $R/v5-src/rir/RIRS_NOISES/simulated_rirs ] || (cd $R/v5-src/rir && unzip -q -o rirs_noises.zip) || die "unzip rirs"
+  # --no-same-owner: the network volume refuses the archive's owners (as for the packs above)
+  tar --no-same-owner -xzf $R/v7-src/librispeech/test-other.tar.gz -C $R/v7-src/librispeech || die "untar test-other"
   step "install"
   apt-get update -qq >> $L 2>&1 && apt-get install -y -qq espeak-ng >> $L 2>&1 || die "espeak-ng"
   pip install -q --break-system-packages "transformers==5.27.1" soundfile "av==18.1.1" scipy scikit-learn "vocos==0.1.0" librosa \
