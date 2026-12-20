@@ -1,0 +1,19 @@
+# Recording transcripts for milestone 1 sign-off item 6 (shared core called from each app).
+# Android: m1-android-core.mp4, Sentinel debug build on an Android 15 emulator (x86_64), driven with adb; every step read back from the screen.
+# Desktop: m1-desktop-core.mp4, Sentinel desktop release build on Windows 11, driven through its page; frames captured from the app's page.
+# Both builds from commit 3cca467 (main). The message is scam-sms-imp-01 from the scam test library.
+
+## Android
+2026-12-19T21:51:14 sdk_gphone64_x86_64, Android 15
+2026-12-19T21:51:16 installed app-debug.apk
+2026-12-19T21:51:34 first screen: Sentinel | Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted. | On a call you are not sure abou ...
+2026-12-19T21:52:46 typed: Harbor Financial: unusual activity on your account. Call 555-0100 now to secure it.
+2026-12-19T21:52:56 after Check: Check | Blocked: this is not Harbor Financial | the number to call is not theirs. Contact Harbor Financial at +1 800 555 0142 or https://harborfinancial.example | Scam-store reports
+2026-12-19T21:54:13 worked example: 88 of 88 checks passed on this device
+2026-12-19T21:54:23 recording pulled
+
+## Desktop
+2026-12-19T21:55:15 status card: Protected memory: locked in RAM (x86_64).
+2026-12-19T21:55:26 check result: Blocked: this is not Harbor Financial. Contact them at +1 800 555 0142 | Checked on this computer; inspection memory erased and verified.
+2026-12-19T21:55:34 worked example: 88 of 88 checks passed on this computer
+2026-12-19T21:55:40 94 frames

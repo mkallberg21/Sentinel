@@ -1,31 +1,36 @@
 # Milestone status
 
-Groundwork percentage per milestone, from the item scores below. Method: average of item scores, rounded to 5. A milestone is done only when its sign-off checklist in the milestone plan is met and signed; the percentage measures groundwork, not acceptance. Items that need devices, store review or an outside party stay low until that happens. No fees in this file.
+Groundwork percentage per milestone, from the item scores below. Method: average of item scores, rounded to 5. A milestone is done only when its sign-off checklist in the milestone plan is met and signed; the percentage measures groundwork, not acceptance. Items that need devices, store review or an outside party stay low until that happens. Fees appear only as the weights below.
 
 | # | Milestone | Groundwork | Sign-off items met |
 |---|---|---|---|
-| 1 | Design lock and feasibility tests | 95% | 0 of 4 (items 3 and 4 ready for Project ROBZ; 1 and 2 need devices) |
+| 1 | Design lock and feasibility tests | 70% | 0 of 10 signed; 3 have complete evidence (items 2, 4 and 5) |
 | 2 | Shared core, Android and desktop | 70% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 80% | 0 of 4 |
 | 4 | iOS app | 40% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 65% | 0 of 3 |
 | 6 | Audit, pilot and launch | 10% | 0 of 3 |
 
-Overall, weighting each milestone by its share of the fixed price: about 63% of milestones 1 to 5.
+Overall, weighting each milestone by its fee ($47,000, $180,000, $67,000, $140,000 and $258,000 of the $692,000 fixed price): about 63% of milestones 1 to 5.
 
-Last updated with the institution service's sealed member secrets, state saved per institution, sealing-key change, and signing keys (institution and assistants) in an HSM; milestone 6 corrected to its item average (it read 5%).
+Last updated with milestone 1 scored against the 10-item sign-off checklist of the milestone plan in force (it was scored against an earlier 4-item version), and the fee weights of that plan.
 
 ## Milestone 1: Design lock and feasibility tests
 
+Scored by the 10 items of the sign-off checklist in the milestone plan (Sentinel_Milestone_Agreement.pdf, the version in force). Evidence pack: docs/evidence/m1/README.md.
+
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Platform tests on real devices (iOS extension data sharing, DNS proxy rules, Live Caller ID Lookup, Android call screening time limit, Play default SMS and dialer path) | 75 | docs/M1-FEASIBILITY-REPORT.md: every (verify) item answered (V1 works with limits, V2 blocked with two alternatives, V3 works with limits, V4 works, V5 works with limits). **Android done on real phones**: V4 ring-time check on a Pixel 9, Galaxy S24 and moto g(30), worst call 11.5 ms of the 5,000 ms limit (docs/evidence/m1/android-real-phones.log). Still pending: iPhone recordings for V1 (App Group probe, needs an iPhone with a SIM) and V3 (Live Caller ID, needs the Apple Developer account and Apple's entitlement); V5 proof is a Play submission |
-| ARM64 erasure test on a phone and an Apple Silicon Mac | 100 | Apple Silicon: docs/evidence/m1/apple-silicon-erasure.log (62 of 62, zero residue, injected faults refused). **Phones: three real ARM64 Android phones** in Firebase Test Lab (Pixel 9, Galaxy S24, moto g(30)), all tests passed, erasure with read-back in locked memory on each: docs/evidence/m1/android-real-phones.log. Locked memory is 56 KB on the Pixel and 4 MB on the Samsung and Motorola (F-2, F-9). iPhone lock limit still to measure (not a sign-off item) |
-| Data formats with version numbers | 100 | docs/FORMATS.md: registry entry, Sender Pass, beacon, chain event (added), erasure receipt, advisories, each versioned; second implementation in CI. To put in the shared folder |
-| Sentinel threat model | 95 | docs/THREAT-MODEL.md: 25 threats incl. spoofing, replay, relay abuse (T-23), beacon timing (T-21, T-22), lost phones (T-24), voice (T-25); statuses brought up to date. To put in the shared folder |
-| Scope confirmed in writing for milestones 2 to 5 | 100 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets. **Signed by Project ROBZ on 2026-12-11** (signed copy held by Project ROBZ); two items stay provisional on device tests |
-
-Sign-off evidence for every item, in the order of the Milestone Agreement, is in docs/evidence/m1/README.md. The 11 December version of the agreement adds six setup items to the four above; the pack covers them too: the build pipeline is met (docs/evidence/m1/ci-pipeline.log), the key ceremony procedure is written and rehearsed on SoftHSM (docs/KEY-CEREMONY.md), and the rest wait on accounts, hosting, an HSM, a pilot institution and a recording. The scores above cover the four items only.
+| 1. Test report covering every (verify) item, with recordings or logs | 75 | docs/M1-FEASIBILITY-REPORT.md: every (verify) item answered (V1 works with limits, V2 blocked with two alternatives, V3 works with limits, V4 works, V5 works with limits). **Android done on real phones**: V4 ring-time check on a Pixel 9, Galaxy S24 and moto g(30), worst call 11.5 ms of the 5,000 ms limit (docs/evidence/m1/android-real-phones.log). Still pending: iPhone recordings for V1 (App Group probe, needs an iPhone with a SIM) and V3 (Live Caller ID, needs the Apple Developer account and Apple's entitlement); V5 proof is a Play submission |
+| 2. Erasure with read-back on an ARM64 phone and an Apple Silicon Mac | 100 | Apple Silicon: docs/evidence/m1/apple-silicon-erasure.log (62 of 62, zero residue, injected faults refused). **Phones: three real ARM64 Android phones** in Firebase Test Lab (Pixel 9, Galaxy S24, moto g(30)), all tests passed, erasure with read-back in locked memory on each: docs/evidence/m1/android-real-phones.log. Locked memory is 56 KB on the Pixel and 4 MB on the Samsung and Motorola (F-2, F-9). iPhone lock limit still to measure (not a sign-off item) |
+| 3. Data formats and the threat model in the shared folder | 95 | docs/FORMATS.md: registry entry, Sender Pass, beacon, chain event (added), erasure receipt, advisories, each versioned; second implementation in CI. To put in the shared folder. docs/THREAT-MODEL.md: 25 threats incl. spoofing, replay, relay abuse (T-23), beacon timing (T-21, T-22), lost phones (T-24), voice (T-25); statuses brought up to date. To put in the shared folder. Left: the shared folder (Project ROBZ to name it) |
+| 4. Scope for milestones 2 to 5 confirmed in writing | 100 | docs/M1-SCOPE-CONFIRMATION.md: changes from the tests, scam-library and voice targets. **Signed by Project ROBZ on 2026-12-11** (signed copy held by Project ROBZ); two items stay provisional on device tests |
+| 5. Every app builds and tests automatically on each change; reused ROBZ code passes its tests | 100 | docs/evidence/m1/ci-pipeline.log: CI run 49456719644 (commit 6df9f1e), every job passed: core on Linux, Windows and Apple Silicon (including the reused `sentinel-trust` and `sentinel-erasure`), Android build and emulator tests, iOS build and Simulator tests, desktop on all three systems. Actions paused until 2027-01-01; changes since verified locally |
+| 6. Recording of the shared core called from an Android app, an iOS app and the desktop app | 70 | Android and desktop recorded (docs/evidence/m1/m1-android-core.mp4 and m1-desktop-core.mp4, transcripts in core-recordings.log): the same scam-library text is blocked by the shared core with the real number from the registry, and the worked example passes 88 of 88 on each. Android is an emulator, not a phone. Left: iOS, which needs a Mac (Simulator) or the CI macOS runner |
+| 7. Developer accounts and certificates; Apple entitlement and Play permission requests filed | 0 | Filing package ready (docs/STORE-ACCOUNTS.md, docs/GOOGLE-PLAY.md, docs/TESTFLIGHT.md). Needs Project ROBZ to open the Apple ($99 a year) and Google Play ($25) accounts |
+| 8. Test servers and the HSM live; key ceremony record in the shared folder | 30 | Service signs in an HSM over PKCS#11 (docs/BREACH-CONTAINMENT.md section 3.4), deploy package (docs/OPERATIONS.md), ceremony procedure rehearsed on SoftHSM (docs/KEY-CEREMONY.md, docs/evidence/m1/key-ceremony-rehearsal.log). Needs the hosting and HSM choice (docs/HOSTING-AND-HSM-OPTIONS.md), then the ceremony with witnesses |
+| 9. Scam test library, registry starter data and rate targets in the shared folder | 90 | Scam library (62 cases) and held-out set (24), registry/us-starter.json (18 institutions, each number sourced), targets in docs/M1-SCOPE-CONFIRMATION.md. Left: the shared folder |
+| 10. Pilot institution has the security questionnaire and its review has started | 40 | docs/pilot-package/ ready (questionnaire answers, architecture and data flows, test environment). Needs a pilot institution |
 
 ## Milestone 2: Shared core, Android and desktop
 
