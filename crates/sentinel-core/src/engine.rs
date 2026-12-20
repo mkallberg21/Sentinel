@@ -525,6 +525,11 @@ impl Sentinel {
     pub fn chain_len(&self) -> usize {
         self.chain.len()
     }
+    /// Chain tokens held now. Test builds only (`reviewer-test`); see `Chain::held_tokens`.
+    #[cfg(feature = "reviewer-test")]
+    pub fn held_tokens(&self) -> Vec<crate::chain::Token> {
+        self.chain.held_tokens()
+    }
     pub fn shreds(&self) -> (u64, u64) {
         (self.chain.shred_ok, self.chain.shred_failed)
     }

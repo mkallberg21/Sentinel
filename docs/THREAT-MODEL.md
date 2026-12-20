@@ -33,7 +33,7 @@ Status words: **Built** (in the code and tested), **Partial** (some of it built;
 - **A2 Network observer.** Sees the device's traffic (beacon and registry downloads) but not its memory.
 - **A3 Compromised or careless institution, or a stolen institution key.**
 - **A4 Compromised registry operator or root key.**
-- **A5 Someone who examines the device afterwards** (a memory dump or a forensic image taken after the chain window has ended). The milestone 2 sign-off tests this directly.
+- **A5 Someone who examines the device afterwards** (a memory dump or a forensic image taken after the chain window has ended). The milestone 2 sign-off tests this directly: docs/evidence/m2/memory-dump.log (finding F-26 fixed).
 - **A6 A curious vendor**: K6 Labs or Project ROBZ wanting to learn what users receive.
 - **A7 Local malware** running as the same user or as root.
 

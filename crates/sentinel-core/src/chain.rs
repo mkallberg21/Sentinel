@@ -13,6 +13,7 @@ use crate::stage::{self, Stage};
 use sentinel_erasure::KeyStore;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use zeroize::{Zeroize, Zeroizing};
 
 pub type Token = [u8; 16];
 
@@ -48,6 +49,16 @@ pub struct Tokens {
 // SAFETY: two Vecs of 16-byte arrays; clone copies every byte into new buffers.
 unsafe impl sentinel_erasure::Export for Tokens {}
 
+// Tokens outlive nothing: a freed token list would keep its bytes on the heap after the key
+// that made them is destroyed, and a memory dump would still link the chain (milestone 2
+// sign-off, scripts/chain-memory-dump.py). Wipe every copy when it is dropped.
+impl Drop for Tokens {
+    fn drop(&mut self) {
+        self.current.zeroize();
+        self.previous.zeroize();
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Event {
     pub at: u64,
@@ -56,6 +67,12 @@ pub struct Event {
     pub stages: u8,
     pub tier: Tier,
     pub tokens: Vec<Token>,
+}
+
+impl Drop for Event {
+    fn drop(&mut self) {
+        self.tokens.zeroize();
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -184,19 +201,22 @@ impl Chain {
     }
 
     /// Every token of the events linked to these tokens (in their own window's key).
-    pub fn linked_tokens(&self, now: u64, tokens: &Tokens) -> Vec<Token> {
+    /// Sized exactly (a growing list would free partial copies) and wiped when dropped.
+    pub fn linked_tokens(&self, now: u64, tokens: &Tokens) -> Zeroizing<Vec<Token>> {
         let w = Self::window(now);
-        let mut out = Vec::new();
-        for e in &self.events {
+        let linked = |e: &Event| {
             let mine = if e.window == w { &tokens.current } else { &tokens.previous };
-            if e.tokens.iter().any(|t| mine.contains(t)) {
-                out.extend_from_slice(&e.tokens);
-            }
+            e.tokens.iter().any(|t| mine.contains(t))
+        };
+        let n = self.events.iter().filter(|e| linked(e)).map(|e| e.tokens.len()).sum();
+        let mut out = Zeroizing::new(Vec::with_capacity(n));
+        for e in self.events.iter().filter(|e| linked(e)) {
+            out.extend_from_slice(&e.tokens);
         }
         out
     }
 
-    pub fn record(&mut self, now: u64, tokens: Tokens, channel: Channel, stages: u8, tier: Tier) {
+    pub fn record(&mut self, now: u64, mut tokens: Tokens, channel: Channel, stages: u8, tier: Tier) {
         if tokens.current.is_empty() {
             return;
         }
@@ -209,8 +229,20 @@ impl Chain {
             channel,
             stages,
             tier,
-            tokens: tokens.current,
+            tokens: std::mem::take(&mut tokens.current),
         });
+    }
+
+    /// Every token held in the chain right now. Test builds only (`reviewer-test`), for the
+    /// memory-dump check: it must find these before the windows end and none after.
+    #[cfg(feature = "reviewer-test")]
+    pub fn held_tokens(&self) -> Vec<Token> {
+        // sized exactly: a growing list frees partial copies, which the dump would then find
+        let mut out = Vec::with_capacity(self.events.iter().map(|e| e.tokens.len()).sum());
+        for e in &self.events {
+            out.extend_from_slice(&e.tokens);
+        }
+        out
     }
 
     pub fn len(&self) -> usize {

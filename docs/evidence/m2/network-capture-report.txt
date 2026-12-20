@@ -1,0 +1,31 @@
+packets: 425; flows from the phone: 21; bytes sent by the phone: 38220
+phase A 1797750838.0..1797751103.0, phase B 1797751103.0..1797751390.0 (unix seconds)
+needles searched: 232 (planted texts, numbers, contact, checked message, each in several encodings)
+DNS questions from the phone: 0; distinct: 0
+
+Remotes Sentinel's uid talked to (bytes sent, bytes received, phases):
+  10.0.2.2:8791/tcp: sent 783, received 561, phases ['A', 'B', 'setup']
+
+Bytes sent by owner: Sentinel 783, uid 0 38, uid 10130 4732, uid 10136 2757, uid 10143 25666, uid 1051 4244
+
+Sentinel's plain-HTTP requests (first line of each):
+  GET /v1/intel/shops  (phases ['A', 'setup'])
+  GET /v1/registry  (phases ['A', 'setup'])
+  GET /v1/advisories  (phases ['A', 'setup'])
+  GET /v1/domain-age/bad-plant05.example  (phases ['B'])
+
+Every request any device sent the service, from the recording proxy:
+  conn 2 phase setup: GET /v1/intel/shops (572 bytes sent)
+  conn 2 phase setup: GET /v1/registry (572 bytes sent)
+  conn 2 phase setup: GET /v1/advisories (572 bytes sent)
+  conn 3 phase B: GET /v1/domain-age/bad-plant05.example (211 bytes sent)
+  conn 4 phase B CONTROL: GET /control?m=QX7PLANT01 (38 bytes sent)
+
+Matches:
+  ALLOWED: phase B checked site 'bad-plant05.example' (allowed in phase B) in tcp to 10.0.2.2:8791 from Sentinel, phases ['B']: ...GET /v1/domain-age/bad-plant05.example HTTP/1.1  | User-Agen...
+  ALLOWED: phase B checked site 'bad-plant05.example' (allowed in phase B) (URL-encoded) in tcp to 10.0.2.2:8791 from Sentinel, phases ['B']: ...GET /v1/domain-age/bad-plant05.example HTTP/1.1  | User-Agen...
+  ALLOWED: phase B checked site 'bad-plant05.example' (allowed in phase B) at the service (recording proxy), conn 3, phase B: ...GET /v1/domain-age/bad-plant05.example HTTP/1.1  | User-Agen...
+  ALLOWED: phase B checked site 'bad-plant05.example' (allowed in phase B) (URL-encoded) at the service (recording proxy), conn 3, phase B: ...GET /v1/domain-age/bad-plant05.example HTTP/1.1  | User-Agen...
+
+Control (the device shell, not Sentinel, sent a planted value on purpose at the end): caught: phase A text 1 body word 'QX7PLANT01'; phase A text 1 body word 'QX7PLANT01' (URL-encoded); phase A text 1 body word 'QX7PLANT01' (URL-encoded) (at the service); phase A text 1 body word 'QX7PLANT01' (at the service)
+RESULT: PASS: 0 planted value(s) found outside what phase B allows

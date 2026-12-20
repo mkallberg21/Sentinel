@@ -1,0 +1,21 @@
+# Milestone 3 sign-off item 3: a revoked institution key is refused on a phone that has been offline since the revocation was published, once it syncs.
+# RevocationOnDeviceTest on an Android 15 emulator (sentinel-rec AVD, x86_64) against the K6-hosted test institution (scripts/pilot-test-env.py --serve 8793 --device-host 10.0.2.2) on Windows 11, commit 86de5de plus this change, 2026-12-20.
+# Run together with PilotInstitutionOnDeviceTest (items 1 and 2) in one connectedDebugAndroidTest run: 'Finished 2 tests', BUILD SUCCESSFUL. Sentinel log lines, then the environment's own lines.
+
+12-20 02:33:28.737  4400  4413 I SentinelTest: revocation sign-off: before: confirmed (K6 Test Bank confirms it called you.)
+12-20 02:33:32.449  4400  4413 I SentinelTest: revocation sign-off: offline (airplane mode); release 2 revoking 951616befd68... is published meanwhile
+12-20 02:33:48.690  4400  4413 I SentinelTest: revocation sign-off: back online, synced registry release 2
+12-20 02:33:48.735  4400  4413 I SentinelTest: revocation sign-off: beacon signed with the revoked key refused: reason=revoked-key
+12-20 02:33:48.754  4400  4413 I SentinelTest: revocation sign-off: after: cannot-confirm (Sentinel cannot confirm this call: Sentinel could not get their latest call record. To be safe, hang up and call K6 Test Bank on +1 800 555 0100.)
+12-20 02:33:48.758  4400  4413 I SentinelTest: revocation sign-off: result: revoked key refused (beacon refused: true, call cannot-confirm)
+12-20 02:33:49.478  4400  4413 I SentinelTest: pilot sign-off: real call confirmed (K6 Test Bank confirms it called you.)
+12-20 02:33:49.478  4400  4413 I SentinelTest: pilot sign-off: spoofed call not-confirmed (K6 Test Bank has no record of calling you. This is likely a scam. Hang up and call K6 Test Bank on +1 800 555 0100.)
+12-20 02:33:49.510  4400  4413 I SentinelTest: pilot sign-off: the institution saw 2 beacon download(s), none naming a phone or customer
+
+## test environment
+registry release 2 published, revoking 951616befd68628e1aced3e72a3e8fd76ce02f204a30627490d0b7782d1f64e5
+registry release 3 published, not revoking 951616befd68628e1aced3e72a3e8fd76ce02f204a30627490d0b7782d1f64e5
+
+Starting 2 tests on sentinel-rec(AVD) - 15
+Finished 2 tests on sentinel-rec(AVD) - 15
+BUILD SUCCESSFUL in 1m 46s
