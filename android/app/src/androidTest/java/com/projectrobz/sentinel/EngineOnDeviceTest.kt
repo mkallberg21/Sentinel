@@ -39,6 +39,17 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun noUpdatePromptWithoutASignedMinimum() {
+        // the sample registry names no minimum app version, so no build is asked to update;
+        // releases that do are tested in crates/sentinel-ffi/tests/min_app_version.rs
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(UpdateNotice.build(app) >= 1u)
+        assertEquals(null, UpdateNotice.text(e, UpdateNotice.build(app)))
+        assertEquals(null, UpdateNotice.text(e, 0u))
+    }
+
+    @Test
     fun savedStateRestoresOnTheDevice() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val saved = e.durableState()

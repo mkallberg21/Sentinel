@@ -22,6 +22,14 @@ Test: `crates/sentinel-cli/tests/registry_release.rs` signs the real US starter 
 
 The service serves the newest release at `GET /v1/registry` (`sentinel-relay-svc --registry-file registry-1.json`), reachable through the oblivious relay. Android loads it on each refresh with the reported-store list and the threat advisories; the device keeps it only if it verifies against the built-in root and its serial is not lower than the one it has (`Durable` keeps the highest serial across restarts).
 
+## Minimum app versions
+
+A release can name, per platform, the oldest app build that should still be used: in the source file, `"min_app_versions": [{"platform": "android", "build": 12}, {"platform": "desktop", "build": 3}]` (platforms `android`, `desktop`, `ios`; build is the Android `versionCode`, the iPhone `CFBundleVersion`, the desktop `DESKTOP_BUILD` in `desktop/src/main.rs`). `sentinel registry sign` and `quorum-start` sort the entries; a device refuses unknown platforms, duplicates and unsorted lists as `malformed`.
+
+An app older than its platform's minimum keeps protecting exactly as before and shows "Please update Sentinel" with a pointer to its store (Android `UpdateNotice`, iPhone `Sentinel.updateNotice`, desktop `update_notice`). It is a request, never a lock-out: a missed update must not switch protection off. Use it when a release fixes a security problem in the app itself, or before a format change older apps cannot read.
+
+Ship it in the first public release. A registry release that uses a field an app does not know fails that app's signature check (the app re-serializes only the fields it knows before verifying), so apps released before this field existed could never be asked to update through it. Tests: `registry::tests::min_app_versions_are_signed_optional_and_shape_checked`, `crates/sentinel-ffi/tests/min_app_version.rs`, the desktop unit test and the Android device test of the notice (`noUpdatePromptWithoutASignedMinimum`), and `testNoUpdatePromptWithoutASignedMinimum` on iPhone (CI).
+
 ## Beacon downloads
 
 `GET /v1/beacon/{institution}` (`--beacon-sources sources.json`, institution id to the institution's beacon address) fetches the institution's signed beacon from the service side and caches it for 20 seconds. Phones ask for it through the oblivious relay when a service is set: the institution sees only the service, the service never sees the phone's address, and the phone still checks the institution's signature. Test: `beacons_and_registry_through_the_oblivious_gateway` in `crates/sentinel-relay-svc/tests/relay.rs` (the institution's server receives one request with no device headers for two downloads, and the device accepts the beacon and the registry).

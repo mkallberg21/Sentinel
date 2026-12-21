@@ -200,6 +200,17 @@ fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
     engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)
 }
 
+/// This app's build number: raise it with every release. A signed registry can name a
+/// minimum desktop build (docs/REGISTRY-RELEASES.md, "Minimum app versions").
+const DESKTOP_BUILD: u64 = 1;
+
+/// Shown when the registry's minimum desktop build is above this one. Same words on every app.
+const UPDATE_NEEDED: &str = "This version of Sentinel is out of date. Checks still run, but some protections need the newest version. Download the newest Sentinel for this computer.";
+
+fn update_notice(engine: &SentinelEngine) -> Option<&'static str> {
+    engine.update_required("desktop".into(), DESKTOP_BUILD).then_some(UPDATE_NEEDED)
+}
+
 /// Open-source notices for the third-party software built into this app
 /// (scripts/notices/generate.py; the scan fails when they are out of date).
 const NOTICES: &str = include_str!("../third-party-notices.txt");
@@ -223,6 +234,7 @@ fn status(app: State<App>) -> Value {
         "guard": app.guard.load(Ordering::Relaxed),
         "institutions": serde_json::from_str::<Value>(&app.engine.institutions()).unwrap_or(Value::Null),
         "registry_notice": registry_notice(&app.engine, now()),
+        "update_notice": update_notice(&app.engine),
     })
 }
 
@@ -1112,6 +1124,9 @@ mod tests {
         let current = SentinelEngine::sample("balanced".into(), now()).unwrap();
         assert_eq!(registry_notice(&current, now()), None);
         assert!(!REGISTRY_OUT_OF_DATE.contains('\u{2014}') && REGISTRY_OUT_OF_DATE.contains("out of date"));
+        // the sample registry names no minimum build, so no update is asked for
+        assert_eq!(update_notice(&current), None);
+        assert!(!UPDATE_NEEDED.contains('\u{2014}') && UPDATE_NEEDED.contains("out of date"));
     }
 
     #[test]

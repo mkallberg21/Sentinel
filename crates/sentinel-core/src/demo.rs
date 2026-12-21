@@ -82,6 +82,7 @@ pub fn fixture(now: u64) -> Fixture {
         institutions: institutions(&harbor_key),
         revoked: vec![],
         advisory_keys: vec![advisory_key.public.clone()],
+        min_app_versions: vec![],
         billing_keys: vec![],
         emergency_keys: vec![],
         remote_access: vec![],

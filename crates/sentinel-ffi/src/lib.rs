@@ -415,6 +415,13 @@ impl SentinelEngine {
         ids
     }
 
+    /// True when the current verified registry asks this app to update: `platform` is
+    /// "android", "ios" or "desktop" and `build` the app's own build number. The app keeps
+    /// protecting either way; it only shows an update prompt (docs/REGISTRY-RELEASES.md).
+    pub fn update_required(&self, platform: String, build: u64) -> bool {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).registry().update_required(&platform, build)
+    }
+
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
     pub fn beacon_urls(&self) -> String {
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
