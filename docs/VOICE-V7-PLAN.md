@@ -1,6 +1,6 @@
 # Voice model v7: plan, data and blind test (committed before any v7 training)
 
-Status: **approved 20 December 2026; running on a Runpod A40.** Scripts are written and smoke-tested on a CPU (see the end). Licences were read from each model's licence file or Hugging Face record on 20 December 2026; every code and weight version is pinned below.
+Status: **run and scored 20 to 21 December 2026 (about 6.60 USD); no candidate adopted.** Results: docs/VOICE.md, Model v7. Scripts are written and smoke-tested on a CPU (see the end). Licences were read from each model's licence file or Hugging Face record on 20 December 2026; every code and weight version is pinned below.
 
 ## Why
 
