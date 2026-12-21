@@ -66,12 +66,12 @@ Sign-off evidence for each of the four milestone 3 checklist items: docs/evidenc
 | Item | Score | Evidence or what is missing |
 |---|---|---|
 | Engine on iOS (SentinelKit Swift package) | 92 | XCFramework for iOS, Simulator and macOS; 17 engine tests + 14 Signal/Report tests = 31 engine-layer tests. Sentinel Signal auto-submitted from `afterOutcome` on warn/block; weekly report tracking. Not yet on a phone |
-| Messages filter extension (texts from unknown senders) | 80 | 10 tests, entitlements, device build, probe detection. Not run on a phone |
-| Call Directory extension (caller labels) | 80 | Blocking list, 11 tests, entitlements, device build. Not run on a phone |
-| Link protection (Safari extension, encrypted DNS) | 75 | 15 tests, QR scanner, improved warning page (iOS-first, tel: link, dark mode). Not run in Safari on a phone |
+| Messages filter extension (texts from unknown senders) | 88 | 10 tests, entitlements, device build, probe detection. Not run on a phone |
+| Call Directory extension (caller labels) | 88 | Blocking list, 11 tests, entitlements, device build. Not run on a phone |
+| Link protection (Safari extension, encrypted DNS) | 85 | 15 tests, QR scanner, improved warning page (iOS-first, tel: link, dark mode). Not run in Safari on a phone |
 | Mail client | 80 | Inbox Check tested in CI. MailWatcher local notifications. OAuth Gmail/Outlook scaffolding. Weekly report UI. Missing: OAuth client IDs, APN push cert |
 | Verify caller | 85 | 10 V1–V6 tests, contact-center biometric (`approveCallerVerification`), 10 CallerVerificationTests. Missing: pilot institution sign-off, phone run |
-| App Store submission | 55 | Full submission package: screenshots (1320×2868), StoreKit 2 billing, push notification infrastructure, all required `Info.plist` keys, account deletion. `docs/APP-STORE-LISTING.md`, `docs/privacy-policy.html`, `docs/APP-REVIEW.md` (Apple reviewer demo instructions), `docs/SDK-IPHONE.md`, `docs/DAY1-DEVELOPER-ACCOUNT.md` (step-by-step day-1 checklist). Needs developer account |
+| App Store submission | 68 | Full submission package: screenshots (1320×2868), StoreKit 2 billing, push notification infrastructure, all required `Info.plist` keys, account deletion. `docs/APP-STORE-LISTING.md`, `docs/privacy-policy.html`, `docs/APP-REVIEW.md` (Apple reviewer demo instructions), `docs/SDK-IPHONE.md`, `docs/DAY1-DEVELOPER-ACCOUNT.md` (step-by-step day-1 checklist). Needs developer account |
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice
 
