@@ -433,6 +433,112 @@
         "page": "https://www.synchrony.com/contact-us",
         "label": "what can our Bankers help you accomplish today? Start chat Call us 1-866-226-5638"
       }
+    },
+    {
+      "id": "us-bank",
+      "name": "U.S. Bank",
+      "aliases": [
+        "US Bank",
+        "U.S. Bancorp",
+        "USBank"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usbank.com",
+        "usbanks.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 872 2657",
+        "url": "https://www.usbank.com/customer-service.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usbank.com/customer-service.html",
+        "label": "Call 800-USBANKS (872-2657) General customer service: 800-USBANKS (872-2657)",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "usaa",
+      "name": "USAA",
+      "aliases": [
+        "USAA Bank",
+        "USAA Federal Savings Bank"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usaa.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 531 8722",
+        "url": "https://www.usaa.com/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usaa.com/support/",
+        "label": "Phone number 800-531-USAA (8722) You can reach any department through our main number.",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "citi",
+      "name": "Citibank",
+      "aliases": [
+        "Citi",
+        "Citi Bank",
+        "Citigroup"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "citi.com",
+        "citibank.com",
+        "online.citi.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 950 5114",
+        "url": "https://online.citi.com/US/nga/contactus"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://online.citi.com/US/nga/contactus",
+        "label": "General Support for Citi Cards 1-800-950-5114",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "american-express",
+      "name": "American Express",
+      "aliases": [
+        "Amex",
+        "AmEx"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "americanexpress.com",
+        "aexp.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 528 4800",
+        "url": "https://www.americanexpress.com/en-us/support/contacts/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.americanexpress.com/en-us/support/contacts/",
+        "label": "Personal Cards Phone Get help with your existing account. 1-800-528-4800 24/7",
+        "fetched": "2026-12-21"
+      }
     }
   ]
 }

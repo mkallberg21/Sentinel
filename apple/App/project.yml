@@ -38,7 +38,12 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Sentinel
-        UILaunchScreen: {}
+        # Branded launch screen: dark navy background with the Sentinel shield icon.
+        # iOS generates the launch screen from these keys without a storyboard.
+        UILaunchScreen:
+          UIColorName: SentinelLaunchBackground
+          UIImageName: SentinelLaunchIcon
+          UIImageRespectsSafeAreaInsets: true
         CFBundleURLTypes:
           - CFBundleURLName: com.projectrobz.sentinel.enroll
             CFBundleURLSchemes: [sentinel]

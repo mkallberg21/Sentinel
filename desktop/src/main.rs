@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -572,8 +573,26 @@ fn guardian_create(relay: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn guardian_collect() -> Result<Vec<Value>, String> {
-    tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())?
+async fn guardian_collect(handle: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    let alerts = tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())??;
+    // Show a desktop notification when new non-refused alerts arrive.
+    // Privacy: the notification body names no sender, number, message or institution.
+    let new_real: Vec<_> = alerts.iter()
+        .filter(|a| a["kind"].as_str() != Some("refused"))
+        .collect();
+    if !new_real.is_empty() {
+        let _ = handle
+            .notification()
+            .builder()
+            .title("Sentinel: Family Guardian alert")
+            .body(if new_real.len() == 1 {
+                "A family member may have encountered a suspicious contact. Open Sentinel to see the alert."
+            } else {
+                "New Family Guardian alerts. Open Sentinel to review them."
+            })
+            .show();
+    }
+    Ok(alerts)
 }
 
 #[tauri::command]
