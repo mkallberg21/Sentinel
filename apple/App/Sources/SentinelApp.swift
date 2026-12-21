@@ -536,6 +536,23 @@ final class Model: ObservableObject {
     // MARK: - Delete all my data (Apple 5.1.1(v) account deletion requirement)
     @Published var deleteNote: String = ""
 
+    // MARK: - Scam number reporting (threshold intel, docs/SENTINEL-SIGNAL.md)
+
+    /// Report a phone number as a scam source. Only a keyed fingerprint is sent;
+    /// the number is never sent in plain form. Reports count toward the threshold
+    /// (k independent reporters) before the number is published to all devices.
+    func reportScamNumber(_ number: String) {
+        let svc = service
+        callerAnswer = "Reporting..."
+        Task {
+            do {
+                try await svc.reportNumber(number)
+                callerAnswer = "Reported. When enough people report this number, everyone will be warned."
+            } catch {
+                callerAnswer = "Could not report: \(error)"
+            }
+        }
+    }
     func deleteAllData() {
         // Unenroll from all institutions (erases the device key for each).
         let all = enrolled
@@ -744,11 +761,19 @@ struct ContentView: View {
                         }
                     }
                 }
-                Section("Report a scam store") {
+                Section("Report a scam store or number") {
+                    Text("Report a scam store: only a scrambled fingerprint of the site is sent. Report a scam number: only a scrambled fingerprint of the number is sent. Neither is linked to you.").font(.footnote)
                     TextField("Store link", text: $store).textInputAutocapitalization(.never).keyboardType(.URL)
-                    Button("Report") { let s = store; store = ""; model.report(s) }.disabled(store.isEmpty)
+                    Button("Report store") { let s = store; store = ""; model.report(s) }.disabled(store.isEmpty)
                     if !model.shopNote.isEmpty { Text(model.shopNote).font(.footnote) }
-                    Text("Only a scrambled fingerprint of the site is sent.").font(.footnote)
+                    Divider()
+                    TextField("Phone number that called or texted as a scam", text: $callerNumber).keyboardType(.phonePad)
+                    Button("Report scam number") {
+                        let n = callerNumber
+                        callerNumber = ""
+                        model.reportScamNumber(n)
+                    }.disabled(callerNumber.filter(\.isNumber).count < 7)
+                    if !model.callerAnswer.isEmpty { Text(model.callerAnswer).font(.footnote) }
                 }
                 Section("Family Guardian") {
                     Text("Someone you trust is told when a high-risk scam reaches you. They never see the message, the number or who it claimed to be.").font(.footnote)
