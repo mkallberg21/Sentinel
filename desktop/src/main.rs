@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod billing;
 mod devicescan;
 mod guardian;
 mod keystore;
@@ -493,6 +494,43 @@ fn weekly_status() -> Value {
     weekly::status()
 }
 
+// MARK: Billing (docs/BILLING.md)
+
+#[tauri::command]
+fn billing_status() -> Value {
+    billing::status()
+}
+
+#[tauri::command]
+async fn billing_checkout(plan: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn billing_portal() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(billing::portal)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Open a URL in the default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    // Validate that this is an https:// URL before opening.
+    if !url.starts_with("https://") {
+        return Err("Only https:// URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", &url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn weekly_subscribe(email: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || weekly::subscribe(&email)).await.map_err(|e| e.to_string())?
@@ -505,11 +543,14 @@ async fn weekly_unsubscribe() -> Result<String, String> {
 
 #[tauri::command]
 fn set_relay(relay: String) -> Result<(), String> {
+    // Update billing route whenever the relay changes.
+    billing::set_route(Some(relay.clone()), None);
     guardian::set_relay(&relay)
 }
 
 #[tauri::command]
 fn set_oblivious(relay: String) -> Result<(), String> {
+    billing::set_route(None, Some(relay.clone()));
     guardian::set_oblivious(&relay)
 }
 
@@ -1057,7 +1098,11 @@ fn main() {
             code_word_check,
             weekly_status,
             weekly_subscribe,
-            weekly_unsubscribe
+            weekly_unsubscribe,
+            billing_status,
+            billing_checkout,
+            billing_portal,
+            open_url
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Register for remote (push) notifications; iOS will prompt if permission
         // has not been granted yet. This call is safe to make before authorization.
         application.registerForRemoteNotifications()
+        // Schedule the weekly report reminder (Sunday 19:00, repeating).
+        WeeklyReportNotifier.scheduleIfNeeded()
         return true
     }
 
