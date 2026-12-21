@@ -6,6 +6,7 @@ import UserNotifications
 
 @main
 struct SentinelApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = Model()
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
@@ -15,6 +16,61 @@ struct SentinelApp: App {
         }
         // alerts that could not be sent go when the app is opened again (no background task)
         .onChange(of: phase) { p in if p == .active { model.flushGuardian() } }
+    }
+}
+
+/// iOS app delegate: handles remote notification registration and silent push.
+/// Remote notifications require the aps-environment entitlement, which activates
+/// once the Apple Developer account is set up and the app is signed.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Register for remote (push) notifications; iOS will prompt if permission
+        // has not been granted yet. This call is safe to make before authorization.
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    /// Store the device push token so the Sentinel relay can deliver guardian alerts
+    /// and mail-watch notifications even when the app is in the background.
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        UserDefaults.standard.set(token, forKey: "sentinel.push.token")
+        // The token is sent to the relay when the user next calls saveService().
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: Error
+    ) {
+        // Expected in the Simulator and when the developer account is not yet set up.
+        // The app works fully with local notifications; remote push is a bonus.
+    }
+
+    /// Silent push: the relay sends a data-only push to wake the app and collect
+    /// new guardian alerts without the user opening Sentinel.
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        guard userInfo["sentinel-type"] != nil else {
+            completionHandler(.noData)
+            return
+        }
+        // Background task: collect guardian alerts so they appear in the app.
+        Task {
+            // A lightweight service instance for background work.
+            let svc = SentinelService(engine: nil)
+            _ = try? await svc.collectGuardianAlerts()
+            completionHandler(.newData)
+        }
     }
 }
 
@@ -800,6 +856,7 @@ struct ContentView: View {
                     Button("Run the worked example") { model.runDemo() }
                     if !model.demo.isEmpty { Text(model.demo) }
                 }
+                Section("Sentinel+") { SubscriptionStatusRow() }
                 Section { Text("Sample registry (fictional institutions)").font(.footnote) }
                 Section { NavigationLink("Open-source licences") { NoticesView() } }
             }

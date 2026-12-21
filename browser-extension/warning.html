@@ -2,27 +2,214 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sentinel stopped this page</title>
 <link rel="stylesheet" href="warning.css">
+<style>
+  /* iOS Safari overrides: larger touch targets, safe-area padding */
+  :root {
+    --red: #b42318;
+    --amber: #b45309;
+    --blue-dark: #0f2b5b;
+    --blue: #1d4ed8;
+    --surface: #fff;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --red: #f87171;
+      --amber: #fbbf24;
+      --blue-dark: #1e3a8a;
+      --blue: #60a5fa;
+      --surface: #0f172a;
+      --muted: #94a3b8;
+      --border: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 15px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif;
+    background: var(--surface);
+    color: inherit;
+    display: flex;
+    justify-content: center;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+             env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  main {
+    width: 100%;
+    max-width: 540px;
+    padding: 32px 20px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Sentinel badge */
+  .badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .badge img { width: 40px; height: 40px; border-radius: 9px; }
+  .badge-label { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+  /* Stop card */
+  .stop-card {
+    background: color-mix(in srgb, var(--red) 8%, var(--surface));
+    border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .stop-card .icon-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .stop-card .icon { font-size: 22px; }
+  .stop-card h1 {
+    font: 600 18px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif;
+    color: var(--red);
+    margin: 0;
+  }
+  .stop-card .headline {
+    font-weight: 500;
+    font-size: 15px;
+    margin: 6px 0 0;
+    color: inherit;
+  }
+
+  /* Why section */
+  .why-box {
+    background: color-mix(in srgb, currentColor 4%, var(--surface));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .why-box ul { margin: 8px 0 0; padding-left: 18px; }
+  .why-box li { margin-bottom: 4px; }
+
+  /* Safe route: verified phone */
+  .safe-route {
+    background: color-mix(in srgb, #16a34a 8%, var(--surface));
+    border: 1.5px solid color-mix(in srgb, #16a34a 30%, transparent);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .safe-route.visible { display: block; }
+  .safe-route .label { font-size: 12px; font-weight: 600; color: #16a34a; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .safe-route .number { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+  .safe-route .number a { color: inherit; text-decoration: none; }
+  .safe-route .number a:hover { text-decoration: underline; }
+  .safe-route .note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Address */
+  .addr-row { font-size: 12px; color: var(--muted); margin-bottom: 20px; word-break: break-all; }
+  .addr-row code { font: inherit; }
+
+  /* Buttons */
+  .actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  button {
+    font: 600 16px/1 -apple-system, "SF Pro Text", system-ui, sans-serif;
+    padding: 14px 20px;
+    border-radius: 12px;
+    border: 0;
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    min-height: 50px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #back { background: var(--blue); color: #fff; }
+  #back:active { opacity: .85; }
+  #go { background: transparent; color: var(--muted); border: 1px solid var(--border); font-weight: 400; }
+
+  /* Shop section */
+  #shop { display: none; }
+  #shop.visible { display: block; }
+  #report {
+    background: transparent;
+    color: var(--red);
+    border: 1.5px solid color-mix(in srgb, var(--red) 40%, transparent);
+    margin-bottom: 12px;
+  }
+
+  /* Footer */
+  .footer { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .footer a { color: inherit; }
+</style>
 </head>
 <body>
 <main>
-  <img src="icons/128.png" alt="" width="64" height="64">
-  <h1 id="title">Sentinel stopped this page</h1>
-  <p id="headline" class="headline"></p>
-  <p class="muted" id="why">The page claims to be an institution it does not belong to. Do not enter passwords, codes or card numbers. If you need to reach the institution, use the contact shown above or the number on your card.</p>
-  <p class="muted">Address: <code id="addr"></code></p>
-  <div class="row">
-    <button id="back">Go back to safety</button>
-    <button id="go" class="secondary">Open it anyway</button>
+  <div class="badge">
+    <img src="icons/128.png" alt="Sentinel">
+    <span class="badge-label">Checked on this device by Sentinel</span>
   </div>
-  <section id="shop" class="hidden">
-    <div class="row"><button id="report" class="secondary">Report this scam store</button></div>
-    <p class="muted small">Reporting sends only a coded fingerprint of the site. When enough people report the same store, Sentinel warns everyone who opens it.</p>
-    <p class="muted small">If you saw it in an ad, report the ad there too (on Facebook or Instagram: the three dots on the ad, then Report ad). If you paid, call your card issuer and report it at <a href="https://reportfraud.ftc.gov/" target="_blank" rel="noopener">reportfraud.ftc.gov</a> and <a href="https://www.ic3.gov/" target="_blank" rel="noopener">ic3.gov</a>.</p>
-  </section>
-  <p class="muted small">Checked on this computer by the Sentinel app. The address was not sent anywhere.</p>
+
+  <div class="stop-card">
+    <div class="icon-row">
+      <span class="icon" id="icon">🚫</span>
+      <h1 id="title">Sentinel stopped this page</h1>
+    </div>
+    <p id="headline" class="headline"></p>
+  </div>
+
+  <div class="why-box">
+    <p id="why">The page claims to be an institution it does not belong to. Do not enter passwords, codes or card numbers.</p>
+  </div>
+
+  <div class="safe-route" id="safe-route">
+    <div class="label">✓ Verified contact number</div>
+    <div class="number"><a id="safe-tel" href="#">—</a></div>
+    <div class="note">Published by the institution. Call this number instead of anything shown on the page.</div>
+  </div>
+
+  <p class="addr-row">Address: <code id="addr"></code></p>
+
+  <div class="actions">
+    <button id="back">← Go back to safety</button>
+    <button id="go">Open it anyway (not recommended)</button>
+  </div>
+
+  <div id="shop">
+    <button id="report">Report this scam store</button>
+    <p class="why-box" style="margin-bottom:12px;" id="shop-report-note">
+      Reporting sends only a coded fingerprint of the site. When enough people report the same store, Sentinel warns everyone.
+    </p>
+    <div class="why-box" style="font-size:13px;">
+      If you paid, call your card issuer now. Report at
+      <a href="https://reportfraud.ftc.gov/" target="_blank" rel="noopener">reportfraud.ftc.gov</a> and
+      <a href="https://www.ic3.gov/" target="_blank" rel="noopener">ic3.gov</a>.
+    </div>
+  </div>
+
+  <p class="footer">The page address was not sent anywhere. The check ran on this device only.</p>
 </main>
 <script src="warning.js"></script>
+<script>
+// Enrich the warning page with safe-route phone if available
+const q = new URLSearchParams(location.search);
+const phone = q.get("p"); // safe phone from the registry
+if (phone && /^\+?[\d\s\-().]+$/.test(phone)) {
+  const sr = document.getElementById("safe-route");
+  const tel = document.getElementById("safe-tel");
+  tel.href = "tel:" + phone.replace(/\s/g, "");
+  tel.textContent = phone;
+  sr.classList.add("visible");
+}
+// Richer icon for shop vs impersonation
+if (q.get("m") === "shop") {
+  document.getElementById("icon").textContent = "⚠️";
+} else if (q.get("m") === "caution") {
+  document.getElementById("icon").textContent = "⚠️";
+}
+</script>
 </body>
 </html>

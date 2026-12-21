@@ -13,6 +13,9 @@ targets:
       path: Sentinel.entitlements
       properties:
         com.apple.security.application-groups: [group.com.projectrobz.sentinel]
+        # Push notifications: activates once the app is signed with the developer account.
+        # Set to "production" for App Store builds (Xcode automatic signing handles this).
+        aps-environment: development
     platform: iOS
     sources:
       - Sources
