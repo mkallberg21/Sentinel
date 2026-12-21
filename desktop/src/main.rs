@@ -505,16 +505,12 @@ fn billing_status() -> Value {
 
 #[tauri::command]
 async fn billing_checkout(plan: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn billing_portal() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(billing::portal)
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(billing::portal).await.map_err(|e| e.to_string())?
 }
 
 /// Open a URL in the default browser (free function so other modules can call it).
@@ -554,9 +550,9 @@ async fn mail_oauth_connect(provider: String) -> Result<String, String> {
         "outlook" => oauth_mail::Provider::Outlook,
         _ => return Err(format!("Unknown provider: {provider}")),
     };
-    tauri::async_runtime::spawn_blocking(move || {
-        oauth_mail::sign_in(p).map_err(|e| e.to_string())
-    }).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || oauth_mail::sign_in(p).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -604,9 +600,7 @@ async fn guardian_collect(handle: tauri::AppHandle) -> Result<Vec<Value>, String
     let alerts = tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())??;
     // Show a desktop notification when new non-refused alerts arrive.
     // Privacy: the notification body names no sender, number, message or institution.
-    let new_real: Vec<_> = alerts.iter()
-        .filter(|a| a["kind"].as_str() != Some("refused"))
-        .collect();
+    let new_real: Vec<_> = alerts.iter().filter(|a| a["kind"].as_str() != Some("refused")).collect();
     if !new_real.is_empty() {
         let _ = handle
             .notification()

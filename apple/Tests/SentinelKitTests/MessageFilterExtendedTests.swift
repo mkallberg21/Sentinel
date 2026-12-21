@@ -10,11 +10,11 @@ final class MessageFilterExtendedTests: XCTestCase {
         engine = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
     }
 
-    // MARK: 1 — Very long body must not crash filterCategory
+    // MARK: 1: Very long body must not crash filterCategory
 
     func testLongBodyNotCrashed() {
         let longBody = String(repeating: "Harbor Financial: your transaction has been approved. ", count: 185)
-        // 10 000+ characters — the filter must return a valid category, not crash.
+        // 10 000+ characters, the filter must return a valid category, not crash.
         let result = Sentinel.filterCategory(engine: engine, sender: "+1 555 0199", body: longBody)
         XCTAssertTrue(
             result == .junk || result == .none || result == .transaction,
@@ -22,7 +22,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 2 — Body claiming to be two institutions simultaneously → .junk
+    // MARK: 2: Body claiming to be two institutions simultaneously → .junk
 
     func testMultipleInstitutionClaimsInOneText() {
         // Claiming to be both Chase AND Harbor Financial is a hallmark of a scam template.
@@ -34,10 +34,10 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 3 — Registered short code, body unrelated to any institution → not .junk
+    // MARK: 3: Registered short code, body unrelated to any institution → not .junk
 
     func testShortCodeFromUnexpectedBody() {
-        // "42742" is Harbor Financial's short code — the engine classifies the sender as
+        // "42742" is Harbor Financial's short code, the engine classifies the sender as
         // a known registry sender regardless of body content. Verify it doesn't crash and
         // doesn't mark a promo text as .junk.
         let result = Sentinel.filterCategory(
@@ -51,7 +51,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 4 — Classic scam phrase with institution claim → .junk
+    // MARK: 4: Classic scam phrase with institution claim → .junk
 
     func testKnownScamPhrase_NoInstitution() {
         // The engine needs an institution claim to classify as junk. Add "Harbor Financial"
@@ -66,7 +66,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 5 — IRS impersonation from unknown sender → .junk (IRS is in registry)
+    // MARK: 5: IRS impersonation from unknown sender → .junk (IRS is in registry)
 
     func testGovernmentAgencyImpersonation_IRS() {
         let result = Sentinel.filterCategory(
@@ -80,7 +80,7 @@ final class MessageFilterExtendedTests: XCTestCase {
             "IRS impersonation from an unknown sender must never be .transaction")
     }
 
-    // MARK: 6 — Body from a sender that could be Harbor Financial's real number
+    // MARK: 6: Body from a sender that could be Harbor Financial's real number
 
     func testRegistryInstitutionLink_SafeRoute() {
         // Even if the body looks legitimate, we cannot prove the sender without the real
@@ -103,7 +103,7 @@ final class MessageFilterExtendedTests: XCTestCase {
             "A message from a proven registry number with a benign body should not be .junk")
     }
 
-    // MARK: 7 — Emoji-only body → .none (no institution claim, no scam phrase)
+    // MARK: 7: Emoji-only body → .none (no institution claim, no scam phrase)
 
     func testEmojiOnlyBody() {
         let result = Sentinel.filterCategory(
@@ -114,7 +114,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         XCTAssertEqual(result, .none, "An emoji-only body from an unknown sender should be .none")
     }
 
-    // MARK: 8 — Body with embedded null terminator must not crash
+    // MARK: 8: Body with embedded null terminator must not crash
 
     func testNullTerminatorInBody() {
         let bodyWithNull = "Harbor Financial: verify your account\0 at http://bit.ly/xz9"
@@ -130,7 +130,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 9 — isProbe: case-insensitivity / exact case behaviour
+    // MARK: 9: isProbe: case-insensitivity / exact case behaviour
 
     func testIsProbe_CaseInsensitive() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group defaults here") }
@@ -146,12 +146,12 @@ final class MessageFilterExtendedTests: XCTestCase {
         // Upper/lower-cased variants document the current behaviour without asserting one way.
         let upperResult = SharedState.isProbe(uppercasedProbe)
         let lowerResult = SharedState.isProbe(lowercasedProbe)
-        // Both should be consistent (both true or both false — not arbitrarily different).
+        // Both should be consistent (both true or both false, not arbitrarily different).
         XCTAssertEqual(upperResult, lowerResult,
             "isProbe case-sensitivity should be consistent: upper=\(upperResult) lower=\(lowerResult)")
     }
 
-    // MARK: 10 — isProbe: wrong word returns false without App Group
+    // MARK: 10: isProbe: wrong word returns false without App Group
 
     func testIsProbe_WrongWord() {
         // When there is no App Group (most CI environments), isProbe can still be called;
@@ -160,7 +160,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         XCTAssertFalse(result, "isProbe must return false for a word that was never written")
     }
 
-    // MARK: 11 — Single-digit sender → .none (not a valid phone number)
+    // MARK: 11: Single-digit sender → .none (not a valid phone number)
 
     func testFilterCategoryWithReallyShortSender() {
         let result = Sentinel.filterCategory(engine: engine, sender: "1", body: "Hey")
@@ -168,7 +168,7 @@ final class MessageFilterExtendedTests: XCTestCase {
             "A single-character sender '1' should not trigger any category, expected .none")
     }
 
-    // MARK: 12 — Number previously written to blocking list doesn't crash filterCategory
+    // MARK: 12: Number previously written to blocking list doesn't crash filterCategory
 
     func testRepeatReportedPhoneNumber() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group defaults here") }
@@ -186,7 +186,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 13 — Body containing only a suspicious URL → .junk
+    // MARK: 13: Body containing only a suspicious URL → .junk
 
     func testBodyWithURLOnly() {
         XCTAssertEqual(
@@ -200,7 +200,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 14 — Proven short code + legit Harbor Financial body → .transaction
+    // MARK: 14: Proven short code + legit Harbor Financial body → .transaction
 
     func testTransactionMessageFromProvenShortCode() {
         XCTAssertEqual(
@@ -214,7 +214,7 @@ final class MessageFilterExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 15 — Whitespace-only body → .none
+    // MARK: 15: Whitespace-only body → .none
 
     func testNilBodyEquivalent() {
         XCTAssertEqual(
