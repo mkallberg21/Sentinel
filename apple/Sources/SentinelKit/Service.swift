@@ -272,24 +272,54 @@ public final class SentinelService {
     /// the member approves the agent's 6-digit code, which the institution's screen
     /// then shows as VERIFIED or NOT VERIFIED with a reason code.
     ///
-    /// The full flow (desktop/Android) uses `engine.memberAnswerBody` + `engine.memberAnswerSeal`
-    /// with a device-bound P-256 key from the platform key store. On iPhone, the platform key
-    /// store piece (Secure Enclave key generation and signing) is not yet built.
-    /// This stub returns a local FFI result so the UI is exercised, but does not POST to
-    /// /v1/member-verify/answer/{institution}. That is left for the follow-up issue that adds
-    /// CryptoKit Secure Enclave support to SentinelKit.
+    /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
+    /// the member approves the agent's 6-digit code using the Secure Enclave.
+    ///
+    /// Uses CryptoKit's Secure Enclave P-256 key (one per institution, hardware-bound,
+    /// biometric-gated). The signed answer is POSTed to /v1/member-verify/answer/{institution}.
+    /// Requires CallerVerification.isRegistered; call CallerVerification.register after enrollment.
     public func approveCallerVerification(code: String, institutionId: String) async throws -> [String: Any] {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
+        guard !relay.isEmpty else { throw Failure.noRelay }
         guard let e = engine else { throw Failure.network("Engine not ready.") }
-        // Local check only until the device key pair is implemented for iPhone.
-        let resultJson = e.checkSafeCode(institution: institutionId, code: digits, now: Sentinel.now())
-        let parsed = (try? JSONSerialization.jsonObject(with: Data(resultJson.utf8)) as? [String: Any]) ?? [:]
-        var result: [String: Any] = parsed
-        if result["verdict"] == nil, let h = result["headline"] { result["verdict"] = h }
-        // Surface the gap to callers so it appears in the UI.
-        result["detail"] = "Contact-center biometric not yet registered: device key support (Secure Enclave) is planned."
-        return result
+
+        guard CallerVerification.isRegistered(institutionId: institutionId) else {
+            return [
+                "verdict": "NOT VERIFIED",
+                "result": "device-not-enrolled",
+                "detail": "Open Sentinel and tap 'Register this device' under Verify Caller to set up caller verification for this institution.",
+            ]
+        }
+        let sealed = try await CallerVerification.answer(
+            institutionId: institutionId,
+            code: digits,
+            decision: "approve",
+            engine: e,
+            now: Sentinel.now()
+        )
+        let (s, b) = try await call("POST", "/v1/member-verify/answer/\(institutionId)", body: sealed)
+        switch s {
+        case 200..<300:
+            return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "VERIFIED"]
+        case 403:
+            return ["verdict": "NOT VERIFIED", "result": "key-rejected", "detail": "The key was not accepted. Re-enroll to reset."]
+        case 409:
+            return ["verdict": "NOT VERIFIED", "result": "code-mismatch", "detail": "The code did not match what the agent entered. Try again."]
+        default:
+            return ["verdict": "NOT VERIFIED", "result": "service-error-\(s)"]
+        }
+    }
+
+    /// Register this device's Secure Enclave key with the institution after enrollment.
+    /// Call once per institution after enrolling. Returns the HTTP status (201 = success).
+    @discardableResult
+    public func registerCallerVerificationKey(institutionId: String) async throws -> Int {
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let body = try CallerVerification.register(institutionId: institutionId, engine: e, now: Sentinel.now())
+        let (s, _) = try await call("POST", "/v1/member-key/\(institutionId)", body: body)
+        return s
     }
 
     /// The stored bearer token for a specific enrolled institution, or nil when the device
