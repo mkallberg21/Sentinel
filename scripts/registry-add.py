@@ -47,6 +47,34 @@ ADD = [
     ("synchrony", "Synchrony Bank", ["Synchrony"], "bank", ["synchrony.com"],
      "https://www.synchrony.com/contact-us",
      r"what can our Bankers help you accomplish today\? Start chat Call us 1-8\d\d-\d{3}-\d{4}"),
+    # added 21 December 2026: the largest US credit unions (the launch channel), each from a
+    # labelled general member-service number on its own contact page. Left out for a person:
+    # Alliant (number in the site header with no label), RBFCU (toll-free number labelled
+    # only for screen-reader help), Mountain America (no toll-free number on the page).
+    # Aliases are full names only: bare "SECU" also names Maryland's credit union, and
+    # "Suncoast", "Golden 1" and "First Tech" are ordinary words or phrases.
+    ("becu", "BECU", ["Boeing Employees' Credit Union", "Boeing Employees Credit Union"], "credit-union", ["becu.org"],
+     "https://www.becu.org/support/contact-us",
+     r"Contact, Hours & Phone Numbers Questions\? 8\d\d-\d{3}-\d{4}"),
+    ("schoolsfirst-fcu", "SchoolsFirst Federal Credit Union", ["SchoolsFirst FCU", "SchoolsFirst"], "credit-union",
+     ["schoolsfirstfcu.org"],
+     "https://www.schoolsfirstfcu.org/contact/get-in-touch/contact-us/",
+     r"Telephone Member Contact Center \(8\d\d\) \d{3}-\d{4}"),
+    ("ncsecu", "State Employees' Credit Union", ["State Employees Credit Union"], "credit-union", ["ncsecu.org"],
+     "https://www.ncsecu.org/contact-us",
+     r"please contact Member Services Support at \(8\d\d\) \d{3}-\d{4}"),
+    ("penfed", "PenFed Credit Union", ["PenFed", "Pentagon Federal Credit Union"], "credit-union", ["penfed.org"],
+     "render:https://www.penfed.org/contact-us",
+     r"General contact: Call us at 1-8\d\d-\d{3}-\d{4}"),
+    ("golden1", "Golden 1 Credit Union", ["The Golden 1 Credit Union"], "credit-union", ["golden1.com"],
+     "render:https://www.golden1.com/contact-us",
+     r"Our Member Service Contact Center is ready to assist\. Member Service Contact Center: 1 \(8\d\d\) \d{3}-\d{4}"),
+    ("first-tech-fcu", "First Tech Federal Credit Union", ["First Tech Federal"], "credit-union", ["firsttechfed.com"],
+     "render:https://www.firsttechfed.com/contact-us",
+     r"General inquiries 24-hour toll free number: 8\d\d\.\d{3}\.\d{4}"),
+    ("suncoast-cu", "Suncoast Credit Union", ["Suncoast Credit Union"], "credit-union", ["suncoastcreditunion.com"],
+     "render:https://www.suncoastcreditunion.com/contact-us",
+     r"Member Care Center \d{3}-\d{3}-\d{4} or 8\d\d-\d{3}-\d{4}"),
 ]
 
 
@@ -64,12 +92,16 @@ def main():
         if iid in have:
             print(f"{iid}: already present")
             continue
-        if page.startswith("render:"):
-            page = page[len("render:"):]
-            text = cn.text_of(rendered.render(page))
-        else:
-            req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
-            text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
+        try:
+            if page.startswith("render:"):
+                page = page[len("render:"):]
+                text = cn.text_of(rendered.render(page))
+            else:
+                req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
+                text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
+        except Exception as ex:  # a page that does not load leaves the institution out this run
+            print(f"{iid}: page did not load ({type(ex).__name__}); left out")
+            continue
         m = re.search(pat, text)
         if not m:
             print(f"{iid}: label not found on {page}; left out")

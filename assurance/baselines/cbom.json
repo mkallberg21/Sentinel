@@ -35,6 +35,7 @@
       "crates/sentinel-relay-svc/src/main.rs",
       "crates/sentinel-relay-svc/tests/billing.rs",
       "crates/sentinel-relay-svc/tests/breach.rs",
+      "crates/sentinel-relay-svc/tests/intel_threshold.rs",
       "crates/sentinel-relay-svc/tests/relay.rs",
       "crates/sentinel-relay-svc/tests/senders.rs",
       "crates/sentinel-trust/src/hybrid.rs",
