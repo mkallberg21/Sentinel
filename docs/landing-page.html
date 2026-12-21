@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel: Proof, not guesswork, against scams</title>
+<meta name="description" content="Sentinel checks calls, texts, links and email against the institutions they claim to be. Everything runs on your device. Nothing is uploaded.">
+<style>
+  :root {
+    --navy: #0a1628;
+    --navy2: #0f2b5b;
+    --blue: #1d4ed8;
+    --light-blue: #60a5fa;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --card-bg: rgba(255,255,255,.05);
+    --card-border: rgba(255,255,255,.1);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  }
+  a { color: var(--light-blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Nav */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,22,40,.9);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--card-border);
+    padding: 0 max(2rem, calc((100% - 1100px) / 2));
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    height: 64px;
+  }
+  .nav-brand { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-size: 1.1rem; }
+  .nav-brand span { font-size: 1.5rem; }
+  .nav-links { display: flex; gap: 1.5rem; list-style: none; font-size: .9rem; color: var(--muted); }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--text); }
+  .btn {
+    display: inline-block; padding: .6rem 1.4rem; border-radius: 8px;
+    font-weight: 600; font-size: .9rem; cursor: pointer; border: 0;
+    background: var(--blue); color: #fff;
+    transition: opacity .15s;
+  }
+  .btn:hover { opacity: .85; text-decoration: none; }
+  .btn-ghost { background: transparent; border: 1px solid var(--card-border); color: var(--text); }
+
+  /* Hero */
+  .hero {
+    padding: 6rem max(2rem, calc((100% - 1100px) / 2)) 5rem;
+    text-align: center;
+  }
+  .hero-badge {
+    display: inline-block; margin-bottom: 1.5rem;
+    padding: .35rem 1rem; border-radius: 999px;
+    background: rgba(29,78,216,.2); border: 1px solid rgba(29,78,216,.4);
+    font-size: .82rem; font-weight: 600; color: var(--light-blue);
+    letter-spacing: .02em;
+  }
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 4rem);
+    font-weight: 800; letter-spacing: -.03em; line-height: 1.1;
+    margin-bottom: 1.25rem;
+  }
+  .hero-sub {
+    font-size: 1.15rem; color: var(--muted); max-width: 600px; margin: 0 auto 2.5rem;
+    line-height: 1.65;
+  }
+  .hero-ctas { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .platform-badges {
+    margin-top: 2rem; color: var(--muted); font-size: .82rem;
+    display: flex; gap: .5rem; justify-content: center; align-items: center; flex-wrap: wrap;
+  }
+
+  /* Section */
+  .section {
+    padding: 5rem max(2rem, calc((100% - 1100px) / 2));
+    border-top: 1px solid var(--card-border);
+  }
+  .section-label {
+    font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--light-blue); margin-bottom: 1rem;
+  }
+  h2 {
+    font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 800;
+    letter-spacing: -.02em; line-height: 1.2; margin-bottom: 1rem;
+  }
+  .section-sub { color: var(--muted); font-size: 1.05rem; max-width: 580px; line-height: 1.6; }
+
+  /* Feature grid */
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.25rem; margin-top: 3rem;
+  }
+  .feature-card {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 1.5rem;
+  }
+  .feature-icon { font-size: 1.75rem; margin-bottom: .75rem; }
+  .feature-title { font-weight: 700; font-size: 1rem; margin-bottom: .4rem; }
+  .feature-desc { color: var(--muted); font-size: .88rem; line-height: 1.6; }
+
+  /* How it works */
+  .steps { margin-top: 3rem; display: flex; flex-direction: column; gap: 1.5rem; max-width: 680px; }
+  .step { display: flex; gap: 1.25rem; align-items: flex-start; }
+  .step-num {
+    flex-shrink: 0; width: 2rem; height: 2rem; border-radius: 50%;
+    background: var(--blue); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem;
+  }
+  .step-content h3 { font-weight: 600; margin-bottom: .25rem; }
+  .step-content p { color: var(--muted); font-size: .9rem; }
+
+  /* Privacy */
+  .privacy-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem; margin-top: 2.5rem;
+  }
+  .privacy-item {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 12px; padding: 1.25rem;
+  }
+  .privacy-item .check { color: #4ade80; font-weight: 700; margin-right: .4rem; }
+  .privacy-item p { color: var(--muted); font-size: .88rem; margin-top: .3rem; line-height: 1.5; }
+
+  /* Comparison table */
+  .compare { width: 100%; border-collapse: collapse; margin-top: 2.5rem; }
+  .compare th, .compare td {
+    padding: .85rem 1rem; text-align: left; border-bottom: 1px solid var(--card-border);
+    font-size: .9rem;
+  }
+  .compare th { color: var(--muted); font-weight: 600; font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; }
+  .compare td:first-child { color: var(--muted); }
+  .compare td:last-child { color: #4ade80; }
+  .compare tr:last-child td { border-bottom: 0; }
+
+  /* CTA */
+  .cta-section {
+    padding: 5rem max(2rem, calc((100% - 1100px) / 2));
+    text-align: center;
+    background: linear-gradient(to bottom, transparent, rgba(29,78,216,.08));
+    border-top: 1px solid var(--card-border);
+  }
+  .cta-section h2 { margin-bottom: 1rem; }
+  .cta-section p { color: var(--muted); margin-bottom: 2rem; }
+
+  /* Footer */
+  footer {
+    padding: 2rem max(2rem, calc((100% - 1100px) / 2));
+    border-top: 1px solid var(--card-border);
+    display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between;
+    color: var(--muted); font-size: .82rem;
+  }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 600px) {
+    .nav-links { display: none; }
+    h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand"><span>🛡️</span> Sentinel</div>
+  <ul class="nav-links">
+    <li><a href="#how-it-works">How it works</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#privacy">Privacy</a></li>
+    <li><a href="#institutions">For institutions</a></li>
+  </ul>
+  <a href="#download" class="btn">Download</a>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">Proof, not guesswork</div>
+  <h1>Stop scams before<br>they cost you.</h1>
+  <p class="hero-sub">
+    Sentinel checks calls, texts, links and email against the institution they claim to be
+    not by guessing from the words, but by asking the institution's own record.
+    Everything runs on your device. Nothing is uploaded.
+  </p>
+  <div class="hero-ctas">
+    <a href="#download" class="btn">Download for iPhone</a>
+    <a href="#download" class="btn btn-ghost">Android &amp; Desktop</a>
+  </div>
+  <div class="platform-badges">
+    Available for iPhone · Android · Windows · macOS · Linux
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="section-label">What Sentinel does</div>
+  <h2>Every channel.<br>Every scam type.</h2>
+  <p class="section-sub">
+    Sentinel covers how scams actually reach people, not just texts,
+    but calls, links, email, chat apps and voice clones.
+  </p>
+  <div class="features">
+    <div class="feature-card">
+      <div class="feature-icon">📱</div>
+      <div class="feature-title">Call screening</div>
+      <div class="feature-desc">Checks incoming calls at ring time. On Android, the worst call in testing took 11.5 ms of the 5,000 ms limit. Blocks, silences or warns, your choice.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">💬</div>
+      <div class="feature-title">Text impersonation</div>
+      <div class="feature-desc">Texts from unknown senders claiming to be your bank, the IRS or a shipping company are filed as Junk before they reach you, automatically, on the device.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔗</div>
+      <div class="feature-title">Link Guard</div>
+      <div class="feature-desc">Every link you open in every app, Safari, Chrome, your bank's app, is checked on your device before it loads. Fake bank logins and scam stores are blocked.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📸</div>
+      <div class="feature-title">Screenshot &amp; QR check</div>
+      <div class="feature-desc">Share a suspicious screenshot or scan a QR code. The text or link is read and checked on your phone, offline. The image is never sent anywhere.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📧</div>
+      <div class="feature-title">Inbox Check</div>
+      <div class="feature-desc">Read-only scan of your email. Sentinel checks whether the sender is who they say they are, using the email provider's own authentication results. Nothing is marked read or moved.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🛡️</div>
+      <div class="feature-title">Device safety</div>
+      <div class="feature-desc">Checks for screen sharing or recording during a call, the main way remote-access scams happen. Reports screen lock, jailbreak signs and known remote-access tools.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">👨‍👩‍👧</div>
+      <div class="feature-title">Family Guardian</div>
+      <div class="feature-desc">A trusted family member is told when a high-risk scam reaches you. The alert carries no message, number or name, just a risk level, sealed on your phone.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🎙️</div>
+      <div class="feature-title">Voice clone detection</div>
+      <div class="feature-desc">On desktop, Sentinel listens to what your computer plays during a call and warns if the voice sounds AI-generated. Nothing is recorded or sent.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="section-label">How it works</div>
+  <h2>Proof, not a guess.</h2>
+  <p class="section-sub">
+    Most scam blockers guess from the words. Sentinel asks who the contact
+    actually is, and proves it.
+  </p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>A contact claims to be your bank</h3>
+        <p>A call, text or email arrives claiming to be from Chase, your credit union or the IRS. Sentinel sees the claim.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>Sentinel checks the proof</h3>
+        <p>It compares who the contact says it is with the institution's own published contact details, number, domain, Sender Pass, and beacon record, without sending your message anywhere.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>The check is erased</h3>
+        <p>Everything that entered the check is wiped from memory and read back before you see the result. A signed receipt confirms the erasure happened.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>You see the verdict and the safe route</h3>
+        <p>Blocked, warned, or confirmed, with the institution's verified phone number so you can call them back safely if needed.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="privacy">
+  <div class="section-label">Privacy</div>
+  <h2>Everything on your device.<br>Nothing sent to score you.</h2>
+  <p class="section-sub">
+    Most scam blockers upload your messages to a cloud service to score them.
+    Sentinel does not. Every check runs in protected memory on your device,
+    erased before you see the result.
+  </p>
+  <div class="privacy-grid">
+    <div class="privacy-item"><strong><span class="check">✓</span>No message uploads</strong><p>Your texts, calls, emails and links never leave your device to be scored.</p></div>
+    <div class="privacy-item"><strong><span class="check">✓</span>Erasure gate</strong><p>Every check runs in a protected memory area locked in RAM. The area is erased and read back before you see the result.</p></div>
+    <div class="privacy-item"><strong><span class="check">✓</span>No tracking</strong><p>No advertising, no analytics, no crash-reporting SDKs. The privacy manifest is confirmed by Apple's privacy report.</p></div>
+    <div class="privacy-item"><strong><span class="check">✓</span>Privacy relay</strong><p>When a link or store is checked with the service, your phone's address is hidden through an oblivious relay. The service sees one request with no device headers.</p></div>
+    <div class="privacy-item"><strong><span class="check">✓</span>Sealed Guardian alerts</strong><p>Family Guardian alerts are sealed on your phone for your guardian's device. Sentinel cannot read them.</p></div>
+    <div class="privacy-item"><strong><span class="check">✓</span>Open source notices</strong><p>Every third-party component is listed in the app's open-source notices. No hidden dependencies.</p></div>
+  </div>
+
+  <table class="compare" style="margin-top:3rem;">
+    <tr><th>Most scam blockers</th><th>Sentinel</th></tr>
+    <tr><td>Upload messages to a cloud service to score</td><td>Checks on the device, in locked memory, erased before you are alerted</td></tr>
+    <tr><td>Guess from words and blocklists</td><td>Proves origin: signed Sender Pass, DKIM, STIR/SHAKEN, institution beacon</td></tr>
+    <tr><td>Look at one message at a time</td><td>Links a text, call and email from the same scam across channels</td></tr>
+    <tr><td>Warn after the fact</td><td>Pauses the risky action and offers the verified safe route</td></tr>
+    <tr><td>Share what users report</td><td>Threshold intel: a number is published only after k independent reporters agree</td></tr>
+  </table>
+</section>
+
+<section class="section" id="institutions">
+  <div class="section-label">For institutions</div>
+  <h2>Your customers,<br>protected by proof.</h2>
+  <p class="section-sub">
+    When your bank or credit union connects to Sentinel, incoming calls and texts
+    from your real numbers are confirmed against your own contact record, without
+    revealing who asked.
+  </p>
+  <div class="features" style="margin-top:2rem;">
+    <div class="feature-card">
+      <div class="feature-icon">🔑</div>
+      <div class="feature-title">Contact beacon</div>
+      <div class="feature-desc">Your institution records each real call or message. Member devices ask privately whether you really contacted them, without revealing who asked.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔢</div>
+      <div class="feature-title">Safe code</div>
+      <div class="feature-desc">The agent reads a 6-digit code. The member checks it in the app. Scammers can't fake a code from your system.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🚨</div>
+      <div class="feature-title">Fraud team alerts</div>
+      <div class="feature-desc">Members alert your fraud desk with one tap. The alert carries no message, number or name, just the member's reference through Sentinel's relay.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📊</div>
+      <div class="feature-title">Sentinel Signal</div>
+      <div class="feature-desc">A signed token tells your payment engine whether a member is under scam pressure right now, without any identifying information.</div>
+    </div>
+  </div>
+  <p style="margin-top:2rem;color:var(--muted);font-size:.9rem;">
+    Interested in connecting your institution?
+    <a href="mailto:sentinel@projectrobz.com">Contact K6 Labs</a> for the pilot package.
+  </p>
+</section>
+
+<section class="cta-section" id="download">
+  <h2>Download Sentinel</h2>
+  <p>Available for iPhone, Android, Windows, macOS and Linux.</p>
+  <div class="hero-ctas">
+    <a href="#" class="btn">App Store, coming soon</a>
+    <a href="#" class="btn btn-ghost">Google Play, coming soon</a>
+  </div>
+  <p style="margin-top:1.5rem;font-size:.82rem;color:var(--muted);">
+    Desktop: download from
+    <a href="https://github.com/mkallberg21/Sentinel">GitHub</a> ·
+    <a href="https://sentinel.projectrobz.com/privacy">Privacy policy</a> ·
+    <a href="https://sentinel.projectrobz.com/support">Support</a>
+  </p>
+</section>
+
+<footer>
+  <span>© 2026 Project ROBZ / K6 Labs. All rights reserved.</span>
+  <span>
+    <a href="https://sentinel.projectrobz.com/privacy">Privacy</a> ·
+    <a href="https://sentinel.projectrobz.com/support">Support</a> ·
+    <a href="https://github.com/mkallberg21/Sentinel">GitHub</a>
+  </span>
+</footer>
+
+</body>
+</html>

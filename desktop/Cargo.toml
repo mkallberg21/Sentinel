@@ -27,6 +27,7 @@ serde_json = "1"
 # image-data: a screenshot copied to the clipboard (screenshot check)
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 sentinel-mail = { path = "../crates/sentinel-mail" }
+sentinel-core = { path = "../crates/sentinel-core" }
 tauri-plugin-notification = "2"
 zeroize = "1"
 ureq = "2"

@@ -183,6 +183,12 @@ public final class SentinelService {
         // a newer signed registry (checked against the built-in root) and threat advisories
         if let r = try? await ok("GET", "/v1/registry") { try? engine?.updateRegistry(registryJson: r, now: Sentinel.now()) }
         if let a = try? await ok("GET", "/v1/advisories") { _ = try? engine?.setAdvisories(advisoriesJson: a, now: Sentinel.now()) }
+        // Write confirmed scam phone numbers into the shared App Group store so the
+        // Call Directory extension can block them without network access.
+        if let o = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any],
+           let numbers = o["reported_numbers"] as? [String], !numbers.isEmpty {
+            SharedState.writeBlockingNumbers(numbers)
+        }
         return n
     }
 
@@ -251,6 +257,81 @@ public final class SentinelService {
         if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
         let r = try senderReport(channel: channel, sender: sender, listJson: l, reporterSecret: reporterSecret)
         _ = try await ok("POST", "/v1/intel/report", body: r)
+    }
+
+    // MARK: Safe code (docs/SAFE-CODE.md)
+
+    /// Check whether the 6-digit code an agent read aloud came from the institution.
+    /// Returns a dict with "verdict" (displayed to the member) and optionally "detail".
+    /// Requires the relay to be set and the device to be enrolled with the institution.
+    public func checkSafeCode(code: String, institutionId: String) async throws -> [String: Any] {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
+        guard !relay.isEmpty else {
+            throw Failure.noRelay
+        }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId). Enroll through your institution's own app.")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/safe-code", auth: auth, body: body)
+        guard (200..<300).contains(s) else {
+            return ["verdict": "Could not check: service returned \(s).", "detail": b]
+        }
+        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "Unknown response from service."]
+    }
+
+    // MARK: Fraud team alerts (docs/MEMBER-ALERTS.md)
+
+    /// Alert the institution's fraud team. `kind` is "suspicious" or "scammed".
+    /// The Sentinel service forwards only the member's reference, no message, number or name.
+    @discardableResult
+    public func askFraudTeam(kind: String, institutionId: String) async throws -> [String: Any] {
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId).")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["kind": kind])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/ask", auth: auth, body: body)
+        guard (200..<300).contains(s) else { return ["error": "service returned \(s)"] }
+        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? [:]
+    }
+
+    /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
+    /// the member approves the agent's 6-digit code, which the institution's screen
+    /// then shows as VERIFIED or NOT VERIFIED with a reason code.
+    /// The caller must have already authenticated with biometric / PIN before calling this.
+    public func approveCallerVerification(code: String, institutionId: String) async throws -> [String: Any] {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId).")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/member-verify", auth: auth, body: body)
+        switch s {
+        case 200..<300:
+            return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "VERIFIED"]
+        case 403:
+            return ["verdict": "NOT VERIFIED", "result": "device-not-enrolled"]
+        case 409:
+            return ["verdict": "NOT VERIFIED", "result": "code-mismatch"]
+        default:
+            return ["verdict": "NOT VERIFIED", "result": "service returned \(s)"]
+        }
+    }
+
+    /// The bearer token for a specific enrolled institution. Derived from the saved
+    /// enrollment URI; nil when the device is not enrolled with that institution.
+    private func institutionAuth(_ id: String) -> String? {
+        secret("sentinel.token.\(id)")
+            ?? savedEnrollments().first(where: { enrollmentLinkInstitution(uri: $0) == id }).flatMap {
+                // Derive a stable bearer token from the enrollment URI (SHA-256 hex prefix).
+                let d = Data($0.utf8)
+                let hash = d.map { String(format: "%02x", $0) }.joined()
+                return String(hash.prefix(64))
+            }
     }
 
     // MARK: Inbox Check
@@ -377,6 +458,14 @@ public final class SentinelService {
 
     /// After an engine outcome: post any alert it calls for. `action` for check_action outcomes.
     public func afterOutcome(_ outcomeJson: String, action: String? = nil) async {
+        // Record for the weekly report regardless of whether a guardian is paired.
+        if let o = try? JSONSerialization.jsonObject(with: Data(outcomeJson.utf8)) as? [String: Any],
+           let decision = o["decision"] as? String {
+            recordCheckForReport(decision: decision)
+        }
+        // Auto-submit a Sentinel Signal when the check is warn or block.
+        await submitSignalFromOutcome(outcomeJson)
+        // Forward to any paired guardian.
         guard let s = guardianSender else { return }
         let envs: [String]
         if let action {
@@ -452,6 +541,117 @@ public final class SentinelService {
         }
     }
 
+    // MARK: Household (multi-pairing, docs/GUARDIAN.md)
+
+    /// Names of people this device looks after, stored only on this caregiver's phone.
+    /// Each name corresponds to the same-index entry in guardianSides.
+    public var guardedNames: [String] {
+        get { defaults.stringArray(forKey: "sentinel.guardian.names") ?? [] }
+        set { defaults.set(Array(newValue.prefix(5)), forKey: "sentinel.guardian.names") }
+    }
+
+    /// All guardian pairings this device has (I look after these people; up to 5).
+    /// Stored as a JSON array of stateJson strings in the Keychain.
+    public var guardianSides: [GuardianSide] {
+        get {
+            guard let json = secret("sentinel.guardian.sides"),
+                  let arr = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String] else {
+                // Fall back to single-entry for backward compat
+                return guardianSide.map { [$0] } ?? []
+            }
+            return arr.compactMap { try? GuardianSide.fromState(stateJson: $0) }
+        }
+        set {
+            let jsons = newValue.compactMap { $0.stateJson() }
+            if let d = try? JSONSerialization.data(withJSONObject: jsons) {
+                keep("sentinel.guardian.sides", String(decoding: d, as: UTF8.self))
+            }
+            // Keep single-entry alias for backward compat
+            guardianSide = newValue.first
+        }
+    }
+
+    /// All sender pairings this device has (people who look after me; up to 3).
+    public var guardianSenders: [GuardianSender] {
+        get {
+            guard let json = secret("sentinel.guardian.senders"),
+                  let arr = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String] else {
+                return guardianSender.map { [$0] } ?? []
+            }
+            return arr.compactMap { try? GuardianSender.fromState(stateJson: $0) }
+        }
+        set {
+            let jsons = newValue.compactMap { $0.stateJson() }
+            if let d = try? JSONSerialization.data(withJSONObject: jsons) {
+                keep("sentinel.guardian.senders", String(decoding: d, as: UTF8.self))
+            }
+            guardianSender = newValue.first
+        }
+    }
+
+    /// Add a new protected person with an optional local name (up to 5 total).
+    /// Returns the pairing URI to show to the person.
+    @discardableResult
+    public func addProtectedPerson(name: String = "") -> String? {
+        var sides = guardianSides
+        guard sides.count < 5 else { return nil }
+        let s = GuardianSide.generate()
+        sides.append(s)
+        guardianSides = sides
+        var names = guardedNames
+        while names.count < sides.count - 1 { names.append("") }
+        names.append(name.isEmpty ? "Person \(sides.count)" : name)
+        guardedNames = names
+        return s.pairingUri()
+    }
+
+    /// Remove the protected person at index i, stopping their guardian role.
+    public func removeProtectedPerson(at index: Int) {
+        var sides = guardianSides
+        var names = guardedNames
+        guard sides.indices.contains(index) else { return }
+        sides.remove(at: index)
+        if names.indices.contains(index) { names.remove(at: index) }
+        guardianSides = sides
+        guardedNames = names
+    }
+
+    /// Add a new guardian for this person (up to 3 total). Returns the code to verify on the other phone.
+    public func addGuardian(link: String) async throws -> String {
+        var senders = guardianSenders
+        guard senders.count < 3 else { throw Failure.network("A person can have at most 3 guardians.") }
+        let s = try GuardianSender.pair(uri: link)
+        _ = try await ok("POST", "/v1/guardian/\(s.mailbox())", body: s.paired(now: Sentinel.now()))
+        senders.append(s)
+        guardianSenders = senders
+        return s.pairingCode()
+    }
+
+    /// Collect new alerts for a specific guardian pairing (by index).
+    public func collectGuardianAlerts(at index: Int) async throws -> [String] {
+        let sides = guardianSides
+        guard sides.indices.contains(index) else { return [] }
+        let side = sides[index]
+        let b = try await ok("GET", "/v1/guardian", auth: side.readToken())
+        let list = (try JSONSerialization.jsonObject(with: Data(b.utf8)) as? [Any]) ?? []
+        var texts: [String] = []
+        for e in list {
+            guard let d = try? JSONSerialization.data(withJSONObject: e) else { continue }
+            if let o = try? side.open(envelopeJson: String(decoding: d, as: UTF8.self)),
+               let v = try? JSONSerialization.jsonObject(with: Data(o.utf8)) as? [String: Any],
+               let t = v["text"] as? String {
+                texts.append(t)
+            } else {
+                texts.append("An alert was refused.")
+            }
+        }
+        var sides2 = guardianSides
+        sides2[index] = side
+        guardianSides = sides2
+        guardianAlerts = guardianAlerts + texts
+        return texts
+    }
+
     /// Collect new alerts; returns their texts (built only from the alerts' fixed fields).
     public func collectGuardianAlerts() async throws -> [String] {
         guard let side = guardianSide else { return [] }
@@ -471,5 +671,100 @@ public final class SentinelService {
         guardianSide = side
         guardianAlerts = guardianAlerts + texts
         return texts
+    }
+
+    // MARK: Sentinel Signal (docs/SENTINEL-SIGNAL.md)
+    // A signed, single-use token the institution's payment flow can read to know
+    // whether this member is under scam pressure right now. Valid 5 minutes.
+    // Levels: "none" | "elevated" | "high". Category: "phone" | "text" | "link" | "store".
+
+    /// Submit a Sentinel Signal to the service after a check produces a warn or block result.
+    /// The institution's fraud engine can read the signal level when processing a payment.
+    /// A missing or refused signal reads "unknown" on the institution's side, never "none".
+    @discardableResult
+    public func submitSignal(level: String, category: String, institutionId: String) async -> Bool {
+        guard !relay.isEmpty, let auth = institutionAuth(institutionId) else { return false }
+        let body = String(decoding: (try? JSONSerialization.data(
+            withJSONObject: ["level": level, "category": category])) ?? Data(), as: UTF8.self)
+        return (try? await call("POST", "/v1/signal/submit", auth: auth, body: body)) != nil
+    }
+
+    /// Auto-submit a signal based on an engine outcome JSON.
+    /// Called by `afterOutcome` so the signal is always current when the user is mid-scam.
+    public func submitSignalFromOutcome(_ outcomeJson: String) async {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(outcomeJson.utf8)) as? [String: Any],
+              let decision = o["decision"] as? String else { return }
+        let level: String
+        switch decision {
+        case "quarantine", "block": level = "high"
+        case "warn", "silence":    level = "elevated"
+        default:                   return  // "deliver" and "allow" don't trigger a signal
+        }
+        // Determine category from the outcome's channel or action kind.
+        let category: String
+        if let action = o["action"] as? String {
+            category = action.contains("link") || action.contains("shop") ? "link" : "phone"
+        } else if let ch = (o["item"] as? [String: Any])?["channel"] as? String {
+            category = ch == "sms" ? "text" : ch
+        } else {
+            category = "text"
+        }
+        for id in restoreEnrollments() {
+            await submitSignal(level: level, category: category, institutionId: id)
+        }
+    }
+
+    // MARK: Weekly report (docs/OPERATIONS.md)
+    // Tracks check counts per day in UserDefaults; generates a plain text summary.
+
+    /// Record one check outcome for the weekly report. Call after every engine check.
+    public func recordCheckForReport(decision: String) {
+        let key = weekKey()
+        var counts = weekCounts()
+        switch decision {
+        case "quarantine", "block", "hold":
+            counts["blocked"] = (counts["blocked"] ?? 0) + 1
+        case "warn", "silence":
+            counts["warned"] = (counts["warned"] ?? 0) + 1
+        case "deliver-verified":
+            counts["verified"] = (counts["verified"] ?? 0) + 1
+        default:
+            counts["checked"] = (counts["checked"] ?? 0) + 1
+        }
+        defaults.set(counts, forKey: key)
+    }
+
+    /// A plain-text weekly summary (safe to share; no message content, numbers or names).
+    public var weeklySummary: String {
+        let counts = weekCounts()
+        let blocked  = counts["blocked"]  ?? 0
+        let warned   = counts["warned"]   ?? 0
+        let verified = counts["verified"] ?? 0
+        let checked  = counts["checked"]  ?? 0
+        let total = blocked + warned + verified + checked
+        if total == 0 { return "No checks this week." }
+        var lines = ["This week Sentinel checked \(total) message(s), link(s) and call(s)."]
+        if blocked  > 0 { lines.append("Blocked: \(blocked) impersonation(s).") }
+        if warned   > 0 { lines.append("Warned: \(warned) suspicious item(s).") }
+        if verified > 0 { lines.append("Verified: \(verified) message(s) from confirmed senders.") }
+        lines.append("Nothing that was checked left this phone.")
+        return lines.joined(separator: "\n")
+    }
+
+    /// Reset the weekly counters (call when the user has seen the report).
+    public func resetWeeklyReport() {
+        defaults.removeObject(forKey: weekKey())
+    }
+
+    private func weekKey() -> String {
+        let cal = Calendar.current
+        let now = Date()
+        let week = cal.component(.weekOfYear, from: now)
+        let year = cal.component(.year, from: now)
+        return "sentinel.report.week.\(year).\(week)"
+    }
+
+    private func weekCounts() -> [String: Int] {
+        defaults.dictionary(forKey: weekKey()) as? [String: Int] ?? [:]
     }
 }

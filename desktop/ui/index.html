@@ -57,6 +57,13 @@
 <section class="card">
   <h2>Inbox Check</h2>
   <p class="muted">Checks your newest emails for messages that impersonate an institution. Read-only: nothing is marked read, moved or deleted. Messages are checked on this computer; only the sender, date and verdict are shown, and your password is used for this check only.</p>
+  <div class="row" style="gap:.5rem;margin-bottom:.75rem;">
+    <span class="muted" style="font-size:.85rem;align-self:center;">Sign in with:</span>
+    <button id="m-oauth-gmail" onclick="oauthConnect('gmail')" class="secondary">Gmail</button>
+    <button id="m-oauth-outlook" onclick="oauthConnect('outlook')" class="secondary">Outlook</button>
+    <span id="m-oauth-out" class="muted" style="font-size:.85rem;"></span>
+  </div>
+  <p class="muted" style="font-size:.8rem;margin-bottom:.5rem;">Or sign in manually with an IMAP app password below:</p>
   <div class="grid">
     <input id="m-host" list="providers" placeholder="Mail server, e.g. imap.gmail.com">
     <datalist id="providers">
@@ -111,6 +118,22 @@
   <div id="w-off" class="row"><input id="w-email" type="email" placeholder="you@example.com"><button id="w-sub">Email me weekly</button></div>
   <div id="w-on" class="row hidden"><span id="w-addr"></span><button id="w-unsub">Stop the weekly email</button></div>
   <p id="w-out" class="muted"></p>
+</section>
+
+<section class="card" id="billing-card">
+  <h2>Sentinel+</h2>
+  <p id="b-status" class="muted">Subscribe to unlock all features across all your devices.</p>
+  <div id="b-active" class="hidden">
+    <p class="muted">✓ Your subscription is active.</p>
+    <div class="row"><button id="b-manage" class="secondary">Manage subscription</button></div>
+  </div>
+  <div id="b-inactive">
+    <div class="row">
+      <button id="b-monthly">Subscribe monthly</button>
+      <button id="b-yearly" class="secondary">Subscribe yearly</button>
+    </div>
+  </div>
+  <p id="b-out" class="muted"></p>
 </section>
 
 <section class="card">

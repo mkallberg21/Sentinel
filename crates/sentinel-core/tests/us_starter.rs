@@ -44,8 +44,11 @@ fn check(s: &mut Sentinel, channel: &str, from: &str, body: &str) -> Value {
 #[test]
 fn every_entry_is_well_formed_and_sourced() {
     let v: Value = serde_json::from_str(STARTER).unwrap();
+    let mut ids = std::collections::HashSet::new();
     for i in v["institutions"].as_array().unwrap() {
         let id = i["id"].as_str().unwrap();
+        // two entries for one institution would let a stale number outlive a correction
+        assert!(ids.insert(id.to_string()), "{id} is listed twice");
         let phone = i["safe_route"]["phone"].as_str().unwrap();
         let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
         assert!(phone.starts_with("+1 8") && digits.len() == 11, "{id}: {phone}");
@@ -59,9 +62,11 @@ fn every_entry_is_well_formed_and_sourced() {
             assert!(!d.contains('/') && d.contains('.'), "{id}: {d}");
         }
         let owns = |u: &str| {
+            // the institution's own domain or any subdomain of it (help.venmo.com is Venmo's)
+            let host = u.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or("");
             i["domains"].as_array().unwrap().iter().any(|d| {
                 let d = d.as_str().unwrap();
-                u.starts_with(&format!("https://www.{d}/")) || u.starts_with(&format!("https://{d}/"))
+                u.starts_with(&format!("https://{host}/")) && (host == d || host.ends_with(&format!(".{d}")))
             })
         };
         assert!(owns(page) && owns(url), "{id}: pages must be on its own domain");
