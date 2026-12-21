@@ -856,6 +856,13 @@ struct ContentView: View {
                     Button("Run the worked example") { model.runDemo() }
                     if !model.demo.isEmpty { Text(model.demo) }
                 }
+                Section("This week") {
+                    Text(model.service.weeklySummary).font(.footnote)
+                    ShareLink("Share this week's report", item: model.service.weeklySummary)
+                        .disabled(model.service.weeklySummary == "No checks this week.")
+                    Button("Reset report", role: .destructive) { model.service.resetWeeklyReport() }
+                        .font(.caption).disabled(model.service.weeklySummary == "No checks this week.")
+                }
                 Section("Sentinel+") { SubscriptionStatusRow() }
                 Section { Text("Sample registry (fictional institutions)").font(.footnote) }
                 Section { NavigationLink("Open-source licences") { NoticesView() } }

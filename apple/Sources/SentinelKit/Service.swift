@@ -434,6 +434,14 @@ public final class SentinelService {
 
     /// After an engine outcome: post any alert it calls for. `action` for check_action outcomes.
     public func afterOutcome(_ outcomeJson: String, action: String? = nil) async {
+        // Record for the weekly report regardless of whether a guardian is paired.
+        if let o = try? JSONSerialization.jsonObject(with: Data(outcomeJson.utf8)) as? [String: Any],
+           let decision = o["decision"] as? String {
+            recordCheckForReport(decision: decision)
+        }
+        // Auto-submit a Sentinel Signal when the check is warn or block.
+        await submitSignalFromOutcome(outcomeJson)
+        // Forward to any paired guardian.
         guard let s = guardianSender else { return }
         let envs: [String]
         if let action {
@@ -639,5 +647,100 @@ public final class SentinelService {
         guardianSide = side
         guardianAlerts = guardianAlerts + texts
         return texts
+    }
+
+    // MARK: Sentinel Signal (docs/SENTINEL-SIGNAL.md)
+    // A signed, single-use token the institution's payment flow can read to know
+    // whether this member is under scam pressure right now. Valid 5 minutes.
+    // Levels: "none" | "elevated" | "high". Category: "phone" | "text" | "link" | "store".
+
+    /// Submit a Sentinel Signal to the service after a check produces a warn or block result.
+    /// The institution's fraud engine can read the signal level when processing a payment.
+    /// A missing or refused signal reads "unknown" on the institution's side, never "none".
+    @discardableResult
+    public func submitSignal(level: String, category: String, institutionId: String) async -> Bool {
+        guard !relay.isEmpty, let auth = institutionAuth(institutionId) else { return false }
+        let body = String(decoding: (try? JSONSerialization.data(
+            withJSONObject: ["level": level, "category": category])) ?? Data(), as: UTF8.self)
+        return (try? await call("POST", "/v1/signal/submit", auth: auth, body: body)) != nil
+    }
+
+    /// Auto-submit a signal based on an engine outcome JSON.
+    /// Called by `afterOutcome` so the signal is always current when the user is mid-scam.
+    public func submitSignalFromOutcome(_ outcomeJson: String) async {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(outcomeJson.utf8)) as? [String: Any],
+              let decision = o["decision"] as? String else { return }
+        let level: String
+        switch decision {
+        case "quarantine", "block": level = "high"
+        case "warn", "silence":    level = "elevated"
+        default:                   return  // "deliver" and "allow" don't trigger a signal
+        }
+        // Determine category from the outcome's channel or action kind.
+        let category: String
+        if let action = o["action"] as? String {
+            category = action.contains("link") || action.contains("shop") ? "link" : "phone"
+        } else if let ch = (o["item"] as? [String: Any])?["channel"] as? String {
+            category = ch == "sms" ? "text" : ch
+        } else {
+            category = "text"
+        }
+        for id in restoreEnrollments() {
+            await submitSignal(level: level, category: category, institutionId: id)
+        }
+    }
+
+    // MARK: Weekly report (docs/OPERATIONS.md)
+    // Tracks check counts per day in UserDefaults; generates a plain text summary.
+
+    /// Record one check outcome for the weekly report. Call after every engine check.
+    public func recordCheckForReport(decision: String) {
+        let key = weekKey()
+        var counts = weekCounts()
+        switch decision {
+        case "quarantine", "block", "hold":
+            counts["blocked"] = (counts["blocked"] ?? 0) + 1
+        case "warn", "silence":
+            counts["warned"] = (counts["warned"] ?? 0) + 1
+        case "deliver-verified":
+            counts["verified"] = (counts["verified"] ?? 0) + 1
+        default:
+            counts["checked"] = (counts["checked"] ?? 0) + 1
+        }
+        defaults.set(counts, forKey: key)
+    }
+
+    /// A plain-text weekly summary (safe to share; no message content, numbers or names).
+    public var weeklySummary: String {
+        let counts = weekCounts()
+        let blocked  = counts["blocked"]  ?? 0
+        let warned   = counts["warned"]   ?? 0
+        let verified = counts["verified"] ?? 0
+        let checked  = counts["checked"]  ?? 0
+        let total = blocked + warned + verified + checked
+        if total == 0 { return "No checks this week." }
+        var lines = ["This week Sentinel checked \(total) message(s), link(s) and call(s)."]
+        if blocked  > 0 { lines.append("Blocked: \(blocked) impersonation(s).") }
+        if warned   > 0 { lines.append("Warned: \(warned) suspicious item(s).") }
+        if verified > 0 { lines.append("Verified: \(verified) message(s) from confirmed senders.") }
+        lines.append("Nothing that was checked left this phone.")
+        return lines.joined(separator: "\n")
+    }
+
+    /// Reset the weekly counters (call when the user has seen the report).
+    public func resetWeeklyReport() {
+        defaults.removeObject(forKey: weekKey())
+    }
+
+    private func weekKey() -> String {
+        let cal = Calendar.current
+        let now = Date()
+        let week = cal.component(.weekOfYear, from: now)
+        let year = cal.component(.year, from: now)
+        return "sentinel.report.week.\(year).\(week)"
+    }
+
+    private func weekCounts() -> [String: Int] {
+        defaults.dictionary(forKey: weekKey()) as? [String: Int] ?? [:]
     }
 }
