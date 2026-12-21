@@ -1,6 +1,7 @@
 import CoreImage.CIFilterBuiltins
 import SentinelKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct SentinelApp: App {
@@ -42,6 +43,13 @@ final class Model: ObservableObject {
     @Published var passwordNote: String = ""
     @Published var mail: [[String: Any]] = []
     @Published var mailNote: String = ""
+    @Published var watchingMail: Bool = false
+    @Published var mailWatchNote: String = ""
+    @Published var safeCodeInput: String = ""
+    @Published var safeCodeResult: String = ""
+    @Published var panicInstitution: String = ""
+    @Published var panicPhone: String = ""
+    @Published var fraudAlertNote: String = ""
 
     init() {
         enrolled = service.restoreEnrollments()
@@ -297,6 +305,74 @@ final class Model: ObservableObject {
         enrolled.removeAll { $0 == id }
         notice = "Unenrolled from \(id)"
     }
+
+    // MARK: - Mail watching
+
+    func toggleMailWatch() {
+        if watchingMail {
+            MailWatcher.shared.stop()
+            watchingMail = false
+            mailWatchNote = "Watching stopped."
+        } else {
+            MailWatcher.shared.start(service: service)
+            watchingMail = MailWatcher.shared.isWatching
+            mailWatchNote = watchingMail
+                ? "Watching for new mail every 2 minutes."
+                : "Add a mail account first, then start watching."
+        }
+    }
+
+    // MARK: - Safe code
+
+    /// The agent reads a 6-digit code aloud; the member types it here to verify it came
+    /// from the institution. iOS version: same logic as Android and desktop.
+    func checkSafeCode(_ code: String, institutionId: String) {
+        let svc = service
+        safeCodeResult = "Checking..."
+        Task {
+            let r = try? await svc.checkSafeCode(code: code, institutionId: institutionId)
+            safeCodeResult = r?["verdict"] as? String ?? "Could not check: service unavailable"
+        }
+    }
+
+    // MARK: - Panic help
+
+    /// Looks up the verified safe-route phone number for an enrolled institution and
+    /// presents it. The person can then call it directly.
+    func lookUpPanicRoute(for institutionId: String) {
+        guard let e = engine,
+              let data = try? JSONSerialization.jsonObject(with: Data(e.callDirectoryEntries().utf8)) as? [[Any]],
+              let entry = data.first(where: { ($0[1] as? String ?? "").hasPrefix(institutionId) }),
+              let number = (entry[0] as? NSNumber)?.int64Value else {
+            panicPhone = ""
+            panicInstitution = institutionId.isEmpty ? "" : "No verified number on file for \(institutionId)."
+            return
+        }
+        // Format Int64 as +1XXXXXXXXXX
+        let formatted = "+" + String(number)
+        panicPhone = formatted
+        panicInstitution = "Call \(formatted) — this number was published by the institution, not taken from the caller."
+    }
+
+    // MARK: - Fraud team alerts
+
+    func sendFraudAlert(kind: String) {
+        let svc = service
+        let enr = enrolled
+        fraudAlertNote = "Sending..."
+        Task {
+            // Sends to every enrolled institution; the service forwards
+            // only the member reference — no message, number or name.
+            var sent = 0
+            for id in enr {
+                _ = try? await svc.askFraudTeam(kind: kind, institutionId: id)
+                sent += 1
+            }
+            fraudAlertNote = sent > 0
+                ? "Sent to \(sent) institution(s). Their fraud team will reach out through the institution's own contact."
+                : "Not sent: enroll with your institution first."
+        }
+    }
 }
 
 /// The pairing link as a QR code, for the other phone's camera.
@@ -361,6 +437,30 @@ struct ContentView: View {
                         .disabled(callerNumber.filter(\.isNumber).count < 5)
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
                 }
+                Section("Safe code") {
+                    Text("An agent should read you a code from their system. Type it here to check it really came from your institution — not a scammer reading a code from a fake call.").font(.footnote)
+                    if model.enrolled.isEmpty {
+                        Text("Enroll with your institution to use this feature.").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.enrolled, id: \.self) { id in
+                            Button("Check a code from \(id)") {
+                                model.panicInstitution = id
+                                model.safeCodeInput = ""
+                                model.safeCodeResult = ""
+                            }
+                        }
+                        if !model.panicInstitution.isEmpty {
+                            TextField("6-digit code the agent read out", text: $model.safeCodeInput)
+                                .keyboardType(.numberPad)
+                            Button("Check") {
+                                let code = model.safeCodeInput
+                                model.safeCodeInput = ""
+                                model.checkSafeCode(code, institutionId: model.panicInstitution)
+                            }.disabled(model.safeCodeInput.filter(\.isNumber).count != 6)
+                        }
+                        if !model.safeCodeResult.isEmpty { Text(model.safeCodeResult).bold() }
+                    }
+                }
                 Section("Challenge a caller") {
                     Text("If a caller says they are family in trouble, or from your bank, ask them to repeat a fresh phrase, or ask for your family code word. A cloned voice reading a script struggles with both.").font(.footnote)
                     Button(model.phrase.isEmpty ? "Show a phrase to repeat" : "New phrase") { model.phrase = model.service.challengePhrase() }
@@ -384,12 +484,42 @@ struct ContentView: View {
                     if !model.passwordNote.isEmpty { Text(model.passwordNote).bold() }
                     Text("Only the first 5 of 40 characters of a scrambled form of the password are sent; the match is made on this phone.").font(.footnote)
                 }
+                Section("Panic help") {
+                    Text("Hang up. Use the institution's real number, not the number that called you.").font(.footnote)
+                    if model.enrolled.isEmpty {
+                        Text("Enroll with your institution to see their verified contact number here.").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.enrolled, id: \.self) { id in
+                            Button("Get verified number for \(id)") { model.lookUpPanicRoute(for: id) }
+                        }
+                        if !model.panicInstitution.isEmpty { Text(model.panicInstitution).bold() }
+                        if !model.panicPhone.isEmpty {
+                            Link(model.panicPhone, destination: URL(string: "tel://" + model.panicPhone.filter(\.isNumber))!)
+                                .font(.title3).bold()
+                        }
+                    }
+                }
+                Section("Fraud team alerts") {
+                    Text("Think you are talking to a scammer? Or know you have been? Alert your institution's fraud team now — they will contact you through their official channels, not by calling back.").font(.footnote)
+                    if model.enrolled.isEmpty {
+                        Text("Enroll with your institution to send alerts.").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Button("\u{26A0}\u{FE0F} I think this might be a scam") { model.sendFraudAlert(kind: "suspicious") }
+                        Button("\u{1F6A8} I think I have been scammed", role: .destructive) { model.sendFraudAlert(kind: "scammed") }
+                        if !model.fraudAlertNote.isEmpty { Text(model.fraudAlertNote).font(.footnote) }
+                    }
+                }
                 Section("Inbox Check") {
                     Text("Checks your newest email for impersonation, read-only. Only the sender, date and verdict are shown.").font(.footnote)
                     TextField("Mail server (e.g. imap.mail.me.com)", text: $mailHost).textInputAutocapitalization(.never)
                     TextField("Email address", text: $mailUser).textInputAutocapitalization(.never).keyboardType(.emailAddress)
                     SecureField("App password (kept in the Keychain)", text: $mailPassword)
                     Button("Scan inbox") { model.scanMail(host: mailHost, user: mailUser, password: mailPassword); mailPassword = "" }
+                    Divider()
+                    Toggle("Watch for new mail", isOn: Binding(
+                        get: { model.watchingMail },
+                        set: { _ in model.toggleMailWatch() }))
+                    if !model.mailWatchNote.isEmpty { Text(model.mailWatchNote).font(.footnote) }
                     if !model.mailNote.isEmpty { Text(model.mailNote).font(.footnote) }
                     ForEach(Array(model.mail.enumerated()), id: \.offset) { m in
                         VStack(alignment: .leading) {

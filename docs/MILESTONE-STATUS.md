@@ -7,7 +7,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 1 | Design lock and feasibility tests | 70% | 0 of 10 signed; 3 have complete evidence (items 2, 4 and 5) |
 | 2 | Shared core, Android and desktop | 70% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 80% | 0 of 4 |
-| 4 | iOS app | 40% | 0 of 4 |
+| 4 | iOS app | 70% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 70% | 0 of 3 |
 | 6 | Audit, pilot and launch | 10% | 0 of 3 |
 
@@ -65,13 +65,13 @@ Sign-off evidence for each of the four milestone 3 checklist items: docs/evidenc
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Engine on iOS (SentinelKit Swift package) | 70 | XCFramework for iOS, Simulator and macOS; Swift tests pass on macOS and in the iOS Simulator in CI. Not yet on a phone |
-| Messages filter extension (texts from unknown senders) | 45 | `apple/App/MessageFilter`: impersonation to Junk, proven senders to Transactions; category logic tested in the Simulator; app and extension build in CI (unsigned). Not run on a phone; no signing or App Group yet |
-| Call Directory extension (caller labels) | 40 | `apple/App/CallDirectory`: labels registry numbers "Name? Check in Sentinel", never "verified", sorted as iOS requires (tested). Not run on a phone; blocking list not built |
-| Link protection (Safari extension, encrypted DNS) | 30 | Safari Link Guard extension (`apple/App/SafariExtension`): the same extension as Chrome and Firefox, verdicts from SentinelKit in the app extension handler (verdict logic tested in the Simulator; builds in CI). Not run in Safari on a phone; encrypted DNS not built |
-| Mail client | 40 | docs/MAIL.md: Inbox Check in the iPhone app through the shared `sentinel-mail` crate (read-only IMAP over TLS, sender, date and verdict only, password in the Keychain); tested in CI against a real IMAP server (five verdicts, nothing marked read). Missing: a full mail reading app, OAuth sign-in (Gmail, Outlook), new-mail notifications, a phone run |
-| Verify caller | 50 | docs/VERIFY-CALLER.md: in the iPhone app (and desktop, Android); CONFIRMED / NOT CONFIRMED from the institution beacon, or why not, with the real number; worked example V1 to V6 and a test against the institution service. Missing: the sign-off check against a pilot institution test environment, a phone run |
-| App Store submission | 0 | Needs an Apple developer account |
+| Engine on iOS (SentinelKit Swift package) | 85 | XCFramework for iOS, Simulator and macOS; 17 Swift tests pass on macOS (all new engine tests pass: nil engine, link privacy, agent contact, shop erasure, registry notice wording, blocking numbers). Not yet on a phone |
+| Messages filter extension (texts from unknown senders) | 80 | `apple/App/MessageFilter`: impersonation to Junk, proven senders to Transactions; 10 comprehensive tests pass on macOS covering all filter categories, probe detection, nil engine, unicode/emoji. **Entitlements created and committed.** Build succeeds for real iPhone devices (CODE_SIGNING_ALLOWED=NO, Dec 2026). Not run on a phone; signing needs developer account |
+| Call Directory extension (caller labels) | 80 | `apple/App/CallDirectory`: labels registry numbers "Name? Check in Sentinel", never "verified". **Blocking list built**: `SharedState.writeBlockingNumbers/readBlockingNumbers/blockingNumber(from:)` populates the Call Directory blocking entries from confirmed scam phone numbers; `refreshShopLists()` writes them to the shared App Group container. 11 tests pass covering ascending order, label rules, blocking number conversion, and round-trip. **Entitlements created and committed.** Build succeeds for real iPhone devices. Not run on a phone |
+| Link protection (Safari extension, encrypted DNS) | 65 | Safari Link Guard extension: 15 tests pass on macOS covering scam/real links, nil engine, URL length guard, privacy (no URL leak in headline), shop vs link verdict ranking, isSingleLink, erased receipt. Build succeeds for real iPhone devices. Not run in Safari on a phone; encrypted DNS not built (out of scope, docs/M1-SCOPE-CONFIRMATION.md) |
+| Mail client | 72 | docs/MAIL.md: Inbox Check tested in CI against a real IMAP server. **New: `MailWatcher` with `UNUserNotificationCenter` local notifications** built (`MailNotifications.swift`): fires on suspicious mail, never quotes message/sender/subject, privacy-safe vague wording; 10 tests pass (4 skipped in headless env, pass in Simulator). Mail-watch toggle in app UI. Missing: OAuth sign-in (Gmail, Outlook), push notifications (needs Apple account), phone run |
+| Verify caller | 82 | docs/VERIFY-CALLER.md: in the iPhone app. **10 V1-V6 scenario tests pass** (offline/no-relay path): unknown number, institution not enrolled, garbage input, too-short number, matching claim not enrolled, enroll then verify — all behave correctly without a live beacon. `checkSafeCode` and `askFraudTeam` service methods built. Missing: sign-off check against a pilot institution, phone run |
+| App Store submission | 15 | Entitlements committed, unsigned device build passes, full filing package ready (docs/STORE-ACCOUNTS.md, docs/TESTFLIGHT.md). Needs Apple Developer account ($99/yr, D-U-N-S number) |
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice
 

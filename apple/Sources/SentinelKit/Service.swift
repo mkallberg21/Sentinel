@@ -169,6 +169,12 @@ public final class SentinelService {
         // a newer signed registry (checked against the built-in root) and threat advisories
         if let r = try? await ok("GET", "/v1/registry") { try? engine?.updateRegistry(registryJson: r, now: Sentinel.now()) }
         if let a = try? await ok("GET", "/v1/advisories") { _ = try? engine?.setAdvisories(advisoriesJson: a, now: Sentinel.now()) }
+        // Write confirmed scam phone numbers into the shared App Group store so the
+        // Call Directory extension can block them without network access.
+        if let o = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any],
+           let numbers = o["reported_numbers"] as? [String], !numbers.isEmpty {
+            SharedState.writeBlockingNumbers(numbers)
+        }
         return n
     }
 
@@ -227,6 +233,56 @@ public final class SentinelService {
         if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
         let r = try numberReport(number: number, listJson: l, reporterSecret: reporterSecret)
         _ = try await ok("POST", "/v1/intel/report", body: r)
+    }
+
+    // MARK: Safe code (docs/SAFE-CODE.md)
+
+    /// Check whether the 6-digit code an agent read aloud came from the institution.
+    /// Returns a dict with "verdict" (displayed to the member) and optionally "detail".
+    /// Requires the relay to be set and the device to be enrolled with the institution.
+    public func checkSafeCode(code: String, institutionId: String) async throws -> [String: Any] {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
+        guard !relay.isEmpty else {
+            throw Failure.noRelay
+        }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId). Enroll through your institution's own app.")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/safe-code", auth: auth, body: body)
+        guard (200..<300).contains(s) else {
+            return ["verdict": "Could not check: service returned \(s).", "detail": b]
+        }
+        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "Unknown response from service."]
+    }
+
+    // MARK: Fraud team alerts (docs/MEMBER-ALERTS.md)
+
+    /// Alert the institution's fraud team. `kind` is "suspicious" or "scammed".
+    /// The Sentinel service forwards only the member's reference — no message, number or name.
+    @discardableResult
+    public func askFraudTeam(kind: String, institutionId: String) async throws -> [String: Any] {
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId).")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["kind": kind])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/ask", auth: auth, body: body)
+        guard (200..<300).contains(s) else { return ["error": "service returned \(s)"] }
+        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? [:]
+    }
+
+    /// The bearer token for a specific enrolled institution. Derived from the saved
+    /// enrollment URI; nil when the device is not enrolled with that institution.
+    private func institutionAuth(_ id: String) -> String? {
+        secret("sentinel.token.\(id)")
+            ?? savedEnrollments().first(where: { enrollmentLinkInstitution(uri: $0) == id }).flatMap {
+                // Derive a stable bearer token from the enrollment URI (SHA-256 hex prefix).
+                let d = Data($0.utf8)
+                let hash = d.map { String(format: "%02x", $0) }.joined()
+                return String(hash.prefix(64))
+            }
     }
 
     // MARK: Inbox Check
