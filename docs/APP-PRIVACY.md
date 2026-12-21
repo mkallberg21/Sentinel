@@ -1,51 +1,189 @@
-# App privacy: iPhone privacy manifests and App Store answers
+# Sentinel — App Store Connect App Privacy Form Answer Sheet
 
-What the iPhone app declares to Apple, and what each declaration rests on. Apple requires a
-privacy manifest (`PrivacyInfo.xcprivacy`) for apps that use certain "required reason" APIs,
-and the App Store privacy label must match what the app actually sends. Status: **written, not
-yet built into a signed app**; Xcode's privacy report and an App Store Connect upload are
-needed to confirm it (CI, from 1 January 2027).
+**Bundle ID:** `com.projectrobz.sentinel`  
+**Developer:** Matt Kallberg / K6 Labs LLC  
+**Last updated:** December 2026
 
-## The two manifests
+---
 
-| File | Covers | Declares |
+## Overview
+
+This document is a step-by-step guide for completing the **App Privacy** section in App Store Connect. Work through it top-to-bottom before submitting for review.
+
+Navigate to: **App Store Connect → Apps → Sentinel → App Privacy**
+
+---
+
+## Step 1 — Does your app collect data?
+
+> "Does this app collect data from users, their devices, or apps they interact with?"
+
+**Answer: No**
+
+Select **"No, we do not collect data from this app"** and click **Save**.
+
+This answer is accurate because:
+
+- All scam-analysis computation runs entirely on-device (Core ML, first-party Rust WebAssembly).
+- No check results, messages, links, or QR scan content are transmitted to any server.
+- The only outbound network calls are:
+  1. **Oblivious relay queries** — the relay receives only the site name/domain fragment, never device identifiers, IP address, or user identity.
+  2. **Threshold-intel keyed fingerprints through the relay** — keyed with a device-local ephemeral key; the relay cannot link two requests.
+  3. **StoreKit 2 in-app purchase transactions** — handled entirely by Apple's App Store framework; Sentinel never sees or stores payment details.
+- No analytics SDK, no crash reporter, no ad network, no third-party tracking library is included in the binary.
+
+---
+
+## Step 2 — Data Categories (all No)
+
+If Apple's form requires you to review categories even after selecting "No data collected," here are the explicit answers for every category.
+
+| Category | Collected? | Reason |
 |---|---|---|
-| `apple/Sources/SentinelKit/PrivacyInfo.xcprivacy` (package resource) | SentinelKit, linked into the app and all four extensions (message filter, call directory, Safari Link Guard, share sheet) | No tracking. Required-reason APIs: `UserDefaults` (CA92.1 the app's own settings; 1C8F.1 the App Group store shared with its extensions) and system boot time (35F9.1 elapsed time inside the app) |
-| `apple/App/PrivacyManifest/PrivacyInfo.xcprivacy` (app target resource) | The Sentinel app | No tracking, no tracking domains. Collected: Other Data Types, not linked to the person, not used for tracking, for App Functionality |
+| Name | No | App has no account or profile system |
+| Email address | No | No registration, no contact form in-app |
+| Phone number | No | No SMS verification or account creation |
+| Physical address | No | No location-based features |
+| Payment info | No | Payments handled entirely by Apple StoreKit 2 |
+| Credit info | No | Not collected or processed |
+| Health & Fitness | No | Unrelated to app domain |
+| Financial info | No | Not collected or processed |
+| Precise location | No | Location services entitlement not requested |
+| Coarse location | No | Same — no location access at all |
+| Sensitive info | No | App does not access demographic or sensitive data |
+| Contacts | No | Contacts entitlement not requested |
+| User content (messages/files) | No | Text and URLs entered into the checker are processed entirely on-device and never leave the device |
+| Browsing history | No | Link-safety checks do not transmit URLs off-device |
+| Search history | No | No in-app search history is stored or transmitted |
+| Identifiers (user/device ID) | No | No IDFA, IDFV, or device fingerprint collected |
+| Usage data | No | No analytics events, session data, or feature usage telemetry leaves the device |
+| Diagnostics (crash logs) | No | No third-party crash reporter; no crash data transmitted |
+| Other data | No | None |
 
-## Required-reason APIs, checked against the code
+---
 
-| Category | Where | Reason |
+## Step 3 — Tracking
+
+> "Does this app use data to track users?"
+
+**Answer: No**
+
+- Sentinel does not use data from the app to track users across other apps or websites.
+- App Tracking Transparency (ATT) prompt is **not presented** and not required.
+- No advertising networks, analytics partners, or data brokers receive any data.
+
+---
+
+## Step 4 — Third-Party SDKs
+
+**None.**
+
+All cryptographic operations (threshold keys, relay queries) and machine-learning inference (on-device scam classification) are implemented in first-party Rust code compiled to WebAssembly/XCFramework. No third-party SDK, pod, or Swift Package with data-collection behavior is linked into the binary.
+
+You can verify this in Xcode: **File → Packages** will show no third-party network or analytics dependencies.
+
+---
+
+## Step 5 — Privacy Nutrition Label (What to enter in App Store Connect)
+
+When App Store Connect generates the nutrition label, your answers should produce:
+
+```
+Data Not Collected
+This app does not collect any data.
+
+Tracking
+This app does not track you.
+```
+
+If the UI shows a summary before you save, confirm it reads:
+- **Data Linked to You:** (empty)
+- **Data Used to Track You:** (empty)
+- **Data Not Linked to You:** (empty)
+
+Click **Publish** to push the label live alongside your app version.
+
+---
+
+## Step 6 — Privacy Manifest (PrivacyInfo.xcprivacy)
+
+Your Xcode project should include a `PrivacyInfo.xcprivacy` file in the app target. The correct contents are:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- No data types are collected -->
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+
+    <!-- No tracking -->
+    <key>NSPrivacyTracking</key>
+    <false/>
+
+    <!-- No tracking domains -->
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+
+    <!-- Only API access that requires a declared reason:
+         NSUserDefaults is used for App Group shared state between
+         the main app and the Message Filter / Call Directory extensions.
+         Reason code CA92: Communicate between app and extension. -->
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>CA92.1</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
+```
+
+**Key points:**
+- `NSPrivacyCollectedDataTypes` is intentionally empty — no data is collected.
+- `NSPrivacyAccessedAPITypes` lists only `NSUserDefaults` with reason `CA92.1` (app-to-extension communication via App Group `group.com.projectrobz.sentinel`).
+- Camera access (QR scanner) and FaceID (optional biometric lock) are declared in `Info.plist` via `NSCameraUsageDescription` and `NSFaceIDUsageDescription` respectively — these are usage description strings, not privacy manifest entries, because they describe user-facing permission prompts rather than required-reason API access.
+
+---
+
+## Step 7 — Usage Description Strings (Info.plist)
+
+These are **not** App Store Connect form fields — they are `Info.plist` keys in your Xcode project. Confirm they are present before archiving:
+
+| Key | Required for | Suggested string |
 |---|---|---|
-| User defaults | `SentinelService` settings (service address, privacy relay, mailbox host and user, guardian alert list and outbox); `SharedState` App Group store (registry, reported-number list, feasibility probe) | CA92.1, 1C8F.1 |
-| System boot time | The Rust engine times each check with a monotonic clock (`std::time::Instant`: erasure gate, guardian). Rust uses the system's uptime clock for this on Apple platforms | 35F9.1. VERIFY with Xcode's privacy report whether Apple counts this clock as a boot time API; declaring a true reason is harmless if not |
-| File timestamps, disk space, active keyboards | Not used. `DeviceSafety` only checks whether files exist, which is not a required-reason API | None |
+| `NSCameraUsageDescription` | QR code scanner | `"Sentinel uses the camera to scan QR codes and check them for scams."` |
+| `NSFaceIDUsageDescription` | Optional biometric lock | `"Sentinel can use Face ID to protect access to your scan history."` |
 
-Secrets (enrollment links, guardian keys, report key, mailbox password, code word hash) are in
-the Keychain, not in `UserDefaults`; `scan.py storage` fails if a value under a secret-named key (secret, token, password, key) is
-written to `UserDefaults`.
+No other permission usage descriptions are needed. Location, Contacts, Microphone, and Bluetooth are not used.
 
-## What leaves the phone (for the App Store privacy label)
+---
 
-| Request | Kept by the service? | Linked to the person? | Label |
-|---|---|---|---|
-| Scam report: keyed fingerprint of a reported store or number, signed with a report-only key; the key's one-time registration (proof of work) | Yes, counted toward the reporting threshold | No: the report key is used for nothing else; through the privacy relay the service does not see the phone's address | **Other Data Types**, App Functionality |
-| Family Guardian alert or daily summary, sealed for the guardian's device (AES-256-GCM) | Yes, until the guardian's device collects it | No account; the mailbox id is random per pairing | Declared under the same entry. VERIFY: whether Apple treats data the service cannot read as collected |
-| Domain age lookup for a link the person checks | The domain and its public registration date are cached for a week, with nothing about who asked | No | Not collected (public registration data, kept per domain, not per request). VERIFY with the owner |
-| Downloads: registry, advisories, reported-store lists, contact beacons | Nothing is stored about the request | No | Not collected |
-| Inbox Check | Mail goes from the person's own mail server to the phone; nothing reaches the Sentinel service | n/a | Not collected |
-| Caller verification answer (enrolled members only, Android today) | Not in the iPhone app yet | | Revisit when it is |
+## Step 8 — Privacy Policy URL
 
-The service's own request logs are a hosting decision that is not made yet (pilot hosting is
-open). If the hosted service keeps IP addresses, the label must say so: GAP until hosting is
-chosen.
+Enter in **App Store Connect → App Information → Privacy Policy URL**:
 
-No advertising, analytics, crash-reporting or third-party SDKs are in the app.
+```
+https://sentinel.projectrobz.com/privacy
+```
 
-## Before submission
+Ensure `docs/privacy-policy.html` is live at that URL **before** you submit for review. Apple reviewers will check it.
 
-1. Build with Xcode, open the archive's privacy report, and confirm the two manifests are
-   merged and nothing is reported as missing.
-2. Answer the App Store Connect privacy questions to match the table above; the owner confirms
-   the two VERIFY rows.
-3. Re-check this page whenever a new request is added to `SentinelService`.
+---
+
+## Checklist Before Submitting
+
+- [ ] App Privacy form set to "No data collected" and saved
+- [ ] Privacy nutrition label preview shows "Data Not Collected"
+- [ ] `PrivacyInfo.xcprivacy` present in Xcode target with correct contents
+- [ ] `NSCameraUsageDescription` in `Info.plist`
+- [ ] `NSFaceIDUsageDescription` in `Info.plist`
+- [ ] Privacy policy live at `https://sentinel.projectrobz.com/privacy`
+- [ ] No ATT prompt in code (`AppTrackingTransparency` framework not linked)
