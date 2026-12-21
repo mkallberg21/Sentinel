@@ -132,4 +132,23 @@ class ServiceOnDeviceTest {
         val o = org.json.JSONObject(app.engine.receive(Items.message("sms", "(202) 555-0199", text), nowSecs()))
         assertTrue(o.toString(), o.optBoolean("reported_sender"))
     }
+
+    @Test
+    fun scamSenderReportThroughTheObliviousRelay() {
+        val app = app()
+        val text = "Your refund is ready. Reply with your card number to receive it."
+        fun flagged(channel: String, from: String) =
+            org.json.JSONObject(app.engine.receive(Items.message(channel, from, text), nowSecs())).optBoolean("reported_sender")
+        assertFalse(flagged("sms", "REFUND-DESK"))
+        assertFalse(flagged("email", "refunds.desk@mailbox.example"))
+        for ((channel, sender) in listOf("sms" to "Refund-Desk", "email" to "Refund Desk <Refunds.Desk@Mailbox.example>")) {
+            val r = ShopCheck.reportSender(app, channel, sender)
+            assertTrue(r, r.startsWith("Reported"))
+        }
+        ShopCheck.refresh(app)
+        assertTrue("reported sender ID flagged", flagged("sms", "REFUND DESK"))
+        assertTrue("reported address flagged", flagged("email", "refunds.desk@mailbox.example"))
+        assertFalse("control: another address at the same domain", flagged("email", "someone.else@mailbox.example"))
+        assertFalse("control: another sender ID", flagged("sms", "REFUND-DESK2"))
+    }
 }

@@ -128,14 +128,22 @@ public final class SentinelService {
     public func call(_ method: String, _ path: String, auth: String? = nil, body: String? = nil) async throws -> (Int, String) {
         let o = oblivious
         if !o.isEmpty {
+            // 400 with a kept key: the gateway could not open the request, so it was never
+            // acted on; its key changed since ours was fetched (docs/OPERATIONS.md). Fetch the
+            // key again and send once more, as the desktop and Android apps do.
+            var retried = false
+            while true {
+            let kept: Bool
             let k: Data
             if let (url, cached) = keys, url == o {
                 k = cached
+                kept = true
             } else {
                 let (s, d) = try await raw("\(o)/ohttp-keys")
                 guard s == 200 else { throw Failure.status(s) }
                 keys = (o, d)
                 k = d
+                kept = false
             }
             let req = try ObliviousRequest(
                 keyConfig: k, method: method, path: path,
@@ -143,9 +151,15 @@ public final class SentinelService {
                 authorization: auth.map { "Bearer \($0)" } ?? "",
                 body: Data((body ?? "").utf8))
             let (s, enc) = try await raw("\(o)/", method: "POST", type: "message/ohttp-req", body: req.encapsulated())
+            if s == 400 && kept && !retried {
+                keys = nil
+                retried = true
+                continue
+            }
             guard s == 200 else { throw Failure.status(s) }
             let r = try req.open(response: enc)
             return (Int(r.status), String(decoding: r.body, as: UTF8.self))
+            }
         }
         guard !relay.isEmpty else { throw Failure.noRelay }
         let (s, d) = try await raw("\(relay)\(path)", method: method, body: body.map { Data($0.utf8) }, auth: auth)
@@ -226,6 +240,16 @@ public final class SentinelService {
         let l: String
         if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
         let r = try numberReport(number: number, listJson: l, reporterSecret: reporterSecret)
+        _ = try await ok("POST", "/v1/intel/report", body: r)
+    }
+
+    /// Report a text sender (`channel` "sms": short code or sender ID) or an email address
+    /// (`channel` "email": the exact address, never a domain) as a scam. Same threshold.
+    public func reportSender(channel: String, sender: String) async throws {
+        try await ensureRegistered()
+        let l: String
+        if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
+        let r = try senderReport(channel: channel, sender: sender, listJson: l, reporterSecret: reporterSecret)
         _ = try await ok("POST", "/v1/intel/report", body: r)
     }
 
