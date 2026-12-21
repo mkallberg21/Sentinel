@@ -43,6 +43,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # Support and privacy URLs (required by App Store Connect)
         NSHumanReadableCopyright: "Copyright © 2026 Project ROBZ / K6 Labs"
+        # LocalAuthentication (Face ID / Touch ID) usage description — required when calling
+        # LAContext.evaluatePolicy on iPhone (caller verification, approve-with-biometric).
+        NSFaceIDUsageDescription: "Sentinel uses Face ID to confirm it is really you before approving a call to your institution."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel
