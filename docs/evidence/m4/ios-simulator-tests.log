@@ -1,0 +1,1175 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme SentinelKit -destination id=520201C5-2052-4111-A018-980476E2DE99
+
+Resolve Package Graph
+2026-12-20 23:42:01.750 xcodebuild[16655:14826164] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+
+
+Resolved source packages:
+  SentinelKit: /Users/kathy/Sentinel/apple
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (4 targets)
+    Target 'SentinelKit-product' in project 'SentinelKit'
+        ➜ Explicit dependency on target 'SentinelKit' in project 'SentinelKit'
+        ➜ Explicit dependency on target 'SentinelKit_SentinelKit' in project 'SentinelKit'
+    Target 'SentinelKitTests-product' in project 'SentinelKit'
+        ➜ Explicit dependency on target 'SentinelKit' in project 'SentinelKit'
+    Target 'SentinelKit' in project 'SentinelKit'
+        ➜ Explicit dependency on target 'SentinelKit_SentinelKit' in project 'SentinelKit'
+    Target 'SentinelKit_SentinelKit' in project 'SentinelKit' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 596c979cabb3861d585716a02ed84c44
+Build description path: /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/XCBuildData/596c979cabb3861d585716a02ed84c44.xcbuilddata
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-create-build-directory /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks
+
+ProcessXCFramework /Users/kathy/Sentinel/apple/SentinelFFI.xcframework /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/libsentinel_ffi.a ios simulator
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-process-xcframework --xcframework /Users/kathy/Sentinel/apple/SentinelFFI.xcframework --platform ios --environment simulator --library-identifier ios-arm64-simulator --target-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator
+
+MkDir /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /bin/mkdir -p /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/empty-SentinelKit_SentinelKit.plist (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/empty-SentinelKit_SentinelKit.plist
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/SentinelKit_SentinelKit.DependencyStaticMetadataFileList (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/SentinelKit_SentinelKit.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/SentinelKit_SentinelKit.DependencyMetadataFileList (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/SentinelKit_SentinelKit.DependencyMetadataFileList
+
+ProcessInfoPlistFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle/Info.plist /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/empty-SentinelKit_SentinelKit.plist (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-infoPlistUtility /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit_SentinelKit-b.build/empty-SentinelKit_SentinelKit.plist -producttype com.apple.product-type.bundle -expandbuildsettings -format binary -platform iphonesimulator -o /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle/Info.plist
+
+CpResource /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle/PrivacyInfo.xcprivacy /Users/kathy/Sentinel/apple/Sources/SentinelKit/PrivacyInfo.xcprivacy (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/kathy/Sentinel/apple/Sources/SentinelKit/PrivacyInfo.xcprivacy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle
+
+CodeSign /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyMetadataFileList (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.modulemap (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.modulemap
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyStaticMetadataFileList (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_const_extract_protocols.json (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-OutputFileMap.json (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.LinkFileList (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.LinkFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/resource_bundle_accessor.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/resource_bundle_accessor.swift
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyStaticMetadataFileList (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/empty-SentinelKitTests.plist (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/empty-SentinelKitTests.plist
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyMetadataFileList (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_const_extract_protocols.json (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftConstValuesFileList (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.LinkFileList (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.LinkFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-OutputFileMap.json (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList
+
+WriteAuxiliaryFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftConstValuesFileList (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    write-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftConstValuesFileList
+
+MkDir /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /bin/mkdir -p /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/SentinelKit.modulemap /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.modulemap (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.modulemap /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator
+
+RegisterExecutionPolicyException /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-RegisterExecutionPolicyException /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle
+
+Touch /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle (in target 'SentinelKit_SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /usr/bin/touch -c /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle
+
+SwiftDriver SentinelKit normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKit -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-Swift.h -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-3R7JFUG48598JYPNL6JQST36V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_float-B3BIP1TV0ODKX2NHVBQDAMN4M.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdarg-9K8WXKJOFZTSO38JGXHY3WKJE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_AvailabilityInternal-5BJSHKHJCQ9X1PCHD457AZOX7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/SwiftShims-38DZTHS6YX7EDN7048PBOAGWE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/ptrcheck-2HLSDLPV98YJLGFXDAEBRN8I0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stddef-C9EIYRE34V6LJ84RKDQTT0A5Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/ptrauth-14L286ALZF2LN52NRWOFH66Y9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/DeveloperToolsSupport-2WHR2KPAU7620FTRM9X59MEQF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdbool-CM0ZLMGYQFVZREOU6484V038T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation1-1GVENVZDVGDREC1DPKVX62KLK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_limits-3UDC1S2NQHR17B4G27C9M3EKP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation2-1S9FONB87TUDN9RSKM3F3LKQQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/sys_types-6BCP6MD5COEA44SG405N90RE8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdint-CFGPPCX4JFYSQTPW3AOCOWUKZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/string_h-AVYQRW1AEOWZPUFRP22SHOZQ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_tgmath-BUZZZCB8V8HJE7GM3Y1VPGWNK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdatomic-8GWNYYEPAYO41X4U0LQKCU9L7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation3-3POYKYJI3293GPZJ5GC9FKNDY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/sentinel_ffiFFI-2OLW2BSBWTRPW1X4VVXBHH9EA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_intrinsics-5S244529HINSMPAU8F6VUENJ3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_Builtin_inttypes-7SKVI1GE3O04442ASVT19BXGT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Darwin-9NVMLUO24J08DMCU3CB8RLJNK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/simd-32S831BY9O924IRKT98OK4LBJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/MachO-97VMACMZJ26WKXPXY9YG8JH4X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/ObjectiveC-38S7OGLKYKDK9PIIVA70XKQS4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Compression-EXDOCR18C31SZKM66PFHQJ2GR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/os_object-CCSV92YL0CP3NNKPJSFDZFAOP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Spatial-5U94FADJRQGD3LPCDQEB597KE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/os_workgroup-EWMLFG34JMU916GA4PRWUDH5I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Dispatch-709LPL7EF5V0Q65B2E21PD8HB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/dnssd-2LTCKN9Z3M8B02WE9DDF6QE2B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreFoundation-XHLA2CPHUDT7LL7PXCVAE1MI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/XPC-C6ETJFXV9X11H62PORZ9J2R9G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/os-79987PK6PPQTE8XJSRXC24GPN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreGraphics-99UUQHBA8E4Z8BGW9RL2YVFKB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CFNetwork-A2KEZSLT0K1FKGWZ72QSWFPFW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreAudioTypes-20NVFFBBPZQ77HZT2WNAPT4BC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Security-8527U4GKFLQVW88O8ZGEU4JEB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreAudio-6UF0PRJP6N3C6ZUK235BGT7UO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Foundation-4WV2X67RZ04VGHEGCGKV4L9IS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/ImageIO-9MWHPM5789WISBVY2FHGAYNAW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreText-DEV3LC0YMFJFL8VLGV21QNNRM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Network-CPX93WW8C1IKNPM5MOLLQKYUG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-790CLTLOM7FKVXYWH79AQPUR4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/UIUtilities-4ICEIK299LTIEM81VY35NEVI7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/LocalAuthentication-15PXSL2QAGTX038LRTKTYHNJY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/IOSurface-8VR38FVZKAA7QEVFZ5UWYNFJS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Symbols-CKR26CQ4H52QMZSZPA72OYPIA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/FileProvider-4Z6MMHHEZZBIGL0P791X12I4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Accessibility-E21H1JEWLLL05LWGT4S38DABA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreTransferable-A0P05MWBCLHIID3WSD0HZRH2R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/DataDetection-2JNTGN3M84GW5K0G5316SHVFO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreMIDI-3XKTYENR11RT7RDCZUSGF3TYD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/UserNotifications-514CY8NNO5YMXCC69YQ4313ZD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/OpenGLES-BWC6XLBBBKW889D7LJW60KDRD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CallKit-7UIO098YKHKJSYVLI70BOOO0O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/OSLog-APH1YYGWAJS8YNPRQDQTICAFF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/_LocationEssentials-ZC9VPJ2BJ1IMCPJ0TDDPIJAT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Metal-2FXKIDQ74HJNU3BAW39QN1KS6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/AVRouting-8GXG1CABD4PYS3PLP4ABMF8LW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreLocation-57LFBH7GRU1VCGRQN3IX5PSMY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/AudioToolbox-1YAGMSMFVPEVBY2CX2X2B65C9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreMotion-E5J42S3LSTQ3II7KWMETR5AX6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreVideo-8JPPD9ST9LIXTQTX2CT4EA39S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreML-90EFL8TT2TXENNJUQH5DZXSN6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Accelerate-BU1O59TUDSHCFDOTCX6JPPBK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/QuartzCore-6KW855MRWPP613QYYKB8I54QW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreMedia-43ZBXNE0YQJ2DBG0XWNOKTWAB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/CoreImage-9NX0I396ZUB275JSWNAJB1XP1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/SwiftUICore-BCN7PKSBQDO2IL535M0FXQCGD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/MediaToolbox-7EW8558QXC8K4L0R67AHG3ROB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/VideoToolbox-CCIDEEWIQUQN8HGHNEX1Z1M7V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/AVFAudio-7332NL8S2MEYKJUEE3EFOI56L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/Vision-47NZO2UOQXBIH35BL9TGE3KRA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/UIKit-3F8F6RRR53ANXPH8XA8HFTIV0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules/AVFoundation-1XOKLZPLY30O2VY6LID7KA1MJ.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ SentinelKit (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    
+
+SwiftCompile normal arm64 Compiling\ ScreenshotText.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/ScreenshotText.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/ScreenshotText.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile ScreenshotText.swift
+
+SwiftCompile normal arm64 Compiling\ Sentinel.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/Sentinel.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/Sentinel.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile Sentinel.swift
+
+SwiftCompile normal arm64 Compiling\ Service.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift (in target 'SentinelKit' from project 'SentinelKit')
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:485:20: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+483 |     public func flushGuardianOutbox() async -> Int {
+484 |         guard let s = guardianSender else { return 0 }
+485 |         outboxLock.lock()
+    |                    `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+486 |         if flushing {
+487 |             outboxLock.unlock()
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:15:1: note: 'lock()' declared here
+ 13 | 
+ 14 | /// Attempts to acquire a lock, blocking a thread's execution until the lock can be acquired.
+ 15 | - (void)lock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'lock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:487:24: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+485 |         outboxLock.lock()
+486 |         if flushing {
+487 |             outboxLock.unlock()
+    |                        `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+488 |             return guardianOutbox.count
+489 |         }
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:18:1: note: 'unlock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+ 18 | - (void)unlock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'unlock()' declared here
+ 19 | 
+ 20 | @end
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:491:20: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+489 |         }
+490 |         flushing = true
+491 |         outboxLock.unlock()
+    |                    `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+492 |         defer {
+493 |             outboxLock.lock()
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:18:1: note: 'unlock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+ 18 | - (void)unlock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'unlock()' declared here
+ 19 | 
+ 20 | @end
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:493:24: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+491 |         outboxLock.unlock()
+492 |         defer {
+493 |             outboxLock.lock()
+    |                        `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+494 |             flushing = false
+495 |             outboxLock.unlock()
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:15:1: note: 'lock()' declared here
+ 13 | 
+ 14 | /// Attempts to acquire a lock, blocking a thread's execution until the lock can be acquired.
+ 15 | - (void)lock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'lock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:495:24: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+493 |             outboxLock.lock()
+494 |             flushing = false
+495 |             outboxLock.unlock()
+    |                        `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+496 |         }
+497 |         while let e = guardianOutbox.first {
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:18:1: note: 'unlock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+ 18 | - (void)unlock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'unlock()' declared here
+ 19 | 
+ 20 | @end
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:499:24: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+497 |         while let e = guardianOutbox.first {
+498 |             guard (try? await ok("POST", "/v1/guardian/\(s.mailbox())", body: e)) != nil else { break }
+499 |             outboxLock.lock()
+    |                        `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+500 |             var q = guardianOutbox
+501 |             if q.first == e { q.removeFirst() }
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:15:1: note: 'lock()' declared here
+ 13 | 
+ 14 | /// Attempts to acquire a lock, blocking a thread's execution until the lock can be acquired.
+ 15 | - (void)lock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'lock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:503:24: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+501 |             if q.first == e { q.removeFirst() }
+502 |             guardianOutbox = q
+503 |             outboxLock.unlock()
+    |                        `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+504 |         }
+505 |         return guardianOutbox.count
+
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSLock.h:18:1: note: 'unlock()' declared here
+ 16 | 
+ 17 | /// Relinquishes a previously acquired lock.
+ 18 | - (void)unlock NS_SWIFT_UNAVAILABLE_FROM_ASYNC("Use async-safe scoped locking instead");
+    | `- note: 'unlock()' declared here
+ 19 | 
+ 20 | @end
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile Service.swift
+
+SwiftCompile normal arm64 Compiling\ resource_bundle_accessor.swift /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/resource_bundle_accessor.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/resource_bundle_accessor.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile resource_bundle_accessor.swift
+
+SwiftCompile normal arm64 Compiling\ KeychainStore.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/KeychainStore.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/KeychainStore.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile KeychainStore.swift
+
+SwiftCompile normal arm64 Compiling\ sentinel_ffi.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/sentinel_ffi.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/sentinel_ffi.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile sentinel_ffi.swift
+
+SwiftCompile normal arm64 Compiling\ DeviceSafety.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/DeviceSafety.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/DeviceSafety.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile DeviceSafety.swift
+
+SwiftCompile normal arm64 Compiling\ WeeklyReportNotifier.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/WeeklyReportNotifier.swift (in target 'SentinelKit' from project 'SentinelKit')
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/WeeklyReportNotifier.swift:26:50: warning: main actor-isolated static property 'categoryIdentifier' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+19 | 
+20 |     /// Schedule the notification for the next Sunday at 19:00 local time.
+21 |     public static func schedule() {
+   |                        `- note: add '@MainActor' to make static method 'schedule()' part of global actor 'MainActor'
+22 |         let content = UNMutableNotificationContent()
+23 |         content.title = "Your Sentinel weekly report is ready"
+24 |         content.body = "See what Sentinel caught this week. Everything is counted on your phone — nothing was sent."
+25 |         content.sound = .default
+26 |         content.categoryIdentifier = MailWatcher.categoryIdentifier
+   |                                                  `- warning: main actor-isolated static property 'categoryIdentifier' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+27 | 
+28 |         var components = DateComponents()
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/MailNotifications.swift:20:23: note: static property declared here
+ 18 | 
+ 19 |     /// Identifier prefix for all Sentinel mail-watch notification requests.
+ 20 |     public static let categoryIdentifier = "com.projectrobz.sentinel.mailwatch"
+    |                       `- note: static property declared here
+ 21 | 
+ 22 |     private var timer: Timer?
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/WeeklyReportNotifier.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile WeeklyReportNotifier.swift
+
+SwiftCompile normal arm64 Compiling\ MailNotifications.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/MailNotifications.swift (in target 'SentinelKit' from project 'SentinelKit')
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/MailNotifications.swift:48:33: warning: capture of 'service' with non-Sendable type 'SentinelService?' in a '@Sendable' closure [#SendableClosureCaptures]
+ 46 |         scheduleCheck(service: service)
+ 47 |         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self, weak service] _ in
+ 48 |             guard let self, let service else { return }
+    |                                 `- warning: capture of 'service' with non-Sendable type 'SentinelService?' in a '@Sendable' closure [#SendableClosureCaptures]
+ 49 |             Task { @MainActor in self.scheduleCheck(service: service) }
+ 50 |         }
+
+/Users/kathy/Sentinel/apple/Sources/SentinelKit/Service.swift:9:20: note: class 'SentinelService' does not conform to the 'Sendable' protocol
+  7 | /// Settings live in `UserDefaults`; secrets (enrollment links, guardian keys, the report
+  8 | /// key) live in the Keychain (`KeychainStore`), this device only.
+  9 | public final class SentinelService {
+    |                    `- note: class 'SentinelService' does not conform to the 'Sendable' protocol
+ 10 |     public let defaults: UserDefaults
+ 11 |     public let secrets: KeychainStore
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/MailNotifications.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile MailNotifications.swift
+
+SwiftCompile normal arm64 Compiling\ SharedState.swift /Users/kathy/Sentinel/apple/Sources/SentinelKit/SharedState.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Sources/SentinelKit/SharedState.swift (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile SharedState.swift
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for SentinelKit (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriver\ Compilation\ Requirements SentinelKit normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKit -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-Swift.h -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling SharedState.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling WeeklyReportNotifier.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftMergeGeneratedHeaders /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/SentinelKit-Swift.h /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-Swift.h (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-swiftHeaderTool -arch arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-Swift.h -o /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/SentinelKit-Swift.h
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftdoc (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftdoc /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+SwiftDriverJobDiscovery normal arm64 Compiling resource_bundle_accessor.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.abi.json (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.abi.json /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftsourceinfo (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftsourceinfo /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling KeychainStore.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriver SentinelKitTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKitTests -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling MailNotifications.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Sentinel.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling sentinel_ffi.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Service.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-5D8OSA4ORYECIQQ78YK3V31CS.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-27KO2GEA4HT9C.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-ENK4EKEN70NH43SYLVJQGAGEX.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-MZPIFF87H2BX.swiftmodule
+
+SwiftDriverJobDiscovery normal arm64 Compiling DeviceSafety.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling ScreenshotText.swift (in target 'SentinelKit' from project 'SentinelKit')
+
+SwiftDriver\ Compilation SentinelKit normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKit -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit-Swift.h -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.o normal (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -r -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -filelist /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_lto.o -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -debug_variant -Xlinker -dependency_info -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.swiftmodule -o /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.o
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ SentinelKitTests (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    
+
+SwiftCompile normal arm64 Compiling\ SharedStateTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/SharedStateTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/SharedStateTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile SharedStateTests.swift
+
+SwiftCompile normal arm64 Compiling\ VerifyCallerTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VerifyCallerTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VerifyCallerTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile VerifyCallerTests.swift
+
+SwiftCompile normal arm64 Compiling\ VoiceTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VoiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VoiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile VoiceTests.swift
+
+SwiftCompile normal arm64 Compiling\ SignalAndReportTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/SignalAndReportTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/SignalAndReportTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile SignalAndReportTests.swift
+
+SwiftCompile normal arm64 Compiling\ ThresholdIntelTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ThresholdIntelTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ThresholdIntelTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile ThresholdIntelTests.swift
+
+SwiftCompile normal arm64 Compiling\ ServiceTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile ServiceTests.swift
+
+SwiftCompile normal arm64 Compiling\ MailWatchTests.swift,\ MessageFilterTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MessageFilterTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile MailWatchTests.swift
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MessageFilterTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile MessageFilterTests.swift
+
+SwiftCompile normal arm64 Compiling\ CallDirectoryTests.swift,\ CallerVerificationTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallDirectoryTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallDirectoryTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile CallDirectoryTests.swift
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile CallerVerificationTests.swift
+
+SwiftCompile normal arm64 Compiling\ EngineTests.swift,\ LinkGuardTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/EngineTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/LinkGuardTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/EngineTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile EngineTests.swift
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/LinkGuardTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile LinkGuardTests.swift
+
+SwiftCompile normal arm64 Compiling\ ScreenshotTextTests.swift /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ScreenshotTextTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftCompile normal arm64 /Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ScreenshotTextTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-SwiftPerFileCompile ScreenshotTextTests.swift
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for SentinelKitTests (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriver\ Compilation\ Requirements SentinelKitTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKitTests -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling SharedStateTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftdoc (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftdoc /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.abi.json (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.abi.json /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftsourceinfo (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftsourceinfo /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+ExtractAppIntentsMetadata (in target 'SentinelKit' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name SentinelKit --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 16.0 --bundle-identifier apple.SentinelKit --output /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.appintents --target-triple arm64-apple-ios16.0-simulator --binary-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit.o --dependency-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit_dependency_info.dat --stringsdata-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftFileList --metadata-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyMetadataFileList --static-metadata-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/SentinelKit.DependencyStaticMetadataFileList --swift-const-vals-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKit-t.build/Objects-normal/arm64/SentinelKit.SwiftConstValuesFileList --force --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-20 23:42:06.350 appintentsmetadataprocessor[16785:14826755] Starting App Intents metadata extraction
+2026-12-20 23:42:06.420 appintentsmetadataprocessor[16785:14826755] Extracted no relevant App Intents symbols, skipping writing output
+
+SwiftDriverJobDiscovery normal arm64 Compiling MailWatchTests.swift, MessageFilterTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling VoiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling ThresholdIntelTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling CallDirectoryTests.swift, CallerVerificationTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling VerifyCallerTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SignalAndReportTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriverJobDiscovery normal arm64 Compiling ScreenshotTextTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+Copy /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKit_SentinelKit.bundle /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKit_SentinelKit.bundle /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest
+
+SwiftDriverJobDiscovery normal arm64 Compiling ServiceTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+ProcessInfoPlistFile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Info.plist /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/empty-SentinelKitTests.plist (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-infoPlistUtility /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/empty-SentinelKitTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -scanforprivacyfile /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKit_SentinelKit.bundle -o /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Info.plist
+
+SwiftDriverJobDiscovery normal arm64 Compiling EngineTests.swift, LinkGuardTests.swift (in target 'SentinelKitTests-product' from project 'SentinelKit')
+
+SwiftDriver\ Compilation SentinelKitTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple/.swiftpm/xcode
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name SentinelKitTests -Onone @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -c -j10 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/kathy/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache -output-file-map /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/kathy/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name apple -emit-const-values -const-gather-protocols-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_const_extract_protocols.json -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources-normal/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources/arm64 -Xcc -I/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory /Users/kathy/Sentinel/apple/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKitTests normal (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -Xlinker -bundle -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Xlinker -no_warn_duplicate_libraries -L/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks -F/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator -Fsystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -Fsystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks @/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path -Xlinker -rpath -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/PackageFrameworks -Xlinker -rpath -Xlinker @loader_path/../.. -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @loader_path/../Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_lto.o -Xclang-linker -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -debug_variant -Xlinker -dependency_info -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_dependency_info.dat -link-objc-runtime -profile-generate -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -lsentinel_ffi -Xlinker -no_adhoc_codesign -o /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKitTests -no-stdlib-rpath
+
+CopySwiftLibs /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKitTests --scan-folder /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Frameworks --scan-folder /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/PlugIns --scan-folder /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SystemExtensions --scan-folder /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name SentinelKitTests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier apple.SentinelKitTests --output /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/SentinelKitTests --dependency-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests_dependency_info.dat --stringsdata-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftFileList --metadata-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyMetadataFileList --static-metadata-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/Objects-normal/arm64/SentinelKitTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-20 23:42:06.686 appintentsmetadataprocessor[16808:14826836] Starting App Intents metadata extraction
+2026-12-20 23:42:06.687 appintentsmetadataprocessor[16808:14826836] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+AppIntentsSSUTraining (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Info.plist --temp-dir-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/ssu --bundle-id apple.SentinelKitTests --product-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest --extracted-metadata-path /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Metadata.appintents --metadata-file-list /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SentinelKit.build/Debug-iphonesimulator/SentinelKitTests-p.build/SentinelKitTests.DependencyMetadataFileList --source-file /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest/Info.plist --archive-ssu-assets
+2026-12-20 23:42:06.700 appintentsnltrainingprocessor[16809:14826838] Parsing options for appintentsnltrainingprocessor
+2026-12-20 23:42:06.701 appintentsnltrainingprocessor[16809:14826838] Starting AppIntents SSU YAML Generation
+2026-12-20 23:42:06.701 appintentsnltrainingprocessor[16809:14826838] No AppShortcuts found - Skipping.
+
+CodeSign /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest
+
+RegisterExecutionPolicyException /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    builtin-RegisterExecutionPolicyException /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest
+
+Touch /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest (in target 'SentinelKitTests-product' from project 'SentinelKit')
+    cd /Users/kathy/Sentinel/apple
+    /usr/bin/touch -c /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Products/Debug-iphonesimulator/SentinelKitTests.xctest
+
+PruneExplicitPrecompiledModules /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/kathy/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+2026-12-20 23:42:10.882 xcodebuild[16655:14826164] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+Test Suite 'All tests' started at 2026-12-20 23:42:25.478.
+Test Suite 'SentinelKitTests.xctest' started at 2026-12-20 23:42:25.482.
+Test Suite 'CallDirectoryTests' started at 2026-12-20 23:42:25.482.
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingAndIdentificationListsAreDisjoint]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingAndIdentificationListsAreDisjoint]' passed (0.023 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumberConversion]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumberConversion]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumberIsPositive]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumberIsPositive]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumbersRoundTrip]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testBlockingNumbersRoundTrip]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testEmptyBlockingListRoundTrips]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testEmptyBlockingListRoundTrips]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testEntriesAreInAscendingOrder]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testEntriesAreInAscendingOrder]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testEntriesAreNonEmpty]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testEntriesAreNonEmpty]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testHarborFinancialNumberIsLabeled]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testHarborFinancialNumberIsLabeled]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testNilEngineReturnsEmptyList]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testNilEngineReturnsEmptyList]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testNoLabelSaysVerified]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testNoLabelSaysVerified]' passed (0.019 seconds).
+Test Case '-[SentinelKitTests.CallDirectoryTests testProbeNumberAppearsInIdentificationEntries]' started.
+Test Case '-[SentinelKitTests.CallDirectoryTests testProbeNumberAppearsInIdentificationEntries]' passed (0.004 seconds).
+Test Suite 'CallDirectoryTests' passed at 2026-12-20 23:42:25.607.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.070 (0.125) seconds
+Test Suite 'CallerVerificationTests' started at 2026-12-20 23:42:25.608.
+Test Case '-[SentinelKitTests.CallerVerificationTests testBlockingNumbersClearedOnDelete]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testBlockingNumbersClearedOnDelete]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testClearCodeWordRemovesIt]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift:133: -[SentinelKitTests.CallerVerificationTests testClearCodeWordRemovesIt] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.CallerVerificationTests testClearCodeWordRemovesIt]' skipped (0.177 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testClearMailPasswordRemovesIt]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift:149: -[SentinelKitTests.CallerVerificationTests testClearMailPasswordRemovesIt] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.CallerVerificationTests testClearMailPasswordRemovesIt]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testCodeWithSpacesIsNormalised]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testCodeWithSpacesIsNormalised]' passed (0.050 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testNoRelayThrows]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testNoRelayThrows]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testSevenDigitCodeThrows]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testSevenDigitCodeThrows]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testSixDigitCodeIsAcceptedFormat]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testSixDigitCodeIsAcceptedFormat]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testStopGuardianClearsState]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift:115: -[SentinelKitTests.CallerVerificationTests testStopGuardianClearsState] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.CallerVerificationTests testStopGuardianClearsState]' skipped (0.143 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testTooShortCodeThrows]' started.
+Test Case '-[SentinelKitTests.CallerVerificationTests testTooShortCodeThrows]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.CallerVerificationTests testUnenrollRemovesEnrollment]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/CallerVerificationTests.swift:91: -[SentinelKitTests.CallerVerificationTests testUnenrollRemovesEnrollment] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.CallerVerificationTests testUnenrollRemovesEnrollment]' skipped (0.002 seconds).
+Test Suite 'CallerVerificationTests' passed at 2026-12-20 23:42:26.007.
+	 Executed 10 tests, with 4 tests skipped and 0 failures (0 unexpected) in 0.394 (0.399) seconds
+Test Suite 'EngineTests' started at 2026-12-20 23:42:26.007.
+Test Case '-[SentinelKitTests.EngineTests testAgentContactVerdictOnIphone]' started.
+Test Case '-[SentinelKitTests.EngineTests testAgentContactVerdictOnIphone]' passed (0.009 seconds).
+Test Case '-[SentinelKitTests.EngineTests testCallDirectoryBlockingNumbersFromSharedState]' started.
+Test Case '-[SentinelKitTests.EngineTests testCallDirectoryBlockingNumbersFromSharedState]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.EngineTests testCallDirectoryEntriesAscendAndNeverSayVerified]' started.
+Test Case '-[SentinelKitTests.EngineTests testCallDirectoryEntriesAscendAndNeverSayVerified]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.EngineTests testDeviceSafetyScreenSharedDuringACall]' started.
+Test Case '-[SentinelKitTests.EngineTests testDeviceSafetyScreenSharedDuringACall]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.EngineTests testEnrollmentLinksAreStrict]' started.
+Test Case '-[SentinelKitTests.EngineTests testEnrollmentLinksAreStrict]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.EngineTests testErasureStatus]' started.
+SENTINEL erasure status: {"arch":"aarch64","lock":{"detail":"mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"88a2110fb938af912240c67d45e82b260e02fe7055affe96cf8fb2126df447ec","vector_bits":128,"vector_registers":32}
+Test Case '-[SentinelKitTests.EngineTests testErasureStatus]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.EngineTests testImpersonatingTextIsQuarantined]' started.
+Test Case '-[SentinelKitTests.EngineTests testImpersonatingTextIsQuarantined]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.EngineTests testLinkVerdictForSafari]' started.
+Test Case '-[SentinelKitTests.EngineTests testLinkVerdictForSafari]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.EngineTests testLinkVerdictNeverLeaksTheURL]' started.
+Test Case '-[SentinelKitTests.EngineTests testLinkVerdictNeverLeaksTheURL]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.EngineTests testMessageFilterCategories]' started.
+Test Case '-[SentinelKitTests.EngineTests testMessageFilterCategories]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.EngineTests testNilEngineHandledGracefully]' started.
+Test Case '-[SentinelKitTests.EngineTests testNilEngineHandledGracefully]' passed (0.042 seconds).
+Test Case '-[SentinelKitTests.EngineTests testOutOfDateRegistryIsShownAndACurrentOneIsNot]' started.
+Test Case '-[SentinelKitTests.EngineTests testOutOfDateRegistryIsShownAndACurrentOneIsNot]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.EngineTests testRegistryNoticeWordsMatchAcrossPlatforms]' started.
+Test Case '-[SentinelKitTests.EngineTests testRegistryNoticeWordsMatchAcrossPlatforms]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.EngineTests testSharedTextIsCheckedAsAMessage]' started.
+Test Case '-[SentinelKitTests.EngineTests testSharedTextIsCheckedAsAMessage]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.EngineTests testShopCheckForSafariAndTheShareSheet]' started.
+Test Case '-[SentinelKitTests.EngineTests testShopCheckForSafariAndTheShareSheet]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.EngineTests testShopCheckReturnsErasedReceipt]' started.
+Test Case '-[SentinelKitTests.EngineTests testShopCheckReturnsErasedReceipt]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.EngineTests testWorkedExamplePasses]' started.
+Test Case '-[SentinelKitTests.EngineTests testWorkedExamplePasses]' passed (0.139 seconds).
+Test Suite 'EngineTests' passed at 2026-12-20 23:42:26.416.
+	 Executed 17 tests, with 0 failures (0 unexpected) in 0.248 (0.409) seconds
+Test Suite 'LinkGuardTests' started at 2026-12-20 23:42:26.417.
+Test Case '-[SentinelKitTests.LinkGuardTests testFakeStoreHasBrandSite]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testFakeStoreHasBrandSite]' passed (0.011 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testFileURLIsOk]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testFileURLIsOk]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testHTTPURLIsChecked]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testHTTPURLIsChecked]' passed (0.008 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testInstitutionRealLinkIsNotDanger]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testInstitutionRealLinkIsNotDanger]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testIsSingleLinkIdentification]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testIsSingleLinkIdentification]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testLegitStoreIsNotDanger]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testLegitStoreIsNotDanger]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testLinkOrShopForLegitSiteIsNotDanger]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testLinkOrShopForLegitSiteIsNotDanger]' passed (0.063 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testLinkOrShopReturnsShopWhenMoreSerious]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testLinkOrShopReturnsShopWhenMoreSerious]' passed (0.010 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testNilEngineReturnsError]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testNilEngineReturnsError]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testNilEngineShopVerdictReturnsError]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testNilEngineShopVerdictReturnsError]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testResultDoesNotLeakURL]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testResultDoesNotLeakURL]' passed (0.008 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testScamLinkIsDangerousOrCautious]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testScamLinkIsDangerousOrCautious]' passed (0.011 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testShortURLDoesNotCrash]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testShortURLDoesNotCrash]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testVerdictHasErasedFlag]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testVerdictHasErasedFlag]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.LinkGuardTests testVeryLongURLIsHandledGracefully]' started.
+Test Case '-[SentinelKitTests.LinkGuardTests testVeryLongURLIsHandledGracefully]' passed (0.003 seconds).
+Test Suite 'LinkGuardTests' passed at 2026-12-20 23:42:26.684.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.144 (0.267) seconds
+Test Suite 'MailWatchTests' started at 2026-12-20 23:42:26.685.
+Test Case '-[SentinelKitTests.MailWatchTests testCategoryIdentifierPrefix]' started.
+Test Case '-[SentinelKitTests.MailWatchTests testCategoryIdentifierPrefix]' passed (0.000 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testIsWatchingIsFalseAfterStop]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:88: -[SentinelKitTests.MailWatchTests testIsWatchingIsFalseAfterStop] : Test skipped - MailWatcher.start requires an app host with a main run loop
+Test Case '-[SentinelKitTests.MailWatchTests testIsWatchingIsFalseAfterStop]' skipped (0.001 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testLastCheckDateStartsNil]' started.
+Test Case '-[SentinelKitTests.MailWatchTests testLastCheckDateStartsNil]' passed (0.012 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testLastCheckResultStartsEmpty]' started.
+Test Case '-[SentinelKitTests.MailWatchTests testLastCheckResultStartsEmpty]' passed (0.021 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testNotificationAuthorizationStatusIsNonEmpty]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:72: -[SentinelKitTests.MailWatchTests testNotificationAuthorizationStatusIsNonEmpty] : Test skipped - UNUserNotificationCenter requires an app host
+Test Case '-[SentinelKitTests.MailWatchTests testNotificationAuthorizationStatusIsNonEmpty]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testRequestAuthorizationDoesNotCrash]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:102: -[SentinelKitTests.MailWatchTests testRequestAuthorizationDoesNotCrash] : Test skipped - UNUserNotificationCenter requires an app host
+Test Case '-[SentinelKitTests.MailWatchTests testRequestAuthorizationDoesNotCrash]' skipped (0.108 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testSharedIsSingleton]' started.
+Test Case '-[SentinelKitTests.MailWatchTests testSharedIsSingleton]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testStartIsIdempotent]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:55: -[SentinelKitTests.MailWatchTests testStartIsIdempotent] : Test skipped - MailWatcher.start requires an app host with a main run loop
+Test Case '-[SentinelKitTests.MailWatchTests testStartIsIdempotent]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testStartSetsIsWatching]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:27: -[SentinelKitTests.MailWatchTests testStartSetsIsWatching] : Test skipped - MailWatcher.start requires an app host with a main run loop
+Test Case '-[SentinelKitTests.MailWatchTests testStartSetsIsWatching]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.MailWatchTests testStopClearsIsWatching]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/MailWatchTests.swift:41: -[SentinelKitTests.MailWatchTests testStopClearsIsWatching] : Test skipped - MailWatcher.start requires an app host with a main run loop
+Test Case '-[SentinelKitTests.MailWatchTests testStopClearsIsWatching]' skipped (0.002 seconds).
+Test Suite 'MailWatchTests' passed at 2026-12-20 23:42:26.840.
+	 Executed 10 tests, with 6 tests skipped and 0 failures (0 unexpected) in 0.150 (0.155) seconds
+Test Suite 'MessageFilterTests' started at 2026-12-20 23:42:26.841.
+Test Case '-[SentinelKitTests.MessageFilterTests testEmptyBodyIsNone]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testEmptyBodyIsNone]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testFilterCategoryMatchesEngineVerdict]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testFilterCategoryMatchesEngineVerdict]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testGovernmentAgencyImpersonationIsJunk]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testGovernmentAgencyImpersonationIsJunk]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testImpersonatingSenderIsJunk]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testImpersonatingSenderIsJunk]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testIsProbeOnlyMatchesWrittenWord]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testIsProbeOnlyMatchesWrittenWord]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testLegitimateClaimWithWrongSenderIsJunk]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testLegitimateClaimWithWrongSenderIsJunk]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testNilEngineReturnsNone]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testNilEngineReturnsNone]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testOrdinaryFriendTextIsNone]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testOrdinaryFriendTextIsNone]' passed (0.029 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testProvenShortCodeIsTransaction]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testProvenShortCodeIsTransaction]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.MessageFilterTests testUnicodeAndEmojiBodyDoesNotCrash]' started.
+Test Case '-[SentinelKitTests.MessageFilterTests testUnicodeAndEmojiBodyDoesNotCrash]' passed (0.004 seconds).
+Test Suite 'MessageFilterTests' passed at 2026-12-20 23:42:26.913.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.066 (0.072) seconds
+Test Suite 'ScreenshotTextTests' started at 2026-12-20 23:42:26.913.
+Test Case '-[SentinelKitTests.ScreenshotTextTests testAFriendlyScreenshotAndABlankOne]' started.
+2026-12-20 23:42:27.161032-0600 xctest[16890:14828451] [coreml] Failed to get the home directory when checking model path.
+2026-12-20 23:42:27.294887-0600 xctest[16890:14828623] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-20 23:42:28.161681-0600 xctest[16890:14828623] fopen failed for data file: errno = 2 (No such file or directory)
+Test Case '-[SentinelKitTests.ScreenshotTextTests testAFriendlyScreenshotAndABlankOne]' passed (4.465 seconds).
+Test Case '-[SentinelKitTests.ScreenshotTextTests testTextInAScreenshotIsReadAndChecked]' started.
+SENTINEL screenshot check: read 2 lines, level danger
+Test Case '-[SentinelKitTests.ScreenshotTextTests testTextInAScreenshotIsReadAndChecked]' passed (6.912 seconds).
+Test Suite 'ScreenshotTextTests' passed at 2026-12-20 23:42:38.301.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 11.377 (11.388) seconds
+Test Suite 'ServiceTests' started at 2026-12-20 23:42:38.305.
+Test Case '-[SentinelKitTests.ServiceTests testCodeWordIsKeptAsAHashInTheKeychain]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:76: -[SentinelKitTests.ServiceTests testCodeWordIsKeptAsAHashInTheKeychain] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.ServiceTests testCodeWordIsKeptAsAHashInTheKeychain]' skipped (0.011 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testGuardianAlertsWaitOfflineAndStopForgetsTheKeys]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:12: -[SentinelKitTests.ServiceTests testGuardianAlertsWaitOfflineAndStopForgetsTheKeys] : Test skipped - no test relay running
+Test Case '-[SentinelKitTests.ServiceTests testGuardianAlertsWaitOfflineAndStopForgetsTheKeys]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testGuardianThroughTheObliviousRelay]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:12: -[SentinelKitTests.ServiceTests testGuardianThroughTheObliviousRelay] : Test skipped - no test relay running
+Test Case '-[SentinelKitTests.ServiceTests testGuardianThroughTheObliviousRelay]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testInboxCheckAgainstARealServer]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:99: -[SentinelKitTests.ServiceTests testInboxCheckAgainstARealServer] : Test skipped - no test IMAP server
+Test Case '-[SentinelKitTests.ServiceTests testInboxCheckAgainstARealServer]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testScamNumberReportThroughTheObliviousRelay]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:12: -[SentinelKitTests.ServiceTests testScamNumberReportThroughTheObliviousRelay] : Test skipped - no test relay running
+Test Case '-[SentinelKitTests.ServiceTests testScamNumberReportThroughTheObliviousRelay]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testSecretsLiveInTheKeychainNotInSettings]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:46: -[SentinelKitTests.ServiceTests testSecretsLiveInTheKeychainNotInSettings] : Test skipped - Keychain needs an app host in the iOS Simulator (-34018)
+Test Case '-[SentinelKitTests.ServiceTests testSecretsLiveInTheKeychainNotInSettings]' skipped (0.018 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testSettingsRefusePlainHttpElsewhere]' started.
+Test Case '-[SentinelKitTests.ServiceTests testSettingsRefusePlainHttpElsewhere]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testShopReportAndDomainAgeThroughTheObliviousRelay]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/ServiceTests.swift:12: -[SentinelKitTests.ServiceTests testShopReportAndDomainAgeThroughTheObliviousRelay] : Test skipped - no test relay running
+Test Case '-[SentinelKitTests.ServiceTests testShopReportAndDomainAgeThroughTheObliviousRelay]' skipped (0.002 seconds).
+Test Case '-[SentinelKitTests.ServiceTests testVerifyCallerWithoutAService]' started.
+Test Case '-[SentinelKitTests.ServiceTests testVerifyCallerWithoutAService]' passed (0.024 seconds).
+Test Suite 'ServiceTests' passed at 2026-12-20 23:42:38.393.
+	 Executed 9 tests, with 7 tests skipped and 0 failures (0 unexpected) in 0.065 (0.088) seconds
+Test Suite 'SharedStateTests' started at 2026-12-20 23:42:38.394.
+Test Case '-[SentinelKitTests.SharedStateTests testProbeMatchesOnlyTheWordTheAppWrote]' started.
+Test Case '-[SentinelKitTests.SharedStateTests testProbeMatchesOnlyTheWordTheAppWrote]' passed (0.065 seconds).
+Test Suite 'SharedStateTests' passed at 2026-12-20 23:42:38.462.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.065 (0.068) seconds
+Test Suite 'SignalAndReportTests' started at 2026-12-20 23:42:38.462.
+Test Case '-[SentinelKitTests.SignalAndReportTests testAfterOutcomeRecordsCheck]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testAfterOutcomeRecordsCheck]' passed (0.016 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testMultipleOutcomesAccumulate]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testMultipleOutcomesAccumulate]' passed (0.121 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordBlockedCheckAppearsInSummary]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordBlockedCheckAppearsInSummary]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordVerifiedCheckAppearsInSummary]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordVerifiedCheckAppearsInSummary]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordWarnedCheckAppearsInSummary]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testRecordWarnedCheckAppearsInSummary]' passed (0.043 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testResetWeeklyReportClearsCounts]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testResetWeeklyReportClearsCounts]' passed (0.010 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeHandlesMalformedJSON]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeHandlesMalformedJSON]' passed (0.099 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeIgnoresDeliverDecision]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeIgnoresDeliverDecision]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeMapsQuarantineToHigh]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeMapsQuarantineToHigh]' passed (0.039 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeMapsWarnToElevated]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalFromOutcomeMapsWarnToElevated]' passed (0.009 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalNoRelayReturnsFalse]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSubmitSignalNoRelayReturnsFalse]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testSummaryContainsPrivacyStatement]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testSummaryContainsPrivacyStatement]' passed (0.007 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testWeeklySummaryNeverContainsMessageContent]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testWeeklySummaryNeverContainsMessageContent]' passed (0.117 seconds).
+Test Case '-[SentinelKitTests.SignalAndReportTests testWeeklySummaryStartsEmpty]' started.
+Test Case '-[SentinelKitTests.SignalAndReportTests testWeeklySummaryStartsEmpty]' passed (0.005 seconds).
+Test Suite 'SignalAndReportTests' passed at 2026-12-20 23:42:38.962.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.486 (0.499) seconds
+Test Suite 'ThresholdIntelTests' started at 2026-12-20 23:42:38.962.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumberConvertsFormats]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumberConvertsFormats]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumbersArePositive]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumbersArePositive]' passed (0.130 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumbersSurviveRestart]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testBlockingNumbersSurviveRestart]' passed (0.008 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportedSenderTextIsNotVerifiedTransaction]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportedSenderTextIsNotVerifiedTransaction]' passed (0.006 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportNumberNoRelayThrows]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportNumberNoRelayThrows]' passed (0.016 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportNumberValidFormatAccepted]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportNumberValidFormatAccepted]' passed (0.011 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportStoreNoRelayThrows]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testReportStoreNoRelayThrows]' passed (0.103 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testSubmitSignalFromAllowOutcomeIsQuiet]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testSubmitSignalFromAllowOutcomeIsQuiet]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testSubmitSignalLevelNoneReturnsQuietly]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testSubmitSignalLevelNoneReturnsQuietly]' passed (0.011 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testUnknownNumberProducesNormalVerdict]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testUnknownNumberProducesNormalVerdict]' passed (0.009 seconds).
+Test Case '-[SentinelKitTests.ThresholdIntelTests testWeeklyReportAccumulatesAcrossTypes]' started.
+Test Case '-[SentinelKitTests.ThresholdIntelTests testWeeklyReportAccumulatesAcrossTypes]' passed (0.301 seconds).
+Test Suite 'ThresholdIntelTests' passed at 2026-12-20 23:42:39.916.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.598 (0.954) seconds
+Test Suite 'VerifyCallerTests' started at 2026-12-20 23:42:39.916.
+Test Case '-[SentinelKitTests.VerifyCallerTests testResultAlwaysHasHeadline]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testResultAlwaysHasHeadline]' passed (0.008 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testResultAlwaysHasResultKey]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testResultAlwaysHasResultKey]' passed (0.047 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV1UnknownNumberNoClaimIsUnknown]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV1UnknownNumberNoClaimIsUnknown]' passed (0.083 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV2HeadlineIncludesSafeRoutePhone]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV2HeadlineIncludesSafeRoutePhone]' passed (0.099 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV2KnownInstitutionNumberNotEnrolledIsCannotConfirm]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV2KnownInstitutionNumberNotEnrolledIsCannotConfirm]' passed (0.065 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV3GarbageNumberThrows]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV3GarbageNumberThrows]' passed (0.003 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV4TooShortNumberThrows]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV4TooShortNumberThrows]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV5MatchingClaimNotEnrolledIsCannotConfirm]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV5MatchingClaimNotEnrolledIsCannotConfirm]' passed (0.020 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testV6EnrolledNumberOfflineIsCannotConfirm]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testV6EnrolledNumberOfflineIsCannotConfirm]' passed (0.048 seconds).
+Test Case '-[SentinelKitTests.VerifyCallerTests testVerifyCallerCompletesWithinTimeout]' started.
+Test Case '-[SentinelKitTests.VerifyCallerTests testVerifyCallerCompletesWithinTimeout]' passed (0.017 seconds).
+Test Suite 'VerifyCallerTests' passed at 2026-12-20 23:42:40.578.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.394 (0.662) seconds
+Test Suite 'VoiceTests' started at 2026-12-20 23:42:40.578.
+Test Case '-[SentinelKitTests.VoiceTests testAllContradictionCodesHaveDistinctReasons]' started.
+Test Case '-[SentinelKitTests.VoiceTests testAllContradictionCodesHaveDistinctReasons]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testCarrierSaysSpoofedHasReason]' started.
+Test Case '-[SentinelKitTests.VoiceTests testCarrierSaysSpoofedHasReason]' passed (0.002 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseHasMultipleParts]' started.
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseHasMultipleParts]' passed (0.008 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseIsDifferentEachTime]' started.
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseIsDifferentEachTime]' passed (0.005 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseIsNonEmpty]' started.
+Test Case '-[SentinelKitTests.VoiceTests testChallengePhraseIsNonEmpty]' passed (0.059 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testSTIRFailedCallIsNotConfirmedSafe]' started.
+Test Case '-[SentinelKitTests.VoiceTests testSTIRFailedCallIsNotConfirmedSafe]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testSTIRPassedDoesNotFlagCall]' started.
+Test Case '-[SentinelKitTests.VoiceTests testSTIRPassedDoesNotFlagCall]' passed (0.004 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testUnprovenAgentClaimHasReason]' started.
+Test Case '-[SentinelKitTests.VoiceTests testUnprovenAgentClaimHasReason]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierCancelDoesNotCrash]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VoiceTests.swift:128: -[SentinelKitTests.VoiceTests testWeeklyReportNotifierCancelDoesNotCrash] : Test skipped - UNUserNotificationCenter requires an app host
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierCancelDoesNotCrash]' skipped (0.386 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierIdentifier]' started.
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierIdentifier]' passed (0.001 seconds).
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierScheduleIfNeededDoesNotCrash]' started.
+/Users/kathy/Sentinel/apple/Tests/SentinelKitTests/VoiceTests.swift:136: -[SentinelKitTests.VoiceTests testWeeklyReportNotifierScheduleIfNeededDoesNotCrash] : Test skipped - UNUserNotificationCenter requires an app host
+Test Case '-[SentinelKitTests.VoiceTests testWeeklyReportNotifierScheduleIfNeededDoesNotCrash]' skipped (0.001 seconds).
+Test Suite 'VoiceTests' passed at 2026-12-20 23:42:41.720.
+	 Executed 11 tests, with 2 tests skipped and 0 failures (0 unexpected) in 0.474 (1.142) seconds
+Test Suite 'SentinelKitTests.xctest' passed at 2026-12-20 23:42:41.720.
+	 Executed 131 tests, with 19 tests skipped and 0 failures (0 unexpected) in 14.529 (16.238) seconds
+Test Suite 'All tests' passed at 2026-12-20 23:42:41.721.
+	 Executed 131 tests, with 19 tests skipped and 0 failures (0 unexpected) in 14.529 (16.243) seconds
+2026-12-20 23:42:42.473 xcodebuild[16655:14826164] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-20 23:42:42.540 xcodebuild[16655:14826164] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-20 23:42:42.965 xcodebuild[16655:14826164] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-20 23:42:48.463 xcodebuild[16655:14826164] [MT] IDETestOperationsObserverDebug: 41.711 elapsed -- Testing started completed.
+2026-12-20 23:42:48.463 xcodebuild[16655:14826164] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-20 23:42:48.463 xcodebuild[16655:14826164] [MT] IDETestOperationsObserverDebug: 41.711 sec, +41.711 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/kathy/Library/Developer/Xcode/DerivedData/apple-celmdcgdymrabfgtzlttkeyzfkek/Logs/Test/Test-SentinelKit-2026.12.20_23-42-01--0600.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

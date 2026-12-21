@@ -4809,6 +4809,7 @@ dependencies = [
  "keyring",
  "qrcode",
  "rqrr",
+ "sentinel-core",
  "sentinel-ffi",
  "sentinel-mail",
  "sentinel-oblivious",

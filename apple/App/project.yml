@@ -13,6 +13,9 @@ targets:
       path: Sentinel.entitlements
       properties:
         com.apple.security.application-groups: [group.com.projectrobz.sentinel]
+        # Push notifications: activates once the app is signed with the developer account.
+        # Set to "production" for App Store builds (Xcode automatic signing handles this).
+        aps-environment: development
     platform: iOS
     sources:
       - Sources
@@ -21,6 +24,9 @@ targets:
         buildPhase: resources
       # open-source notices (scripts/notices/generate.py)
       - path: Notices/third-party-notices.txt
+        buildPhase: resources
+      # app icon and color assets
+      - path: Sources/Assets.xcassets
         buildPhase: resources
     dependencies:
       - package: SentinelKit
@@ -32,10 +38,24 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Sentinel
-        UILaunchScreen: {}
+        # Branded launch screen: dark navy background with the Sentinel shield icon.
+        # iOS generates the launch screen from these keys without a storyboard.
+        UILaunchScreen:
+          UIColorName: SentinelLaunchBackground
+          UIImageName: SentinelLaunchIcon
+          UIImageRespectsSafeAreaInsets: true
         CFBundleURLTypes:
           - CFBundleURLName: com.projectrobz.sentinel.enroll
             CFBundleURLSchemes: [sentinel]
+        # App Store compliance: standard encryption only (TLS/AES); no proprietary encryption
+        ITSAppUsesNonExemptEncryption: false
+        # Support and privacy URLs (required by App Store Connect)
+        NSHumanReadableCopyright: "Copyright © 2026 Project ROBZ / K6 Labs"
+        # LocalAuthentication (Face ID / Touch ID) usage description: required when calling
+        # LAContext.evaluatePolicy on iPhone (caller verification, approve-with-biometric).
+        NSFaceIDUsageDescription: "Sentinel uses Face ID to confirm it is really you before approving a call to your institution."
+        # Camera: required for the QR code scanner (link checking and enrollment).
+        NSCameraUsageDescription: "Sentinel uses the camera to scan QR codes. The image is processed on this phone and never sent anywhere."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel

@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100vw;height:100vh;overflow:hidden;background:#0a1628;font-family:-apple-system,'SF Pro Display',system-ui,sans-serif;color:#fff}
+.frame{width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;padding:3vh 7vw 2.5vh}
+.headline{font-size:clamp(22px,7vw,76px);font-weight:800;line-height:1.1;text-align:center;letter-spacing:-.02em;margin-bottom:2.5vh}
+.phone-wrap{width:55vw;flex:1;display:flex;justify-content:center;min-height:0}
+.phone{width:100%;aspect-ratio:360/780;background:#1a2744;border-radius:5vw;border:1px solid rgba(255,255,255,.12);overflow:hidden;display:flex;flex-direction:column;padding:5% 4%;box-shadow:0 6vh 16vh rgba(0,0,0,.7)}
+.phone-bar{height:5%;display:flex;align-items:center;justify-content:space-between;font-size:3%;color:rgba(255,255,255,.5);flex-shrink:0}
+.phone-title{font-size:5%;font-weight:700;margin:4% 0 3%}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:3%;padding:4%;margin-bottom:3%;font-size:3.2%}
+.card-label{font-size:2.6%;color:rgba(255,255,255,.45);margin-bottom:1.5%}
+.card-value{font-weight:600;line-height:1.4}
+.pill{display:inline-block;padding:.4% 2%;border-radius:999px;font-size:2.4%;font-weight:600;margin-bottom:1.5%}
+.pill-green{background:rgba(22,163,74,.2);color:#4ade80;border:1px solid rgba(22,163,74,.3)}
+.pill-red{background:rgba(180,35,24,.2);color:#f87171;border:1px solid rgba(180,35,24,.3)}
+.pill-blue{background:rgba(29,78,216,.25);color:#93c5fd;border:1px solid rgba(29,78,216,.3)}
+.btn{width:100%;padding:3%;border-radius:2.5%;font-size:3.2%;font-weight:600;text-align:center;margin-top:2%;border:0}
+.btn-blue{background:#1d4ed8;color:#fff}.btn-ghost{background:rgba(255,255,255,.08);color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.12)}
+.row{display:flex;align-items:center;gap:3%;margin-bottom:2.5%}
+.icon-circle{width:8%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:4%;flex-shrink:0;background:#193565;border:1px solid rgba(29,78,216,.4)}
+.brand{font-size:clamp(9px,2.2vw,24px);color:rgba(255,255,255,.35);text-align:center;margin-top:1.5vh;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+</style></head><body>
+<div class="frame">
+<h1 class="headline">Calls screened<br>at the moment they ring</h1>
+<div class="phone-wrap"><div class="phone">
+<div class="phone-bar"><span>12:34</span><span>⚡</span></div>
+<div class="phone-title">Incoming call</div>
+<div class="card" style="border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.08)">
+<div class="card-label" style="color:#4ade80">✓ CONFIRMED, Harbor Financial</div>
+<div class="card-value" style="font-size:2.8%;color:rgba(255,255,255,.65)">The institution's own record confirms this call. Checked in 8 ms.</div>
+</div>
+<div class="card"><div class="card-label">Caller</div><div class="card-value">+1 800 555 0142</div></div>
+<div class="card" style="font-size:2.6%;color:rgba(255,255,255,.45)">Call carrier confirmed: not spoofed. STIR/SHAKEN: passed.</div>
+<div class="btn btn-blue">Answer</div>
+<div class="btn btn-ghost" style="margin-top:2%">Silence</div>
+</div></div>
+<div class="brand">Sentinel · Project ROBZ</div>
+</div></body></html>

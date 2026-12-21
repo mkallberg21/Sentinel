@@ -109,10 +109,10 @@ A result can leave the check only after the read-back finds no leftover data. If
 | Piece | What it does |
 |---|---|
 | **Oblivious relay** (Oblivious HTTP, RFC 9458) | Devices fetch beacons, the registry and scam intel through a relay, so neither the institution nor Sentinel learns which device asked |
-| **Signed registry** | Lists institutions with their domains, numbers and keys, signed with **hybrid P-256 + ML-DSA-65 (post-quantum)** signatures. Older registry versions and revoked keys are refused, even offline |
+| **Signed registry** | Lists institutions with their domains, numbers and keys, signed with **hybrid P-256 + ML-DSA-65 (post-quantum)** signatures. Older registry versions and revoked keys are refused, even offline. On an Android emulator kept offline while a release revoking an institution's key was published, the phone refused that institution's next beacon once it synced (`docs/evidence/m3/`); not yet run on a real phone |
 | **Family Guardian relay** | Each alert is signed by the device, encrypted so only the guardian can read it, and padded to one size, so the relay cannot tell an alert from a summary |
 | **Guardian range proofs** | Each daily summary carries a **zero-knowledge proof (Bulletproofs)** that the counts fall in a range (none, 1 to 4, 5 to 19, 20 or more), tied to that guardian and that alert so it cannot be reused. The largest alert is 3,355 of 4,096 bytes. On a PC a proof takes about 0.29 s to make and 0.16 s to check |
-| **Threshold intel** | A scam store or scam number is published only after enough independent reporters agree. Reports count only from keys at least a day old, and only once per network. Reporters register with proof of work |
+| **Threshold intel** | A scam store or scam number is published only after enough independent reporters agree. Reports count only from keys at least a day old, and only once per network. Reporters register with proof of work. Tested with k = 3: a scam store's or scam number's fingerprint reported by 2 devices stays unpublished after 0 to 30 days, a repeat report from the same device does not count, and the third device publishes it (`docs/evidence/m5/`) |
 | **Watchtower** | Turns public breach news into signed threat advisories every six hours. An advisory ships only if it holds no legitimate message in the test library |
 
 ---
@@ -132,13 +132,17 @@ Every figure below comes from a command in this repository, and each row says wh
 | **Worked example** from the solution design: scam text, spoofed call, lookalike link, guardian, and controls | **88 of 88 checks pass**, run on the Android app (emulator) and the desktop app (`docs/evidence/m1/core-recordings.log`) |
 | **Erasure on real ARM64 hardware** | Apple Silicon: 62 of 62 checks, no data left behind. Pixel 9, Galaxy S24 and moto g(30): all pass, with read-back in locked memory |
 | **Injected erasure faults** (zeroing skipped or partial) | Both caught by the read-back and refused |
+| **Memory dump after the chain window** (Windows, full-memory dumps) | **0 earlier chain tokens in 10 of 10 runs** once the rotating key's window ended, and none of the planted message text, link or numbers; a control dump while the key is live finds all 5 tokens. The first runs found 1 to 3 tokens left in 7 of 10 runs (finding F-26, fixed: token lists are now wiped when freed) |
+| **Network capture** (Android 15 emulator, about 15 minutes) | While texts and calls arrived, Sentinel sent nothing; when the person checked a link, only the bare site name left, as disclosed. 232 search patterns found nothing else, and a planted control was caught. Not yet run: a full test day on a real phone |
+| **Guardian device review** (Android 15 emulator) | The guardian received the worked example's alert through the Sentinel service and oblivious relay; its stored settings, key store entries and screen held none of the scam's wording, institution name, link or numbers, and a planted control was found. Not yet run on two real phones |
 
 > [!NOTE]
 > **Voice clone detection is still in progress.**
-> - **Shipped model (v3):** catches about 50% of unseen synthetic voices in the ASVspoof 2019 benchmark at 0.2% false alarms. That is below the proposed target of 80% caught at 2% false alarms, and the model does not carry over to modern commercial voices.
+> - **Shipped model (v3):** catches about 50% of unseen synthetic voices in the ASVspoof 2019 benchmark at 0.2% false alarms. That is below the signed target of 80% caught at 2% false alarms, and the model does not carry over to modern commercial voices.
 > - **v5 (fine-tuned speech models, not adopted):** the best caught 98% of unseen voice clones on its blind test, but flagged 3.3% (clean) to 16% (phone band) of real meeting and public speech, above the 2% limit.
 > - **v6 (more real room and phone-line speech, not adopted):** real speech flagged on its blind test fell to 1.3% to 2.5%, but only 47% to 59% of clones from an unseen cloning system were caught.
-> - **How they were judged:** plan, data and adoption rule were committed before training, and each test set was scored once. v3 stays in the desktop app. Next: more and newer cloning systems in training, with a new unseen blind test.
+> - **Against the signed target** (at least 80% caught with at most 2% of real speech flagged, held-out ASVspoof 2019, clean): the shipped v3 does not meet it. v6 meets it as written (97.9% caught at 0.0% flagged) but fails our stricter blind-test rule, so it is not adopted and the milestone 5 voice item is not met.
+> - **How they were judged:** plan, data and adoption rule were committed before training, and each test set was scored once. v3 stays in the desktop app. Next: a planned round with more and newer cloning systems in training and a new unseen blind test (`docs/VOICE-V7-PLAN.md`, waiting for budget approval).
 
 ---
 
@@ -162,7 +166,7 @@ Every figure below comes from a command in this repository, and each row says wh
 
 ## Status
 
-Overall: about **63%** of milestones 1 to 5, weighted by each milestone's value ([docs/MILESTONE-STATUS.md](docs/MILESTONE-STATUS.md)). The percentages measure build progress; formal sign-off is tracked separately in the status file.
+Overall: about **64%** of milestones 1 to 5, weighted by each milestone's value ([docs/MILESTONE-STATUS.md](docs/MILESTONE-STATUS.md)). The percentages measure build progress; formal sign-off is tracked separately in the status file.
 
 | # | Milestone | Built |
 |---|---|---|
@@ -170,10 +174,12 @@ Overall: about **63%** of milestones 1 to 5, weighted by each milestone's value 
 | 2 | Shared core, Android and desktop | 70% |
 | 3 | Contact beacon and institution toolkit | 80% |
 | 4 | iOS app | 40% |
-| 5 | Guardian, threshold intel, VoIP voice | 65% |
+| 5 | Guardian, threshold intel, VoIP voice | 70% |
 | 6 | Audit, pilot and launch | 10% |
 
 Milestone 1 is now scored against the 10 items of its sign-off checklist (none signed yet; 3 have complete evidence). Its evidence pack is in `docs/evidence/m1/`: a CI pipeline log, recordings of the shared core in the Android and desktop apps (iPhone still to record), a key ceremony procedure rehearsed on SoftHSM (`docs/KEY-CEREMONY.md`), and filing and hosting packages (`docs/STORE-ACCOUNTS.md`, `docs/HOSTING-AND-HSM-OPTIONS.md`).
+
+Evidence packs for milestones 2, 3 and 5 map every sign-off item (`docs/evidence/m2/`, `m3/`, `m5/`). Met: the memory dump (milestone 2), the revocation honored by a phone that was offline (milestone 3, emulator), the guardian device review (emulator) and the threshold test (milestone 5). Partly met or open: the network capture over a full day on a real phone, real-phone runs, Play approval, delivery to a pilot institution, and the voice target.
 
 These items need outside parties rather than code:
 - the Google Play organization account and Play approval;
