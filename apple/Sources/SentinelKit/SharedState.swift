@@ -28,4 +28,26 @@ public enum SharedState {
     }
 
     public static let probeNumber: Int64 = 12_025_550_100
+
+    // MARK: - Call Directory blocking numbers
+
+    /// Phone numbers (E.164 strings) that have been reported and confirmed as scam
+    /// numbers, written by the app after refreshing reported-number lists so that
+    /// the Call Directory extension can block them without network access.
+    public static func writeBlockingNumbers(_ numbers: [String]) {
+        store?.set(numbers, forKey: "blocking-numbers")
+    }
+
+    public static func readBlockingNumbers() -> [String] {
+        store?.stringArray(forKey: "blocking-numbers") ?? []
+    }
+
+    /// Converts an E.164 or formatted number string to the Int64 required by iOS
+    /// Call Directory blocking. Returns nil when the string contains fewer than
+    /// 7 digits (not a valid phone number).
+    public static func blockingNumber(from string: String) -> Int64? {
+        let digits = string.filter(\.isNumber)
+        guard digits.count >= 7, let v = Int64(digits.suffix(15)) else { return nil }
+        return v
+    }
 }
