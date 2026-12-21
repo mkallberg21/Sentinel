@@ -46,6 +46,8 @@ targets:
         # LocalAuthentication (Face ID / Touch ID) usage description — required when calling
         # LAContext.evaluatePolicy on iPhone (caller verification, approve-with-biometric).
         NSFaceIDUsageDescription: "Sentinel uses Face ID to confirm it is really you before approving a call to your institution."
+        # Camera — required for the QR code scanner (link checking and enrollment).
+        NSCameraUsageDescription: "Sentinel uses the camera to scan QR codes. The image is processed on this phone and never sent anywhere."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel

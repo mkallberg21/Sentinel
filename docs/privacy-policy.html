@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Sentinel</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.65;
+      color: #1a1a1a;
+      background: #fff;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .meta {
+      font-size: 0.875rem;
+      color: #666;
+      margin-bottom: 48px;
+    }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-top: 40px;
+      margin-bottom: 10px;
+      color: #111;
+    }
+
+    p {
+      margin-bottom: 14px;
+      color: #333;
+    }
+
+    ul {
+      margin: 0 0 14px 0;
+      padding-left: 24px;
+    }
+
+    li {
+      margin-bottom: 6px;
+      color: #333;
+    }
+
+    .pill {
+      display: inline-block;
+      background: #e8f5e9;
+      color: #2e7d32;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.03em;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .pill.none {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px;
+      font-size: 0.9rem;
+    }
+
+    th {
+      text-align: left;
+      font-weight: 600;
+      padding: 10px 12px;
+      background: #f5f5f5;
+      border-bottom: 2px solid #ddd;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eee;
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .yes { color: #2e7d32; font-weight: 600; }
+    .no  { color: #1565c0; font-weight: 600; }
+
+    a { color: #0066cc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    hr {
+      border: none;
+      border-top: 1px solid #eee;
+      margin: 48px 0 32px;
+    }
+
+    footer {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: 48px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Privacy Policy</h1>
+  <p class="meta">Sentinel &mdash; last updated December 2026</p>
+
+  <p>
+    Sentinel is built around one idea: your phone checks for scams; nothing about you or
+    your messages has to leave the device to do it. This policy says what that means in
+    practice.
+  </p>
+
+  <h2>Checks run on your phone</h2>
+  <p>
+    Every call label, text filter, link check, photo scan, inbox scan, and device safety
+    scan runs on your phone, inside a protected memory region. That region is erased and
+    verified before you see the result. No message, phone number, subject line, sender
+    address, or photo is sent to Sentinel's service or any third party.
+  </p>
+
+  <h2>What goes to Sentinel's service &mdash; and what doesn't</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Feature</th>
+        <th>What leaves your phone</th>
+        <th>What stays on your phone</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Link Guard / Shop Check</strong></td>
+        <td>The bare domain name only (e.g. <em>example.com</em>), through the privacy relay so the service never sees your IP address.</td>
+        <td>The full URL, your identity, the page content.</td>
+      </tr>
+      <tr>
+        <td><strong>Scam report</strong></td>
+        <td>A keyed fingerprint of the scam site or phone number, with a proof-of-work token. Sent through the privacy relay.</td>
+        <td>Your identity, your IP address, your contact list.</td>
+      </tr>
+      <tr>
+        <td><strong>Call labels / SMS filter</strong></td>
+        <td>Nothing. The extension runs entirely on-device.</td>
+        <td>All calls, numbers and messages.</td>
+      </tr>
+      <tr>
+        <td><strong>Inbox Check</strong></td>
+        <td>Nothing. Mail goes from your mail server directly to your phone over a standard encrypted IMAP connection. Sentinel's service is not involved.</td>
+        <td>All email content and credentials.</td>
+      </tr>
+      <tr>
+        <td><strong>Photo Check</strong></td>
+        <td>Nothing. OCR runs on-device using Apple's Vision framework.</td>
+        <td>All photos.</td>
+      </tr>
+      <tr>
+        <td><strong>Family Guardian alerts</strong></td>
+        <td>A sealed envelope, encrypted on your phone for your guardian's device only. Sentinel's service stores and forwards it but cannot read its contents. The envelope contains no identifying information about you.</td>
+        <td>The underlying scam verdict, your message, the caller's number.</td>
+      </tr>
+      <tr>
+        <td><strong>Verify Caller / Safe Code</strong></td>
+        <td>Your institution's short reference (derived from your enrollment token), through the privacy relay. Never your name, number or account details.</td>
+        <td>Your identity and all call content.</td>
+      </tr>
+      <tr>
+        <td><strong>Fraud team alert</strong></td>
+        <td>Your institution's short reference, with the alert kind ("suspicious" or "scammed"). No message text, no call number.</td>
+        <td>Everything else.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>The privacy relay</h2>
+  <p>
+    When Sentinel sends anything to its service, it routes the request through an oblivious
+    relay conforming to RFC&nbsp;9458 (OHTTP). The relay sees your IP address but not the
+    request content. The service sees the request content but not your IP address. Neither
+    side has both. Sentinel never builds a user profile.
+  </p>
+
+  <h2>Data Sentinel does not collect</h2>
+  <p>Sentinel does not collect, store or transmit:</p>
+  <ul>
+    <li>Your name, email address, phone number, or any contact information</li>
+    <li>Your location</li>
+    <li>Your contacts or call history</li>
+    <li>Your messages or their contents</li>
+    <li>Your browsing history or search history</li>
+    <li>Advertising identifiers or device identifiers linked to you</li>
+    <li>Crash logs, diagnostics, or analytics sent to Sentinel or any analytics service</li>
+    <li>Health, financial, or any other sensitive personal information</li>
+  </ul>
+
+  <h2>Tracking <span class="pill none">None</span></h2>
+  <p>
+    Sentinel does not track you across other apps or websites. It contains no advertising
+    SDK, no analytics SDK, and no third-party data broker integration. Its App Store privacy
+    manifest declares no tracking, confirmed by Apple's App Privacy Report.
+  </p>
+
+  <h2>What is stored on your phone</h2>
+  <p>
+    Sentinel stores your enrollment tokens, guardian pairing keys, mail account credentials
+    (password in the system Keychain), and local settings in <em>UserDefaults</em> and the
+    iOS Keychain. This data never leaves the device except through the specific mechanics
+    described above. It is protected by iOS data-protection and Face ID / PIN access
+    controls.
+  </p>
+
+  <h2>Family Guardian — a note on design</h2>
+  <p>
+    When a high-risk scam reaches you, your guardian receives a sealed alert. The alert is
+    generated and encrypted on your phone before it is queued. The only information it
+    carries is a risk level and a timestamp — not the message, the caller's number, the
+    institution's name, or your identity. Your guardian sees that something risky happened
+    today; they do not see what it was or who was involved.
+  </p>
+  <p>
+    Sentinel's service stores these envelopes only until your guardian's device picks them
+    up. It cannot decrypt them. No copy is retained after delivery.
+  </p>
+
+  <h2>Household (multi-guardian pairing)</h2>
+  <p>
+    One caregiver can look after up to five people, and one person can have up to three
+    guardians. All pairing keys are generated on the respective devices and stored locally.
+    The person labels you give protected people (e.g. "Mum") are stored only on your phone
+    and never sent anywhere.
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    Sentinel is not directed at children and does not knowingly collect information from
+    anyone under 13. The app carries a 4+ age rating because it contains no age-restricted
+    content, not because it is designed for children.
+  </p>
+
+  <h2>Your data at institutions</h2>
+  <p>
+    When you enroll with a bank or credit union, they hold a record that your device is
+    enrolled. That relationship is governed by the institution's own privacy policy.
+    Sentinel does not hold your account information. If you unenroll within the app, your
+    local key is deleted; contact the institution to remove their enrollment record.
+  </p>
+
+  <h2>Deleting your data</h2>
+  <p>
+    Use <strong>Settings &rarr; Delete all my data</strong> in the app to erase all local
+    keys, pairings, enrollment tokens, and preferences from this phone. This cannot be
+    undone. Sealed guardian alerts already delivered to Sentinel's service may remain there
+    until your guardian's device collects them; they cannot be read by anyone.
+  </p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    If we make a material change to what data leaves your phone or how it is used, we will
+    update this page and change the date at the top. We will not send a notification for
+    minor clarifications. The authoritative version is always at
+    <a href="https://sentinel.projectrobz.com/privacy">sentinel.projectrobz.com/privacy</a>.
+  </p>
+
+  <hr>
+
+  <h2>Contact</h2>
+  <p>
+    Questions or requests about this policy:<br>
+    <a href="mailto:privacy@projectrobz.com">privacy@projectrobz.com</a>
+  </p>
+  <p>
+    Support:<br>
+    <a href="https://sentinel.projectrobz.com/support">sentinel.projectrobz.com/support</a>
+  </p>
+
+  <footer>
+    &copy; 2026 Project Robz. Sentinel is not affiliated with any financial institution
+    mentioned in its registry.
+  </footer>
+
+</body>
+</html>

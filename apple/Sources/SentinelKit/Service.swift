@@ -509,6 +509,117 @@ public final class SentinelService {
         }
     }
 
+    // MARK: Household (multi-pairing, docs/GUARDIAN.md)
+
+    /// Names of people this device looks after, stored only on this caregiver's phone.
+    /// Each name corresponds to the same-index entry in guardianSides.
+    public var guardedNames: [String] {
+        get { defaults.stringArray(forKey: "sentinel.guardian.names") ?? [] }
+        set { defaults.set(Array(newValue.prefix(5)), forKey: "sentinel.guardian.names") }
+    }
+
+    /// All guardian pairings this device has (I look after these people; up to 5).
+    /// Stored as a JSON array of stateJson strings in the Keychain.
+    public var guardianSides: [GuardianSide] {
+        get {
+            guard let json = secret("sentinel.guardian.sides"),
+                  let arr = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String] else {
+                // Fall back to single-entry for backward compat
+                return guardianSide.map { [$0] } ?? []
+            }
+            return arr.compactMap { try? GuardianSide.fromState(stateJson: $0) }
+        }
+        set {
+            let jsons = newValue.compactMap { $0.stateJson() }
+            if let d = try? JSONSerialization.data(withJSONObject: jsons) {
+                keep("sentinel.guardian.sides", String(decoding: d, as: UTF8.self))
+            }
+            // Keep single-entry alias for backward compat
+            guardianSide = newValue.first
+        }
+    }
+
+    /// All sender pairings this device has (people who look after me; up to 3).
+    public var guardianSenders: [GuardianSender] {
+        get {
+            guard let json = secret("sentinel.guardian.senders"),
+                  let arr = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String] else {
+                return guardianSender.map { [$0] } ?? []
+            }
+            return arr.compactMap { try? GuardianSender.fromState(stateJson: $0) }
+        }
+        set {
+            let jsons = newValue.compactMap { $0.stateJson() }
+            if let d = try? JSONSerialization.data(withJSONObject: jsons) {
+                keep("sentinel.guardian.senders", String(decoding: d, as: UTF8.self))
+            }
+            guardianSender = newValue.first
+        }
+    }
+
+    /// Add a new protected person with an optional local name (up to 5 total).
+    /// Returns the pairing URI to show to the person.
+    @discardableResult
+    public func addProtectedPerson(name: String = "") -> String? {
+        var sides = guardianSides
+        guard sides.count < 5 else { return nil }
+        let s = GuardianSide.generate()
+        sides.append(s)
+        guardianSides = sides
+        var names = guardedNames
+        while names.count < sides.count - 1 { names.append("") }
+        names.append(name.isEmpty ? "Person \(sides.count)" : name)
+        guardedNames = names
+        return s.pairingUri()
+    }
+
+    /// Remove the protected person at index i, stopping their guardian role.
+    public func removeProtectedPerson(at index: Int) {
+        var sides = guardianSides
+        var names = guardedNames
+        guard sides.indices.contains(index) else { return }
+        sides.remove(at: index)
+        if names.indices.contains(index) { names.remove(at: index) }
+        guardianSides = sides
+        guardedNames = names
+    }
+
+    /// Add a new guardian for this person (up to 3 total). Returns the code to verify on the other phone.
+    public func addGuardian(link: String) async throws -> String {
+        var senders = guardianSenders
+        guard senders.count < 3 else { throw Failure.network("A person can have at most 3 guardians.") }
+        let s = try GuardianSender.pair(uri: link)
+        _ = try await ok("POST", "/v1/guardian/\(s.mailbox())", body: s.paired(now: Sentinel.now()))
+        senders.append(s)
+        guardianSenders = senders
+        return s.pairingCode()
+    }
+
+    /// Collect new alerts for a specific guardian pairing (by index).
+    public func collectGuardianAlerts(at index: Int) async throws -> [String] {
+        let sides = guardianSides
+        guard sides.indices.contains(index) else { return [] }
+        let side = sides[index]
+        let b = try await ok("GET", "/v1/guardian", auth: side.readToken())
+        let list = (try JSONSerialization.jsonObject(with: Data(b.utf8)) as? [Any]) ?? []
+        var texts: [String] = []
+        for e in list {
+            guard let d = try? JSONSerialization.data(withJSONObject: e) else { continue }
+            if let o = try? side.open(envelopeJson: String(decoding: d, as: UTF8.self)),
+               let v = try? JSONSerialization.jsonObject(with: Data(o.utf8)) as? [String: Any],
+               let t = v["text"] as? String {
+                texts.append(t)
+            } else {
+                texts.append("An alert was refused.")
+            }
+        }
+        var sides2 = guardianSides
+        sides2[index] = side
+        guardianSides = sides2
+        guardianAlerts = guardianAlerts + texts
+        return texts
+    }
+
     /// Collect new alerts; returns their texts (built only from the alerts' fixed fields).
     public func collectGuardianAlerts() async throws -> [String] {
         guard let side = guardianSide else { return [] }

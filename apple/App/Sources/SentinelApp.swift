@@ -51,6 +51,11 @@ final class Model: ObservableObject {
     @Published var panicInstitution: String = ""
     @Published var panicPhone: String = ""
     @Published var fraudAlertNote: String = ""
+    @Published var householdNote: String = ""
+    @Published var newPersonName: String = ""
+    @Published var newGuardianLink: String = ""
+    @Published var householdPersonLink: String = ""
+    @Published var householdPersonCode: String = ""
 
     init() {
         enrolled = service.restoreEnrollments()
@@ -309,6 +314,17 @@ final class Model: ObservableObject {
 
     // MARK: - Mail watching
 
+    @MainActor
+    func connectMailOAuth(_ provider: OAuthMailHelper.Provider) async {
+        mailNote = "Opening \(provider.displayName) sign-in..."
+        do {
+            let email = try await OAuthMailHelper.shared.signIn(provider: provider, service: service)
+            mailNote = "Connected: \(email). Tap Scan inbox to check your mail."
+        } catch {
+            mailNote = "\(error.localizedDescription)"
+        }
+    }
+
     func toggleMailWatch() {
         if watchingMail {
             MailWatcher.shared.stop()
@@ -375,6 +391,55 @@ final class Model: ObservableObject {
         }
     }
 
+    // MARK: - Household
+
+    func addProtectedPerson() {
+        let name = newPersonName.trimmingCharacters(in: .whitespaces)
+        if let link = service.addProtectedPerson(name: name) {
+            householdPersonLink = link
+            householdPersonCode = ""
+            newPersonName = ""
+            householdNote = "Share the link or QR code with the person. Ask them to open it in Sentinel on their phone."
+        } else {
+            householdNote = "A caregiver can look after at most 5 people."
+        }
+    }
+
+    func removeProtectedPerson(at index: Int) {
+        service.removeProtectedPerson(at: index)
+        householdPersonLink = ""
+        householdNote = "Removed."
+    }
+
+    func addGuardian() {
+        let link = newGuardianLink.trimmingCharacters(in: .whitespaces)
+        guard !link.isEmpty else { return }
+        let svc = service
+        householdNote = "Pairing..."
+        Task {
+            do {
+                let code = try await svc.addGuardian(link: link)
+                newGuardianLink = ""
+                householdNote = "Paired. Code \(code): check it matches their screen."
+            } catch {
+                householdNote = "\(error)"
+            }
+        }
+    }
+
+    func collectHouseholdAlerts(at index: Int) {
+        let svc = service
+        householdNote = "Checking..."
+        Task {
+            do {
+                let texts = try await svc.collectGuardianAlerts(at: index)
+                householdNote = texts.isEmpty ? "No new alerts." : "\(texts.count) new alert(s)."
+            } catch {
+                householdNote = "Could not reach the service: \(error)"
+            }
+        }
+    }
+
     // MARK: - Caller verification (contact-center flow)
     // The institution's agent reads a 6-digit code; the member approves it here
     // with biometric / PIN so the agent's screen shows VERIFIED.
@@ -411,7 +476,6 @@ final class Model: ObservableObject {
     }
 
     // MARK: - Delete all my data (Apple 5.1.1(v) account deletion requirement)
-
     @Published var deleteNote: String = ""
 
     func deleteAllData() {
@@ -451,6 +515,7 @@ struct ContentView: View {
     @State private var callerVerifyCodeEntry = ""
     @State private var callerVerifyInstitutionEntry = ""
     @State private var deleteConfirm = false
+    @State private var showQRScanner = false
     @State private var mailHost = ""
     @State private var mailUser = ""
     @State private var mailPassword = ""
@@ -486,8 +551,20 @@ struct ContentView: View {
                 }
                 Section("Check a message or link") {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)
-                    Button("Check") { let t = text; text = ""; model.check(t) }.disabled(text.isEmpty)
+                    HStack {
+                        Button("Check") { let t = text; text = ""; model.check(t) }.disabled(text.isEmpty)
+                        Spacer()
+                        Button { showQRScanner = true } label: {
+                            Label("Scan QR", systemImage: "qrcode.viewfinder")
+                        }
+                    }
                     if !model.result.isEmpty { Text(model.result).bold() }
+                }
+                .sheet(isPresented: $showQRScanner) {
+                    QRScannerSheet { scanned in
+                        // A scanned QR code is treated as a link or message to check.
+                        model.check(scanned)
+                    }
                 }
                 Section("Verify caller") {
                     Text("Someone says they are calling from your bank? Sentinel asks the bank's own record whether it called you.").font(.footnote)
@@ -571,6 +648,27 @@ struct ContentView: View {
                 }
                 Section("Inbox Check") {
                     Text("Checks your newest email for impersonation, read-only. Only the sender, date and verdict are shown.").font(.footnote)
+                    // ── Quick connect via OAuth ──────────────────────────────
+                    Text("Connect with one tap:").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Button {
+                            Task { await model.connectMailOAuth(.gmail) }
+                        } label: {
+                            Label("Gmail", systemImage: "envelope.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            Task { await model.connectMailOAuth(.outlook) }
+                        } label: {
+                            Label("Outlook", systemImage: "envelope.badge.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    if !model.mailNote.isEmpty && model.mailNote.hasPrefix("Connected") {
+                        Text(model.mailNote).font(.footnote).foregroundStyle(.green)
+                    }
+                    Divider()
+                    // ── Manual / app password ────────────────────────────────
                     TextField("Mail server (e.g. imap.mail.me.com)", text: $mailHost).textInputAutocapitalization(.never)
                     TextField("Email address", text: $mailUser).textInputAutocapitalization(.never).keyboardType(.emailAddress)
                     SecureField("App password (kept in the Keychain)", text: $mailPassword)
@@ -580,7 +678,7 @@ struct ContentView: View {
                         get: { model.watchingMail },
                         set: { _ in model.toggleMailWatch() }))
                     if !model.mailWatchNote.isEmpty { Text(model.mailWatchNote).font(.footnote) }
-                    if !model.mailNote.isEmpty { Text(model.mailNote).font(.footnote) }
+                    if !model.mailNote.isEmpty && !model.mailNote.hasPrefix("Connected") { Text(model.mailNote).font(.footnote) }
                     ForEach(Array(model.mail.enumerated()), id: \.offset) { m in
                         VStack(alignment: .leading) {
                             Text(m.element["headline"] as? String ?? "").bold()
@@ -596,9 +694,44 @@ struct ContentView: View {
                 }
                 Section("Family Guardian") {
                     Text("Someone you trust is told when a high-risk scam reaches you. They never see the message, the number or who it claimed to be.").font(.footnote)
-                    TextField("Guardian's pairing link", text: $pairLink).textInputAutocapitalization(.never)
-                    Button(model.paired ? "Pair with a new guardian" : "Protect me") { let l = pairLink; pairLink = ""; model.pair(l) }.disabled(pairLink.isEmpty)
-                    if !model.protectedBy.isEmpty { Text(model.protectedBy).font(.footnote) }
+
+                    // ── I look after someone ────────────────────────────────
+                    let sides = model.service.guardianSides
+                    let names = model.service.guardedNames
+                    if !sides.isEmpty {
+                        Text("People you look after (\(sides.count) of 5):").font(.caption).foregroundStyle(.secondary)
+                        ForEach(Array(sides.enumerated()), id: \.offset) { i, side in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(names.indices.contains(i) ? names[i] : "Person \(i + 1)").font(.subheadline)
+                                    Text("Code \(side.pairingCode())").font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Alerts") { model.collectHouseholdAlerts(at: i) }.font(.caption)
+                                Button("Remove", role: .destructive) { model.removeProtectedPerson(at: i) }.font(.caption)
+                            }
+                        }
+                    }
+                    if sides.count < 5 {
+                        TextField("Name for this person (shown only here)", text: $model.newPersonName)
+                        Button(model.householdPersonLink.isEmpty ? "Add a person to look after" : "Add another person") {
+                            model.addProtectedPerson()
+                        }
+                        if !model.householdPersonLink.isEmpty {
+                            if let i = qrImage(model.householdPersonLink) {
+                                i.resizable().scaledToFit().frame(maxWidth: 220)
+                            }
+                            ShareLink(item: model.householdPersonLink) { Text("Share their pairing link") }
+                            if !model.householdPersonCode.isEmpty {
+                                Text("Code \(model.householdPersonCode). It should match their screen.")
+                            }
+                        }
+                    }
+
+                    Divider()
+
+                    // ── Someone looks after me ───────────────────────────────
+                    Text("My guardians (\(model.service.guardianSenders.count) of 3):").font(.caption).foregroundStyle(.secondary)
                     if model.paired {
                         if model.waiting > 0 {
                             Text("\(model.waiting) alert(s) waiting to be sent.").font(.footnote)
@@ -607,17 +740,16 @@ struct ContentView: View {
                         Button("Send today's summary") { model.sendSummary() }
                         Button("Stop protection", role: .destructive) { model.stopProtection() }
                     }
-                    Button(model.guardianLink.isEmpty ? "I look after someone" : "Start a new pairing") { model.becomeGuardian() }
-                    if !model.guardianLink.isEmpty {
-                        Button("Stop looking after them", role: .destructive) { model.stopGuardian() }
-                        if let i = qrImage(model.guardianLink) { i.resizable().scaledToFit().frame(maxWidth: 220) }
-                        ShareLink(item: model.guardianLink) { Text("Share the pairing link") }
-                        if !model.guardianCode.isEmpty { Text("Code \(model.guardianCode). It should match their screen.") }
-                        Button("Check for alerts") { model.collect() }
-                        ForEach(Array(model.guardianAlerts.enumerated().reversed()), id: \.offset) { a in
-                            Text(a.element).font(.footnote)
-                        }
+                    if model.service.guardianSenders.count < 3 {
+                        TextField("Guardian's pairing link", text: $model.newGuardianLink)
+                            .textInputAutocapitalization(.never)
+                        Button(model.paired ? "Add another guardian" : "Protect me") {
+                            model.addGuardian()
+                        }.disabled(model.newGuardianLink.isEmpty)
                     }
+                    if !model.protectedBy.isEmpty { Text(model.protectedBy).font(.footnote) }
+
+                    if !model.householdNote.isEmpty { Text(model.householdNote).font(.footnote) }
                 }
                 Section("Sentinel service") {
                     TextField("Service address", text: $model.relay).textInputAutocapitalization(.never).keyboardType(.URL)
