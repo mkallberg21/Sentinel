@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod billing;
 mod devicescan;
 mod guardian;
 mod keystore;
@@ -13,6 +14,7 @@ mod mailwatch;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
+mod oauth_mail;
 mod screenqr;
 mod screentext;
 mod shopcheck;
@@ -26,6 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -505,6 +508,65 @@ fn weekly_status() -> Value {
     weekly::status()
 }
 
+// MARK: Billing (docs/BILLING.md)
+
+#[tauri::command]
+fn billing_status() -> Value {
+    billing::status()
+}
+
+#[tauri::command]
+async fn billing_checkout(plan: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn billing_portal() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(billing::portal).await.map_err(|e| e.to_string())?
+}
+
+/// Open a URL in the default browser (free function so other modules can call it).
+pub fn launch_browser(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") {
+        return Err("Only https:// or localhost OAuth URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Open a URL in the default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    // Validate that this is an https:// URL before opening.
+    if !url.starts_with("https://") {
+        return Err("Only https:// URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", &url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn mail_oauth_connect(provider: String) -> Result<String, String> {
+    let p = match provider.to_lowercase().as_str() {
+        "gmail" => oauth_mail::Provider::Gmail,
+        "outlook" => oauth_mail::Provider::Outlook,
+        _ => return Err(format!("Unknown provider: {provider}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || oauth_mail::sign_in(p).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn weekly_subscribe(email: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || weekly::subscribe(&email)).await.map_err(|e| e.to_string())?
@@ -517,11 +579,14 @@ async fn weekly_unsubscribe() -> Result<String, String> {
 
 #[tauri::command]
 fn set_relay(relay: String) -> Result<(), String> {
+    // Update billing route whenever the relay changes.
+    billing::set_route(Some(relay.clone()), None);
     guardian::set_relay(&relay)
 }
 
 #[tauri::command]
 fn set_oblivious(relay: String) -> Result<(), String> {
+    billing::set_route(None, Some(relay.clone()));
     guardian::set_oblivious(&relay)
 }
 
@@ -543,8 +608,24 @@ fn guardian_create(relay: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn guardian_collect() -> Result<Vec<Value>, String> {
-    tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())?
+async fn guardian_collect(handle: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    let alerts = tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())??;
+    // Show a desktop notification when new non-refused alerts arrive.
+    // Privacy: the notification body names no sender, number, message or institution.
+    let new_real: Vec<_> = alerts.iter().filter(|a| a["kind"].as_str() != Some("refused")).collect();
+    if !new_real.is_empty() {
+        let _ = handle
+            .notification()
+            .builder()
+            .title("Sentinel: Family Guardian alert")
+            .body(if new_real.len() == 1 {
+                "A family member may have encountered a suspicious contact. Open Sentinel to see the alert."
+            } else {
+                "New Family Guardian alerts. Open Sentinel to review them."
+            })
+            .show();
+    }
+    Ok(alerts)
 }
 
 #[tauri::command]
@@ -1069,7 +1150,12 @@ fn main() {
             code_word_check,
             weekly_status,
             weekly_subscribe,
-            weekly_unsubscribe
+            weekly_unsubscribe,
+            billing_status,
+            billing_checkout,
+            billing_portal,
+            open_url,
+            mail_oauth_connect
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

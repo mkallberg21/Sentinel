@@ -426,6 +426,26 @@ $("m-watch").addEventListener("click", async () => {
   catch (e) { $("m-watch-out").textContent = "Could not start: " + e; }
   finally { $("m-watch").disabled = false; }
 });
+
+// OAuth sign-in for Gmail / Outlook (opens browser, exchanges code, stores token)
+async function oauthConnect(provider) {
+  const btn = $("m-oauth-" + provider);
+  const out = $("m-oauth-out");
+  if (!btn) return;
+  btn.disabled = true;
+  out.textContent = "Opening browser for " + (provider === "gmail" ? "Gmail" : "Outlook") + "…";
+  try {
+    const email = await invoke("mail_oauth_connect", { provider });
+    out.textContent = "✓ Connected as " + email + ". You can now start inbox watching.";
+    // Pre-fill the IMAP host
+    if ($("m-host")) $("m-host").value = provider === "gmail" ? "imap.gmail.com" : "outlook.office365.com";
+    if ($("m-user")) $("m-user").value = email;
+  } catch (e) {
+    out.textContent = e + "";
+  } finally {
+    btn.disabled = false;
+  }
+}
 listen("mail-new", (ev) => {
   const list = ev.payload || [];
   $("m-list").prepend(...list.map(mailItem));
@@ -441,3 +461,37 @@ $("notices").addEventListener("toggle", async () => {
   const pre = $("notices-text");
   if ($("notices").open && !pre.textContent) pre.textContent = await invoke("notices");
 });
+
+// Billing (docs/BILLING.md): subscribe / status / manage via Stripe Checkout.
+async function billingRefresh() {
+  const s = await invoke("billing_status");
+  const active = !!s.active;
+  $("b-active").classList.toggle("hidden", !active);
+  $("b-inactive").classList.toggle("hidden", active);
+  $("b-status").textContent = s.note || (active ? "Sentinel+ is active." : "Subscribe to unlock all features.");
+}
+async function billingOpen(url) {
+  // Open the Stripe URL in the default browser.
+  await invoke("open_url", { url }).catch(() => {
+    // Fallback: show the URL for manual opening.
+    $("b-out").textContent = "Open this URL in your browser: " + url;
+  });
+}
+$("b-monthly").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening checkout...";
+  try { await billingOpen(await invoke("billing_checkout", { plan: "sentinel-monthly" })); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+  billingRefresh();
+});
+$("b-yearly").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening checkout...";
+  try { await billingOpen(await invoke("billing_checkout", { plan: "sentinel-yearly" })); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+  billingRefresh();
+});
+$("b-manage").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening portal...";
+  try { await billingOpen(await invoke("billing_portal")); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+});
+billingRefresh();

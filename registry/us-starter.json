@@ -433,6 +433,81 @@
         "page": "https://www.synchrony.com/contact-us",
         "label": "what can our Bankers help you accomplish today? Start chat Call us 1-866-226-5638"
       }
+    },
+    {
+      "id": "usaa",
+      "name": "USAA",
+      "aliases": [
+        "USAA Bank",
+        "USAA Federal Savings Bank"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usaa.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 531 8722",
+        "url": "https://www.usaa.com/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usaa.com/support/",
+        "label": "Phone number 800-531-USAA (8722) You can reach any department through our main number.",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "american-express",
+      "name": "American Express",
+      "aliases": [
+        "Amex",
+        "AmEx"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "americanexpress.com",
+        "aexp.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 528 4800",
+        "url": "https://www.americanexpress.com/en-us/support/contacts/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.americanexpress.com/en-us/support/contacts/",
+        "label": "Personal Cards Phone Get help with your existing account. 1-800-528-4800 24/7",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "venmo",
+      "name": "Venmo",
+      "aliases": [
+        "Venmo by PayPal"
+      ],
+      "kind": "payment",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "venmo.com"
+      ],
+      "safe_route": {
+        "phone": "+1 855 812 4430",
+        "url": "https://help.venmo.com/cs/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://help.venmo.com/cs/contact-us",
+        "label": "(855) 812-4430 Every day from 8 AM - 8 PM CT Call for help with payments to friends, transfers, and more",
+        "fetched": "2026-12-21"
+      }
     }
   ]
 }
