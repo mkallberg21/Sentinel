@@ -1,4 +1,5 @@
 import CoreImage.CIFilterBuiltins
+import LocalAuthentication
 import SentinelKit
 import SwiftUI
 import UserNotifications
@@ -373,6 +374,62 @@ final class Model: ObservableObject {
                 : "Not sent: enroll with your institution first."
         }
     }
+
+    // MARK: - Caller verification (contact-center flow)
+    // The institution's agent reads a 6-digit code; the member approves it here
+    // with biometric / PIN so the agent's screen shows VERIFIED.
+
+    @Published var callerVerifyCode: String = ""
+    @Published var callerVerifyInstitution: String = ""
+    @Published var callerVerifyResult: String = ""
+    @Published var callerVerifyBiometricNote: String = ""
+
+    func approveCallerVerification(code: String, institutionId: String) {
+        let svc = service
+        callerVerifyResult = "Authenticating..."
+        Task { @MainActor in
+            // Authenticate with Face ID / Touch ID before sending the approval.
+            let context = LAContext()
+            var authError: NSError?
+            guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &authError) else {
+                callerVerifyResult = "Biometric / PIN not available: \(authError?.localizedDescription ?? "unknown error")"
+                return
+            }
+            do {
+                try await context.evaluatePolicy(
+                    .deviceOwnerAuthentication,
+                    localizedReason: "Confirm you are approving this call to \(institutionId)")
+                // Authentication passed — send the approval.
+                let r = try? await svc.approveCallerVerification(code: code, institutionId: institutionId)
+                callerVerifyResult = r?["verdict"] as? String
+                    ?? r?["result"] as? String
+                    ?? "Sent to your institution. The agent's screen will update."
+            } catch {
+                callerVerifyResult = "Authentication cancelled or failed."
+            }
+        }
+    }
+
+    // MARK: - Delete all my data (Apple 5.1.1(v) account deletion requirement)
+
+    @Published var deleteNote: String = ""
+
+    func deleteAllData() {
+        // Unenroll from all institutions (erases the device key for each).
+        let all = enrolled
+        for id in all { service.unenroll(id) }
+        enrolled = []
+        // Clear guardian pairings.
+        service.stopGuardian(guardianRole: false)
+        service.stopGuardian(guardianRole: true)
+        // Clear code word, mail account, and local settings.
+        service.clearCodeWord()
+        service.mailAccount = nil
+        service.setMailPassword(nil)
+        // Clear blocking numbers from the shared container.
+        SharedState.writeBlockingNumbers([])
+        deleteNote = "Done. All local keys, pairings and settings have been erased from this phone. If the service holds any data, contact support through your institution."
+    }
 }
 
 /// The pairing link as a QR code, for the other phone's camera.
@@ -391,6 +448,9 @@ struct ContentView: View {
     @State private var store = ""
     @State private var callerNumber = ""
     @State private var callerName = ""
+    @State private var callerVerifyCodeEntry = ""
+    @State private var callerVerifyInstitutionEntry = ""
+    @State private var deleteConfirm = false
     @State private var mailHost = ""
     @State private var mailUser = ""
     @State private var mailPassword = ""
@@ -564,6 +624,45 @@ struct ContentView: View {
                     TextField("Privacy relay (optional)", text: $model.oblivious).textInputAutocapitalization(.never).keyboardType(.URL)
                     Button("Save") { model.saveService() }
                     if !model.serviceNote.isEmpty { Text(model.serviceNote).font(.footnote) }
+                }
+                Section("Caller verification") {
+                    Text("You called your institution and the agent needs to confirm it is really you. They will read a 6-digit code from their screen. Enter it here and approve with Face ID or PIN — the agent's screen shows VERIFIED.").font(.footnote)
+                    if model.enrolled.isEmpty {
+                        Text("Enroll with your institution to use caller verification.").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.enrolled, id: \.self) { id in
+                            Button("Approve a code from \(id)") {
+                                callerVerifyInstitutionEntry = id
+                                callerVerifyCodeEntry = ""
+                                model.callerVerifyResult = ""
+                            }
+                        }
+                        if !callerVerifyInstitutionEntry.isEmpty {
+                            TextField("6-digit code the agent read out", text: $callerVerifyCodeEntry)
+                                .keyboardType(.numberPad)
+                            Button("Approve with Face ID / PIN") {
+                                let code = callerVerifyCodeEntry
+                                let inst = callerVerifyInstitutionEntry
+                                callerVerifyCodeEntry = ""
+                                model.approveCallerVerification(code: code, institutionId: inst)
+                            }
+                            .disabled(callerVerifyCodeEntry.filter(\.isNumber).count != 6)
+                        }
+                        if !model.callerVerifyResult.isEmpty { Text(model.callerVerifyResult).bold() }
+                    }
+                }
+                Section("Delete all my data") {
+                    Text("Removes all keys, enrollments, pairings and settings from this phone. This cannot be undone. Your institution's records are separate — contact them directly if needed.").font(.footnote)
+                    if !deleteConfirm {
+                        Button("Delete all data", role: .destructive) { deleteConfirm = true }
+                    } else {
+                        Button("Confirm: delete everything", role: .destructive) {
+                            deleteConfirm = false
+                            model.deleteAllData()
+                        }
+                        Button("Cancel") { deleteConfirm = false }
+                    }
+                    if !model.deleteNote.isEmpty { Text(model.deleteNote).font(.footnote) }
                 }
                 Section {
                     Button("Run the worked example") { model.runDemo() }

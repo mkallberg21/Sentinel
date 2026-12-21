@@ -39,6 +39,10 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.projectrobz.sentinel.enroll
             CFBundleURLSchemes: [sentinel]
+        # App Store compliance: standard encryption only (TLS/AES); no proprietary encryption
+        ITSAppUsesNonExemptEncryption: false
+        # Support and privacy URLs (required by App Store Connect)
+        NSHumanReadableCopyright: "Copyright © 2026 Project ROBZ / K6 Labs"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel

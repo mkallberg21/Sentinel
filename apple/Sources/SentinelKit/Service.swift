@@ -273,6 +273,31 @@ public final class SentinelService {
         return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? [:]
     }
 
+    /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
+    /// the member approves the agent's 6-digit code, which the institution's screen
+    /// then shows as VERIFIED or NOT VERIFIED with a reason code.
+    /// The caller must have already authenticated with biometric / PIN before calling this.
+    public func approveCallerVerification(code: String, institutionId: String) async throws -> [String: Any] {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let auth = institutionAuth(institutionId) else {
+            throw Failure.network("Not enrolled with \(institutionId).")
+        }
+        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
+        let (s, b) = try await call("POST", "/v1/member-verify", auth: auth, body: body)
+        switch s {
+        case 200..<300:
+            return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "VERIFIED"]
+        case 403:
+            return ["verdict": "NOT VERIFIED", "result": "device-not-enrolled"]
+        case 409:
+            return ["verdict": "NOT VERIFIED", "result": "code-mismatch"]
+        default:
+            return ["verdict": "NOT VERIFIED", "result": "service returned \(s)"]
+        }
+    }
+
     /// The bearer token for a specific enrolled institution. Derived from the saved
     /// enrollment URI; nil when the device is not enrolled with that institution.
     private func institutionAuth(_ id: String) -> String? {
