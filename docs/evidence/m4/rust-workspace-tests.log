@@ -1,0 +1,655 @@
+
+running 10 tests
+test stats::tests::dates_are_utc_calendar_days ... ok
+test connectors::tests::forms_ports_and_numbers ... ok
+test stats::tests::small_counts_are_suppressed_and_today_is_left_out ... ok
+test connectors::tests::which_twilio_events_are_contacts ... ok
+test audit::tests::reopening_continues_the_chain ... ok
+test guard::tests::member_limit_slides_and_spikes_pause_once ... ok
+test guard::tests::a_pause_file_holds_the_pause_until_deleted ... ok
+test connectors::tests::twilio_published_vectors ... ok
+test stats::tests::every_format_carries_only_counter_names_numbers_dates_and_the_institution ... ok
+test audit::tests::chain_detects_edits_and_removals ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test an_hsm_assistant_key_needs_the_pkcs11_build ... ok
+test assistant_keys_must_be_their_own ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+
+running 3 tests
+test alerts_survive_a_restart_and_unenrolled_members_cannot_send ... ok
+test forged_and_excess_alerts_are_refused_and_logged_without_member_data ... ok
+test the_fraud_desk_learns_which_member_asked_and_nothing_else_does ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+
+running 4 tests
+test a_call_centre_platform_with_field_mapping ... ok
+test a_household_number_and_a_restart ... ok
+test twilio_call_and_text_status_callbacks_confirm_on_the_members_phone ... ok
+test bad_connector_files_are_refused_at_start ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+
+running 4 tests
+test a_member_gets_a_limited_number_of_confirmations_per_hour ... ok
+test a_spike_pauses_the_beacon_until_the_host_resumes_it ... ok
+test the_kill_switch_pauses_and_no_api_key_can_resume ... ok
+test the_phone_lookup_key_stays_out_of_the_state_file_and_twilio_accounts_are_pinned ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test the_real_member_passes_quickly ... ok
+test a_registered_device_key_is_saved_before_the_phone_is_answered ... ok
+test software_keys_are_refused_when_hardware_is_required ... ok
+test details_password_and_sim_swap_do_not_pass ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+
+running 2 tests
+test contract_lists_exactly_the_served_routes ... ok
+test every_response_matches_the_contract ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 2 tests
+test only_known_parameters_and_the_report_scope_are_accepted ... ok
+test the_export_holds_counts_only_and_cannot_tell_members_apart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+
+running 2 tests
+test the_code_an_agent_reads_out_matches_on_the_members_phone ... ok
+test codes_count_against_the_member_limit_and_stop_while_paused ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 4 tests
+test enrollment_links_are_strict ... ok
+test the_audit_log_records_the_status_the_caller_got ... ok
+test each_system_gets_only_its_routes_its_rate_and_an_audit_trail ... ok
+test enroll_contact_publish_and_check_on_the_device ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 3 tests
+test when_the_signer_fails_nothing_is_signed_nothing_is_stored_and_it_is_reported ... ok
+test an_assistants_pass_signed_through_another_signer_is_accepted_and_a_failure_is_closed ... ok
+test beacon_link_and_pass_signed_through_another_signer_are_accepted_on_the_phone ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 6 tests
+test the_key_file_is_created_once_and_read_back ... ok
+test the_sealed_file_holds_no_secret_reference_or_phone_hash ... ok
+test a_restart_with_the_key_restores_every_member ... ok
+test the_service_will_not_start_on_a_state_file_it_cannot_open ... ok
+test a_wrong_key_another_institution_or_an_altered_file_is_refused_and_nothing_loads ... ok
+test a_plain_file_from_an_older_build_is_read_and_then_saved_sealed ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+running 4 tests
+test a_tenant_rotates_its_own_key ... ok
+test the_service_rotates_the_key_at_start ... ok
+test rotating_reseals_under_the_new_key_and_the_old_key_no_longer_opens_it ... ok
+test a_rotation_with_the_wrong_keys_is_refused_and_the_file_is_left_alone ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 3 tests
+test each_tenant_is_saved_at_once_sealed_under_its_own_key_and_survives_a_restart ... ok
+test loading_refuses_unsealed_shared_or_swapped_state ... ok
+test a_change_that_cannot_be_saved_is_refused_and_reported ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 4 tests
+test branding_follows_each_tenants_configuration ... ok
+test tenants_are_kept_apart ... ok
+test guessing_api_keys_is_limited_and_audited ... ok
+test loading_refuses_shared_keys_and_bad_branding ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 5 tests
+test tests::contrast_matches_wcag ... ok
+test tests::the_default_is_sentinel_and_valid ... ok
+test tests::unknown_fields_are_refused ... ok
+test tests::unusable_branding_is_refused ... ok
+test tests::white_label_replaces_sentinel_completely_only_when_on ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test federated_release_cycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+
+running 1 test
+test release_cycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+running 60 tests
+test chain::tests::scoring ... ok
+test ask::tests::an_alert_verifies_only_with_its_key_institution_and_time ... ok
+test challenge::tests::judging_a_reply ... ok
+test ask::tests::tags_change_every_minute_and_alerts_carry_no_identity ... ok
+test agent::tests::agent_claims_and_asks_are_recognised_and_advice_is_not_an_ask ... ok
+test chain::tests::links_across_channels_and_shreds_on_rotation ... ok
+test challenge::tests::phrases_differ_and_read_aloud ... ok
+test guardian::tests::bad_pairing_links ... ok
+test beacon::tests::tampering_and_unknown_keys_are_refused ... ok
+test beacon::tests::confirms_real_contact_and_denies_spoof ... ok
+test beacon::tests::only_signed_current_links_from_a_listed_key_enroll ... ok
+test guardian::tests::a_band_the_counts_do_not_fit_is_refused ... ok
+test guardian::tests::member_alerts_reach_the_guardian_without_naming_the_institution ... ok
+test guardian::tests::unknown_fields_are_refused ... ok
+test item::tests::extracts_links_and_numbers ... ok
+test item::tests::phrases_match_on_word_boundaries ... ok
+test guardian::tests::a_proof_cannot_be_moved_to_another_alert ... ok
+test member_verify::tests::answers_need_both_the_secret_and_the_device_key ... ok
+test member_verify::tests::registration_is_proved_with_the_enrollment_secret ... ok
+test report::tests::a_body_has_no_room_for_content_and_rejects_unknown_fields ... ok
+test guardian::tests::pairing_and_summary ... ok
+test report::tests::at_stake_uses_the_ftc_median_per_flagged_item ... ok
+test report::tests::inconsistent_bodies_are_refused ... ok
+test report::tests::rolling_into_a_new_week_finishes_the_old_one_with_totals ... ok
+test report::tests::the_report_says_what_the_figure_is_and_quotes_nothing ... ok
+test report::tests::weeks_start_on_monday_utc ... ok
+test safecode::tests::codes_belong_to_one_member_and_one_institution ... ok
+test safecode::tests::issued_codes_match_for_90_seconds_and_not_after ... ok
+test safecode::tests::junk_is_never_a_match ... ok
+test guardian::tests::every_envelope_has_the_same_size ... ok
+test model::tests::matches_the_training_code ... ok
+test shop::tests::nrd_sample ... ignored
+test shop::tests::domain_age ... ok
+test shop::tests::payment_and_checkout_signals ... ok
+test shop::tests::registrable_domains ... ok
+test shop::tests::reported_sites_are_danger ... ok
+test guardian::tests::proofs_appear_only_on_summaries ... ok
+test shop::tests::scam_store_vs_real_store ... ok
+test signal::tests::levels_follow_what_was_seen_and_fade ... ok
+test signal::tests::only_closed_fields_leave_the_phone ... ok
+test signal::tests::signals_are_bound_to_audience_request_time_and_secret ... ok
+test stage::tests::labels ... ok
+test subscription::tests::claim_hash_hides_the_secret ... ok
+test shop::tests::reporter_registration ... ok
+test shop::tests::lookalikes ... ok
+test subscription::tests::the_token_carries_nothing_about_the_payer ... ok
+test voice::tests::fft_matches_a_direct_transform ... ok
+test voice::tests::one_odd_window_does_not_warn ... ok
+test safecode::tests::codes_change_every_step_and_look_uniform ... ok
+test voice::v3_threshold::probability_threshold_matches_the_log_odds_one ... ok
+test subscription::tests::issued_token_verifies_offline_and_expires ... ok
+test subscription::tests::forged_unlisted_revoked_and_stretched_tokens_are_refused ... ok
+test guardian::tests::refusals ... ok
+test guardian::tests::summaries_carry_only_a_proven_band ... ok
+test shop::tests::shop_library_rates ... ok
+test voice_cnn::tests::bundled_weights_score_like_pytorch ... ok
+test voice::tests::short_audio_is_not_scored ... ok
+test beacon::tests::a_stolen_key_cannot_sign_an_oversized_or_long_filter ... ok
+test challenge::tests::code_word_matches_loosely_and_is_not_stored ... ok
+test beacon::tests::false_confirmation_rate_is_about_six_minutes_times_the_filter ... ok
+
+test result: ok. 59 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 11.60s
+
+
+running 3 tests
+test a_spoofed_assistant_is_contradicted_and_ordinary_mentions_are_not ... ok
+test agent_passes_are_bound_to_a_listed_agent_its_channels_and_its_format ... ok
+test an_emergency_stop_revokes_an_agent_offline_and_survives_a_restart ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 3 tests
+test the_stored_suite_conforms ... ok
+test a_wrong_answer_is_reported ... ok
+test a_fresh_suite_conforms_too ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+
+running 3 tests
+test an_expired_bundle_still_starts_offline_and_proves_nothing ... ok
+test forged_unlogged_and_forked_bundles_are_refused_offline ... ok
+test a_device_follows_one_witnessed_history_across_updates_and_restarts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+
+running 1 test
+test format_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 4 tests
+test links_codes_and_alert_kinds_parse_safely ... ok
+test altered_signed_objects_are_never_accepted ... ok
+test messages_calls_and_links_never_break_the_gate ... ok
+test store_pages_actions_and_voice_never_break_the_gate ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.29s
+
+
+running 5 tests
+test the_same_items_on_a_current_registry_are_verified ... ok
+test with_no_service_at_all_on_device_protection_is_unchanged ... ok
+test a_newer_registry_ends_fail_safe_mode_and_an_expired_one_does_not_replace_it ... ok
+test an_expired_registry_still_protects_and_never_vouches ... ok
+test only_expiry_is_tolerated_at_start_up ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+
+running 2 tests
+test a_code_from_the_institution_matches_and_nothing_else_does ... ok
+test after_an_emergency_stop_the_phone_cannot_confirm_even_a_correct_code ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 2 tests
+test a_scam_on_the_phone_reaches_the_fraud_engine_as_high ... ok
+test rates_on_the_held_out_library ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+
+running 1 test
+test every_threat_desk_case_holds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+
+running 1 test
+test an_oversized_item_is_held_and_the_gate_stays_usable ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.81s
+
+
+running 6 tests
+test every_entry_is_well_formed_and_sourced ... ok
+test verify_caller_on_a_published_number_names_the_institution ... ok
+test ordinary_mail_and_words_are_left_alone ... ok
+test a_listed_short_code_proves_usps_and_other_senders_are_contradicted ... ok
+test impersonation_of_real_institutions_is_caught ... ok
+test a_call_showing_a_published_number_is_a_claim_and_the_carrier_decides ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+
+running 1 test
+test a_voice_window_is_scored_inside_the_gate_and_erased ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.00s
+
+
+running 1 test
+test features_and_scores_match_the_training_code ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+
+running 1 test
+test sentinel_is_never_called_agentless ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+
+running 4 tests
+test restart_keeps_rollback_and_replay_protection ... ok
+test inspection_memory_high_water ... ok
+test worked_example_and_controls ... ok
+test scam_library_rates ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+
+running 3 tests
+test keystore::tests::destroy_reads_back_zero ... ok
+test cpu::abi_tests::clearing_registers_keeps_the_callers_values ... ok
+test cpu::tests::primitives_run ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test gate_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 8 tests
+test tests::oblivious_request_through_the_ffi_surface ... ok
+test tests::advisories_through_the_ffi_surface ... ok
+test tests::weekly_report_through_the_ffi_surface ... ok
+test tests::summary_never_quotes_content ... ok
+test tests::verify_caller_through_the_ffi_surface ... ok
+test tests::shop_check_through_the_ffi_surface ... ok
+test tests::guardian_through_the_ffi_surface ... ok
+test tests::engine_through_the_ffi_surface ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+
+running 1 test
+test registry_release_adds_remote_access_tools ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 18 tests
+test imap::tests::a_literal_refused_before_the_go_ahead_is_a_failed_sign_in ... ok
+test imap::tests::framing_follows_literals_and_ignores_braces_that_are_not_one ... ok
+test imap::tests::an_oversized_literal_is_refused_before_anything_is_allocated ... ok
+test imap::tests::a_connection_closed_mid_response_is_an_error_not_a_hang ... ok
+test imap::tests::eight_bit_text_after_a_response_code_does_not_crash_the_client ... ok
+test tests::authentication_results ... ok
+test tests::authserv_id_must_match_when_known ... ok
+test imap::tests::a_server_that_says_bye_or_is_not_imap_is_refused ... ok
+test tests::only_the_topmost_authentication_results_counts ... ok
+test tests::plain_imap_refused_off_this_computer ... ok
+test tests::pass_header_is_decoded_into_evidence ... ok
+test tests::builds_the_item_with_links_from_html ... ok
+test tests::verdict_never_carries_subject_or_body ... ok
+test imap::tests::uid_fetch_is_sent_as_uid_fetch ... ok
+test imap::tests::a_password_that_cannot_be_quoted_goes_as_a_literal_after_the_go_ahead ... ok
+test imap::tests::a_refused_sign_in_reports_the_servers_reason ... ok
+test imap::tests::eight_bit_bytes_inside_a_message_are_left_alone ... ok
+test imap::tests::a_whole_read_only_session_with_responses_split_across_reads ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+
+running 3 tests
+test genuine_mail_with_the_providers_pass_is_still_verified ... ok
+test a_forged_header_from_another_server_is_ignored_when_the_provider_is_known ... ok
+test a_forged_header_below_the_providers_is_ignored ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+running 1 test
+test no_content_left_in_freed_heap_memory ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 1 test
+test tests::round_trip_and_refusals ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test billing::tests::period_end_old_and_new_api_shapes ... ok
+test proxy::tests::header_ignored_unless_the_peer_is_a_listed_proxy ... ok
+test proxy::tests::right_most_entry_wins_so_client_supplied_entries_are_ignored ... ok
+test report::tests::only_plain_addresses_pass ... ok
+test proxy::tests::ranges_and_mapped_addresses ... ok
+test billing::tests::stripe_signatures ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test tests::helpers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test alerts_reach_the_institution_unchanged_and_its_answer_comes_back ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test desktop_subscription_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 1 test
+test a_stolen_beacon_key_is_revoked_on_the_phone_within_one_download ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+running 1 test
+test fewer_than_k_devices_never_publish_and_the_kth_does ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 1 test
+test key_registrations_and_answers_reach_the_institution_unchanged ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 8 tests
+test advisories_are_served_as_published ... ok
+test breach_ranges_through_the_oblivious_gateway ... ok
+test beacons_and_registry_through_the_oblivious_gateway ... ok
+test relay_refuses_malformed_and_floods ... ok
+test oblivious_gateway_serves_the_same_routes_and_keeps_network_counting ... ok
+test reports_through_a_tls_proxy_count_per_device_network_only_when_trusted ... ok
+test pair_alert_relay_collect ... ok
+test shop_reports_need_mature_keys_on_different_networks ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+
+running 1 test
+test subscribe_confirm_and_receive_a_counts_only_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 2 tests
+test a_utility_enrolls_itself_and_its_spoofs_are_not_confirmed ... ok
+test lookalikes_collisions_and_lost_domains_are_not_listed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 11 tests
+test a_clean_phone_is_protected ... ok
+test banking_malware_permissions_from_outside_the_store ... ok
+test android_manifest_queries_every_catalogued_app ... ok
+test remote_access_during_a_call_is_a_scam_in_progress ... ok
+test breach_check_sends_five_characters_and_matches_locally ... ok
+test device_hygiene_findings_and_order ... ok
+test unknown_facts_are_listed_not_judged ... ok
+test tools_added_by_a_registry_release_are_caught ... ok
+test json_surface_refuses_unknown_fields ... ok
+test catalogue_is_well_formed ... ok
+test desktop_remote_access_and_screen_sharing ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 36 tests
+test hybrid::tests::signing_another_kind_is_refused - should panic ... ok
+test hybrid::tests::dev_string_roundtrip ... ok
+test pq::tests::secret_material_is_zeroized_on_drop ... ok
+test pq::tests::ml_dsa_87_seed_round_trip_keeps_the_level_and_old_files_stay_65 ... ok
+test pass::tests::a_revoked_key_is_refused ... ok
+test pq::tests::a_label_cannot_move_a_key_between_parameter_sets ... ok
+test registry::kind_tests::kinds_round_trip_exactly_including_ones_this_build_does_not_know ... ok
+test pq::tests::strict_encoding_and_lengths ... ok
+test pq::tests::sign_verify_and_reject ... ok
+test pass::tests::pass_is_bound_to_key_epoch_recipient_channel_and_nonce ... ok
+test pq::tests::seed_round_trip_is_deterministic ... ok
+test pq::tests::ml_dsa_87_signs_verifies_and_has_the_published_sizes ... ok
+test sig::tests::secret_roundtrip ... ok
+test hybrid::tests::each_half_binds_the_body_by_itself ... ok
+test registry::tests::lookups_normalize ... ok
+test sig::tests::sign_verify_and_reject ... ok
+test hybrid::tests::both_halves_are_required ... ok
+test tests::canon_sorts_keys_at_every_level ... ok
+test tests::hex_must_be_lower_case_and_even ... ok
+test tests::hmac_parts_are_length_prefixed ... ok
+test registry::tests::billing_keys_are_signed_optional_and_revocable ... ok
+test stop::tests::a_revoked_emergency_key_is_refused ... ok
+test registry::tests::verify_checks_signature_time_rollback_and_revocation ... ok
+test transparency::tests::merkle_roots_match_the_certificate_transparency_vectors ... ok
+test stop::tests::only_an_emergency_key_can_stop_and_only_its_institutions_keys ... ok
+test transparency::tests::policies_where_one_party_decides_are_refused ... ok
+test pq::tests::ml_dsa_87_bit_flips_are_refused ... ok
+test registry::tests::remote_access_tools_are_signed_shape_checked_and_optional ... ok
+test sig::tests::der_signatures_from_phone_key_stores_are_read ... ok
+test sig::tests::strict_encodings_are_refused ... ok
+test transparency::tests::a_forged_or_unlogged_registry_is_refused_offline ... ok
+test transparency::tests::a_device_only_moves_forward_along_one_history ... ok
+test pq::tests::every_sampled_bit_flip_is_refused ... ok
+test transparency::tests::witnesses_refuse_to_cosign_a_fork ... ok
+test transparency::tests::two_of_three_signers_and_two_witnesses_are_needed_and_enough ... ok
+test transparency::tests::every_inclusion_and_consistency_proof_verifies_and_no_wrong_one_does ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test old_unverified_and_fabricated_breaches_are_ignored ... ok
+test real_breach_list_gives_a_scam_text_wave_advisory_that_passes_the_gate ... ok
+test a_breach_at_a_registry_institution_is_gated_and_published ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s
+
+
+running 4 tests
+test tests::unsatisfied_is_named ... ok
+test tests::equality_constraint ... ok
+test tests::tampering_is_caught ... ok
+test tests::honest_proof_verifies_and_is_context_bound ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

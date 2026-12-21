@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "file": "apple/App/Sources/SentinelApp.swift",
+    "line": "UserDefaults.standard.set(token, forKey: \"sentinel.push.token\")",
+    "what": "secret-named value written to UserDefaults"
+  }
+]
