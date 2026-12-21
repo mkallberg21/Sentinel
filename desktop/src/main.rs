@@ -14,6 +14,7 @@ mod mailwatch;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
+mod oauth_mail;
 mod screenqr;
 mod screentext;
 mod shopcheck;
@@ -516,6 +517,20 @@ async fn billing_portal() -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Open a URL in the default browser (free function so other modules can call it).
+pub fn launch_browser(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") {
+        return Err("Only https:// or localhost OAuth URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Open a URL in the default browser.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -530,6 +545,18 @@ fn open_url(url: String) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+async fn mail_oauth_connect(provider: String) -> Result<String, String> {
+    let p = match provider.to_lowercase().as_str() {
+        "gmail" => oauth_mail::Provider::Gmail,
+        "outlook" => oauth_mail::Provider::Outlook,
+        _ => return Err(format!("Unknown provider: {provider}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        oauth_mail::sign_in(p).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1121,7 +1148,8 @@ fn main() {
             billing_status,
             billing_checkout,
             billing_portal,
-            open_url
+            open_url,
+            mail_oauth_connect
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);

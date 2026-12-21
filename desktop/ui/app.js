@@ -426,6 +426,26 @@ $("m-watch").addEventListener("click", async () => {
   catch (e) { $("m-watch-out").textContent = "Could not start: " + e; }
   finally { $("m-watch").disabled = false; }
 });
+
+// OAuth sign-in for Gmail / Outlook (opens browser, exchanges code, stores token)
+async function oauthConnect(provider) {
+  const btn = $("m-oauth-" + provider);
+  const out = $("m-oauth-out");
+  if (!btn) return;
+  btn.disabled = true;
+  out.textContent = "Opening browser for " + (provider === "gmail" ? "Gmail" : "Outlook") + "…";
+  try {
+    const email = await invoke("mail_oauth_connect", { provider });
+    out.textContent = "✓ Connected as " + email + ". You can now start inbox watching.";
+    // Pre-fill the IMAP host
+    if ($("m-host")) $("m-host").value = provider === "gmail" ? "imap.gmail.com" : "outlook.office365.com";
+    if ($("m-user")) $("m-user").value = email;
+  } catch (e) {
+    out.textContent = e + "";
+  } finally {
+    btn.disabled = false;
+  }
+}
 listen("mail-new", (ev) => {
   const list = ev.payload || [];
   $("m-list").prepend(...list.map(mailItem));

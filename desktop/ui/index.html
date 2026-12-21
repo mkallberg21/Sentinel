@@ -57,6 +57,13 @@
 <section class="card">
   <h2>Inbox Check</h2>
   <p class="muted">Checks your newest emails for messages that impersonate an institution. Read-only: nothing is marked read, moved or deleted. Messages are checked on this computer; only the sender, date and verdict are shown, and your password is used for this check only.</p>
+  <div class="row" style="gap:.5rem;margin-bottom:.75rem;">
+    <span class="muted" style="font-size:.85rem;align-self:center;">Sign in with:</span>
+    <button id="m-oauth-gmail" onclick="oauthConnect('gmail')" class="secondary">Gmail</button>
+    <button id="m-oauth-outlook" onclick="oauthConnect('outlook')" class="secondary">Outlook</button>
+    <span id="m-oauth-out" class="muted" style="font-size:.85rem;"></span>
+  </div>
+  <p class="muted" style="font-size:.8rem;margin-bottom:.5rem;">Or sign in manually with an IMAP app password below:</p>
   <div class="grid">
     <input id="m-host" list="providers" placeholder="Mail server, e.g. imap.gmail.com">
     <datalist id="providers">
