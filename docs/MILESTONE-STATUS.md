@@ -7,7 +7,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 1 | Design lock and feasibility tests | 70% | 0 of 10 signed; 3 have complete evidence (items 2, 4 and 5) |
 | 2 | Shared core, Android and desktop | 70% | 0 of 6 |
 | 3 | Contact beacon and institution toolkit | 80% | 0 of 4 |
-| 4 | iOS app | 80% | 0 of 4 |
+| 4 | iOS app | 85% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 70% | 0 of 3 |
 | 6 | Audit, pilot and launch | 10% | 0 of 3 |
 
@@ -65,13 +65,13 @@ Sign-off evidence for each of the four milestone 3 checklist items: docs/evidenc
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Engine on iOS (SentinelKit Swift package) | 85 | XCFramework for iOS, Simulator and macOS; 17 Swift tests pass on macOS (all new engine tests pass: nil engine, link privacy, agent contact, shop erasure, registry notice wording, blocking numbers). Not yet on a phone |
-| Messages filter extension (texts from unknown senders) | 80 | `apple/App/MessageFilter`: impersonation to Junk, proven senders to Transactions; 10 comprehensive tests pass on macOS covering all filter categories, probe detection, nil engine, unicode/emoji. **Entitlements created and committed.** Build succeeds for real iPhone devices (CODE_SIGNING_ALLOWED=NO, Dec 2026). Not run on a phone; signing needs developer account |
-| Call Directory extension (caller labels) | 80 | `apple/App/CallDirectory`: labels registry numbers "Name? Check in Sentinel", never "verified". **Blocking list built**: `SharedState.writeBlockingNumbers/readBlockingNumbers/blockingNumber(from:)` populates the Call Directory blocking entries from confirmed scam phone numbers; `refreshShopLists()` writes them to the shared App Group container. 11 tests pass covering ascending order, label rules, blocking number conversion, and round-trip. **Entitlements created and committed.** Build succeeds for real iPhone devices. Not run on a phone |
-| Link protection (Safari extension, encrypted DNS) | 75 | Safari Link Guard extension: 15 tests pass on macOS. **Improved warning page** (iOS-first redesign with safe-area padding, verified safe-route phone with tel: link, dark mode, responsive CSS). **QR scanner** (`QRScannerView.swift`) integrated into the check flow — camera scans QR codes and immediately checks the link. Build succeeds for real iPhone devices. Not run in Safari on a phone; encrypted DNS not built (out of scope, docs/M1-SCOPE-CONFIRMATION.md) |
-| Mail client | 80 | Inbox Check tested in CI against a real IMAP server. `MailWatcher` local notifications built. **OAuth sign-in scaffolding** (`OAuthMailHelper.swift`) for Gmail and Outlook via `ASWebAuthenticationSession` — full code, Connect Gmail/Outlook buttons in UI; placeholder client IDs until app registrations are set up. Missing: working OAuth client IDs, push notifications (APN cert needs developer account), phone run |
-| Verify caller | 85 | 10 V1–V6 tests pass (offline). `checkSafeCode`, `askFraudTeam`, `approveCallerVerification` (contact-center biometric) built. 10 CallerVerificationTests pass. Missing: sign-off with pilot institution, phone run |
-| App Store submission | 50 | Entitlements, unsigned device build, full filing package. `ITSAppUsesNonExemptEncryption: false`, `NSFaceIDUsageDescription`, `NSCameraUsageDescription`, `aps-environment: development` in project.yml. Account deletion built. **5 App Store screenshots at 1320×2868** (6.9" required size, generated from HTML mockups). **StoreKit 2 billing** (`StoreKitManager.swift`): loadProducts, purchase, restore, transaction listener, SubscriptionSheet, SubscriptionStatusRow. **Push notification infrastructure**: AppDelegate, remote registration, device token storage, silent push handler. `docs/APP-STORE-LISTING.md` and `docs/privacy-policy.html` ready to host. Needs developer account |
+| Engine on iOS (SentinelKit Swift package) | 88 | XCFramework for iOS, Simulator and macOS; 17 engine tests + 14 Signal/Report tests = 31 engine-layer tests. Sentinel Signal auto-submitted from `afterOutcome` on warn/block; weekly report tracking. Not yet on a phone |
+| Messages filter extension (texts from unknown senders) | 80 | 10 tests, entitlements, device build, probe detection. Not run on a phone |
+| Call Directory extension (caller labels) | 80 | Blocking list, 11 tests, entitlements, device build. Not run on a phone |
+| Link protection (Safari extension, encrypted DNS) | 75 | 15 tests, QR scanner, improved warning page (iOS-first, tel: link, dark mode). Not run in Safari on a phone |
+| Mail client | 80 | Inbox Check tested in CI. MailWatcher local notifications. OAuth Gmail/Outlook scaffolding. Weekly report UI. Missing: OAuth client IDs, APN push cert |
+| Verify caller | 85 | 10 V1–V6 tests, contact-center biometric (`approveCallerVerification`), 10 CallerVerificationTests. Missing: pilot institution sign-off, phone run |
+| App Store submission | 55 | Full submission package: screenshots (1320×2868), StoreKit 2 billing, push notification infrastructure, all required `Info.plist` keys, account deletion. `docs/APP-STORE-LISTING.md`, `docs/privacy-policy.html`, `docs/APP-REVIEW.md` (Apple reviewer demo instructions), `docs/SDK-IPHONE.md`, `docs/DAY1-DEVELOPER-ACCOUNT.md` (step-by-step day-1 checklist). Needs developer account |
 
 ## Milestone 5: Guardian, threshold intel, VoIP voice
 
