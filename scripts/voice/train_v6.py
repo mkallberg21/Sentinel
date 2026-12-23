@@ -115,7 +115,7 @@ def main():
     ap.add_argument("--workers", type=int, default=7)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--limit", type=int, default=0, help="smoke test: this many clips per split, from those on disk")
-    ap.add_argument("--round", default="v6", choices=["v6", "v7"])
+    ap.add_argument("--round", default="v6", choices=["v6", "v7", "v8"])
     ap.add_argument("--dev-fa", type=float, default=TARGET_FA, help="share of real dev clips flagged at the threshold")
     a = ap.parse_args()
     torch.manual_seed(0)

@@ -54,6 +54,13 @@ Run rules (skill `sentinel-gpu-voice-runs`): the owner approves the price before
 
 ## Before any GPU time
 
+Status 23 December 2026: step 1 done and smoke-tested on the PC's CPU (real runs, toy data, results mean nothing about accuracy):
+- `train_v8.py` (v6's `train_v6.py` with the band limiter; `--round v8` added there) ran end to end on 16 training and 16 dev clips, one epoch, wav2vec2-base, about 100 s.
+- The limiter cut 49.9% of 2,000 test clips, left at most 1.7e-4 of their energy above 7.1 kHz, and never sees the label, so real and synthetic clips are limited at the same rate.
+- `eval_v8.py` ran end to end on 6 real clips and 6 stand-in synthetic clips (Edge voices, not a blind set), with v3 only, since smoke runs save no model. Its adoption code for a v8 model has not run yet.
+- The band-limited stratum measure, on 20 real dev clips: 0 of 20 clean, 4 of 20 after a 5.3 kHz low-pass, 20 of 20 after 4 kHz. The 0.25% line sits between the diagnosis's flagged clips (0.15 to 0.19%) and the unflagged ones (0.77%).
+
+
 1. Write `train_v8.py` as `train_v6.py` plus the band limiter, and `eval_v8.py` with the stratum; smoke-test both on a CPU with a handful of clips, as for v7.
 2. Build the new blind lists and check them against every earlier list.
 3. Confirm the clone system's licence.
