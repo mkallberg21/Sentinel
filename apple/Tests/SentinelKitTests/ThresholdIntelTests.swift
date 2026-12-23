@@ -22,7 +22,7 @@ final class ThresholdIntelTests: XCTestCase {
             try await s.reportNumber("+1 202 555 0167")
             XCTFail("reportNumber without a relay should throw")
         } catch {
-            // Expected — no relay set
+            // Expected, no relay set
         }
     }
 
@@ -61,7 +61,7 @@ final class ThresholdIntelTests: XCTestCase {
             "unknown number should not appear as reported_sender:true before any reports")
     }
 
-    // 5. filterCategory for a reported-sender text — should not be verified
+    // 5. filterCategory for a reported-sender text, should not be verified
     func testReportedSenderTextIsNotVerifiedTransaction() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         // Even if a number had been reported, the filter category must not be .transaction
@@ -129,7 +129,7 @@ final class ThresholdIntelTests: XCTestCase {
         let allowOutcome = #"{"decision":"allow","tier":"no-claim"}"#
         // Should not submit (allow = safe, no signal needed)
         await s.submitSignalFromOutcome(allowOutcome)
-        // No assertion — just verifying no crash and no unintended network call
+        // No assertion, just verifying no crash and no unintended network call
     }
 
     // 11. Weekly report accumulates correctly across check types

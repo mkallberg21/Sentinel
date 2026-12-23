@@ -21,7 +21,7 @@ final class MailWatchTests: XCTestCase {
         XCTAssertTrue(a === b, "MailWatcher.shared must return the same instance")
     }
 
-    // 2. start(service:) sets isWatching = true (requires app host — Simulator/device only)
+    // 2. start(service:) sets isWatching = true (requires app host, Simulator/device only)
     func testStartSetsIsWatching() async throws {
         guard Bundle.main.bundlePath.hasSuffix(".app") else {
             throw XCTSkip("MailWatcher.start requires an app host with a main run loop")
