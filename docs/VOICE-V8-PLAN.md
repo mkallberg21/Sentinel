@@ -61,6 +61,8 @@ Status 23 December 2026: step 1 done and smoke-tested on the PC's CPU (real runs
 - The band-limited stratum measure, on 20 real dev clips: 0 of 20 clean, 4 of 20 after a 5.3 kHz low-pass, 20 of 20 after 4 kHz. The 0.25% line sits between the diagnosis's flagged clips (0.15 to 0.19%) and the unflagged ones (0.77%).
 
 
+Status 23 December 2026, steps 2 and 3: done on the PC, recorded as amendment 1 below, before any training or scoring.
+
 1. Write `train_v8.py` as `train_v6.py` plus the band limiter, and `eval_v8.py` with the stratum; smoke-test both on a CPU with a handful of clips, as for v7.
 2. Build the new blind lists and check them against every earlier list.
 3. Confirm the clone system's licence.
@@ -68,3 +70,35 @@ Status 23 December 2026: step 1 done and smoke-tested on the PC's CPU (real runs
 ## Needs the owner
 
 Approval of the live hourly price before the pod is created.
+
+## Amendment 1, before any result (23 December 2026)
+
+Made while building the blind lists, before any v8 model exists. Nothing here was chosen by looking at a model's scores.
+
+**The planned speakers are used up (measured on the PC with the pinned files):**
+- MLS English has 42 test and 42 dev speakers. The v6 blind test used all 42 test speakers, v7 all 42 dev speakers.
+- VoxPopuli English: the v6 blind test used 138 test speakers and the other 84 are in v6 training. A training shard no round downloaded (train-00007) holds 441 speakers, of whom 6 are in no earlier file, so VoxPopuli cannot supply new people.
+- LibriSpeech test-clean is scored every round (the Edge and Parler sets); test-other was v7's blind test.
+
+**New blind real speech (600 clips, 200 each), people in no file any earlier round downloaded and in no earlier list:**
+
+| Source | What | Licence | Band-limited share (smoke sample) |
+|---|---|---|---|
+| MLS English, training-split speakers from 12 shards no round downloaded (59, 177, ... 1357; midway between v6's) | audiobooks (LibriVox), the source of v7's false alarms | CC BY 4.0 | MLS dev and test earlier: 14 to 24% |
+| LibriSpeech train-clean-100 (251 speakers, never downloaded; LibriSpeech subsets are speaker-disjoint) | audiobooks (LibriVox) | CC BY 4.0 | test-clean: 14% |
+| Earnings-22 (distil-whisper/earnings22, chunked, 8 of 38 shards, about 25 calls) | real company earnings calls, many on telephone lines | CC BY-SA 4.0 (**VERIFY** against Rev's release on the day) | 7 of 20 in the smoke list; 105 of 168 segments of one shard |
+
+This departs from the rule that blind people come from a corpus's own test split. That rule exists because test splits can share speakers with training files; here every speaker is checked directly against every file earlier rounds downloaded (the v6 sources on the pod, and `scripts/voice/earlier-speakers.txt` for the v7 sources and the v5 and v7 blind lists, 542 speakers) and against LibriSpeech's own speaker list. Because MLS and LibriSpeech are both LibriVox readers, a speaker whose number appears in the other corpus's earlier files is also dropped. An Earnings-22 "speaker" is one call; its reference and real clips come from the same call. The script stops if a source has fewer than 30 (MLS), 100 (LibriSpeech) or 15 (Earnings-22) eligible speakers or fewer than 200 pairs. Estimated (not measured on the final list) size of the band-limited stratum from these shares: about 150 of the 600 real clips, mostly Earnings-22, which is the real phone audio the change is for.
+
+`scripts/voice/prep_v8.py` builds the lists. CPU smoke test on the PC (one shard each, LibriSpeech test-clean standing in for train-clean-100, 20 pairs each): ran to the end, wrote 60 pairs (mls 3 speakers, librispeech 20, earnings22 3 calls), left out 7 clips under 3 s, and dropped a speaker planted in the earlier-speakers list, as it should.
+
+**Clone system replaced.** OpenVoice V2 cannot be the blind system: v6 training, which v8 reuses, holds 5,143 OpenVoice clips. Systems already used as blind tests (Parler-TTS, Chatterbox, Zonos, CosyVoice2) informed decisions and are out; so is CosyVoice 3, CosyVoice2's successor. Read on 23 December 2026:
+
+| System | Code licence | Weights licence | Use |
+|---|---|---|---|
+| **Dia 1.6B** (nari-labs, code at 876125e, weights at 257bc72) | Apache 2.0 | Apache 2.0 | **chosen**: zero-shot cloning from a reference clip and its transcript |
+| NeuTTS Air (Neuphonic) | Apache 2.0 | Apache 2.0, codec weights **VERIFY**; outputs are watermarked | next candidate if Dia cannot run |
+| F5-TTS, Spark-TTS, Llasa, XTTS-v2 | | non-commercial | out |
+
+Dia needs the reference transcript. A pair whose reference was cut at 30 s has none and is left out and counted (decided now, before cloning; the smoke list had none).
+
