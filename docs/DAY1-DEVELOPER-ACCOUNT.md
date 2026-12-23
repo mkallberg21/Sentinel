@@ -1,4 +1,4 @@
-# Sentinel — Day 1 Apple Developer Account Checklist
+# Sentinel: Day 1 Apple Developer Account Checklist
 
 **Developer:** Matt Kallberg / K6 Labs LLC  
 **Apple Enrollment ID:** RKR74YPHC4  
@@ -15,11 +15,11 @@ You will need:
 - Keychain Access open (Applications → Utilities → Keychain Access)
 - A browser session already signed in to `developer.apple.com` and `appstoreconnect.apple.com`
 
-Estimated total time: **2–3 hours** for all steps below.
+Estimated total time: **2 to 3 hours** for all steps below.
 
 ---
 
-## Part 1 — Confirm Membership
+## Part 1: Confirm Membership
 
 **URL:** https://developer.apple.com/account
 
@@ -29,12 +29,12 @@ Estimated total time: **2–3 hours** for all steps below.
    - **Program:** Apple Developer Program
    - **Entity name:** K6 Labs LLC
    - **Membership expiration:** one year from approval date
-   - **Team ID:** note this down — you will need it in Xcode signing settings
-4. If the entity shows your personal name instead of K6 Labs LLC, contact Apple Developer Support at https://developer.apple.com/contact/ before proceeding — it affects the name displayed on the App Store.
+   - **Team ID:** note this down, you will need it in Xcode signing settings
+4. If the entity shows your personal name instead of K6 Labs LLC, contact Apple Developer Support at https://developer.apple.com/contact/ before proceeding, it affects the name displayed on the App Store.
 
 ---
 
-## Part 2 — Create the App Group Identifier
+## Part 2: Create the App Group Identifier
 
 Do this **first**, before creating App IDs, so you can assign the group immediately.
 
@@ -50,7 +50,7 @@ Do this **first**, before creating App IDs, so you can assign the group immediat
 
 ---
 
-## Part 3 — Create the Main App ID
+## Part 3: Create the Main App ID
 
 **URL:** https://developer.apple.com/account/resources/identifiers/list
 
@@ -61,21 +61,21 @@ Do this **first**, before creating App IDs, so you can assign the group immediat
    - **Description:** `Sentinel`
    - **Bundle ID:** Select **Explicit** → type `com.projectrobz.sentinel`
 5. Scroll down to **Capabilities**. Enable the following (click each checkbox):
-   - ✅ **App Groups** — click Edit, add `group.com.projectrobz.sentinel`, Save
-   - ✅ **In-App Purchase** (enabled by default for new IDs — confirm it is checked)
+   - ✅ **App Groups**, click Edit, add `group.com.projectrobz.sentinel`, Save
+   - ✅ **In-App Purchase** (enabled by default for new IDs, confirm it is checked)
    - ✅ **Push Notifications**
-   - ✅ **Sign In with Apple** (set to "Enable as a primary App ID" — optional but recommended)
-   - ☐ **iCloud** — leave **unchecked** (not needed)
-   - ☐ **Personal VPN** — leave **unchecked** (not needed)
+   - ✅ **Sign In with Apple** (set to "Enable as a primary App ID", optional but recommended)
+   - ☐ **iCloud**, leave **unchecked** (not needed)
+   - ☐ **Personal VPN**, leave **unchecked** (not needed)
 6. Click **Continue** → **Register**.
 
 ---
 
-## Part 4 — Create Extension App IDs
+## Part 4: Create Extension App IDs
 
 Repeat the following steps **three times**, once for each extension. Each is Explicit. Each gets the same App Group assigned.
 
-### 4a — Message Filter Extension
+### 4a: Message Filter Extension
 
 1. **+** → App IDs → App → Continue
 2. **Description:** `Sentinel Message Filter`
@@ -84,7 +84,7 @@ Repeat the following steps **three times**, once for each extension. Each is Exp
    - ✅ **App Groups** → Edit → add `group.com.projectrobz.sentinel` → Save
 5. Continue → Register.
 
-### 4b — Call Directory Extension
+### 4b: Call Directory Extension
 
 1. **+** → App IDs → App → Continue
 2. **Description:** `Sentinel Call Directory`
@@ -93,7 +93,7 @@ Repeat the following steps **three times**, once for each extension. Each is Exp
    - ✅ **App Groups** → Edit → add `group.com.projectrobz.sentinel` → Save
 5. Continue → Register.
 
-### 4c — Share Extension
+### 4c: Share Extension
 
 1. **+** → App IDs → App → Continue
 2. **Description:** `Sentinel Share Extension`
@@ -106,11 +106,11 @@ Repeat the following steps **three times**, once for each extension. Each is Exp
 
 ---
 
-## Part 5 — Create a Development Certificate
+## Part 5: Create a Development Certificate
 
 **URL:** https://developer.apple.com/account/resources/certificates/list
 
-### 5a — Generate a CSR on your Mac
+### 5a: Generate a CSR on your Mac
 
 1. Open **Keychain Access** (Applications → Utilities → Keychain Access).
 2. Menu bar: **Keychain Access → Certificate Assistant → Request a Certificate from a Certificate Authority…**
@@ -121,7 +121,7 @@ Repeat the following steps **three times**, once for each extension. Each is Exp
    - Select **Saved to disk**
 4. Click **Continue** → save as `CertificateSigningRequest.certSigningRequest` to your Desktop.
 
-### 5b — Upload the CSR and download the certificate
+### 5b: Upload the CSR and download the certificate
 
 1. In the Certificates list, click **+**.
 2. Under **Software**, select **Apple Development** → Continue.
@@ -133,7 +133,7 @@ Repeat the following steps **three times**, once for each extension. Each is Exp
 
 ---
 
-## Part 6 — Create Development Provisioning Profiles
+## Part 6: Create Development Provisioning Profiles
 
 Create one profile per App ID (4 total).
 
@@ -145,7 +145,7 @@ For **each** of the four App IDs, do the following:
 2. Under **Development**, select **iOS App Development** → Continue.
 3. **App ID:** select the bundle ID for this profile from the dropdown.
 4. **Certificates:** check the `Apple Development: Matt Kallberg` certificate you just created.
-5. **Devices:** select your registered test iPhone (you must have registered it first — see below).
+5. **Devices:** select your registered test iPhone (you must have registered it first, see below).
 6. **Provisioning Profile Name:**
    - Main app: `Sentinel Development`
    - Message Filter: `Sentinel MessageFilter Development`
@@ -157,7 +157,7 @@ For **each** of the four App IDs, do the following:
 
 ---
 
-## Part 7 — Create the App in App Store Connect
+## Part 7: Create the App in App Store Connect
 
 **URL:** https://appstoreconnect.apple.com
 
@@ -171,33 +171,33 @@ For **each** of the four App IDs, do the following:
    - **User Access:** Full Access
 3. Click **Create**.
 
-### 7a — App Information tab
+### 7a: App Information tab
 
 Navigate to **App Store Connect → Sentinel → App Information**:
 
 - **Category:** Primary → **Utilities**; Secondary → **Reference**
 - **Content Rights:** "This app does not contain, show, or access third-party content"
-- **Age Rating:** click **Edit** and answer the questionnaire (all No for violence, adult content, etc. — Sentinel qualifies for 4+)
+- **Age Rating:** click **Edit** and answer the questionnaire (all No for violence, adult content, etc., Sentinel qualifies for 4+)
 - **Privacy Policy URL:** `https://sentinel.projectrobz.com/privacy`
 
-### 7b — Pricing and Availability tab
+### 7b: Pricing and Availability tab
 
 - **Price:** Free (the app is free; revenue is from IAP subscriptions)
 - **Availability:** All territories (or restrict as needed)
 
 ---
 
-## Part 8 — Set Up In-App Purchases
+## Part 8: Set Up In-App Purchases
 
 **URL:** App Store Connect → Sentinel → **Features** → In-App Purchases
 
-### 8a — Create Subscription Group first
+### 8a: Create Subscription Group first
 
 1. Click **In-App Purchases** → scroll to **Subscription Groups** section → click **Create Subscription Group**.
 2. **Reference Name:** `Sentinel+`
 3. Click **Create**.
 
-### 8b — Monthly subscription
+### 8b: Monthly subscription
 
 1. Click the **+** inside the "Sentinel+" subscription group.
 2. **Type:** Auto-Renewable Subscription
@@ -207,13 +207,13 @@ Navigate to **App Store Connect → Sentinel → App Information**:
 4. Click **Create**.
 5. On the subscription detail page:
    - **Subscription Duration:** 1 Month
-   - **Price:** $3.99 USD — click **Add Pricing** → Base Country: United States → $3.99
+   - **Price:** $3.99 USD, click **Add Pricing** → Base Country: United States → $3.99
    - **Display Name (Localization → English):** `Sentinel+`
    - **Description:** `Full access to Sentinel+: Family Guardian, advanced threat reports, and priority updates.`
    - **Review Screenshot:** upload a screenshot showing the paywall/subscription UI
 6. Click **Save**.
 
-### 8c — Yearly subscription
+### 8c: Yearly subscription
 
 1. Click **+** inside the "Sentinel+" subscription group again.
 2. **Type:** Auto-Renewable Subscription
@@ -232,7 +232,7 @@ Navigate to **App Store Connect → Sentinel → App Information**:
 
 ---
 
-## Part 9 — Upload Screenshots
+## Part 9: Upload Screenshots
 
 Screenshots must be uploaded in App Store Connect → Sentinel → (version) → **iOS App** section.
 
@@ -252,11 +252,11 @@ You already have **1320 × 2868** screenshots in `docs/screenshots/png/`.
 3. Export as PNG and save to `docs/screenshots/png/1290x2796/`.
 4. Upload both sets in App Store Connect. Drag-and-drop is supported; order them so the most compelling screen is first.
 
-> **Tip:** App Store Connect will accept only the 6.9" slot if you check "Use 6.9" screenshots for all larger display sizes" — but submitting both is best practice and required for some territories.
+> **Tip:** App Store Connect will accept only the 6.9" slot if you check "Use 6.9" screenshots for all larger display sizes", but submitting both is best practice and required for some territories.
 
 ---
 
-## Part 10 — Configure Push Notifications (APN Certificate)
+## Part 10: Configure Push Notifications (APN Certificate)
 
 **URL:** https://developer.apple.com/account/resources/certificates/list
 
@@ -268,27 +268,27 @@ You already have **1320 × 2868** screenshots in `docs/screenshots/png/`.
 6. Double-click `aps.cer` to install in Keychain Access.
 7. In Keychain Access, find **Apple Push Services: com.projectrobz.sentinel**, right-click → **Export** → save as `sentinel-push.p12` with a strong passphrase.
 
-> This `.p12` file is what your server-side push sender (or APNs HTTP/2 provider) will use. Store it securely — do **not** commit it to the git repository.
+> This `.p12` file is what your server-side push sender (or APNs HTTP/2 provider) will use. Store it securely, do **not** commit it to the git repository.
 
 ---
 
-## Part 11 — Enable TestFlight
+## Part 11: Enable TestFlight
 
 **URL:** https://appstoreconnect.apple.com → Sentinel → **TestFlight** tab
 
-### 11a — Create an internal testing group
+### 11a: Create an internal testing group
 
 1. Under **Internal Testing**, click **+** next to "Testers".
 2. Add yourself: `mkallberg@k6-labs.com` → Add.
 3. TestFlight will invite you via email once a build is uploaded.
 
-### 11b — Upload your first build
+### 11b: Upload your first build
 
 This requires Xcode with signing configured (see Part 12 below). Once a build is uploaded, it appears under TestFlight → Builds → iOS. Click the build → scroll to **Test Information** → add release notes → click **Save** → the build becomes testable.
 
 ---
 
-## Part 12 — Xcode Signing Setup
+## Part 12: Xcode Signing Setup
 
 Do this in Xcode **before** archiving:
 
@@ -305,20 +305,20 @@ Do this in Xcode **before** archiving:
 
 ---
 
-## Part 13 — First Archive & Upload
+## Part 13: First Archive & Upload
 
 1. In Xcode, select **Any iOS Device (arm64)** as the destination (not a simulator).
 2. Menu bar: **Product → Archive**.
-3. Wait for the archive to complete (~5–10 minutes). The **Organizer** window opens automatically.
+3. Wait for the archive to complete (~5 to 10 minutes). The **Organizer** window opens automatically.
 4. Select the archive → click **Distribute App**.
 5. Select **App Store Connect** → **Upload** (not Export) → Next.
-6. Options screen: leave defaults (include bitcode: No — Apple deprecated it; include symbols: Yes).
-7. Click **Upload**. Processing and notarization takes **20–30 minutes**.
+6. Options screen: leave defaults (include bitcode: No, Apple deprecated it; include symbols: Yes).
+7. Click **Upload**. Processing and notarization takes **20 to 30 minutes**.
 8. Once processing completes, the build appears in App Store Connect → TestFlight.
 
 ---
 
-## Part 14 — Privacy Policy and Support URLs
+## Part 14: Privacy Policy and Support URLs
 
 Before submitting for review, `docs/privacy-policy.html` must be live at:
 
@@ -328,7 +328,7 @@ https://sentinel.projectrobz.com/privacy
 
 Enter this URL in:
 - App Store Connect → App Information → **Privacy Policy URL**
-- Each subscription's localization page (each subscription has its own privacy policy URL field — use the same URL)
+- Each subscription's localization page (each subscription has its own privacy policy URL field, use the same URL)
 
 **Support URL** to enter in App Store Connect → App Information:
 
@@ -343,7 +343,7 @@ https://sentinel.projectrobz.com/support
 - [ ] Developer account membership confirmed, Team ID noted
 - [ ] App Group `group.com.projectrobz.sentinel` created
 - [ ] Main App ID `com.projectrobz.sentinel` created with Push Notifications, App Groups, In-App Purchase
-- [ ] Extension App IDs created: messagefilter, calldirectory, shareextension — all with App Group
+- [ ] Extension App IDs created: messagefilter, calldirectory, shareextension, all with App Group
 - [ ] Development certificate created and installed in Keychain
 - [ ] Test device registered; development provisioning profiles created and installed
 - [ ] App created in App Store Connect: Name=Sentinel, SKU=sentinel-001, Category=Utilities/Reference

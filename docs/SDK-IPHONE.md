@@ -1,4 +1,4 @@
-# iPhone SDK — SentinelKit
+# iPhone SDK: SentinelKit
 
 **For institutions that want to embed Sentinel in their own iOS app.**
 
@@ -93,7 +93,7 @@ default:
 
 // verdict.erased is true when the erasure receipt is verified.
 // Always check this before showing any result.
-guard verdict.erased else { /* erasure gate failed — do not show result */ }
+guard verdict.erased else { /* erasure gate failed, do not show result */ }
 ```
 
 ---
@@ -105,7 +105,7 @@ let result = Sentinel.linkOrShopVerdict(engine: engine, url: url)
 // result["level"]: "danger" | "caution" | "ok" | "verified"
 // result["headline"]: one line for the user (never includes the URL)
 // result["institution"]: name of the institution being spoofed, if any
-// result["erased"]: Bool — erasure receipt verified
+// result["erased"]: Bool, erasure receipt verified
 ```
 
 ---
