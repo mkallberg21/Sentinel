@@ -239,36 +239,31 @@ public final class SentinelService {
 
     /// Check whether the 6-digit code an agent read aloud came from the institution.
     /// Returns a dict with "verdict" (displayed to the member) and optionally "detail".
-    /// Requires the relay to be set and the device to be enrolled with the institution.
+    /// Checks locally using the FFI (the same path the desktop uses); no network call.
     public func checkSafeCode(code: String, institutionId: String) async throws -> [String: Any] {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
-        guard !relay.isEmpty else {
-            throw Failure.noRelay
-        }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId). Enroll through your institution's own app.")
-        }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/safe-code", auth: auth, body: body)
-        guard (200..<300).contains(s) else {
-            return ["verdict": "Could not check: service returned \(s).", "detail": b]
-        }
-        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "Unknown response from service."]
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let resultJson = e.checkSafeCode(institution: institutionId, code: digits, now: Sentinel.now())
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(resultJson.utf8)) as? [String: Any]) ?? [:]
+        // The FFI returns "headline" and "result"; surface both for callers that check "verdict".
+        var out = parsed
+        if out["verdict"] == nil, let h = out["headline"] { out["verdict"] = h }
+        return out
     }
 
     // MARK: Fraud team alerts (docs/MEMBER-ALERTS.md)
 
     /// Alert the institution's fraud team. `kind` is "suspicious" or "scammed".
-    /// The Sentinel service forwards only the member's reference — no message, number or name.
+    /// Uses the FFI to build a signed body (the same way the desktop does); no bearer token.
+    /// The body itself is the per-member credential: it carries a keyed proof derived from the
+    /// enrollment secret, not the enrollment link.
     @discardableResult
     public func askFraudTeam(kind: String, institutionId: String) async throws -> [String: Any] {
         guard !relay.isEmpty else { throw Failure.noRelay }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId).")
-        }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["kind": kind])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/ask", auth: auth, body: body)
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let body = try e.askRequest(institution: institutionId, kind: kind, now: Sentinel.now())
+        let (s, b) = try await call("POST", "/v1/ask/\(institutionId)", body: body)
         guard (200..<300).contains(s) else { return ["error": "service returned \(s)"] }
         return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? [:]
     }
@@ -276,38 +271,62 @@ public final class SentinelService {
     /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
     /// the member approves the agent's 6-digit code, which the institution's screen
     /// then shows as VERIFIED or NOT VERIFIED with a reason code.
-    /// The caller must have already authenticated with biometric / PIN before calling this.
+    ///
+    /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
+    /// the member approves the agent's 6-digit code using the Secure Enclave.
+    ///
+    /// Uses CryptoKit's Secure Enclave P-256 key (one per institution, hardware-bound,
+    /// biometric-gated). The signed answer is POSTed to /v1/member-verify/answer/{institution}.
+    /// Requires CallerVerification.isRegistered; call CallerVerification.register after enrollment.
     public func approveCallerVerification(code: String, institutionId: String) async throws -> [String: Any] {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
         guard !relay.isEmpty else { throw Failure.noRelay }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId).")
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+
+        guard CallerVerification.isRegistered(institutionId: institutionId) else {
+            return [
+                "verdict": "NOT VERIFIED",
+                "result": "device-not-enrolled",
+                "detail": "Open Sentinel and tap 'Register this device' under Verify Caller to set up caller verification for this institution.",
+            ]
         }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/member-verify", auth: auth, body: body)
+        let sealed = try await CallerVerification.answer(
+            institutionId: institutionId,
+            code: digits,
+            decision: "approve",
+            engine: e,
+            now: Sentinel.now()
+        )
+        let (s, b) = try await call("POST", "/v1/member-verify/answer/\(institutionId)", body: sealed)
         switch s {
         case 200..<300:
             return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "VERIFIED"]
         case 403:
-            return ["verdict": "NOT VERIFIED", "result": "device-not-enrolled"]
+            return ["verdict": "NOT VERIFIED", "result": "key-rejected", "detail": "The key was not accepted. Re-enroll to reset."]
         case 409:
-            return ["verdict": "NOT VERIFIED", "result": "code-mismatch"]
+            return ["verdict": "NOT VERIFIED", "result": "code-mismatch", "detail": "The code did not match what the agent entered. Try again."]
         default:
-            return ["verdict": "NOT VERIFIED", "result": "service returned \(s)"]
+            return ["verdict": "NOT VERIFIED", "result": "service-error-\(s)"]
         }
     }
 
-    /// The bearer token for a specific enrolled institution. Derived from the saved
-    /// enrollment URI; nil when the device is not enrolled with that institution.
+    /// Register this device's Secure Enclave key with the institution after enrollment.
+    /// Call once per institution after enrolling. Returns the HTTP status (201 = success).
+    @discardableResult
+    public func registerCallerVerificationKey(institutionId: String) async throws -> Int {
+        guard !relay.isEmpty else { throw Failure.noRelay }
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let body = try CallerVerification.register(institutionId: institutionId, engine: e, now: Sentinel.now())
+        let (s, _) = try await call("POST", "/v1/member-key/\(institutionId)", body: body)
+        return s
+    }
+
+    /// The stored bearer token for a specific enrolled institution, or nil when the device
+    /// is not enrolled with that institution or no token is in the Keychain.
+    /// This is only used by submitSignal; safe-code and ask now use the FFI-signed body.
     private func institutionAuth(_ id: String) -> String? {
         secret("sentinel.token.\(id)")
-            ?? savedEnrollments().first(where: { enrollmentLinkInstitution(uri: $0) == id }).flatMap {
-                // Derive a stable bearer token from the enrollment URI (SHA-256 hex prefix).
-                let d = Data($0.utf8)
-                let hash = d.map { String(format: "%02x", $0) }.joined()
-                return String(hash.prefix(64))
-            }
     }
 
     // MARK: Inbox Check

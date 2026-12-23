@@ -155,7 +155,7 @@ final class EngineTests: XCTestCase {
 
     /// A message claiming to be from a bank's automated agent without proof is flagged.
     /// An agent claim from the institution's known number without a Sender Pass is at minimum
-    /// held or warned — it must not be treated as a verified transaction.
+    /// held or warned, it must not be treated as a verified transaction.
     func testAgentContactVerdictOnIphone() throws {
         let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
         let body = "This is Harbor Financial's automated assistant. Your account has been flagged. Reply CONFIRM."
@@ -199,6 +199,6 @@ final class EngineTests: XCTestCase {
         // shopVerdict → error dict
         XCTAssertNotNil(Sentinel.shopVerdict(engine: nil, page: ["url": "https://a.example"])["error"])
         // registryNotice → nil (no engine, no notice)
-        // (can't call registryNotice without an engine — handled by optional binding in the app)
+        // (can't call registryNotice without an engine, handled by optional binding in the app)
     }
 }

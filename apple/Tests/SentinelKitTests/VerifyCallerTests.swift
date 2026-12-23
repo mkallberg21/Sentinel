@@ -2,7 +2,7 @@ import XCTest
 @testable import SentinelKit
 
 /// V1-V6 scenario tests for Verify Caller (docs/VERIFY-CALLER.md).
-/// All tests run offline (no live relay) — the online path is covered in ServiceTests.swift.
+/// All tests run offline (no live relay), the online path is covered in ServiceTests.swift.
 final class VerifyCallerTests: XCTestCase {
 
     private func makeService() throws -> SentinelService {
@@ -38,7 +38,7 @@ final class VerifyCallerTests: XCTestCase {
             _ = try await s.verifyCaller(number: "abc", claimed: "", enrolled: [])
             XCTFail("garbage number should throw")
         } catch {
-            // Expected — invalid number format
+            // Expected, invalid number format
         }
     }
 
@@ -62,7 +62,7 @@ final class VerifyCallerTests: XCTestCase {
             "without enrollment there is no beacon to confirm even a matching claim")
     }
 
-    // V6: Enroll, then verify — still "cannot-confirm" offline but enrollment is reflected
+    // V6: Enroll, then verify, still "cannot-confirm" offline but enrollment is reflected
     func testV6EnrolledNumberOfflineIsCannotConfirm() async throws {
         let s = try makeService()
         let k = String(repeating: "ef", count: 32)
