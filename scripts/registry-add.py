@@ -75,6 +75,10 @@ ADD = [
     ("suncoast-cu", "Suncoast Credit Union", ["Suncoast Credit Union"], "credit-union", ["suncoastcreditunion.com"],
      "render:https://www.suncoastcreditunion.com/contact-us",
      r"Member Care Center \d{3}-\d{3}-\d{4} or 8\d\d-\d{3}-\d{4}"),
+    # the contact page fills numbers in by script; this help page states the general number
+    ("alliant-cu", "Alliant Credit Union", ["Alliant Credit Union"], "credit-union", ["alliantcreditunion.org"],
+     "https://www.alliantcreditunion.org/help",
+     r"If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at \d{3}-\d{3}-\d{4}"),
 ]
 
 

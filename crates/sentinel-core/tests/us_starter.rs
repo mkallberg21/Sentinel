@@ -178,6 +178,8 @@ fn ordinary_mail_and_words_are_left_alone() {
         "The new speakers have amazing fidelity, come listen tonight",
         "I rolled my old 401k into Fidelity, it took ten minutes",
         "Our team is working in synchrony with the night shift this week",
+        // added 23 December 2026: another company shares the word
+        "Alliant Energy says the power will be back on by 6",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

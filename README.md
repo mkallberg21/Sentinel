@@ -213,7 +213,7 @@ apple/                 SentinelKit and the iPhone app with its extensions
 desktop/               Tauri desktop app for Windows, macOS and Linux
 browser-extension/     Link Guard for Chrome, Edge, Brave and Firefox
 clients/               Python and JavaScript institution client libraries
-registry/              US starter registry (28 institutions)
+registry/              US starter registry (29 institutions)
 fuzz/                  fuzz targets, seed corpus and stored crash inputs
 deploy/                container image, compose file and TLS proxy settings for hosting
 docs/                  feature docs, status, threat model, pilot package

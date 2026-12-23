@@ -672,6 +672,29 @@
         "page": "https://www.suncoastcreditunion.com/contact-us",
         "label": "Member Care Center 813-621-7511 or 800-999-5887"
       }
+    },
+    {
+      "id": "alliant-cu",
+      "name": "Alliant Credit Union",
+      "aliases": [
+        "Alliant Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "alliantcreditunion.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 328 1935",
+        "url": "https://www.alliantcreditunion.org/help"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.alliantcreditunion.org/help",
+        "label": "If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at 800-328-1935"
+      }
     }
   ]
 }
