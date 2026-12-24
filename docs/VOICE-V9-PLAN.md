@@ -69,7 +69,7 @@ Run rules (skill `sentinel-gpu-voice-runs`): the owner approves the price before
 ## Before any GPU time
 
 1. Earnings-22 call segments for training (excluding the 33 examined calls) and the conference-bridge chain, in `prep_v9.py` and `train_v9.py`, smoke-tested on the PC with peak and RMS printed per corpus.
-2. Earnings-21 segmenting and the v9 blind lists (`prep_v9.py`), smoke-tested; the speaker and call checks extended to v8's lists.
+2. Done 24 December 2026: Earnings-21 call windows (`prep_v9.py`) and the audiobook blind lists (`prep_v9_blind.py`, prep_v8's rules with v9's shards 29 + 118k, LibriSpeech train-clean-360, salt b9), smoke-tested on the PC; v8's 319 blind speakers added to `earlier-speakers.txt`.
 3. NeuTTS Air: codec licence read, one clone made on the PC, watermark checked to be inaudible.
 4. `eval_v9.py` with the call stratum in the adoption rule, smoke-tested; `gpu_run_v9.sh` and `pack_v9.sh`.
 5. The owner's approval of the live hourly price.
