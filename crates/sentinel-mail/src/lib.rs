@@ -105,22 +105,39 @@ pub fn auth_results_from(header: &str, authserv: Option<&str>) -> (Option<String
             return (None, Dmarc::Unknown);
         }
     }
-    let mut dkim = None;
+    let clean = |d: &str| d.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-').to_string();
+    // every signature that passed: a message sent through a mailing service often carries the
+    // service's own signature as well as the sender's, in either order
+    let mut passed: Vec<String> = vec![];
     let mut dmarc = Dmarc::Unknown;
+    let mut from = None;
     for part in h.split(';').map(str::trim) {
-        if part.starts_with("dkim=pass") && dkim.is_none() {
-            dkim = part
+        if part.starts_with("dkim=pass") {
+            if let Some(d) = part
                 .split_whitespace()
                 .find_map(|t| t.strip_prefix("header.d=").or_else(|| t.strip_prefix("header.i=@")))
-                .map(|d| d.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-').to_string());
+                .map(clean)
+                .filter(|d| !d.is_empty())
+            {
+                passed.push(d);
+            }
         }
-        if part.starts_with("dmarc=pass") {
-            dmarc = Dmarc::Pass;
-        } else if part.starts_with("dmarc=fail") {
-            dmarc = Dmarc::Fail;
+        if part.starts_with("dmarc=") {
+            if part.starts_with("dmarc=pass") {
+                dmarc = Dmarc::Pass;
+            } else if part.starts_with("dmarc=fail") {
+                dmarc = Dmarc::Fail;
+            }
+            from = part.split_whitespace().find_map(|t| t.strip_prefix("header.from=")).map(clean);
         }
     }
-    (dkim.filter(|d| !d.is_empty()), dmarc)
+    // Prefer the signature aligned with the visible From domain (the one DMARC judged); it is
+    // still only a signature that passed, so this can confirm a genuine sender that the first
+    // signature (the mailing service's) hid, and cannot make a failed one count.
+    let aligned = from.as_deref().and_then(|f| {
+        passed.iter().find(|d| d.as_str() == f || f.ends_with(&format!(".{d}")) || d.ends_with(&format!(".{f}")))
+    });
+    (aligned.or(passed.first()).cloned(), dmarc)
 }
 
 /// The value of the first (topmost) header named `name` in a raw message, unfolded.
@@ -556,6 +573,39 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
         assert_eq!(auth_results("mx; dkim=pass header.i=@b.example"), (Some("b.example".into()), Dmarc::Unknown));
         assert_eq!(auth_results("mx; dmarc=temperror"), (None, Dmarc::Unknown));
         assert_eq!(auth_results(""), (None, Dmarc::Unknown));
+    }
+
+    /// Real header layouts (domains changed): Gmail lists one dkim result per signature, and a
+    /// bank's mail sent through a mailing service carries the service's signature too, first
+    /// or second. Microsoft writes no authserv-id, comments in parentheses and no space after
+    /// some semicolons.
+    #[test]
+    fn the_signature_aligned_with_the_from_domain_is_used() {
+        let gmail = "mx.google.com;\tdkim=pass header.i=@sendgrid.example header.s=smtpapi header.b=AbC12;\t\
+                     dkim=pass header.i=@bank.example header.s=s1 header.b=XyZ9;\t\
+                     spf=pass (google.com: domain of bounces@sendgrid.example designates 1.2.3.4 as permitted sender) smtp.mailfrom=bounces@sendgrid.example;\t\
+                     dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=bank.example";
+        assert_eq!(auth_results(gmail), (Some("bank.example".into()), Dmarc::Pass));
+        let microsoft = "spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=mail.bank.example; dkim=pass (signature was verified) \
+                         header.d=esp.example;dkim=pass (signature was verified) header.d=mail.bank.example;dmarc=pass action=none \
+                         header.from=bank.example;compauth=pass reason=100";
+        assert_eq!(auth_results(microsoft), (Some("mail.bank.example".into()), Dmarc::Pass));
+        // no aligned signature: the first one that passed, as before (the engine then finds it
+        // is not the institution's)
+        assert_eq!(
+            auth_results("mx; dkim=pass header.d=esp.example; dmarc=pass header.from=bank.example"),
+            (Some("esp.example".into()), Dmarc::Pass)
+        );
+        // a failed signature for the From domain never counts, even listed first
+        assert_eq!(
+            auth_results("mx; dkim=fail header.d=bank.example; dkim=pass header.d=attacker.example; dmarc=fail header.from=bank.example"),
+            (Some("attacker.example".into()), Dmarc::Fail)
+        );
+        // a lookalike that only ends with the same letters is not aligned
+        assert_eq!(
+            auth_results("mx; dkim=pass header.d=esp.example; dkim=pass header.d=evilbank.example; dmarc=pass header.from=bank.example"),
+            (Some("esp.example".into()), Dmarc::Pass)
+        );
     }
 
     #[test]
