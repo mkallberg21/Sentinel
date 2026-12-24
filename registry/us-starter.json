@@ -1022,6 +1022,99 @@
         "page": "https://www.georgiasown.org/contact-us",
         "label": "Connect with us by phone or find mailing addresses for payments Member Services 800.533.2062"
       }
+    },
+    {
+      "id": "cefcu",
+      "name": "CEFCU",
+      "aliases": [
+        "Citizens Equity First Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "cefcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 542 3328",
+        "url": "https://www.cefcu.com/contact-us.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.cefcu.com/contact-us.html",
+        "label": "Rates Contact Us 1.800.542.3328"
+      }
+    },
+    {
+      "id": "summit-cu",
+      "name": "Summit Credit Union",
+      "aliases": [
+        "Summit CU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "summitcreditunion.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 236 5560",
+        "url": "https://www.summitcreditunion.com/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.summitcreditunion.com/contact-us/",
+        "label": "Via Voice (Phone) Call 800-236-5560"
+      }
+    },
+    {
+      "id": "arizona-financial-cu",
+      "name": "Arizona Financial Credit Union",
+      "aliases": [
+        "Arizona Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "arizonafinancial.org",
+        "arizonafederal.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 523 4603",
+        "url": "https://www.arizonafinancial.org/contact-azfcu"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.arizonafinancial.org/contact-azfcu",
+        "label": "You can always hang up and call us directly for your safety. Available 24/7, Year-Round 800-523-4603"
+      }
+    },
+    {
+      "id": "visions-fcu",
+      "name": "Visions Federal Credit Union",
+      "aliases": [
+        "Visions FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "visionsfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 242 2120",
+        "url": "https://www.visionsfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.visionsfcu.org/contact-us",
+        "label": "Telephone Toll-Free: 800.242.2120"
+      }
     }
   ]
 }

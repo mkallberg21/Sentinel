@@ -126,6 +126,19 @@ ADD = [
     ("georgias-own-cu", "Georgia's Own Credit Union", ["Georgia\u2019s Own Credit Union"], "credit-union", ["georgiasown.org"],
      "https://www.georgiasown.org/contact-us",
      r"Connect with us by phone or find mailing addresses for payments Member Services 8\d\d\.\d{3}\.\d{4}"),
+    ("cefcu", "CEFCU", ["Citizens Equity First Credit Union"], "credit-union", ["cefcu.com"],
+     "https://www.cefcu.com/contact-us.html",
+     r"Rates Contact Us 1\.8\d\d\.\d{3}\.\d{4}"),
+    ("summit-cu", "Summit Credit Union", ["Summit CU"], "credit-union", ["summitcreditunion.com"],
+     "https://www.summitcreditunion.com/contact-us/",
+     r"Via Voice \(Phone\) Call 8\d\d-\d{3}-\d{4}"),
+    # formerly Arizona Federal Credit Union (the old domain redirects to this page)
+    ("arizona-financial-cu", "Arizona Financial Credit Union", ["Arizona Federal Credit Union"], "credit-union",
+     ["arizonafinancial.org", "arizonafederal.org"], "https://www.arizonafinancial.org/contact-azfcu",
+     r"You can always hang up and call us directly for your safety\. Available 24/7, Year-Round 8\d\d-\d{3}-\d{4}"),
+    ("visions-fcu", "Visions Federal Credit Union", ["Visions FCU"], "credit-union", ["visionsfcu.org"],
+     "https://www.visionsfcu.org/contact-us",
+     r"Telephone Toll-Free: 8\d\d\.\d{3}\.\d{4}"),
 ]
 
 
