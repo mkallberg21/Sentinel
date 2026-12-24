@@ -1115,6 +1115,53 @@
         "page": "https://www.visionsfcu.org/contact-us",
         "label": "Telephone Toll-Free: 800.242.2120"
       }
+    },
+    {
+      "id": "idaho-central-cu",
+      "name": "Idaho Central Credit Union",
+      "aliases": [
+        "ICCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "iccu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 456 5067",
+        "url": "https://www.iccu.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.iccu.com/contact/",
+        "label": "Start VideoChat Now Call Now 1-800-456-5067"
+      }
+    },
+    {
+      "id": "wings-cu",
+      "name": "Wings Credit Union",
+      "aliases": [
+        "Wings Financial Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "wingscu.com",
+        "wingsfinancial.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 692 2274",
+        "url": "https://www.wingscu.com/support"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.wingscu.com/support",
+        "label": "Call Us Call us at (800) 692-2274"
+      }
     }
   ]
 }

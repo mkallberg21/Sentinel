@@ -139,6 +139,13 @@ ADD = [
     ("visions-fcu", "Visions Federal Credit Union", ["Visions FCU"], "credit-union", ["visionsfcu.org"],
      "https://www.visionsfcu.org/contact-us",
      r"Telephone Toll-Free: 8\d\d\.\d{3}\.\d{4}"),
+    ("idaho-central-cu", "Idaho Central Credit Union", ["ICCU"], "credit-union", ["iccu.com"],
+     "https://www.iccu.com/contact/",
+     r"Start VideoChat Now Call Now 1-8\d\d-\d{3}-\d{4}"),
+    # formerly Wings Financial Credit Union (the old domain redirects to this page)
+    ("wings-cu", "Wings Credit Union", ["Wings Financial Credit Union"], "credit-union", ["wingscu.com", "wingsfinancial.com"],
+     "https://www.wingscu.com/support",
+     r"Call Us Call us at \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
