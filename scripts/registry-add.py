@@ -86,6 +86,11 @@ ADD = [
     ("ssfcu", "Security Service Federal Credit Union", ["Security Service FCU", "SSFCU"], "credit-union", ["ssfcu.org"],
      "https://www.ssfcu.org/contact-us",
      r"Toll-Free U\.S\. and International Support United States 1\.8\d\d\.\d{3}\.\d{4}"),
+    # formerly Bethpage Federal Credit Union (the old domain redirects to this page)
+    ("fourleaf-fcu", "FourLeaf Federal Credit Union", ["FourLeaf FCU", "Bethpage Federal Credit Union"], "credit-union",
+     ["fourleaffcu.com", "bethpagefcu.com"],
+     "https://www.fourleaffcu.com/contact-and-support/",
+     r"What is your phone number\? Phone : 1-8\d\d-\d{3}-\d{4}"),
 ]
 
 

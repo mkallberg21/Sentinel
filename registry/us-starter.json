@@ -742,6 +742,31 @@
         "page": "https://www.ssfcu.org/contact-us",
         "label": "Toll-Free U.S. and International Support United States 1.888.415.7878"
       }
+    },
+    {
+      "id": "fourleaf-fcu",
+      "name": "FourLeaf Federal Credit Union",
+      "aliases": [
+        "FourLeaf FCU",
+        "Bethpage Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "fourleaffcu.com",
+        "bethpagefcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 628 7070",
+        "url": "https://www.fourleaffcu.com/contact-and-support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.fourleaffcu.com/contact-and-support/",
+        "label": "What is your phone number? Phone : 1-800-628-7070"
+      }
     }
   ]
 }

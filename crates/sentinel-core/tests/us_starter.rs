@@ -183,6 +183,7 @@ fn ordinary_mail_and_words_are_left_alone() {
         // added 24 December 2026: a lake and a stadium job share the new names' words
         "We took the kids to a Lake Michigan beach today, so cold",
         "The security service at the stadium checked our bags twice",
+        "Found a four leaf clover at Bethpage State Park today!",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
