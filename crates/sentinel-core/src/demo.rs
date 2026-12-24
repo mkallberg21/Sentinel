@@ -426,6 +426,39 @@ pub fn run() -> Vec<Check> {
         (o.model_flag, o.decision),
     );
 
+    // threat desk 2026-12-17 (GhostBroker, sideloaded through a fake investment
+    // platform): an unproven message that asks to sideload an app or switch on
+    // accessibility or screen sharing is warned about; a fresh engine, so only this
+    // signal can speak
+    let mut fresh = Sentinel::new(f.root.public(), &f.registry, t, Mode::Balanced).expect("engine");
+    let lure = "Install the trading app from https://northwind-ex.example/app.apk, it is not on the Play \
+                Store yet so allow installs from unknown sources.";
+    let o = fresh.receive(json(&comm(Channel::Chat, "Mia", lure)), t + 77).unwrap();
+    check(&mut out, "DT1", "sideload lure in a chat: warned", (Tier::NoClaim, Decision::Warn), (o.tier, o.decision));
+    let steps = "Once the app is installed, open settings, turn on accessibility for it and allow screen sharing.";
+    let o = fresh.receive(json(&comm(Channel::Chat, "Mia", steps)), t + 78).unwrap();
+    check(&mut out, "DT1", "accessibility and screen-sharing steps: warned", Decision::Warn, o.decision);
+    let o = fresh
+        .receive(json(&comm(Channel::Chat, "Sam", "Did you install the new game yet? Level 3 is hard")), t + 79)
+        .unwrap();
+    check(&mut out, "DT2", "control: install alone in a chat is delivered", Decision::Deliver, o.decision);
+    let mut notice = comm(
+        Channel::Email,
+        "news@harborfinancial.example",
+        "We will never send you an apk file or ask you to turn on accessibility or share your screen.",
+    );
+    notice.subject = "Staying safe with the Harbor Financial app".into();
+    notice.evidence.dkim_domain = Some("harborfinancial.example".into());
+    notice.evidence.dmarc_pass = true;
+    let o = fresh.receive(json(&notice), t + 80).unwrap();
+    check(
+        &mut out,
+        "DT2",
+        "control: proven Harbor notice naming the same steps: verified",
+        (Tier::Proven, Decision::DeliverVerified),
+        (o.tier, o.decision),
+    );
+
     s.mode = Mode::Fortress;
     let o = s.receive(json(&comm(Channel::Call, "+1 555 0122", "")), t + 80).unwrap();
     check(&mut out, "C7", "Fortress: unknown caller silenced", Decision::Silence, o.decision);
