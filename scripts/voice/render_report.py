@@ -1,4 +1,4 @@
-"""Render a voice-model report (eval_v6.py or eval_v7.py output) as the VOICE.md results table.
+"""Render a voice-model report (eval_v6.py, eval_v7.py or eval_v8.py output) as the VOICE.md results table.
 
   python scripts/voice/render_report.py docs/voice-model-v7-report.json
 
@@ -14,6 +14,7 @@ import sys
 LABELS = {
     "blind-v6": "Blind: Zonos clones of held-out VoxPopuli and MLS speakers",
     "blind-v7": "Blind: CosyVoice2 clones of held-out VoxPopuli, MLS and LibriSpeech speakers",
+    "blind-v8": "Blind: Dia clones of held-out MLS, LibriSpeech and Earnings-22 speakers",
     "asv-eval": "ASVspoof 2019 attacks A07 to A19",
     "edge": "Microsoft Edge voices against real speech",
 }
@@ -63,9 +64,22 @@ def main():
             lo, hi = wilson(worst, b["real"])
             print(f"- {m}: " + ", ".join(f"{c} {k}" for c, k in zip(conds, ks))
                   + f"; worst {worst} ({pct(worst / b['real'])}, 95% interval {pct(lo)} to {pct(hi)})")
+        ns = b.get("band_limited_real")
+        if ns is not None:
+            print(f"\nBand-limited real stratum on the blind test ({ns} clips, limit {math.floor(0.02 * ns)}, 2%):")
+            for m in models:
+                ks = [b[m][c]["band_limited_real"].get("false_alarm_count") for c in conds]
+                ks = [round((b[m][c]["band_limited_real"]["false_alarms"] or 0) * ns) if k is None else k for k, c in zip(ks, conds)]
+                print(f"- {m}: " + ", ".join(f"{c} {k}" for c, k in zip(conds, ks)) + f"; worst {max(ks)}")
+        groups = b[models[0]].get("clean_by_group")
+        if groups:
+            print("\nReal clips flagged on the blind test by source, clean:")
+            for m in models:
+                print(f"- {m}: " + ", ".join(f"{g} {pct(r['false_alarms'])}" for g, r in b[m]["clean_by_group"].items()))
     for k, v in rep.get("adoption", {}).items():
         if isinstance(v, dict) and "passes" in v:
-            fails = [c for c, r in v["by_condition"].items() if not (r["false_alarms_ok"] and r["catches_more_than_v3"])]
+            fails = [c + ("" if len(v["by_condition"][c]) < 3 else " (" + ", ".join(t for t, ok in v["by_condition"][c].items() if not ok) + ")")
+                     for c, r in v["by_condition"].items() if not all(r.values())]
             print(f"\nAdoption, {k}: {'PASSES' if v['passes'] else 'does not pass'}"
                   + (f" (fails in: {', '.join(fails)})" if fails else ""))
     st = rep.get("signed_target", {})
