@@ -51,6 +51,8 @@ REF_WORDS = (12, 25)
 MIN_SPEAKERS = {"mls": 30, "librispeech": 100, "earnings22": 15}
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIBRI_SUBSET = "train-clean-100"
+# prep_v9_blind.py reuses this script with its own round, source folder and hash salt
+ROUND, SRC, SALT = "v8", "v8-src", "b8"
 if os.environ.get("PREP_V8_SMOKE"):  # CPU smoke test on the PC: one shard each, test-clean standing in
     BLIND = {c: 20 for c in BLIND}
     MLS_SHARDS, EARNINGS_SHARDS, LIBRI_SUBSET = [59], [0], "test-clean"
@@ -90,7 +92,7 @@ def libri_subsets(base):
 
 def main():
     root = sys.argv[1]
-    src6, src8, out = (os.path.join(root, d) for d in ("v6-src", "v8-src", "v8"))
+    src6, src8, out = (os.path.join(root, d) for d in ("v6-src", SRC, ROUND))
     rows = [l.rstrip("\r\n").replace("\\", "/").split("\t") for l in open(os.path.join(root, "v6", "manifest.tsv"))]
 
     # every speaker an earlier round could have seen
@@ -108,12 +110,13 @@ def main():
     mls_ids = {s.split(":", 1)[1] for s in seen if s.startswith("mls:")}
 
     mls_files = [os.path.join(src8, "mls", f"train-{i:05d}-of-01416.parquet") for i in MLS_SHARDS]
-    earn_files = sorted(glob.glob(os.path.join(src8, "earnings22", "test-*.parquet")))
+    earn_files = sorted(glob.glob(os.path.join(src8, "earnings22", "test-*.parquet"))) if "earnings22" in BLIND else []
     missing = [f for f in mls_files if not os.path.exists(f)]
     if missing or len(earn_files) != len(EARNINGS_SHARDS):
-        raise SystemExit(f"v8 sources incomplete: {len(missing)} MLS shards missing, {len(earn_files)} Earnings-22 shards")
+        raise SystemExit(f"{ROUND} sources incomplete: {len(missing)} MLS shards missing, {len(earn_files)} Earnings-22 shards")
     cand = {"mls": list(rows_of("mls", mls_files)), "librispeech": list(libri_rows(os.path.join(lbase, LIBRI_SUBSET))),
             "earnings22": list(earnings_rows(earn_files))}
+    cand = {c: v for c, v in cand.items() if c in BLIND}
     if not cand["librispeech"]:
         raise SystemExit("LibriSpeech train-clean-100 missing in v8-src/librispeech")
     libri_ids = {k for k, v in subsets.items() if v.startswith(("dev", "test"))}  # the subsets earlier rounds used
@@ -125,7 +128,7 @@ def main():
         checks["dropped"][corpus] = {"speakers": len(bad), "in_earlier_files_or_lists": len({r[3] for r in te if r[3] in seen}),
                                      "same_number_in_other_librivox_corpus": len({r[3] for r in te if num(r[3]) in clash and r[3] not in seen})}
         groups = collections.defaultdict(list)
-        for r in sorted((r for r in te if r[3] not in bad and len(r[4].split()) >= 6), key=lambda r: h("b8" + r[2], 1 << 30)):
+        for r in sorted((r for r in te if r[3] not in bad and len(r[4].split()) >= 6), key=lambda r: h(SALT + r[2], 1 << 30)):
             groups[r[3]].append(r)
         groups = {k: v for k, v in groups.items() if len(v) >= 2 and any(REF_WORDS[0] <= len(r[4].split()) <= REF_WORDS[1] for r in v)}
         checks["eligible_speakers"][corpus] = len(groups)
@@ -140,8 +143,8 @@ def main():
     pairs, ref_texts, wanted, copies, ref_wanted, ref_copies = [], {}, {}, {}, {}, {}
     for corpus, spk, ref, real in blind:
         key = lambda r: r[2] if r[0] is None else f"{os.path.basename(r[0])}#{r[1]}"  # noqa: E731
-        rid, cid = f"{corpus[:2]}-" + short("b8" + key(ref)), f"{corpus[:2]}-" + short("b8" + key(real))
-        rp, cp = f"v8/blind/ref/{rid}.flac", f"v8/blind/real/{cid}.flac"
+        rid, cid = f"{corpus[:2]}-" + short(SALT + key(ref)), f"{corpus[:2]}-" + short(SALT + key(real))
+        rp, cp = f"{ROUND}/blind/ref/{rid}.flac", f"{ROUND}/blind/real/{cid}.flac"
         for r, p, w, c in ((ref, rp, ref_wanted, ref_copies), (real, cp, wanted, copies)):
             if r[0] is None:
                 c[r[1]] = p
@@ -170,7 +173,7 @@ def main():
     checks |= {"pairs": dict(bc), "speakers": {c: len({p[2] for p in pairs if p[1] == c}) for c in bc},
                "too_short_left_out": len(too_short), "references_cut": len(cut)}
     json.dump(checks, open(os.path.join(out, "blind", "checks.json"), "w", newline="\n"), indent=1)
-    print("v8 blind:", json.dumps(checks))
+    print(f"{ROUND} blind:", json.dumps(checks))
     for c in BLIND:
         if bc[c] < BLIND[c]:
             raise SystemExit(f"{c}: {bc[c]} pairs, the plan needs {BLIND[c]}")

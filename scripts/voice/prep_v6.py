@@ -96,8 +96,9 @@ def write_clips(root, wanted):
         n = 0
         for i, o in sorted(todo.items()):
             x = decode(col[i].as_py()["bytes"])[: SECONDS * 16000]
-            if np.abs(x).max(initial=0.0) > 1.0 + 1e-6:
-                # decoded audio outside [-1, 1] means the decoder mis-scaled it (F-30); never clip it silently
+            if np.abs(x).max(initial=0.0) > 1.5:
+                # far above full scale means the decoder mis-scaled it (F-30: about 32768 times); never clip
+                # that silently. Up to 1.5 allows a resampler's overshoot on audio clipped at the source
                 raise SystemExit(f"{os.path.basename(p)} row {i}: decoded peak {np.abs(x).max():.1f}, above full scale")
             if len(x) < 3 * 16000:
                 short_ones.add(o)
