@@ -9,7 +9,7 @@ not on the pod: the v7 sources and the v5 and v7 blind lists) and <voice-data>/v
                                      (none of them downloaded by any earlier round), CC BY 4.0
   librispeech/LibriSpeech/train-clean-100/   openslr.org/12, CC BY 4.0 (with its SPEAKERS.TXT)
   earnings22/test-*.parquet          distil-whisper/earnings22 chunked, the EARNINGS_SHARDS below,
-                                     CC BY-SA 4.0 (VERIFY on the day)
+                                     CC BY-SA 4.0 (Rev's release, checked 23 Dec 2026)
 Writes:
   v8/blind/pairs.tsv      uid, corpus, speaker, reference clip, real clip, text
   v8/blind/ref-texts.tsv  uid, transcript of the reference clip ('' when the reference was cut)

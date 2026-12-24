@@ -8,7 +8,7 @@ For each row of v8/blind/pairs.tsv (uid, corpus, speaker, reference clip, real c
 hears the reference clip with its transcript (v8/blind/ref-texts.tsv) and continues in that voice
 reading the real clip's sentence (first 20 words; the test reads 6 s). Dia returns only the new
 speech. A pair whose reference has no transcript (cut at 30 s) is left out and counted, as the
-plan fixes. Dia adds no watermark (VERIFY on the day in its README). Sampling settings are Dia's
+plan fixes. Dia adds no watermark (none in its README or package code at 876125e, checked 23 Dec 2026). Sampling settings are Dia's
 own voice-cloning example's. Writes v8/blind/clone/<uid>.wav at 16 kHz and
 v8/blind/failed-dia.tsv (the ids left out). Nothing here is used for any choice.
 """
