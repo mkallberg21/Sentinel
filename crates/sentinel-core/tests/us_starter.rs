@@ -182,6 +182,36 @@ fn ordinary_mail_and_words_are_left_alone() {
     assert!(o["contradictions"].as_array().unwrap().is_empty(), "{o}");
 }
 
+fn email(s: &mut Sentinel, from: &str, body: &str) -> Value {
+    check(s, "email", from, body)
+}
+
+/// Threat desk 2026-12-19: an email from a domain carrying a real brand's name as a whole
+/// word, naming the brand in the text, is a claim the sender domain contradicts. Ordinary
+/// words in a domain and in the text (an "ally" gym, a "discover" cafe) stay untouched.
+#[test]
+fn lookalike_sender_domains_of_real_names() {
+    let mut s = engine();
+    let o = email(
+        &mut s,
+        "alerts@chase-cardservices.example",
+        "Chase: reply with a photo of your card and its security code so we can reissue it before your trip.",
+    );
+    assert_eq!(o["decision"], "quarantine", "{o}");
+    assert!(o["contradictions"].as_array().unwrap().contains(&json!("sender-domain-not-theirs")), "{o}");
+    assert!(o["claim_basis"].as_array().unwrap().contains(&json!("name-in-sender-domain")), "{o}");
+    for (from, body) in [
+        ("hello@discover-coast.example", "Come discover our new menu this weekend!"),
+        ("team@ally-fitness.example", "You have been such an ally to me this year, thank you"),
+        ("news@fidelity-audio.example", "The new speakers have amazing fidelity, come listen tonight"),
+        ("orders@purchase-desk.example", "We will chase up the delivery with the courier tomorrow."),
+    ] {
+        let o = email(&mut s, from, body);
+        assert_ne!(o["decision"], "quarantine", "{from}: {o}");
+        assert!(!o["claim_basis"].as_array().unwrap().contains(&json!("name-in-sender-domain")), "{from}: {o}");
+    }
+}
+
 fn call(s: &mut Sentinel, from: &str, evidence: Value) -> Value {
     let item = json!({ "channel": "call", "from": from, "evidence": evidence });
     serde_json::to_value(s.receive(serde_json::to_vec(&item).unwrap(), NOW).unwrap()).unwrap()
