@@ -79,6 +79,13 @@ ADD = [
     ("alliant-cu", "Alliant Credit Union", ["Alliant Credit Union"], "credit-union", ["alliantcreditunion.org"],
      "https://www.alliantcreditunion.org/help",
      r"If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at \d{3}-\d{3}-\d{4}"),
+    # added 24 December 2026: two more of the largest US credit unions, general member lines
+    ("lmcu", "Lake Michigan Credit Union", ["LMCU"], "credit-union", ["lmcu.org"],
+     "https://www.lmcu.org/contact-us/",
+     r"Account support, online and mobile banking access, and general inquiries: Call our Contact Center \(8\d\d\) \d{3}-\d{4}"),
+    ("ssfcu", "Security Service Federal Credit Union", ["Security Service FCU", "SSFCU"], "credit-union", ["ssfcu.org"],
+     "https://www.ssfcu.org/contact-us",
+     r"Toll-Free U\.S\. and International Support United States 1\.8\d\d\.\d{3}\.\d{4}"),
 ]
 
 

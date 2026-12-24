@@ -180,6 +180,9 @@ fn ordinary_mail_and_words_are_left_alone() {
         "Our team is working in synchrony with the night shift this week",
         // added 23 December 2026: another company shares the word
         "Alliant Energy says the power will be back on by 6",
+        // added 24 December 2026: a lake and a stadium job share the new names' words
+        "We took the kids to a Lake Michigan beach today, so cold",
+        "The security service at the stadium checked our bags twice",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

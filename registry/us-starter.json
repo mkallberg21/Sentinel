@@ -695,6 +695,53 @@
         "page": "https://www.alliantcreditunion.org/help",
         "label": "If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at 800-328-1935"
       }
+    },
+    {
+      "id": "lmcu",
+      "name": "Lake Michigan Credit Union",
+      "aliases": [
+        "LMCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "lmcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 242 9790",
+        "url": "https://www.lmcu.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.lmcu.org/contact-us/",
+        "label": "Account support, online and mobile banking access, and general inquiries: Call our Contact Center (800) 242-9790"
+      }
+    },
+    {
+      "id": "ssfcu",
+      "name": "Security Service Federal Credit Union",
+      "aliases": [
+        "Security Service FCU",
+        "SSFCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ssfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 415 7878",
+        "url": "https://www.ssfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ssfcu.org/contact-us",
+        "label": "Toll-Free U.S. and International Support United States 1.888.415.7878"
+      }
     }
   ]
 }
