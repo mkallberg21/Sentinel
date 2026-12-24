@@ -45,6 +45,9 @@ BLIND = {"mls": 200, "librispeech": 200, "earnings22": 200}
 MLS_SHARDS = [59 + 118 * k for k in range(12)]  # midway between the 12 shards v6 downloads
 EARNINGS_SHARDS = list(range(0, 38, 5))  # 8 of 38 shards, about 25 calls
 REF_SECONDS = 30
+# Dia hears the reference and its transcript inside one prompt; a long reference leaves little room
+# for the new sentence. Dia's README asks for 5 to 10 s of reference: 12 to 25 words of read speech.
+REF_WORDS = (12, 25)
 MIN_SPEAKERS = {"mls": 30, "librispeech": 100, "earnings22": 15}
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIBRI_SUBSET = "train-clean-100"
@@ -124,12 +127,13 @@ def main():
         groups = collections.defaultdict(list)
         for r in sorted((r for r in te if r[3] not in bad and len(r[4].split()) >= 6), key=lambda r: h("b8" + r[2], 1 << 30)):
             groups[r[3]].append(r)
-        groups = {k: v for k, v in groups.items() if len(v) >= 2}
+        groups = {k: v for k, v in groups.items() if len(v) >= 2 and any(REF_WORDS[0] <= len(r[4].split()) <= REF_WORDS[1] for r in v)}
         checks["eligible_speakers"][corpus] = len(groups)
         print(corpus, json.dumps({"candidate_speakers": len({r[3] for r in te}), **checks["dropped"][corpus], "eligible": len(groups)}), flush=True)
         if len(groups) < MIN_SPEAKERS[corpus]:
             raise SystemExit(f"{corpus}: only {len(groups)} eligible speakers, the plan needs {MIN_SPEAKERS[corpus]}")
-        refs = {k: v.pop(0) for k, v in groups.items()}  # reference for cloning, never scored
+        # reference for cloning, never scored: the first clip in hash order short enough for Dia's prompt
+        refs = {k: v.pop(next(i for i, r in enumerate(v) if REF_WORDS[0] <= len(r[4].split()) <= REF_WORDS[1])) for k, v in groups.items()}
         for g, r in spread(groups, int(BLIND[corpus] * 1.6)):
             blind.append((corpus, g, refs[g], r))
 

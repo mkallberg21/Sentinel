@@ -96,9 +96,13 @@ This departs from the rule that blind people come from a corpus's own test split
 
 | System | Code licence | Weights licence | Use |
 |---|---|---|---|
-| **Dia 1.6B** (nari-labs, code at 876125e, weights at 257bc72) | Apache 2.0 | Apache 2.0 | **chosen**: zero-shot cloning from a reference clip and its transcript |
+| **Dia 1.6B** (nari-labs, code at 876125e, weights Dia-1.6B-0626 at ef2795f, the code's default) | Apache 2.0 | Apache 2.0 | **chosen**: zero-shot cloning from a reference clip and its transcript |
 | NeuTTS Air (Neuphonic) | Apache 2.0 | Apache 2.0, codec weights **VERIFY**; outputs are watermarked | next candidate if Dia cannot run |
 | F5-TTS, Spark-TTS, Llasa, XTTS-v2 | | non-commercial | out |
 
-Dia needs the reference transcript. A pair whose reference was cut at 30 s has none and is left out and counted (decided now, before cloning; the smoke list had none).
+Dia needs the reference transcript and asks for 5 to 10 s of reference audio, so each speaker's reference is the first clip in hash order with 12 to 25 words (`prep_v8.py` `REF_WORDS`); a speaker with no such clip is not used. A pair whose reference has no transcript is left out and counted. Clones use the sampling settings of Dia's own cloning example, and read the real clip's first 20 words. Decided now, before cloning.
+
+Scripts: `scripts/voice/blind_dia.py` (clones) and `scripts/voice/gpu_run_v8.sh` (the whole run: downloads, the v6 training data as before, Dia clones in the background, training, scoring once, results tar). The v8 run needs no Zonos, Chatterbox or CosyVoice2 install.
+
+Smoke test of `blind_dia.py` (real, CPU on the PC, 23 December 2026, two LibriSpeech test-clean speakers, not part of any test): exit 0, 2 of 2 clones, 40 minutes on the CPU. Clone 1 read 20 words in 4.5 s with 78% of frames voiced (its speaker read 28 words in 10.4 s), clone 2 read 8 words in 2.5 s with 91% voiced. Clone 1 is fast enough that words may have been dropped; nobody has listened yet (VERIFY by ear on the first GPU clones before the full set). Clips shorter than 6 s are scored as they are (`load16` only cuts).
 
