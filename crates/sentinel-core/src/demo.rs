@@ -355,6 +355,39 @@ pub fn run() -> Vec<Check> {
         (o.tier, o.proofs.clone(), o.decision),
     );
 
+    // threat desk 2026-12-18 (operator-run vishing kit): its texts warn of a pending
+    // charge, a blocked sign-in, a changed password or an outgoing transfer and ask for
+    // a YES or NO reply, with no link and no number; such a text is a claim to be the
+    // institution, not a mention. A fresh engine, so only this signal can speak
+    let mut kit = Sentinel::new(f.root.public(), &f.registry, t, Mode::Balanced).expect("engine");
+    let bait = "Summit Card Services: an outgoing transfer of $2,950.00 is scheduled for today. Reply NO to cancel it.";
+    let o = kit.receive(json(&comm(Channel::Sms, "+1 555 0175", bait)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "kit reply bait naming Summit from an unlisted number: a claim, contradicted, held",
+        (Tier::Contradicted, vec![Contradiction::SenderNumberNotTheirs], Decision::Quarantine),
+        (o.tier, o.contradictions.clone(), o.decision),
+    );
+    let genuine = "Lakeside Pay: your password was changed. If this was not you, reply NO.";
+    let o = kit.receive(json(&comm(Channel::Sms, "52900", genuine)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "control: the same kind of alert from Lakeside's registered short code: verified",
+        (Tier::Proven, Decision::DeliverVerified),
+        (o.tier, o.decision),
+    );
+    let friend = "My password was changed on the game account, can you reply when you are free?";
+    let o = kit.receive(json(&comm(Channel::Sms, "+1 555 0111", friend)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "control: the same words with no institution named: delivered",
+        Decision::Deliver,
+        o.decision,
+    );
+
     let mut passed =
         comm(Channel::Email, "notices@harbor-mail.example", "Harbor Financial: your new card has shipped.");
     passed.to = "pat@example.com".into();

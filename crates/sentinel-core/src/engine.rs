@@ -1036,15 +1036,22 @@ fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8, mode
 }
 
 /// A name in the text alone, with nothing to act on (no link, no number to call, no
-/// pretext, pressure or ask), is a mention ("I'm at Harbor Financial"), not a claim to be
-/// the institution.
+/// pretext, pressure or ask, no account alert), is a mention ("I'm at Harbor Financial"),
+/// not a claim to be the institution.
 fn is_mention(cl: &Claim, c: &Communication, stages: u8) -> bool {
     let only_name = cl.basis.iter().all(|b| *b == ClaimBasis::NameInText);
     let actionable = [Stage::Pretext, Stage::Pressure, Stage::Ask].iter().any(|s| stages & s.bit() != 0);
     // a caller presenting as the institution (caller name, or the name the caller gave
     // in Verify caller) is a claim, not a mention
     let caller_named = c.channel == Channel::Call && !c.display_name.trim().is_empty();
-    only_name && !actionable && !caller_named && link_hosts(&c.body).is_empty() && phone_numbers(&c.body).is_empty()
+    // checked last: it reads the words again, so only for what is otherwise a mention
+    // (threat desk 2026-12-18, the vishing kit's reply-bait alerts)
+    only_name
+        && !actionable
+        && !caller_named
+        && link_hosts(&c.body).is_empty()
+        && phone_numbers(&c.body).is_empty()
+        && !stage::account_alert(c)
 }
 
 fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String)> {
