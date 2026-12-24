@@ -107,7 +107,7 @@ final class VoiceTests: XCTestCase {
                                        body: "", stir: "failed"),
             now: Sentinel.now())
         let v = try Sentinel.Verdict(json: out)
-        // STIR-failed call must NOT be delivered as verified — it should be held, warned or blocked
+        // STIR-failed call must NOT be delivered as verified, it should be held, warned or blocked
         XCTAssertNotEqual(v.decision, "deliver-verified",
             "STIR-failed call must not be deliver-verified; got \(v.decision)")
         XCTAssertNotEqual(v.decision, "deliver",

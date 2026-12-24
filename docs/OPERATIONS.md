@@ -71,7 +71,7 @@ Guardian mailboxes (alerts are kept 14 days at most, docs/GUARDIAN.md) and scam 
 
 ## Monitoring
 
-Every role answers `GET /healthz` with `ok`; the containers' health checks call it every 30 seconds, and an outside uptime checker should call it through TLS as well. **GAP**: no uptime checker, alerting or on-call rota is set up yet; they come with the hosting choice.
+Every role answers `GET /healthz` with `ok`; the containers' health checks call it every 30 seconds. From another machine, run `scripts/ops/monitor.py` on a schedule (every few minutes): it checks each role's health and TLS certificate, that the registry verifies against the pinned root and is not about to expire, that the oblivious relay hands out the gateway's key, and that every institution's beacon is fresh, and posts failures to a webhook for the alerting tool. **GAP**: the monitoring host, the alerting tool and an on-call rota come with the hosting choice.
 
 ## Incident steps
 
@@ -85,7 +85,7 @@ Every role answers `GET /healthz` with `ok`; the containers' health checks call 
 
 ## Sizing
 
-Not measured. The services hold little state and do small amounts of work per request, but no load test has been run: **GAP**, closed by a load test against the chosen host before the pilot.
+Measured on one desktop PC, not yet on a host (docs/audit/INTERNAL-PENTEST.md, Load test): through the oblivious relay, the ring-time beacon check answered about 4,800 to 5,000 requests per second at 64 and 256 simulated devices with 0 errors, and 0 errors in 1.46 million requests over 5 minutes (median 12 ms, 99th percentile 38 ms). The test found and fixed two defects under load (F-28). **GAP:** the same test against the chosen host before the pilot (`cargo run --release -p sentinel-cli --example load`).
 
 ## What is not done
 
@@ -95,6 +95,6 @@ Not measured. The services hold little state and do small amounts of work per re
 | An independent oblivious relay operator | An agreement with a second operator (for example a relay provider, or a partner organisation) |
 | Postmark account for weekly reports | An account with the sending domain verified |
 | HSM for the registry root and institution keys (SR-10) | An HSM or cloud KMS and the signing code changed to use it |
-| Uptime checks, alerting, on-call | Chosen with the host |
+| Uptime checks, alerting, on-call | The check exists (`scripts/ops/monitor.py`); a host to run it, an alerting tool and a rota are chosen with the hosting |
 | Load test | Run against the chosen host |
-| Encrypted backups | Set up with the host's storage |
+| Encrypted backups | Set up with the host's storage. The restore itself is rehearsed: `scripts/ops/drills.py backup-restore` (members need not re-enroll; a wrong state key refuses to start) |

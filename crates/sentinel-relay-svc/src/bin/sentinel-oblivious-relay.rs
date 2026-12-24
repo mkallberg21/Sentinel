@@ -121,6 +121,9 @@ async fn keys(State(c): State<Arc<Cfg>>) -> Response {
     }
 }
 
+/// Idle connections to the gateway kept for reuse (one per request in flight, up to this).
+const MAX_UPSTREAM_IDLE: usize = 512;
+
 #[tokio::main]
 async fn main() {
     let a = Args::parse();
@@ -129,7 +132,15 @@ async fn main() {
     let cfg = Arc::new(Cfg {
         gateway: a.gateway.trim_end_matches('/').to_string(),
         secret,
-        agent: ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build(),
+        // Keep connections to the gateway open for reuse. ureq keeps one idle connection per
+        // host by default, so under load every other request opened a new connection and the
+        // relay ran out of local ports: 2.7% of beacon requests failed with 502 at 16
+        // simulated devices and 54% at 64 in the first load test (docs/OPERATIONS.md, Sizing).
+        agent: ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(20))
+            .max_idle_connections(MAX_UPSTREAM_IDLE)
+            .max_idle_connections_per_host(MAX_UPSTREAM_IDLE)
+            .build(),
         proxies: TrustedProxies::parse(&a.trusted_proxy).expect("--trusted-proxy"),
     });
     let app = Router::new()

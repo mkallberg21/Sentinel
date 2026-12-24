@@ -435,33 +435,6 @@
       }
     },
     {
-      "id": "us-bank",
-      "name": "U.S. Bank",
-      "aliases": [
-        "US Bank",
-        "U.S. Bancorp",
-        "USBank"
-      ],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": [
-        "usbank.com",
-        "usbanks.com"
-      ],
-      "safe_route": {
-        "phone": "+1 800 872 2657",
-        "url": "https://www.usbank.com/customer-service.html"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.usbank.com/customer-service.html",
-        "label": "Call 800-USBANKS (872-2657) General customer service: 800-USBANKS (872-2657)",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
       "id": "usaa",
       "name": "USAA",
       "aliases": [
@@ -483,34 +456,6 @@
       "source": {
         "page": "https://www.usaa.com/support/",
         "label": "Phone number 800-531-USAA (8722) You can reach any department through our main number.",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "citi",
-      "name": "Citibank",
-      "aliases": [
-        "Citi",
-        "Citi Bank",
-        "Citigroup"
-      ],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": [
-        "citi.com",
-        "citibank.com",
-        "online.citi.com"
-      ],
-      "safe_route": {
-        "phone": "+1 800 950 5114",
-        "url": "https://online.citi.com/US/nga/contactus"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://online.citi.com/US/nga/contactus",
-        "label": "General Support for Citi Cards 1-800-950-5114",
         "fetched": "2026-12-21"
       }
     },
@@ -561,111 +506,6 @@
       "source": {
         "page": "https://help.venmo.com/cs/contact-us",
         "label": "(855) 812-4430 Every day from 8 AM - 8 PM CT Call for help with payments to friends, transfers, and more",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "paypal",
-      "name": "PayPal",
-      "aliases": [
-        "PayPal Inc"
-      ],
-      "kind": "payment",
-      "numbers": [],
-      "short_codes": [],
-      "domains": [
-        "paypal.com",
-        "paypal.me"
-      ],
-      "safe_route": {
-        "phone": "+1 888 221 1161",
-        "url": "https://www.paypal.com/us/cshelp/contact-us"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.paypal.com/us/legalhub/paypal/privacy-full",
-        "label": "Call PayPal Customer Service at 1-888-221-1161",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "wells-fargo",
-      "name": "Wells Fargo",
-      "aliases": ["Wells Fargo Bank", "WellsFargo"],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": ["wellsfargo.com", "wellsfargoadvisors.com"],
-      "safe_route": {
-        "phone": "+1 800 869 3557",
-        "url": "https://www.wellsfargo.com/help/contact-us/"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.wellsfargo.com/help/contact-us/",
-        "label": "General Banking 1-800-869-3557 24 hours a day, 7 days a week",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "capital-one",
-      "name": "Capital One",
-      "aliases": ["CapitalOne", "Capital One Bank"],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": ["capitalone.com"],
-      "safe_route": {
-        "phone": "+1 877 383 4802",
-        "url": "https://www.capitalone.com/help-center/contact-us/"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.capitalone.com/help-center/contact-us/",
-        "label": "Not sure where to start? Call us at 1-877-383-4802 so we can direct your call to the right person.",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "discover",
-      "name": "Discover",
-      "aliases": ["Discover Card", "Discover Bank", "1-800-DISCOVER"],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": ["discover.com"],
-      "safe_route": {
-        "phone": "+1 800 347 2683",
-        "url": "https://www.discover.com/credit-cards/contact-us/"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.discover.com/credit-cards/contact-us/",
-        "label": "1-800-DISCOVER 1-800-347-2683 (English/Español) Discover has live customer service agents—24/7.",
-        "fetched": "2026-12-21"
-      }
-    },
-    {
-      "id": "navy-federal",
-      "name": "Navy Federal Credit Union",
-      "aliases": ["Navy Federal", "NFCU"],
-      "kind": "bank",
-      "numbers": [],
-      "short_codes": [],
-      "domains": ["navyfederal.org"],
-      "safe_route": {
-        "phone": "+1 888 842 6328",
-        "url": "https://www.navyfederal.org/contact-us.html"
-      },
-      "keys": [],
-      "beacon_url": null,
-      "source": {
-        "page": "https://www.navyfederal.org/contact-us/phone-numbers.html",
-        "label": "24-hour service 1-888-842-6328 Stateside member reps are here for you 24/7.",
         "fetched": "2026-12-21"
       }
     }
