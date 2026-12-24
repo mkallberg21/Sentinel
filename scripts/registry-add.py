@@ -101,6 +101,19 @@ ADD = [
     ("citadel-cu", "Citadel Credit Union", ["Citadel Federal Credit Union"], "credit-union", ["citadelbanking.com"],
      "https://www.citadelbanking.com/about-citadel/customer-support",
      r"Customer Service \(8\d\d\) \d{3}-\d{4}"),
+    # added 24 December 2026: four more credit unions, general member lines
+    ("global-cu", "Global Credit Union", ["Global Federal Credit Union", "Alaska USA Federal Credit Union"], "credit-union",
+     ["globalcu.org", "alaskausa.org"], "https://www.globalcu.org/support/",
+     r"We.re here to help Call 8\d\d-\d{3}-\d{4}"),
+    ("dfcu-financial", "DFCU Financial", ["DFCU Financial Credit Union"], "credit-union", ["dfcufinancial.com"],
+     "https://www.dfcufinancial.com/about/contact-us/",
+     r"Chat with Us Make an Appointment Call Us at 8\d\d\.\d{3}\.\d{4}"),
+    ("bellco-cu", "Bellco Credit Union", ["Bellco Federal Credit Union"], "credit-union", ["bellco.org"],
+     "https://www.bellco.org/contact-us/",
+     r"Contact Member Service 8\d\d-\d{3}-\d{4}"),
+    ("veridian-cu", "Veridian Credit Union", ["Veridian CU"], "credit-union", ["veridiancu.org"],
+     "https://www.veridiancu.org/contact-us",
+     r"For general questions, call our Member Support Center at \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 

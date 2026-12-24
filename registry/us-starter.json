@@ -836,6 +836,100 @@
         "page": "https://www.citadelbanking.com/about-citadel/customer-support",
         "label": "Customer Service (800) 666-0191"
       }
+    },
+    {
+      "id": "global-cu",
+      "name": "Global Credit Union",
+      "aliases": [
+        "Global Federal Credit Union",
+        "Alaska USA Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "globalcu.org",
+        "alaskausa.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 525 9094",
+        "url": "https://www.globalcu.org/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.globalcu.org/support/",
+        "label": "We’re here to help Call 800-525-9094"
+      }
+    },
+    {
+      "id": "dfcu-financial",
+      "name": "DFCU Financial",
+      "aliases": [
+        "DFCU Financial Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "dfcufinancial.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 336 2700",
+        "url": "https://www.dfcufinancial.com/about/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.dfcufinancial.com/about/contact-us/",
+        "label": "Chat with Us Make an Appointment Call Us at 888.336.2700"
+      }
+    },
+    {
+      "id": "bellco-cu",
+      "name": "Bellco Credit Union",
+      "aliases": [
+        "Bellco Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "bellco.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 235 5261",
+        "url": "https://www.bellco.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.bellco.org/contact-us/",
+        "label": "Contact Member Service 800-235-5261"
+      }
+    },
+    {
+      "id": "veridian-cu",
+      "name": "Veridian Credit Union",
+      "aliases": [
+        "Veridian CU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "veridiancu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 235 3228",
+        "url": "https://www.veridiancu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.veridiancu.org/contact-us",
+        "label": "For general questions, call our Member Support Center at (800) 235-3228"
+      }
     }
   ]
 }
