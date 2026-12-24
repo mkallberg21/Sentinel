@@ -1,6 +1,6 @@
 # Voice model v8: plan (draft, nothing trained)
 
-Status: **plan only.** Nothing is trained and no GPU time is booked. A pod is created only after the owner approves the hourly price read live from Runpod that day. This plan is committed before any v8 training, as v6 and v7 were, so the test and the adoption rule cannot be fitted to results.
+Status: **run done, 24 December 2026; not adopted.** Blind test: 15.7 to 17.0% of real speech flagged (limit 2%), 12 to 14 of 165 band-limited clips (limit 3), mostly real earnings calls; results in docs/VOICE.md (Model v8) and docs/voice-model-v8-report.json. Owner approved an A40 at 0.59 USD per hour; about 7.8 hours, about 4.62 USD. This plan is committed before any v8 training, as v6 and v7 were, so the test and the adoption rule cannot be fitted to results.
 
 ## Why
 

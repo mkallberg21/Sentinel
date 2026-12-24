@@ -215,6 +215,43 @@ Each cell: synthetic clips caught / real clips flagged. v6 ft-xlsr is scored on 
 
 With 600 real clips, 2% is 12 recordings; the 95% interval around 16 flagged (2.7%) is roughly 1.6 to 4.3%, so the gap between passing and failing is a handful of recordings.
 
+## Model v8 candidate (not adopted): measured, every test set scored once
+
+Plan, data, blind test and adoption rule fixed before training: `docs/VOICE-V8-PLAN.md` (committed before the run, with amendment 1 recorded before any result). Run on a rented GPU (Runpod A40, 24 December 2026, about 7.8 hours and about 4.62 USD, no restarts) with `scripts/voice/gpu_run_v8.sh`. New in v8: v6's training data and recipe plus random band limiting (half of all training clips, real and synthetic alike, low-passed at a cut-off between 3.4 and 7 kHz before the channel), and a new blind test: Dia 1.6B, a cloning system never used in training, cloning 600 held-out speakers whose recordings no earlier round downloaded (200 each from unseen Multilingual LibriSpeech training shards, LibriSpeech train-clean-100 and Earnings-22 company earnings calls), 600 of 600 clones made, scored against those 600 real recordings. The band-limited real stratum (under 0.25% of energy above 4.6 kHz, chosen from the audio alone before scoring) holds 165 of the 600. Report: `docs/voice-model-v8-report.json`, table written from it by `scripts/voice/render_report.py`. Weights are not committed (not adopted).
+
+- **ft-xlsr**: XLS-R 300M fine-tuned end to end with band limiting (epoch 5 chosen on dev).
+
+Each cell: synthetic clips caught / real clips flagged. v7 ft-xlsr is scored on the same sets for comparison.
+
+| Test set | Condition | v3 (shipped) | v7 ft-xlsr | v8 ft-xlsr |
+|---|---|---|---|---|
+| **Blind: Dia clones of held-out MLS, LibriSpeech and Earnings-22 speakers (600 synthetic, 600 real)** | clean | 27.0% / 7.8% | 94.2% / 18.2% | 82.7% / 16.8% |
+|  | phone band | 2.5% / 0.8% | 93.7% / 19.0% | 82.2% / 16.5% |
+|  | opus 16k | 9.0% / 4.2% | 93.8% / 19.5% | 78.2% / 17.0% |
+|  | g711 | 2.7% / 1.0% | 93.7% / 18.2% | 81.3% / 15.7% |
+|  | g711 3% loss | 2.8% / 0.8% | 94.3% / 19.2% | 82.2% / 16.0% |
+| ASVspoof 2019 attacks A07 to A19 (4,000 synthetic, 2,000 real) | clean | 49.9% / 0.2% | 97.6% / 0.0% | 97.4% / 0.0% |
+|  | phone band | 47.0% / 4.4% | 98.4% / 0.0% | 97.9% / 0.0% |
+|  | opus 16k | 48.2% / 2.4% | 98.9% / 0.0% | 98.0% / 0.1% |
+|  | g711 | 47.8% / 5.3% | 98.7% / 0.0% | 98.1% / 0.0% |
+|  | g711 3% loss | 47.0% / 5.5% | 99.3% / 0.1% | 98.8% / 0.1% |
+| Microsoft Edge voices against real speech (300 synthetic, 300 real) | clean | 0.3% / 3.0% | 98.3% / 0.0% | 99.3% / 0.3% |
+|  | phone band | 1.3% / 1.3% | 99.7% / 0.7% | 99.7% / 1.0% |
+|  | opus 16k | 0.7% / 2.7% | 98.7% / 1.0% | 99.3% / 1.0% |
+|  | g711 | 1.7% / 1.3% | 98.7% / 0.3% | 97.7% / 0.7% |
+|  | g711 3% loss | 1.7% / 1.3% | 99.0% / 1.0% | 99.0% / 0.7% |
+
+**Adoption rule** (plan): v8 replaces v3 only if, on the blind test in every condition, it flags at most 2% of real clips, at most 2% of the band-limited stratum, and catches more than v3. **It does not pass.** It flags 94 to 102 of 600 real clips (15.7 to 17.0%; the limit is 12) and 12 to 14 of the 165 band-limited clips (the limit is 3). The thresholds were set on dev before the test and are not moved after it. v3 stays in the desktop app.
+
+**Signed milestone 5 target** (docs/M1-SCOPE-CONFIRMATION.md: at least 80% caught at no more than 2% flagged, held-out ASVspoof 2019, clean): met as written by v8 ft-xlsr (97.4% at 0.0%), as by v6 and v7 ft-xlsr. Not met by v3, the shipped model. Our own stricter blind-test rule is what keeps it out.
+
+**What this shows.**
+1. Real company calls are the hard case. On clean audio, real Earnings-22 recordings are flagged at 45.5% by v8 and 49.0% by v7 ft-xlsr, against 1.5% on LibriSpeech and 3.5 to 4.0% on Multilingual LibriSpeech for both. v3 flags 18.5% of them. Almost all of v8's blind false alarms come from this one source (91 of 101 on clean audio). Training already held real meeting speech (AMI, close and room microphones), which dev flagged at 0.0%; dev did not predict this, which is what a blind test is for.
+2. Band limiting is not the main cause, and training with it helped little. Most band-limited real clips were not flagged (v8 12 to 14 of 165), and v8 flags only slightly less real speech than v7 ft-xlsr (15.7 to 17.0% against 18.2 to 19.5%) while catching fewer Dia clones (78.2 to 82.7% against 93.7 to 94.3%). On the audiobook sources both models come close to the 2% limit but are still above it on Multilingual LibriSpeech.
+3. Not established: what in the earnings-call recordings makes them look synthetic to these models (conference-bridge codecs, compression, several speakers, room and line noise are all candidates). The 600 real blind clips have now been examined and must not be used to choose a model. Next step, before any GPU spend: diagnose on the earnings-call clips (as was done for v7's MLS clips), then a v9 plan with real conference and phone-call speech in training and a new blind set of real calls, fixed before training.
+
+With 600 real clips, 2% is 12 recordings; the 95% interval around v8's worst count (102, 17.0%) is about 14.2 to 20.2%, so this miss is far outside chance.
+
 ## Not built yet
 
 | Item | Why |

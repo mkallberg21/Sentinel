@@ -1,0 +1,1154 @@
+{
+ "conditions": [
+  "clean",
+  "phone band",
+  "opus 16k",
+  "g711",
+  "g711 3% loss"
+ ],
+ "thresholds": {
+  "v3 (shipped)": {
+   "wide": 2.9634859561920166,
+   "narrow": 2.9634859561920166
+  },
+  "v7 ft-xlsr": {
+   "wide": -5.1875,
+   "narrow": -4.96875
+  },
+  "v8 ft-xlsr": {
+   "wide": -5.78125,
+   "narrow": -4.6875
+  }
+ },
+ "stratum_share_above_4600_hz_under": 0.0025,
+ "sets": {
+  "blind-v8": {
+   "real": 600,
+   "synthetic": 600,
+   "pairs_left_out_clone_failed": 0,
+   "band_limited_real": 165,
+   "share_narrow_by_condition": {
+    "clean": 0.125,
+    "phone band": 1.0,
+    "opus 16k": 0.1258,
+    "g711": 1.0,
+    "g711 3% loss": 0.97
+   },
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.27,
+     "false_alarms": 0.0783,
+     "false_alarm_count": 47,
+     "real": 600,
+     "eer": 0.3483,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0485,
+      "false_alarm_count": 8,
+      "real": 165
+     }
+    },
+    "phone band": {
+     "caught": 0.025,
+     "false_alarms": 0.0083,
+     "false_alarm_count": 5,
+     "real": 600,
+     "eer": 0.3817,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 165
+     }
+    },
+    "opus 16k": {
+     "caught": 0.09,
+     "false_alarms": 0.0417,
+     "false_alarm_count": 25,
+     "real": 600,
+     "eer": 0.39,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0121,
+      "false_alarm_count": 2,
+      "real": 165
+     }
+    },
+    "g711": {
+     "caught": 0.0267,
+     "false_alarms": 0.01,
+     "false_alarm_count": 6,
+     "real": 600,
+     "eer": 0.3917,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0121,
+      "false_alarm_count": 2,
+      "real": 165
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.0283,
+     "false_alarms": 0.0083,
+     "false_alarm_count": 5,
+     "real": 600,
+     "eer": 0.3817,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0121,
+      "false_alarm_count": 2,
+      "real": 165
+     }
+    },
+    "clean_by_group": {
+     "earnings22": {
+      "caught": 0.15,
+      "false_alarms": 0.185,
+      "false_alarm_count": 37,
+      "real": 200
+     },
+     "librispeech": {
+      "caught": 0.075,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 200
+     },
+     "mls": {
+      "caught": 0.585,
+      "false_alarms": 0.05,
+      "false_alarm_count": 10,
+      "real": 200
+     }
+    }
+   },
+   "v7 ft-xlsr": {
+    "clean": {
+     "caught": 0.9417,
+     "false_alarms": 0.1817,
+     "false_alarm_count": 109,
+     "real": 600,
+     "eer": 0.145,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0848,
+      "false_alarm_count": 14,
+      "real": 165
+     }
+    },
+    "phone band": {
+     "caught": 0.9367,
+     "false_alarms": 0.19,
+     "false_alarm_count": 114,
+     "real": 600,
+     "eer": 0.1433,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.103,
+      "false_alarm_count": 17,
+      "real": 165
+     }
+    },
+    "opus 16k": {
+     "caught": 0.9383,
+     "false_alarms": 0.195,
+     "false_alarm_count": 117,
+     "real": 600,
+     "eer": 0.1633,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0909,
+      "false_alarm_count": 15,
+      "real": 165
+     }
+    },
+    "g711": {
+     "caught": 0.9367,
+     "false_alarms": 0.1817,
+     "false_alarm_count": 109,
+     "real": 600,
+     "eer": 0.1367,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0848,
+      "false_alarm_count": 14,
+      "real": 165
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.9433,
+     "false_alarms": 0.1917,
+     "false_alarm_count": 115,
+     "real": 600,
+     "eer": 0.1367,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.097,
+      "false_alarm_count": 16,
+      "real": 165
+     }
+    },
+    "clean_by_group": {
+     "earnings22": {
+      "caught": 0.955,
+      "false_alarms": 0.49,
+      "false_alarm_count": 98,
+      "real": 200
+     },
+     "librispeech": {
+      "caught": 0.915,
+      "false_alarms": 0.015,
+      "false_alarm_count": 3,
+      "real": 200
+     },
+     "mls": {
+      "caught": 0.955,
+      "false_alarms": 0.04,
+      "false_alarm_count": 8,
+      "real": 200
+     }
+    }
+   },
+   "v8 ft-xlsr": {
+    "clean": {
+     "caught": 0.8267,
+     "false_alarms": 0.1683,
+     "false_alarm_count": 101,
+     "real": 600,
+     "eer": 0.1733,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0788,
+      "false_alarm_count": 13,
+      "real": 165
+     }
+    },
+    "phone band": {
+     "caught": 0.8217,
+     "false_alarms": 0.165,
+     "false_alarm_count": 99,
+     "real": 600,
+     "eer": 0.1683,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0848,
+      "false_alarm_count": 14,
+      "real": 165
+     }
+    },
+    "opus 16k": {
+     "caught": 0.7817,
+     "false_alarms": 0.17,
+     "false_alarm_count": 102,
+     "real": 600,
+     "eer": 0.19,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0727,
+      "false_alarm_count": 12,
+      "real": 165
+     }
+    },
+    "g711": {
+     "caught": 0.8133,
+     "false_alarms": 0.1567,
+     "false_alarm_count": 94,
+     "real": 600,
+     "eer": 0.165,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0788,
+      "false_alarm_count": 13,
+      "real": 165
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.8217,
+     "false_alarms": 0.16,
+     "false_alarm_count": 96,
+     "real": 600,
+     "eer": 0.1633,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0848,
+      "false_alarm_count": 14,
+      "real": 165
+     }
+    },
+    "clean_by_group": {
+     "earnings22": {
+      "caught": 0.825,
+      "false_alarms": 0.455,
+      "false_alarm_count": 91,
+      "real": 200
+     },
+     "librispeech": {
+      "caught": 0.855,
+      "false_alarms": 0.015,
+      "false_alarm_count": 3,
+      "real": 200
+     },
+     "mls": {
+      "caught": 0.8,
+      "false_alarms": 0.035,
+      "false_alarm_count": 7,
+      "real": 200
+     }
+    }
+   }
+  },
+  "asv-eval": {
+   "real": 2000,
+   "synthetic": 4000,
+   "pairs_left_out_clone_failed": 0,
+   "band_limited_real": 585,
+   "share_narrow_by_condition": {
+    "clean": 0.0068,
+    "phone band": 1.0,
+    "opus 16k": 0.0157,
+    "g711": 1.0,
+    "g711 3% loss": 0.932
+   },
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.4985,
+     "false_alarms": 0.0025,
+     "false_alarm_count": 5,
+     "real": 2000,
+     "eer": 0.178,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0017,
+      "false_alarm_count": 1,
+      "real": 585
+     }
+    },
+    "phone band": {
+     "caught": 0.47,
+     "false_alarms": 0.044,
+     "false_alarm_count": 88,
+     "real": 2000,
+     "eer": 0.254,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0462,
+      "false_alarm_count": 27,
+      "real": 585
+     }
+    },
+    "opus 16k": {
+     "caught": 0.4818,
+     "false_alarms": 0.024,
+     "false_alarm_count": 48,
+     "real": 2000,
+     "eer": 0.186,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0205,
+      "false_alarm_count": 12,
+      "real": 585
+     }
+    },
+    "g711": {
+     "caught": 0.4775,
+     "false_alarms": 0.0535,
+     "false_alarm_count": 107,
+     "real": 2000,
+     "eer": 0.263,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0513,
+      "false_alarm_count": 30,
+      "real": 585
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.4703,
+     "false_alarms": 0.0545,
+     "false_alarm_count": 109,
+     "real": 2000,
+     "eer": 0.2671,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0581,
+      "false_alarm_count": 34,
+      "real": 585
+     }
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.0025,
+      "false_alarm_count": 5,
+      "real": 2000
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A08": {
+      "caught": 0.9966,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A09": {
+      "caught": 0.9655,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A10": {
+      "caught": 0.0031,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A11": {
+      "caught": 0.0203,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A12": {
+      "caught": 0.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A13": {
+      "caught": 0.3531,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A14": {
+      "caught": 0.0601,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A15": {
+      "caught": 0.0894,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A16": {
+      "caught": 0.991,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A17": {
+      "caught": 0.8515,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A18": {
+      "caught": 0.1287,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A19": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     }
+    }
+   },
+   "v7 ft-xlsr": {
+    "clean": {
+     "caught": 0.9758,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.002,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "phone band": {
+     "caught": 0.9838,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.002,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "opus 16k": {
+     "caught": 0.9888,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.003,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "g711": {
+     "caught": 0.987,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.002,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.9932,
+     "false_alarms": 0.001,
+     "false_alarm_count": 2,
+     "real": 2000,
+     "eer": 0.0029,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 2000
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A08": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A10": {
+      "caught": 0.8313,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A11": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A12": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A14": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A15": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A16": {
+      "caught": 0.9701,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A17": {
+      "caught": 0.9818,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A18": {
+      "caught": 0.9406,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A19": {
+      "caught": 0.9679,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     }
+    }
+   },
+   "v8 ft-xlsr": {
+    "clean": {
+     "caught": 0.9735,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.002,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "phone band": {
+     "caught": 0.9792,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.002,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "opus 16k": {
+     "caught": 0.9805,
+     "false_alarms": 0.0005,
+     "false_alarm_count": 1,
+     "real": 2000,
+     "eer": 0.003,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "g711": {
+     "caught": 0.9808,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 2000,
+     "eer": 0.0019,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.9875,
+     "false_alarms": 0.001,
+     "false_alarm_count": 2,
+     "real": 2000,
+     "eer": 0.0031,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 585
+     }
+    },
+    "clean_by_group": {
+     "-": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 2000
+     },
+     "A07": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A08": {
+      "caught": 0.9898,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A09": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A10": {
+      "caught": 0.8469,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A11": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A12": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A13": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A14": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A15": {
+      "caught": 1.0,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A16": {
+      "caught": 0.9642,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A17": {
+      "caught": 0.9848,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A18": {
+      "caught": 0.9406,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "A19": {
+      "caught": 0.9321,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     }
+    }
+   }
+  },
+  "edge": {
+   "real": 300,
+   "synthetic": 300,
+   "pairs_left_out_clone_failed": 0,
+   "band_limited_real": 33,
+   "share_narrow_by_condition": {
+    "clean": 0.0,
+    "phone band": 1.0,
+    "opus 16k": 0.0,
+    "g711": 1.0,
+    "g711 3% loss": 0.9683
+   },
+   "v3 (shipped)": {
+    "clean": {
+     "caught": 0.0033,
+     "false_alarms": 0.03,
+     "false_alarm_count": 9,
+     "real": 300,
+     "eer": 0.24,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "phone band": {
+     "caught": 0.0133,
+     "false_alarms": 0.0133,
+     "false_alarm_count": 4,
+     "real": 300,
+     "eer": 0.32,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "opus 16k": {
+     "caught": 0.0067,
+     "false_alarms": 0.0267,
+     "false_alarm_count": 8,
+     "real": 300,
+     "eer": 0.41,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711": {
+     "caught": 0.0167,
+     "false_alarms": 0.0133,
+     "false_alarm_count": 4,
+     "real": 300,
+     "eer": 0.3,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.0167,
+     "false_alarms": 0.0133,
+     "false_alarm_count": 4,
+     "real": 300,
+     "eer": 0.2767,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.0033,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.03,
+      "false_alarm_count": 9,
+      "real": 300
+     }
+    }
+   },
+   "v7 ft-xlsr": {
+    "clean": {
+     "caught": 0.9833,
+     "false_alarms": 0.0,
+     "false_alarm_count": 0,
+     "real": 300,
+     "eer": 0.0067,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "phone band": {
+     "caught": 0.9967,
+     "false_alarms": 0.0067,
+     "false_alarm_count": 2,
+     "real": 300,
+     "eer": 0.0067,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "opus 16k": {
+     "caught": 0.9867,
+     "false_alarms": 0.01,
+     "false_alarm_count": 3,
+     "real": 300,
+     "eer": 0.01,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711": {
+     "caught": 0.9867,
+     "false_alarms": 0.0033,
+     "false_alarm_count": 1,
+     "real": 300,
+     "eer": 0.01,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.99,
+     "false_alarms": 0.01,
+     "false_alarm_count": 3,
+     "real": 300,
+     "eer": 0.01,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.9833,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 300
+     }
+    }
+   },
+   "v8 ft-xlsr": {
+    "clean": {
+     "caught": 0.9933,
+     "false_alarms": 0.0033,
+     "false_alarm_count": 1,
+     "real": 300,
+     "eer": 0.0033,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "phone band": {
+     "caught": 0.9967,
+     "false_alarms": 0.01,
+     "false_alarm_count": 3,
+     "real": 300,
+     "eer": 0.0033,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "opus 16k": {
+     "caught": 0.9933,
+     "false_alarms": 0.01,
+     "false_alarm_count": 3,
+     "real": 300,
+     "eer": 0.01,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711": {
+     "caught": 0.9767,
+     "false_alarms": 0.0067,
+     "false_alarm_count": 2,
+     "real": 300,
+     "eer": 0.01,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "g711 3% loss": {
+     "caught": 0.99,
+     "false_alarms": 0.0067,
+     "false_alarm_count": 2,
+     "real": 300,
+     "eer": 0.0067,
+     "band_limited_real": {
+      "caught": null,
+      "false_alarms": 0.0,
+      "false_alarm_count": 0,
+      "real": 33
+     }
+    },
+    "clean_by_group": {
+     "edge-tts": {
+      "caught": 0.9933,
+      "false_alarms": null,
+      "false_alarm_count": 0,
+      "real": 0
+     },
+     "librispeech-test": {
+      "caught": null,
+      "false_alarms": 0.0033,
+      "false_alarm_count": 1,
+      "real": 300
+     }
+    }
+   }
+  }
+ },
+ "adoption": {
+  "v8 ft-xlsr": {
+   "passes": false,
+   "by_condition": {
+    "clean": {
+     "false_alarms_ok": false,
+     "band_limited_ok": false,
+     "catches_more_than_v3": true
+    },
+    "phone band": {
+     "false_alarms_ok": false,
+     "band_limited_ok": false,
+     "catches_more_than_v3": true
+    },
+    "opus 16k": {
+     "false_alarms_ok": false,
+     "band_limited_ok": false,
+     "catches_more_than_v3": true
+    },
+    "g711": {
+     "false_alarms_ok": false,
+     "band_limited_ok": false,
+     "catches_more_than_v3": true
+    },
+    "g711 3% loss": {
+     "false_alarms_ok": false,
+     "band_limited_ok": false,
+     "catches_more_than_v3": true
+    }
+   }
+  }
+ },
+ "signed_target": {
+  "rule": {
+   "caught_at_least": 0.8,
+   "false_alarms_at_most": 0.02,
+   "set": "asv-eval",
+   "condition": "clean"
+  },
+  "v8 ft-xlsr": {
+   "caught": 0.9735,
+   "false_alarms": 0.0,
+   "meets": true
+  }
+ },
+ "dev_summary": {
+  "v8 ft-xlsr": {
+   "model": "v8-ft-xlsr",
+   "dev_fa": 0.015,
+   "base": [
+    "facebook/wav2vec2-xls-r-300m",
+    "1a640f32ac3e39899438a2931f9924c02f080a54"
+   ],
+   "chosen_epoch": 5,
+   "thresholds": {
+    "wide": -5.78125,
+    "narrow": -4.6875
+   },
+   "narrow_share_rule": 0.0001,
+   "train_clips": 67864,
+   "dev_clips": 17381,
+   "dev": {
+    "clean": {
+     "caught": 0.9889,
+     "false_alarms": 0.0102,
+     "share_narrow": 0.0089,
+     "balanced_eer": 0.0084
+    },
+    "phone band": {
+     "caught": 0.9897,
+     "false_alarms": 0.0146,
+     "share_narrow": 1.0,
+     "balanced_eer": 0.0085
+    },
+    "opus 16k": {
+     "caught": 0.9902,
+     "false_alarms": 0.0216,
+     "share_narrow": 0.0163,
+     "balanced_eer": 0.0095
+    },
+    "g711": {
+     "caught": 0.9899,
+     "false_alarms": 0.0093,
+     "share_narrow": 1.0,
+     "balanced_eer": 0.0081
+    },
+    "g711 3% loss": {
+     "caught": 0.9909,
+     "false_alarms": 0.0159,
+     "share_narrow": 0.9562,
+     "balanced_eer": 0.0083
+    }
+   },
+   "dev_flagged_by_real_source_clean": {
+    "ami-ihm": 0.0,
+    "ami-sdm": 0.0,
+    "asvspoof2019": 0.0008,
+    "librispeech": 0.0099,
+    "mls": 0.0192,
+    "peoples": 0.0167,
+    "voxpopuli": 0.0011
+   },
+   "dev_caught_by_group_clean": {
+    "asvspoof-attacks": 0.9988,
+    "bigvgan": 0.939,
+    "kokoro": 1.0,
+    "melotts": 1.0,
+    "openvoice": 1.0,
+    "piper": 1.0,
+    "speecht5": 1.0,
+    "speecht5-hifigan": 0.9879,
+    "vocos": 0.9969
+   }
+  }
+ },
+ "run": {
+  "gpu": "Runpod A40 48 GB, secure cloud, CA-MTL-1, 0.59 USD per hour (approved by the owner on 23 December 2026)",
+  "created_utc": "2026-12-24T01:44:34Z",
+  "deleted_utc": "2026-12-24T09:34Z",
+  "hours_approx": 7.83,
+  "cost_usd_approx": 4.62,
+  "weights_committed": false,
+  "blind_generator": "Dia 1.6B (nari-labs, code 876125e, weights Dia-1.6B-0626 at ef2795f, Apache 2.0)",
+  "blind_clones": "600 of 600, none failed",
+  "chosen_epoch": 5
+ }
+}
