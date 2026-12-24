@@ -195,6 +195,7 @@ fn ordinary_mail_and_words_are_left_alone() {
         "The new eye doctor said my visions test looks great",
         "Grabbing wings after the game tonight, you in?",
         "We drove through central Idaho on the way to the lake",
+        "We flew United to Denver and the flight was on time",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

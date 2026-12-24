@@ -146,6 +146,9 @@ ADD = [
     ("wings-cu", "Wings Credit Union", ["Wings Financial Credit Union"], "credit-union", ["wingscu.com", "wingsfinancial.com"],
      "https://www.wingscu.com/support",
      r"Call Us Call us at \(8\d\d\) \d{3}-\d{4}"),
+    ("united-fcu", "United Federal Credit Union", ["United FCU"], "credit-union", ["unitedfcu.com"],
+     "https://unitedfcu.com/contact-us",
+     r"Member Service Center Hours: Monday - Friday: 8:00 am to 9:00 pm ET Saturday: 8:00 am to 4:00 pm ET \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
