@@ -114,6 +114,18 @@ ADD = [
     ("veridian-cu", "Veridian Credit Union", ["Veridian CU"], "credit-union", ["veridiancu.org"],
      "https://www.veridiancu.org/contact-us",
      r"For general questions, call our Member Support Center at \(8\d\d\) \d{3}-\d{4}"),
+    ("langley-fcu", "Langley Federal Credit Union", ["Langley FCU"], "credit-union", ["langleyfcu.org"],
+     "https://www.langleyfcu.org/contact-us",
+     r"For immediate assistance, please call 8\d\d-\d{3}-\d{4}"),
+    ("truliant-fcu", "Truliant Federal Credit Union", ["Truliant FCU"], "credit-union", ["truliantfcu.org"],
+     "https://www.truliantfcu.org/contact-us",
+     r"For general inquiries, account information or help with your accounts, call us at 8\d\d-\d{3}-\d{4}"),
+    ("members1st-fcu", "Members 1st Federal Credit Union", ["Members 1st FCU"], "credit-union", ["members1st.org"],
+     "https://www.members1st.org/contact-us",
+     r"Find an ATM or Branch Customer Service \(8\d\d\) \d{3}-\d{4}"),
+    ("georgias-own-cu", "Georgia's Own Credit Union", ["Georgia\u2019s Own Credit Union"], "credit-union", ["georgiasown.org"],
+     "https://www.georgiasown.org/contact-us",
+     r"Connect with us by phone or find mailing addresses for payments Member Services 8\d\d\.\d{3}\.\d{4}"),
 ]
 
 

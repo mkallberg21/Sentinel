@@ -930,6 +930,98 @@
         "page": "https://www.veridiancu.org/contact-us",
         "label": "For general questions, call our Member Support Center at (800) 235-3228"
       }
+    },
+    {
+      "id": "langley-fcu",
+      "name": "Langley Federal Credit Union",
+      "aliases": [
+        "Langley FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "langleyfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 826 7490",
+        "url": "https://www.langleyfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.langleyfcu.org/contact-us",
+        "label": "For immediate assistance, please call 800-826-7490"
+      }
+    },
+    {
+      "id": "truliant-fcu",
+      "name": "Truliant Federal Credit Union",
+      "aliases": [
+        "Truliant FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "truliantfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 822 0382",
+        "url": "https://www.truliantfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.truliantfcu.org/contact-us",
+        "label": "For general inquiries, account information or help with your accounts, call us at 800-822-0382"
+      }
+    },
+    {
+      "id": "members1st-fcu",
+      "name": "Members 1st Federal Credit Union",
+      "aliases": [
+        "Members 1st FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "members1st.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 237 7288",
+        "url": "https://www.members1st.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.members1st.org/contact-us",
+        "label": "Find an ATM or Branch Customer Service (800) 237-7288"
+      }
+    },
+    {
+      "id": "georgias-own-cu",
+      "name": "Georgia's Own Credit Union",
+      "aliases": [
+        "Georgia’s Own Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "georgiasown.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 533 2062",
+        "url": "https://www.georgiasown.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.georgiasown.org/contact-us",
+        "label": "Connect with us by phone or find mailing addresses for payments Member Services 800.533.2062"
+      }
     }
   ]
 }
