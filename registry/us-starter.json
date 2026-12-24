@@ -767,6 +767,75 @@
         "page": "https://www.fourleaffcu.com/contact-and-support/",
         "label": "What is your phone number? Phone : 1-800-628-7070"
       }
+    },
+    {
+      "id": "teachers-fcu",
+      "name": "Teachers Federal Credit Union",
+      "aliases": [
+        "Teachers FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "teachersfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 341 4333",
+        "url": "https://www.teachersfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.teachersfcu.org/contact-us",
+        "label": "Contact Us We're available by phone: 1-800-341-4333"
+      }
+    },
+    {
+      "id": "wright-patt-cu",
+      "name": "Wright-Patt Credit Union",
+      "aliases": [
+        "WPCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "wpcu.coop"
+      ],
+      "safe_route": {
+        "phone": "+1 800 762 0047",
+        "url": "https://www.wpcu.coop/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.wpcu.coop/contact-us",
+        "label": "Member Help Center Phone: (937) 912-7000 or (800) 762-0047"
+      }
+    },
+    {
+      "id": "citadel-cu",
+      "name": "Citadel Credit Union",
+      "aliases": [
+        "Citadel Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "citadelbanking.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 666 0191",
+        "url": "https://www.citadelbanking.com/about-citadel/customer-support"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.citadelbanking.com/about-citadel/customer-support",
+        "label": "Customer Service (800) 666-0191"
+      }
     }
   ]
 }

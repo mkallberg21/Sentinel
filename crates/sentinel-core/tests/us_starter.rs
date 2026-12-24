@@ -184,6 +184,9 @@ fn ordinary_mail_and_words_are_left_alone() {
         "We took the kids to a Lake Michigan beach today, so cold",
         "The security service at the stadium checked our bags twice",
         "Found a four leaf clover at Bethpage State Park today!",
+        "The teachers federal grant forms are due Friday, can you help?",
+        "We toured the Citadel in Charleston, the cadets were marching",
+        "My cousin just got stationed at Wright-Patt, he loves Dayton",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");

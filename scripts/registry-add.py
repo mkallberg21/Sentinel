@@ -91,6 +91,16 @@ ADD = [
      ["fourleaffcu.com", "bethpagefcu.com"],
      "https://www.fourleaffcu.com/contact-and-support/",
      r"What is your phone number\? Phone : 1-8\d\d-\d{3}-\d{4}"),
+    # added 24 December 2026: three more large credit unions, general member lines
+    ("teachers-fcu", "Teachers Federal Credit Union", ["Teachers FCU"], "credit-union", ["teachersfcu.org"],
+     "https://www.teachersfcu.org/contact-us",
+     r"Contact Us We're available by phone: 1-8\d\d-\d{3}-\d{4}"),
+    ("wright-patt-cu", "Wright-Patt Credit Union", ["WPCU"], "credit-union", ["wpcu.coop"],
+     "https://www.wpcu.coop/contact-us",
+     r"Member Help Center Phone: \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
+    ("citadel-cu", "Citadel Credit Union", ["Citadel Federal Credit Union"], "credit-union", ["citadelbanking.com"],
+     "https://www.citadelbanking.com/about-citadel/customer-support",
+     r"Customer Service \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
