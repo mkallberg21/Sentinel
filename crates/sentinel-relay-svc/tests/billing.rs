@@ -68,7 +68,8 @@ async fn fake_stripe(fake: Shared) -> String {
 }
 
 fn sig_header(body: &str, t: u64, secret: &str) -> String {
-    let m = sentinel_trust::hmac256(secret.as_bytes(), &[t.to_string().as_bytes(), b".", body.as_bytes()]);
+    // Stripe's scheme: HMAC-SHA-256 over "{t}.{body}"
+    let m = sentinel_trust::hmac256_plain(secret.as_bytes(), format!("{t}.{body}").as_bytes());
     format!("t={t},v1={}", m.iter().map(|b| format!("{b:02x}")).collect::<String>())
 }
 
