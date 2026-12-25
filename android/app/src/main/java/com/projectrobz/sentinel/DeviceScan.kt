@@ -16,6 +16,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.sentinel_ffi.breachCheck
 import uniffi.sentinel_ffi.breachPrefix
+import uniffi.sentinel_ffi.exposureCheck
+import uniffi.sentinel_ffi.exposurePrefix
 import java.io.File
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -136,6 +138,18 @@ object DeviceScan {
             ?: return "Could not check: set the Sentinel service address first."
         if (code != 200) return "Could not check: the service answered $code."
         return JSONObject(breachCheck(password, range)).getString("verdict")
+    }
+
+    /**
+     * Change order 3: has this email address or phone number been in a data breach? Only
+     * 6 of 64 hash characters are sent; the match is made here. Off the main thread.
+     */
+    fun exposureCheckOf(app: Context, kind: String, value: String): String {
+        val prefix = try { exposurePrefix(kind, value) } catch (e: Exception) { return "That does not look like a valid ${if (kind == "email") "email address" else "phone number"}." }
+        val (code, range) = ShopCheck.call(app, "GET", "/v1/exposure/range/$prefix", null)
+            ?: return "Could not check: set the Sentinel service address first."
+        if (code != 200) return "Could not check: the service answered $code."
+        return JSONObject(exposureCheck(kind, value, range)).getString("verdict")
     }
 
     private fun installed(pm: PackageManager, id: String) = try {

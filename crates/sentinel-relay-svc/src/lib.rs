@@ -406,6 +406,48 @@ pub fn with_breach_proxy(app: Router, upstream: String) -> Router {
     app.merge(Router::new().route("/v1/breach/range/{prefix}", get(serve)))
 }
 
+/// Range answers are padded to this many lines so their size reveals nothing.
+pub const EXPOSURE_RANGE_LINES: usize = 64;
+
+/// `GET /v1/exposure/range/{prefix}` (change order 3): breached email and phone hashes whose
+/// SHA-256 starts with the six-character prefix, as `SUFFIX:COUNT` lines padded with random
+/// count-0 lines to a fixed size. The device sent only the prefix and matches the rest itself.
+///
+/// `range_file` lines are `FULLHASH:COUNT`. TEST DATA ONLY until a breach data licence that
+/// allows partial-hash email and phone lookups is signed (GAP); then this route fetches from
+/// that provider the way `/v1/breach/range` does.
+pub fn with_exposure_ranges(app: Router, range_file: &str) -> Router {
+    let mut by_prefix: HashMap<String, Vec<String>> = HashMap::new();
+    for l in range_file.lines() {
+        let Some((h, c)) = l.trim().split_once(':') else { continue };
+        let h = h.trim().to_ascii_uppercase();
+        if h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) && c.trim().parse::<u64>().is_ok() {
+            let p = sentinel_shield::exposure::PREFIX_LEN;
+            by_prefix.entry(h[..p].to_string()).or_default().push(format!("{}:{}", &h[p..], c.trim()));
+        }
+    }
+    let by_prefix = Arc::new(by_prefix);
+    let serve = move |Path(prefix): Path<String>| {
+        let by_prefix = by_prefix.clone();
+        async move {
+            if !sentinel_shield::exposure::valid_prefix(&prefix) {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            let mut lines: Vec<String> = by_prefix.get(&prefix).cloned().unwrap_or_default();
+            lines.truncate(EXPOSURE_RANGE_LINES);
+            use rand::Rng;
+            let mut rng = rand::thread_rng();
+            while lines.len() < EXPOSURE_RANGE_LINES {
+                let pad: [u8; 29] = rng.gen();
+                lines.push(format!("{}:0", &hex::encode_upper(pad)[..58]));
+            }
+            lines.sort();
+            ([("content-type", "text/plain")], lines.join("\n")).into_response()
+        }
+    };
+    app.merge(Router::new().route("/v1/exposure/range/{prefix}", get(serve)))
+}
+
 pub fn router(r: Relay) -> Router {
     Router::new()
         .route("/v1/guardian/{mailbox}", post(post_alert))

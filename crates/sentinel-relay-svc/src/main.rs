@@ -9,6 +9,10 @@ struct Args {
     breach_upstream: String,
     #[arg(long, default_value = "127.0.0.1:8788")]
     listen: String,
+    /// Email and phone breach hashes for `/v1/exposure/range/{prefix}` (`FULLHASH:COUNT`
+    /// lines). TEST DATA ONLY until a breach data licence is signed; absent turns the route off.
+    #[arg(long)]
+    exposure_test_file: Option<String>,
     /// How many different mature reporters, on as many networks, must report a store.
     #[arg(long, default_value_t = 3)]
     intel_threshold: usize,
@@ -166,6 +170,11 @@ async fn main() {
         let s = Senders::new(providers, listed, token.trim(), key).with_file(f.into()).expect("senders file");
         println!("sender onboarding: {} applications", s.count());
         app = senders::with_senders(app, s);
+    }
+    if let Some(f) = &a.exposure_test_file {
+        let text = std::fs::read_to_string(f).expect("read exposure test file");
+        println!("exposure check: serving TEST DATA from {f}");
+        app = sentinel_relay_svc::with_exposure_ranges(app, &text);
     }
     if !a.breach_upstream.is_empty() {
         app = sentinel_relay_svc::with_breach_proxy(app, a.breach_upstream.clone());
