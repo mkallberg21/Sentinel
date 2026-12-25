@@ -7,7 +7,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | # | Change order | Status | Sign-off items met | GAP (outside party) | Build date |
 |---|---|---|---|---|---|
 | CO-1 | New scam sites in minutes | not started | | phishing feed licences | 12 Feb 2027 |
-| CO-2 | Gmail and Outlook on Android | not started | | Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
+| CO-2 | Gmail and Outlook on Android | building (branch `co-2-android-mail`): IMAP accounts with an app password | scripted-server test | Microsoft and Google OAuth client ids; Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
 | CO-3 | Breach exposure check (email and phone) | building (branch `co-3-exposure-check`); release switch off | prefix-only lookup tested against test data | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
 | CO-4 | Account security check | building (branch `co-4-account-check`) | see below | none | 22 Jan 2027 |
 | CO-5 | Credit monitoring and data broker removal, by referral | building (branch `co-5-credit-referral`); hidden until a partner is set | | partner agreement | 15 Jan 2027 |
@@ -117,6 +117,17 @@ What this does and does not show: both runs used the same checkout folder, the s
 |---|---|---|
 | The audit firm's report includes the traffic review | waiting | the plan is ready; the firm is hired by Project ROBZ |
 | Two independent Android builds match byte for byte | same-machine runs match; second machine to do | `scripts/repro-check-android.sh` output above |
+
+## CO-2 Inbox Check on Android
+
+The Android app now has Inbox Check: the newest messages of an IMAP inbox, read-only (EXAMINE and BODY.PEEK, so nothing is marked read, moved or deleted), checked on the phone, showing only sender, date and verdict. The app opens the connection with Android's own TLS (host name checked) and hands it to the shared core (`sentinel_mail::scan_stream`, FFI `mail_scan_connection` over a `MailConnection` the app implements), so the IMAP client, every parser and the checks are the same code as desktop and iPhone, fuzzed and residue-tested there. It runs only when the member taps Check inbox. The app password is kept in the Android Keystore (`SecureStore`).
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| A phishing email claiming a registry institution is flagged on an Android phone, and a genuine one passes | core path tested; phone run: GAP | `scan_over_a_stream_the_platform_opened` (scripted server, 7-byte reads, verdict carries neither subject nor body, read-only commands only); Android build and lint pass |
+| No mail content leaves the device | by construction; capture in the CO-14 traffic review | the only connection is from the phone to the member's own mail server |
+| Outlook accounts | waiting | Microsoft sign-in (OAuth) needs a Microsoft Entra app registration (client id) owned by Project ROBZ; basic IMAP sign-in for Outlook.com is no longer accepted by Microsoft (VERIFY current policy) |
+| Gmail accounts | waiting | Google sign-in needs a client id and Google's restricted-scope security assessment (already listed outside the fixed price) |
 
 ## CO-9 Post-call review
 

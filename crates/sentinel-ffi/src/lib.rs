@@ -947,6 +947,81 @@ impl SentinelEngine {
     }
 }
 
+// ------------------------------------------------------------- Inbox Check (Android)
+
+/// A connection to the member's mail server that the platform opened (Android: an
+/// `SSLSocket` with host name checking on). Sentinel only reads and writes bytes on it; the
+/// IMAP protocol, the parsers and the checks run in the shared core.
+#[cfg(feature = "mail-stream")]
+#[uniffi::export(with_foreign)]
+pub trait MailConnection: Send + Sync {
+    /// Up to `max` bytes; an empty answer means the server closed the connection.
+    fn read(&self, max: u32) -> Result<Vec<u8>, SentinelError>;
+    fn write(&self, data: Vec<u8>) -> Result<(), SentinelError>;
+}
+
+#[cfg(feature = "mail-stream")]
+impl From<uniffi::UnexpectedUniFFICallbackError> for SentinelError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        SentinelError::BadInput { detail: e.reason }
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+struct ForeignStream(std::sync::Arc<dyn MailConnection>);
+
+#[cfg(feature = "mail-stream")]
+impl std::io::Read for ForeignStream {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        let got = self.0.read(out.len().min(64 * 1024) as u32).map_err(|e| std::io::Error::other(e.to_string()))?;
+        let n = got.len().min(out.len());
+        out[..n].copy_from_slice(&got[..n]);
+        let mut got = got;
+        zeroize::Zeroize::zeroize(&mut got);
+        Ok(n)
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+impl std::io::Write for ForeignStream {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.write(b.to_vec()).map_err(|e| std::io::Error::other(e.to_string()))?;
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+#[uniffi::export]
+impl SentinelEngine {
+    /// Inbox Check over a connection the app opened (change order 2): read the newest
+    /// messages of INBOX read-only and check each. `account_json` as for Apple's
+    /// `mail_scan` (host, user, password, limit); host and port are only used to name the
+    /// provider, the app has already connected. Returns the same list of {uid, from, date,
+    /// level, headline, erased}: never the subject or body. Blocking: call off the main
+    /// thread.
+    pub fn mail_scan_connection(
+        &self,
+        conn: std::sync::Arc<dyn MailConnection>,
+        account_json: String,
+    ) -> Result<String, SentinelError> {
+        let mut account_json = account_json;
+        let acct: Result<sentinel_mail::Account, _> = serde_json::from_str(&account_json);
+        zeroize::Zeroize::zeroize(&mut account_json);
+        let acct = acct.map_err(bad)?;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let r = sentinel_mail::scan_stream(ForeignStream(conn), &acct, &|item| {
+            let o = self.receive(item, now).map_err(|e| e.to_string())?;
+            Ok(summary(&serde_json::from_str(&o).map_err(|e| e.to_string())?))
+        });
+        drop(acct);
+        let v = r.map_err(|reason| SentinelError::Refused { reason })?;
+        Ok(serde_json::to_string(&v).expect("serializable"))
+    }
+}
+
 // ------------------------------------------------------------------ oblivious HTTP
 
 /// Verify caller's answer: `check_json` (result, institution, beacon, safe_route,

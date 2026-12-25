@@ -26,3 +26,8 @@ Memory: the inspection itself runs inside the erasure gate. The IMAP client (`se
 
 ## Not built yet
 OAuth sign-in (Gmail, Outlook; Outlook needs a Microsoft app registration, Gmail also needs Google's yearly security assessment), instant new-mail push (IMAP IDLE; the desktop checks every two minutes), new-mail watching on iPhone, moving impersonations to a quarantine folder, tracking-pixel stripping for a clean reading view, the daily digest of low-priority mail (patent claim 10).
+
+## Android (change order 2)
+
+Inbox Check card in the Android app for IMAP accounts with an app password. Android opens the TLS socket (`SSLSocketFactory`, host name verification on) and passes it to the shared core as a `MailConnection` (read and write bytes only); `mail_scan_connection` runs the same read-only IMAP client and checks as desktop and iPhone. Built with `--features mail-stream` (scripts/build-android.sh); `sentinel-mail`'s own TLS (`tls` feature, native-tls) is used only on desktop and Apple. Outlook and Gmail sign-in on Android: GAP (OAuth client ids; Google's security assessment for Gmail). Status: docs/CHANGE-ORDERS.md.
+
