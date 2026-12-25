@@ -9,7 +9,7 @@ Groundwork percentage per milestone, from the item scores below. Method: average
 | 3 | Contact beacon and institution toolkit | 80% | 0 of 4 |
 | 4 | iOS app | 55% | 0 of 4 |
 | 5 | Guardian, threshold intel, VoIP voice | 70% | 0 of 3 |
-| 6 | Audit, pilot and launch | 10% | 0 of 3 |
+| 6 | Audit, pilot and launch | 20% | 0 of 3 (item average 22.5, rounded down: every remaining point needs auditors, a pilot institution, store accounts or a host) |
 
 Overall, weighting each milestone by its fee ($47,000, $180,000, $67,000, $140,000 and $258,000 of the $692,000 fixed price): about 67% of milestones 1 to 5.
 
@@ -88,10 +88,10 @@ Sign-off evidence for each of the three milestone 5 checklist items: docs/eviden
 
 | Item | Score | Evidence or what is missing |
 |---|---|---|
-| Independent audits (cryptography, app security) | 0 | Needs audit firms hired by Project ROBZ. Internal adversarial review done (docs/FINDINGS.md) |
-| Pilot with real customers | 0 | Needs the pilot institution |
-| Launch: Google Play, App Store, desktop download, subscriptions | 0 | Needs the store accounts. Desktop subscriptions through Stripe are built and tested against a fake Stripe, not yet a Stripe sandbox (see "Beyond the milestones: billing"); Google Play and App Store billing not built |
-| Operations: hosting, monitoring, support, registry updates | 30 | docs/OPERATIONS.md: one image for the service, oblivious relay and beacon service, compose file with TLS (Caddy), non-root read-only containers, registry update and incident steps; tested in CI (`deploy` job: image build, pilot test environment with the image's binaries, stack behind TLS). Found and fixed before hosting: behind a TLS proxy every device counted as one network, so scam stores could never reach the intel threshold (`--trusted-proxy`). Missing: a host and domains, an independent relay operator, monitoring and on-call, HSM, a load test, support process |
+| Independent audits (cryptography, app security) | 20 | Prepared, not started: needs audit firms hired by Project ROBZ (request for proposal ready, docs/audit/AUDIT-RFP.md). Ready for them: cryptography pack (docs/audit/CRYPTO-AUDIT-PACK.md), app test pack, our own OWASP MASVS (13 met, 6 partly, 5 not met) and ASVS (11 met, 1 partly, 5 not applicable) self-assessments, published vectors run as tests (NIST ACVP ML-DSA 30, Wycheproof ECDSA P-256 262 and AES-256-GCM 66, all agreeing), and our own black-box test of the services (106 probes, 0 failed; docs/audit/INTERNAL-PENTEST.md). Self-assessments are ours, not certifications |
+| Pilot with real customers | 10 | Needs the pilot institution. Ready: pilot runbook with the decisions the institution makes (docs/pilot-package/PILOT-RUNBOOK.md), policy drafts for counsel (docs/pilot-package/k6-policy-drafts/), vendor control matrix, tabletop exercise (docs/audit/TABLETOP-EXERCISE.md) |
+| Launch: Google Play, App Store, desktop download, subscriptions | 10 | Needs the store accounts. Release signing rehearsed with a throwaway key: `bundleRelease` gives a 10.6 MB bundle that verifies, with the Sentinel library for both phone types; the real upload key is Project ROBZ's to create (docs/GOOGLE-PLAY.md). Desktop subscriptions through Stripe are built and tested against a fake Stripe, not yet a Stripe sandbox (see "Beyond the milestones: billing"); Google Play and App Store billing not built |
+| Operations: hosting, monitoring, support, registry updates | 50 | docs/OPERATIONS.md: one image for the service, oblivious relay and beacon service, compose file with TLS (Caddy), non-root read-only containers, registry update and incident steps; tested in CI (`deploy` job: image build, pilot test environment with the image's binaries, stack behind TLS). Found and fixed before hosting: behind a TLS proxy every device counted as one network, so scam stores could never reach the intel threshold (`--trusted-proxy`). Since then, on real binaries on a PC (docs/audit/INTERNAL-PENTEST.md): backup and restore drill 17 of 17 (back in 1.1 s, members keep their links); incident drill 14 of 14 (a revocation served 0.04 s after signing; a pause reaches phones in 20.3 s, the beacon cache); outside monitoring check with a control that must fail; load test, which found and fixed two failures under load (F-28) and then ran 1.46 million ring-time checks through the oblivious relay with 0 errors. Missing: a host and domains, an independent relay operator, alerting and on-call, HSM, the load test on the host, support process |
 
 ## Beyond the milestones: device safety
 

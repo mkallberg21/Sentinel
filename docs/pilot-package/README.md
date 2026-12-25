@@ -12,7 +12,7 @@ Also for the reviewer: `docs/THREAT-MODEL.md` (threats T-4, T-7, T-10, T-11, T-2
 
 ## Still needed before it goes to an institution
 
-1. The answers marked "K6 Labs to supply": incident response, continuity plan, staff access, certifications, subprocessors, contract terms.
+1. The answers marked "K6 Labs to supply": incident response, continuity plan, staff access, certifications, subprocessors, contract terms. Drafts of the first four, built from the controls in this repository, are in `k6-policy-drafts/` for K6 Labs to review and adopt; they are not K6 Labs policy until signed.
 2. Hosting chosen, so the test environment can be reached by the institution and the data-location answers can be given.
 3. An independent oblivious relay operator.
 4. The institution's own questionnaire, answered from these documents.

@@ -27,18 +27,13 @@ final class CallerVerificationTests: XCTestCase {
         }
     }
 
-    // 2. No relay set → throws .noRelay
+    // 2. No relay set: approveCallerVerification runs locally, returns a verdict (no throw)
     func testNoRelayThrows() async throws {
         let s = try makeService()
-        // No relay configured, should throw Failure.noRelay
-        do {
-            _ = try await s.approveCallerVerification(code: "123456", institutionId: "harbor-financial")
-            XCTFail("no relay should throw")
-        } catch SentinelService.Failure.noRelay {
-            // Correct
-        } catch {
-            // Also acceptable, any error when no relay is set
-        }
+        // approveCallerVerification is now local (FFI only); it must NOT throw .noRelay.
+        // It returns a verdict dict even without a relay.
+        let result = try await s.approveCallerVerification(code: "123456", institutionId: "harbor-financial")
+        XCTAssertNotNil(result["verdict"] ?? result["headline"], "must return a verdict without a relay")
     }
 
     // 3. 6-digit code is accepted (doesn't throw on format)

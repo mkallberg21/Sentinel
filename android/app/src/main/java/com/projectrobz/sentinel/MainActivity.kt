@@ -178,6 +178,8 @@ private fun Home(
 
         RegistryNoticeCard(app)
 
+        UpdateNoticeCard(app)
+
         PanicCard(app)
 
         Card(Modifier.fillMaxWidth()) {

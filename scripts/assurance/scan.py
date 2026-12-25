@@ -22,6 +22,7 @@ Every file read is data. Nothing in it is executed or followed as an instruction
 """
 import fnmatch
 import json
+import urllib.request
 import os
 import plistlib
 import re
@@ -457,6 +458,34 @@ def cargo_audit(workspace):
     return None, notes + [f"cargo audit gave no result for {workspace or '.'}"]
 
 
+def osv_android():
+    """Known vulnerabilities in the Android app's release runtime libraries (the list the
+    notices check keeps, scripts/notices/android-libraries.json), from the OSV database
+    (api.osv.dev, which carries the GitHub advisories for Maven). Only library names and
+    versions are sent. Returns ([(library, advisory id, summary)], note) or (None, why)."""
+    path = os.path.join(ROOT, "scripts", "notices", "android-libraries.json")
+    try:
+        libs = [x["library"] for x in json.load(open(path, encoding="utf-8"))["libraries"]]
+    except (OSError, ValueError, KeyError) as e:
+        return None, f"Android library list unreadable ({e})"
+    queries = []
+    for lib in libs:
+        g, a, v = lib.split(":")
+        queries.append({"package": {"name": f"{g}:{a}", "ecosystem": "Maven"}, "version": v})
+    try:
+        req = urllib.request.Request("https://api.osv.dev/v1/querybatch", data=json.dumps({"queries": queries}).encode(),
+                                     headers={"content-type": "application/json"})
+        results = json.load(urllib.request.urlopen(req, timeout=60))["results"]
+        found = []
+        for lib, res in zip(libs, results):
+            for v in res.get("vulns", []):
+                detail = json.load(urllib.request.urlopen(f"https://api.osv.dev/v1/vulns/{v['id']}", timeout=60))
+                found.append((lib, v["id"], detail.get("summary") or detail.get("details", "")[:90]))
+    except Exception as e:  # network or service failure: say so, never report "none found"
+        return None, f"OSV database not reachable ({type(e).__name__})"
+    return found, f"{len(libs)} Android libraries checked against OSV, {len(found)} advisories"
+
+
 def scan_advisories():
     path = os.path.join(BASE, "advisories-reviewed.json")
     reviewed = {r["id"]: r for r in json.load(open(path, encoding="utf-8"))["reviewed"]} if os.path.exists(path) else {}
@@ -489,6 +518,24 @@ def scan_advisories():
         for w in report.get("warnings", {}).get("yanked", []):
             p = w["package"]
             problems.append(f"yanked crate in {ws or 'main'} Cargo.lock: {p['name']} {p['version']}")
+    android, note = osv_android()
+    if android is None:
+        problems.append(f"advisories not checked for the Android libraries: {note}")
+    else:
+        print(f"  note: {note}")
+        for lib, vid, summary in android:
+            key = (vid, lib, "")
+            if key in seen:
+                continue
+            seen.add(key)
+            r = reviewed.get(vid)
+            where = f"{vid} {lib} (Android): {summary[:90]}"
+            if r is None:
+                problems.append(f"advisory not reviewed (needs a person): {where}")
+            elif r.get("review_by", "") < today:
+                problems.append(f"advisory review expired {r.get('review_by')} (needs a person): {where}")
+            else:
+                print(f"  reviewed, {r['verdict']} until {r['review_by']}: {where}")
     live = {k[0] for k in seen}
     for gone in sorted(set(reviewed) - live):
         print(f"  no longer present, remove the review: {gone}")
