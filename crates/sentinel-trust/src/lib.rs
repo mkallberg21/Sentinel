@@ -69,6 +69,15 @@ pub fn hmac256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     m.finalize().into_bytes().into()
 }
 
+/// Plain HMAC-SHA-256 of one message, for formats defined by others (Stripe's webhook
+/// signature is HMAC over `{timestamp}.{body}` with no length prefixes). Use `hmac256` for
+/// anything Sentinel defines itself.
+pub fn hmac256_plain(key: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("any key length");
+    m.update(message);
+    m.finalize().into_bytes().into()
+}
+
 /// Lower-case hex only. Accepting `E` for `e` would let one value appear under two
 /// encodings inside a signed structure.
 pub fn canonical_hex(h: &str) -> bool {

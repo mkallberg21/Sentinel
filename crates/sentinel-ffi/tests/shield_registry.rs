@@ -15,6 +15,7 @@ fn release(root: &HybridKeyPair, serial: u64, now: u64, tools: Vec<RemoteTool>) 
         institutions: vec![],
         revoked: vec![],
         advisory_keys: vec![],
+        min_app_versions: vec![],
         billing_keys: vec![],
         emergency_keys: vec![],
         remote_access: tools,

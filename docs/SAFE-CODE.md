@@ -44,7 +44,7 @@ Wording after a stop stays neutral ("cannot confirm"): telling members about a b
 ## Limits, stated plainly
 
 - **Relay by a scammer.** A scammer who calls the institution posing as the member, at the same moment as calling the member, could get a real agent to read the member's code and relay it. The service cannot tell. The institution's procedure must give codes only on calls it placed, or after the member has passed its own authentication. This is in the API contract.
-- **Stolen member secrets.** Anyone with a copy of the institution's member secrets can make codes until the emergency stop reaches the phones (about a minute after it is posted for Android and desktop, at the next check on iPhone once built). Encrypted storage of member secrets in the institution's database is not built (docs/BREACH-CONTAINMENT.md section 5).
+- **Stolen member secrets.** Anyone with a copy of the institution's member secrets can make codes until the emergency stop reaches the phones (about a minute after it is posted for Android and desktop, at the next check on iPhone once built). Member secrets are sealed at rest in the service's state file (docs/BREACH-CONTAINMENT.md section 3.3); keeping them in the institution's own database under its key management is not built (section 5).
 - **Offline phone.** The check works offline, but a phone that cannot fetch beacons also cannot receive a stop notice.
 - **Members must enroll.** A member who never enrolled with the institution has no code to check; the app says so and gives the verified number.
 

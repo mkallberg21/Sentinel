@@ -13,6 +13,19 @@ public enum Sentinel {
         engine.registryExpired(now: now) ? registryOutOfDate : nil
     }
 
+    /// Shown when the signed registry names a minimum iPhone build above this one
+    /// (docs/REGISTRY-RELEASES.md, "Minimum app versions"). Same words as Android and desktop.
+    public static let updateNeeded = "This version of Sentinel is out of date. Checks still run, but some protections need the newest version. Update Sentinel from the App Store."
+
+    /// The app's `CFBundleVersion` as a number (0 if it is missing or not a whole number).
+    public static func appBuild(_ bundle: Bundle = .main) -> UInt64 {
+        UInt64(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    }
+
+    public static func updateNotice(_ engine: SentinelEngine, build: UInt64 = appBuild()) -> String? {
+        engine.updateRequired(platform: "ios", build: build) ? updateNeeded : nil
+    }
+
     /// Item JSON for the engine. Build it as late as possible and drop it right after.
     public static func message(channel: String, from: String, body: String, stir: String? = nil) -> String {
         var o: [String: Any] = ["channel": channel, "from": from, "body": body]

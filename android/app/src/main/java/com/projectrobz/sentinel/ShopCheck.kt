@@ -8,6 +8,7 @@ import uniffi.sentinel_ffi.ObliviousRequest
 import uniffi.sentinel_ffi.newReporterSecret
 import uniffi.sentinel_ffi.numberReport
 import uniffi.sentinel_ffi.reporterRegistration
+import uniffi.sentinel_ffi.senderReport
 import uniffi.sentinel_ffi.shopReport
 import uniffi.sentinel_ffi.siteOf
 
@@ -160,6 +161,11 @@ object ShopCheck {
 
     /** Report a phone number that called or texted as a scam (same threshold as stores). */
     fun reportNumber(app: SentinelApp, number: String): String = sendReport(app) { list, secret -> numberReport(number.trim(), list, secret) }
+
+    /** Report a text sender (short code or sender ID, channel "sms") or an email address
+     *  (channel "email") as a scam. Only its keyed fingerprint is sent; never a domain. */
+    fun reportSender(app: SentinelApp, channel: String, sender: String): String =
+        sendReport(app) { list, secret -> senderReport(channel, sender.trim(), list, secret) }
 
     private fun sendReport(app: SentinelApp, make: (String, String) -> String): String {
         val r = relay(app)

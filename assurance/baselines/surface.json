@@ -215,7 +215,10 @@
       "url_schemes": [
         "sentinel"
       ],
-      "usage_descriptions": []
+      "usage_descriptions": [
+        "NSCameraUsageDescription",
+        "NSFaceIDUsageDescription"
+      ]
     },
     "apple/Sources/SentinelKit/PrivacyInfo.xcprivacy": {
       "collected": [],

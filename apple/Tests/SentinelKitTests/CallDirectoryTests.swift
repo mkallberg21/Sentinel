@@ -30,7 +30,7 @@ final class CallDirectoryTests: XCTestCase {
         let entries = Sentinel.callDirectoryEntries(engine: engine)
         let bad = entries.filter { $0.1.lowercased().contains("verified") }
         XCTAssertTrue(bad.isEmpty,
-            "No label may say 'verified' — a displayed number can be spoofed. Found: \(bad.map(\.1))")
+            "No label may say 'verified', a displayed number can be spoofed. Found: \(bad.map(\.1))")
     }
 
     // 4. Harbor Financial's number is labeled correctly

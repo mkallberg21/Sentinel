@@ -51,7 +51,9 @@ Use a Stripe sandbox for development and CI, and a separate one per environment.
 - `crates/sentinel-relay-svc/src/billing.rs`: Stripe signature checks (wrong secret, changed body, too old, missing timestamp, two signatures while a secret is rolled); period end in the old and current API shapes.
 - `crates/sentinel-relay-svc/tests/billing.rs`: the whole desktop flow against a fake Stripe on a real port: checkout form (claim hash sent, secret never sent, no payment method list), a paid checkout, forged and stale webhooks refused, a redelivered event doing no work, the token verified against a registry, the portal link, renewal through `invoice.paid` in the current API shape, a failed payment with the grace period and its end, cancellation, the saved state holding no email or secret, and the state surviving a restart.
 
-Not yet tested against Stripe itself: **GAP**, closed by running the same flow in a Stripe sandbox (needs the Stripe account).
+- `stripe_signature_matches_an_independent_vector` (in `billing.rs`): a webhook signature computed outside this code base for Stripe's documented scheme. The fake-Stripe tests sign with the crate's own helper, so only an outside value shows the scheme matches Stripe's (F-29: it did not, and every real webhook would have been refused).
+
+Not yet tested against Stripe itself: **GAP**. The test that closes it is written: `scripts/billing/stripe_sandbox_e2e.py` (checkout paid with Stripe's test card in a headless browser, real webhooks through `stripe listen`, token, portal, cancellation). It refuses live keys and has not run yet: it needs a Sentinel-only Stripe sandbox, which needs the Stripe account. Renewal and failed payments stay covered by the fake-Stripe test only (they need test clocks on the customer).
 
 ## Decisions (Project ROBZ)
 
@@ -71,4 +73,4 @@ Not yet tested against Stripe itself: **GAP**, closed by running the same flow i
 | iPhone StoreKit | The Apple Developer account and the products |
 | Locking paid features | The free and paid decision |
 | Sales tax | Stripe Tax with active registrations; Stripe collects no tax without them. Google and Apple handle tax for store purchases |
-| Running against a real Stripe sandbox | The Stripe account |
+| Running against a real Stripe sandbox | A Sentinel-only sandbox in the Stripe account; then `STRIPE_SANDBOX_KEY=... python scripts/billing/stripe_sandbox_e2e.py` |

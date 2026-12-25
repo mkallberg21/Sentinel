@@ -140,6 +140,14 @@ pub fn report_number(number: &str) -> Result<Value, String> {
     send_report(|list, secret| sentinel_ffi::number_report(number.into(), list, secret).map_err(|e| e.to_string()))
 }
 
+/// Report an email address or a text sender (short code or sender ID) as a scam (same
+/// threshold as stores and numbers). Only the keyed fingerprint is sent.
+pub fn report_sender(channel: &str, sender: &str) -> Result<Value, String> {
+    send_report(|list, secret| {
+        sentinel_ffi::sender_report(channel.into(), sender.into(), list, secret).map_err(|e| e.to_string())
+    })
+}
+
 fn send_report(make: impl FnOnce(String, String) -> Result<String, String>) -> Result<Value, String> {
     crate::guardian::relay().ok_or("set the relay address in Sentinel first")?;
     // take the cached list in its own statement: a guard held across the match would

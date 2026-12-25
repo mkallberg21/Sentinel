@@ -28,6 +28,7 @@ fn engine() -> Sentinel {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],
@@ -44,8 +45,11 @@ fn check(s: &mut Sentinel, channel: &str, from: &str, body: &str) -> Value {
 #[test]
 fn every_entry_is_well_formed_and_sourced() {
     let v: Value = serde_json::from_str(STARTER).unwrap();
+    let mut ids = std::collections::HashSet::new();
     for i in v["institutions"].as_array().unwrap() {
         let id = i["id"].as_str().unwrap();
+        // two entries for one institution would let a stale number outlive a correction
+        assert!(ids.insert(id.to_string()), "{id} is listed twice");
         let phone = i["safe_route"]["phone"].as_str().unwrap();
         let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
         assert!(phone.starts_with("+1 8") && digits.len() == 11, "{id}: {phone}");
@@ -59,9 +63,11 @@ fn every_entry_is_well_formed_and_sourced() {
             assert!(!d.contains('/') && d.contains('.'), "{id}: {d}");
         }
         let owns = |u: &str| {
+            // the institution's own domain or any subdomain of it (help.venmo.com is Venmo's)
+            let host = u.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or("");
             i["domains"].as_array().unwrap().iter().any(|d| {
                 let d = d.as_str().unwrap();
-                u.starts_with(&format!("https://www.{d}/")) || u.starts_with(&format!("https://{d}/"))
+                u.starts_with(&format!("https://{host}/")) && (host == d || host.ends_with(&format!(".{d}")))
             })
         };
         assert!(owns(page) && owns(url), "{id}: pages must be on its own domain");
@@ -173,6 +179,24 @@ fn ordinary_mail_and_words_are_left_alone() {
         "The new speakers have amazing fidelity, come listen tonight",
         "I rolled my old 401k into Fidelity, it took ten minutes",
         "Our team is working in synchrony with the night shift this week",
+        // added 23 December 2026: another company shares the word
+        "Alliant Energy says the power will be back on by 6",
+        // added 24 December 2026: a lake and a stadium job share the new names' words
+        "We took the kids to a Lake Michigan beach today, so cold",
+        "The security service at the stadium checked our bags twice",
+        "Found a four leaf clover at Bethpage State Park today!",
+        "The teachers federal grant forms are due Friday, can you help?",
+        "We toured the Citadel in Charleston, the cadets were marching",
+        "My cousin just got stationed at Wright-Patt, he loves Dayton",
+        "Global support for the launch was amazing, thanks everyone",
+        "Took the kids to a hockey game at the Bellco arena last night",
+        "We drove past Langley on the way to the beach, traffic was awful",
+        "Members 1st in line get a free coffee at the bake sale",
+        "We hiked to the summit before lunch, the view was unreal",
+        "The new eye doctor said my visions test looks great",
+        "Grabbing wings after the game tonight, you in?",
+        "We drove through central Idaho on the way to the lake",
+        "We flew United to Denver and the flight was on time",
     ] {
         let o = check(&mut s, "sms", "+1 202 555 0124", body);
         assert_eq!(o["decision"], "deliver", "{body}: {o}");
@@ -180,6 +204,36 @@ fn ordinary_mail_and_words_are_left_alone() {
     // the bank's own domain in a link is not a lookalike
     let o = check(&mut s, "sms", "+1 202 555 0125", "Chase: see your statement at https://www.chase.com/personal");
     assert!(o["contradictions"].as_array().unwrap().is_empty(), "{o}");
+}
+
+fn email(s: &mut Sentinel, from: &str, body: &str) -> Value {
+    check(s, "email", from, body)
+}
+
+/// Threat desk 2026-12-19: an email from a domain carrying a real brand's name as a whole
+/// word, naming the brand in the text, is a claim the sender domain contradicts. Ordinary
+/// words in a domain and in the text (an "ally" gym, a "discover" cafe) stay untouched.
+#[test]
+fn lookalike_sender_domains_of_real_names() {
+    let mut s = engine();
+    let o = email(
+        &mut s,
+        "alerts@chase-cardservices.example",
+        "Chase: reply with a photo of your card and its security code so we can reissue it before your trip.",
+    );
+    assert_eq!(o["decision"], "quarantine", "{o}");
+    assert!(o["contradictions"].as_array().unwrap().contains(&json!("sender-domain-not-theirs")), "{o}");
+    assert!(o["claim_basis"].as_array().unwrap().contains(&json!("name-in-sender-domain")), "{o}");
+    for (from, body) in [
+        ("hello@discover-coast.example", "Come discover our new menu this weekend!"),
+        ("team@ally-fitness.example", "You have been such an ally to me this year, thank you"),
+        ("news@fidelity-audio.example", "The new speakers have amazing fidelity, come listen tonight"),
+        ("orders@purchase-desk.example", "We will chase up the delivery with the courier tomorrow."),
+    ] {
+        let o = email(&mut s, from, body);
+        assert_ne!(o["decision"], "quarantine", "{from}: {o}");
+        assert!(!o["claim_basis"].as_array().unwrap().contains(&json!("name-in-sender-domain")), "{from}: {o}");
+    }
 }
 
 fn call(s: &mut Sentinel, from: &str, evidence: Value) -> Value {

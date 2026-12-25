@@ -28,6 +28,36 @@ object RegistryNotice {
     fun text(engine: SentinelEngine, now: ULong): String? = if (engine.registryExpired(now)) TEXT else null
 }
 
+/**
+ * Shown when the signed registry names a minimum Android build above this one
+ * (docs/REGISTRY-RELEASES.md, "Minimum app versions"). Protection keeps running; the member
+ * is asked to update from the store. The same words are used on the desktop and iPhone.
+ */
+object UpdateNotice {
+    const val TITLE = "Please update Sentinel"
+    const val TEXT = "This version of Sentinel is out of date. Checks still run, but some protections " +
+        "need the newest version. Update Sentinel from the Play Store."
+
+    fun build(c: android.content.Context): ULong =
+        c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode.toULong()
+
+    fun text(engine: SentinelEngine, build: ULong): String? = if (engine.updateRequired("android", build)) TEXT else null
+}
+
+@Composable
+fun UpdateNoticeCard(app: SentinelApp) {
+    val text = UpdateNotice.text(app.engine, UpdateNotice.build(app)) ?: return
+    Card(
+        Modifier.fillMaxWidth().testTag("update-notice"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(UpdateNotice.TITLE, fontWeight = FontWeight.Bold)
+            Text(text)
+        }
+    }
+}
+
 @Composable
 fun RegistryNoticeCard(app: SentinelApp) {
     val text = RegistryNotice.text(app.engine, nowSecs()) ?: return
