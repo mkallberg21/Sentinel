@@ -38,6 +38,7 @@ use std::collections::{HashMap, VecDeque};
 pub mod billing;
 pub mod gateway;
 pub mod intel;
+pub mod persist;
 pub mod proxy;
 pub mod report;
 pub mod senders;
@@ -57,6 +58,8 @@ pub struct Relay {
     boxes: Arc<Mutex<Mailboxes>>,
     pub intel: Intel,
     clock: fn() -> u64,
+    /// Where the state is kept across restarts (`--state-file`); none keeps it in memory only.
+    pub store: Option<persist::Store>,
 }
 
 pub fn now() -> u64 {
@@ -69,7 +72,36 @@ impl Relay {
     }
 
     pub fn with_intel(clock: fn() -> u64, intel_key: [u8; 32], threshold: usize) -> Self {
-        Self { boxes: Arc::default(), intel: Intel::new(intel_key, rand_key(), threshold), clock }
+        Self { boxes: Arc::default(), intel: Intel::new(intel_key, rand_key(), threshold), clock, store: None }
+    }
+
+    /// Everything [`persist`] keeps.
+    pub fn snapshot(&self) -> persist::Snapshot {
+        let b = self.boxes.lock().unwrap_or_else(|e| e.into_inner());
+        let mut mailboxes: Vec<_> = b.iter().map(|(k, q)| (k.clone(), q.iter().cloned().collect())).collect();
+        mailboxes.sort_by(|a: &(String, Vec<_>), b| a.0.cmp(&b.0));
+        persist::Snapshot { intel: self.intel.snapshot(), mailboxes }
+    }
+
+    /// Put back a saved state (at start, before serving). Alerts past [`KEEP_SECS`] are dropped.
+    pub fn restore(&mut self, s: persist::Snapshot) -> Result<(), String> {
+        self.intel.restore(s.intel)?;
+        let mut b = self.boxes.lock().unwrap_or_else(|e| e.into_inner());
+        for (k, q) in s.mailboxes {
+            if valid_mailbox(&k) {
+                b.insert(k, q.into_iter().take(MAX_QUEUED).collect());
+            }
+        }
+        drop(b);
+        self.sweep();
+        Ok(())
+    }
+
+    /// Note a change for the next write of the state file.
+    pub fn changed(&self) {
+        if let Some(s) = &self.store {
+            s.mark();
+        }
     }
 
     /// Drop alerts older than [`KEEP_SECS`] and empty mailboxes.
@@ -87,7 +119,7 @@ impl Relay {
     }
 }
 
-fn rand_key() -> [u8; 32] {
+pub(crate) fn rand_key() -> [u8; 32] {
     use rand::RngCore;
     let mut k = [0u8; 32];
     rand::rngs::OsRng.fill_bytes(&mut k);
@@ -110,6 +142,8 @@ async fn post_alert(State(r): State<Relay>, Path(mailbox): Path<String>, Json(en
         return StatusCode::TOO_MANY_REQUESTS;
     }
     q.push_back((t, env));
+    drop(b);
+    r.changed();
     StatusCode::ACCEPTED
 }
 
@@ -122,6 +156,9 @@ async fn collect(State(r): State<Relay>, headers: HeaderMap) -> Result<Json<Vec<
     let mailbox = mailbox_for_token(token).ok_or(StatusCode::UNAUTHORIZED)?;
     r.sweep();
     let q = r.boxes.lock().unwrap_or_else(|e| e.into_inner()).remove(&mailbox).unwrap_or_default();
+    if !q.is_empty() {
+        r.changed();
+    }
     Ok(Json(q.into_iter().map(|(_, e)| e).collect()))
 }
 

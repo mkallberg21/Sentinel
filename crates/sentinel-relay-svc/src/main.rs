@@ -84,6 +84,13 @@ struct Args {
     /// Requests from them are attributed to the address in their X-Forwarded-For header.
     #[arg(long, default_value = "")]
     trusted_proxy: String,
+    /// Keep queued guardian alerts and the threshold intel (with its key) across restarts in
+    /// this file, sealed under --state-key-file (docs/OPERATIONS.md, Backups).
+    #[arg(long, requires = "state_key_file")]
+    state_file: Option<String>,
+    /// 32-byte hex key that seals --state-file (created if missing). Keep it on other storage.
+    #[arg(long, requires = "state_file")]
+    state_key_file: Option<String>,
     /// Weeks of free trial shown in the reports.
     #[arg(long, default_value_t = 8)]
     trial_weeks: u32,
@@ -97,6 +104,41 @@ async fn main() {
     r.intel.pow_bits = a.pow_bits;
     r.intel.maturity_secs = a.maturity_secs;
     r.intel.proxies = sentinel_relay_svc::proxy::TrustedProxies::parse(&a.trusted_proxy).expect("--trusted-proxy");
+    if let (Some(f), Some(k)) = (&a.state_file, &a.state_key_file) {
+        let store = sentinel_relay_svc::persist::Store::new(f.into(), std::path::Path::new(k)).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2);
+        });
+        match store.load() {
+            Ok(Some(s)) => {
+                let (boxes, stores) = (s.mailboxes.len(), s.intel.reports.len());
+                r.restore(s).unwrap_or_else(|e| {
+                    eprintln!("{e}");
+                    std::process::exit(2);
+                });
+                println!("relay state: {boxes} guardian mailboxes, {stores} reported fingerprints restored");
+            }
+            Ok(None) => println!("relay state: new file"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        }
+        r.store = Some(store);
+    }
+    if let Some(store) = r.store.clone() {
+        let fr = r.clone();
+        tokio::spawn(async move {
+            let mut tick =
+                tokio::time::interval(std::time::Duration::from_secs(sentinel_relay_svc::persist::FLUSH_SECS));
+            loop {
+                tick.tick().await;
+                if let Err(e) = store.flush(&fr) {
+                    eprintln!("relay state not saved: {e}");
+                }
+            }
+        });
+    }
     let bg = r.clone();
     let watch = a.watch_file.clone();
     tokio::spawn(async move {
@@ -114,6 +156,7 @@ async fn main() {
     });
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("guardian relay listening on {}", a.listen);
+    let final_relay = r.clone();
     let mut app = router(r);
     if let Some(f) = &a.advisories_file {
         app = sentinel_relay_svc::with_advisories(app, f.into());
@@ -215,7 +258,31 @@ async fn main() {
         println!("oblivious gateway on /ohttp");
     }
     // the client address is used only to group reports by network (see intel.rs)
-    axum::serve(l, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
+    let shutdown = async {
+        // Ctrl-C, or SIGTERM from `docker compose stop` / the host
+        #[cfg(unix)]
+        {
+            let mut term =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = term.recv() => {}
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    axum::serve(l, app.into_make_service_with_connect_info::<std::net::SocketAddr>())
+        .with_graceful_shutdown(shutdown)
+        .await
+        .expect("serve");
+    if let Some(store) = &final_relay.store {
+        store.mark();
+        match store.flush(&final_relay) {
+            Ok(_) => println!("relay state saved"),
+            Err(e) => eprintln!("relay state not saved: {e}"),
+        }
+    }
 }
 
 /// Read the billing configuration (docs/BILLING.md). Secrets come from their own files so the

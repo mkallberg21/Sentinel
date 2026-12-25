@@ -30,9 +30,11 @@ ureq = "2"
 sentinel-shield.workspace = true
 sentinel-oblivious.workspace = true
 tower = { version = "0.5", features = ["util"] }
+aes-gcm = "0.10"
+zeroize.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
 
 [dev-dependencies]
 sentinel-erasure.workspace = true
