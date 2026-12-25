@@ -19,6 +19,7 @@ this route, 429 over the key's per-minute limit (retry after the minute).
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -92,6 +93,44 @@ class Client:
         """The result of a caller verification: "status" is "pending", "verified" or
         "not-verified" (with one "reason" code)."""
         return self._get("/v1/member-verify/" + challenge_id)
+
+    # ----- workforce edition (staff tenant): help desk, finance, security team
+
+    def verify_caller(self, user):
+        """Help desk: start a check for a caller who says they are this employee (identity
+        provider subject id). A dict with "id", "status" and, while pending, "code" (6 digits
+        to read to the caller) and "expires_at". With no enrolled work phone the status is
+        "not-verified" with reason "no-enrolled-device" at once. Read the result with
+        staff_check_status(id). Scope helpdesk."""
+        return self._post("/v1/staff/challenge", {"user": user})
+
+    def staff_check_status(self, challenge_id):
+        """The result of verify_caller(): "status" pending, verified or not-verified with one
+        "reason" (no-enrolled-device, no-answer, declined, someone-called-me, wrong-code,
+        wrong-employee, device-at-risk)."""
+        return self._get("/v1/staff/challenge/" + urllib.parse.quote(challenge_id, safe=""))
+
+    def it_code(self, user):
+        """Help desk: a one-time 8-digit code that lets this employee enroll a work phone within
+        10 minutes. Give it in person or through a channel you already trust, never to a
+        caller. A dict with "code" and "expires_at"."""
+        return self._post("/v1/staff/it-code", {"user": user})
+
+    def revoke_device(self, device_key):
+        """Help desk: revoke an enrolled work phone's key (lost, stolen or replaced)."""
+        return self._post("/v1/staff/revoke", {"device_key": device_key})["revoked"]
+
+    def payment_case(self, case):
+        """Finance: the checks employees recorded for a payment or bank-detail change case: a
+        dict with "checks", "verified_by" (distinct work phones that verified) and
+        "any_not_verified" (hold the payment). Raises 404 if none recorded. Scope payments."""
+        return self._get("/v1/staff/payment/" + urllib.parse.quote(case, safe=""))
+
+    def staff_risk(self, user):
+        """Security team: the employee's live risk claim ("claim" live, with "level" and
+        "category"), or "claim" expired or no-claim with no level. A missing claim is not
+        "no risk". Scope risk."""
+        return self._get("/v1/staff/risk/" + urllib.parse.quote(user, safe=""))
 
     def alerts(self, after=None):
         """Member alerts for the fraud desk, oldest first: (list, last). Each alert is a dict

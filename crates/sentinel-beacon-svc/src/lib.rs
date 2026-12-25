@@ -1140,6 +1140,9 @@ pub fn router(s: AppState) -> Router {
             post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)),
         )
         .route("/v1/member-verify/{id}", get(member_verify::status))
+        .route("/v1/staff/console", get(staff::console))
+        .route("/v1/staff/console.js", get(staff::console_js))
+        .route("/v1/staff/console.css", get(staff::console_css))
         .route("/v1/staff/it-code", post(staff::it_code))
         .route("/v1/staff/register", post(staff::register).layer(axum::extract::DefaultBodyLimit::max(65536)))
         .route("/v1/staff/revoke", post(staff::revoke))

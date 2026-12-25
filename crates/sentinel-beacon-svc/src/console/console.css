@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; --ok: #1f7a3a; --bad: #b42318; --warn: #8a5a00; }
+body { font: 16px/1.45 system-ui, sans-serif; margin: 0; }
+main { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.4rem; }
+label { display: block; margin-top: 1rem; font-weight: 600; }
+.row { display: flex; gap: .5rem; margin: .4rem 0; }
+input { flex: 1; padding: .5rem; font: inherit; }
+button { padding: .5rem .9rem; font: inherit; cursor: pointer; }
+button.link { background: none; border: 0; text-decoration: underline; padding: 0; }
+.muted { opacity: .75; font-size: .9rem; }
+.result { white-space: pre-line; margin: .8rem 0; padding: .8rem; border-radius: .4rem; border: 2px solid currentColor; font-weight: 600; }
+.result.verified { color: var(--ok); }
+.result.danger { color: var(--bad); }
+.result.caution, .result.pending { color: var(--warn); }
+details { margin-top: 1.5rem; }
