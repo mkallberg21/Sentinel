@@ -1,4 +1,4 @@
-# Sentinel — App Store Connect App Privacy Form Answer Sheet
+# Sentinel: App Store Connect App Privacy Form Answer Sheet
 
 **Bundle ID:** `com.projectrobz.sentinel`  
 **Developer:** Matt Kallberg / K6 Labs LLC  
@@ -14,7 +14,7 @@ Navigate to: **App Store Connect → Apps → Sentinel → App Privacy**
 
 ---
 
-## Step 1 — Does your app collect data?
+## Step 1: Does your app collect data?
 
 > "Does this app collect data from users, their devices, or apps they interact with?"
 
@@ -27,14 +27,14 @@ This answer is accurate because:
 - All scam-analysis computation runs entirely on-device (Core ML, first-party Rust WebAssembly).
 - No check results, messages, links, or QR scan content are transmitted to any server.
 - The only outbound network calls are:
-  1. **Oblivious relay queries** — the relay receives only the site name/domain fragment, never device identifiers, IP address, or user identity.
-  2. **Threshold-intel keyed fingerprints through the relay** — keyed with a device-local ephemeral key; the relay cannot link two requests.
-  3. **StoreKit 2 in-app purchase transactions** — handled entirely by Apple's App Store framework; Sentinel never sees or stores payment details.
+  1. **Oblivious relay queries**, the relay receives only the site name/domain fragment, never device identifiers, IP address, or user identity.
+  2. **Threshold-intel keyed fingerprints through the relay**, keyed with a device-local ephemeral key; the relay cannot link two requests.
+  3. **StoreKit 2 in-app purchase transactions**, handled entirely by Apple's App Store framework; Sentinel never sees or stores payment details.
 - No analytics SDK, no crash reporter, no ad network, no third-party tracking library is included in the binary.
 
 ---
 
-## Step 2 — Data Categories (all No)
+## Step 2: Data Categories (all No)
 
 If Apple's form requires you to review categories even after selecting "No data collected," here are the explicit answers for every category.
 
@@ -49,7 +49,7 @@ If Apple's form requires you to review categories even after selecting "No data 
 | Health & Fitness | No | Unrelated to app domain |
 | Financial info | No | Not collected or processed |
 | Precise location | No | Location services entitlement not requested |
-| Coarse location | No | Same — no location access at all |
+| Coarse location | No | Same, no location access at all |
 | Sensitive info | No | App does not access demographic or sensitive data |
 | Contacts | No | Contacts entitlement not requested |
 | User content (messages/files) | No | Text and URLs entered into the checker are processed entirely on-device and never leave the device |
@@ -62,7 +62,7 @@ If Apple's form requires you to review categories even after selecting "No data 
 
 ---
 
-## Step 3 — Tracking
+## Step 3: Tracking
 
 > "Does this app use data to track users?"
 
@@ -74,7 +74,7 @@ If Apple's form requires you to review categories even after selecting "No data 
 
 ---
 
-## Step 4 — Third-Party SDKs
+## Step 4: Third-Party SDKs
 
 **None.**
 
@@ -84,7 +84,7 @@ You can verify this in Xcode: **File → Packages** will show no third-party net
 
 ---
 
-## Step 5 — Privacy Nutrition Label (What to enter in App Store Connect)
+## Step 5: Privacy Nutrition Label (What to enter in App Store Connect)
 
 When App Store Connect generates the nutrition label, your answers should produce:
 
@@ -105,7 +105,7 @@ Click **Publish** to push the label live alongside your app version.
 
 ---
 
-## Step 6 — Privacy Manifest (PrivacyInfo.xcprivacy)
+## Step 6: Privacy Manifest (PrivacyInfo.xcprivacy)
 
 Your Xcode project should include a `PrivacyInfo.xcprivacy` file in the app target. The correct contents are:
 
@@ -147,15 +147,15 @@ Your Xcode project should include a `PrivacyInfo.xcprivacy` file in the app targ
 ```
 
 **Key points:**
-- `NSPrivacyCollectedDataTypes` is intentionally empty — no data is collected.
+- `NSPrivacyCollectedDataTypes` is intentionally empty, no data is collected.
 - `NSPrivacyAccessedAPITypes` lists only `NSUserDefaults` with reason `CA92.1` (app-to-extension communication via App Group `group.com.projectrobz.sentinel`).
-- Camera access (QR scanner) and FaceID (optional biometric lock) are declared in `Info.plist` via `NSCameraUsageDescription` and `NSFaceIDUsageDescription` respectively — these are usage description strings, not privacy manifest entries, because they describe user-facing permission prompts rather than required-reason API access.
+- Camera access (QR scanner) and FaceID (optional biometric lock) are declared in `Info.plist` via `NSCameraUsageDescription` and `NSFaceIDUsageDescription` respectively, these are usage description strings, not privacy manifest entries, because they describe user-facing permission prompts rather than required-reason API access.
 
 ---
 
-## Step 7 — Usage Description Strings (Info.plist)
+## Step 7: Usage Description Strings (Info.plist)
 
-These are **not** App Store Connect form fields — they are `Info.plist` keys in your Xcode project. Confirm they are present before archiving:
+These are **not** App Store Connect form fields, they are `Info.plist` keys in your Xcode project. Confirm they are present before archiving:
 
 | Key | Required for | Suggested string |
 |---|---|---|
@@ -166,7 +166,7 @@ No other permission usage descriptions are needed. Location, Contacts, Microphon
 
 ---
 
-## Step 8 — Privacy Policy URL
+## Step 8: Privacy Policy URL
 
 Enter in **App Store Connect → App Information → Privacy Policy URL**:
 

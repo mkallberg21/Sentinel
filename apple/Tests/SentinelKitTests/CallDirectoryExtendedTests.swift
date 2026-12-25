@@ -11,10 +11,10 @@ final class CallDirectoryExtendedTests: XCTestCase {
         engine = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
     }
 
-    // MARK: 1 — Fresh SharedState (no store) → readBlockingNumbers returns []
+    // MARK: 1: Fresh SharedState (no store) → readBlockingNumbers returns []
 
     func testBlockingListEmptyByDefault() throws {
-        guard SharedState.store == nil else { throw XCTSkip("App Group present — test targets no-store baseline") }
+        guard SharedState.store == nil else { throw XCTSkip("App Group present, test targets no-store baseline") }
         // Without an App Group store there is no persisted list; the read must return []
         // safely (not crash, not return stale data from a previous run).
         let numbers = SharedState.readBlockingNumbers()
@@ -22,7 +22,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "readBlockingNumbers must return [] when no App Group store is available")
     }
 
-    // MARK: 2 — Write 5 numbers then read them back (order preserved)
+    // MARK: 2: Write 5 numbers then read them back (order preserved)
 
     func testWriteAndReadRoundTrip() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group in this environment") }
@@ -33,7 +33,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "readBlockingNumbers must return exactly the numbers that were written, in order")
     }
 
-    // MARK: 3 — E.164 string "+1 800 555 0142" → 18005550142
+    // MARK: 3: E.164 string "+1 800 555 0142" → 18005550142
 
     func testBlockingNumberFromE164() {
         XCTAssertEqual(
@@ -43,7 +43,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 4 — Dashed format "1-888-555-0177" → 18885550177
+    // MARK: 4: Dashed format "1-888-555-0177" → 18885550177
 
     func testBlockingNumberFromDashedFormat() {
         XCTAssertEqual(
@@ -53,7 +53,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 5 — Paren format "(202) 555-0167" → 2025550167
+    // MARK: 5: Paren format "(202) 555-0167" → 2025550167
 
     func testBlockingNumberFromParenFormat() {
         XCTAssertEqual(
@@ -63,7 +63,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 6 — Non-digit suffix "ext. 7" is ignored; digits are stripped to leading 15
+    // MARK: 6: Non-digit suffix "ext. 7" is ignored; digits are stripped to leading 15
 
     func testBlockingNumberIgnoresNonDigits() {
         // "+1 (800) 555-0142 ext. 7" → digits: 18005550142 7 → first 15 → 180055501427
@@ -76,7 +76,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "blockingNumber must return a positive value")
     }
 
-    // MARK: 7 — 6-digit string is too short → nil
+    // MARK: 7: 6-digit string is too short → nil
 
     func testBlockingNumberTooShort() {
         XCTAssertNil(
@@ -85,7 +85,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 8 — Non-phone string → nil
+    // MARK: 8: Non-phone string → nil
 
     func testBlockingNumberNotAPhone() {
         XCTAssertNil(
@@ -94,7 +94,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
         )
     }
 
-    // MARK: 9 — Numbers written in reverse order are still sortable before use
+    // MARK: 9: Numbers written in reverse order are still sortable before use
 
     func testBlockingNumbersAreSortedBeforeUse() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group in this environment") }
@@ -114,7 +114,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "writeBlockingNumbers should preserve insertion order")
     }
 
-    // MARK: 10 — None of the blocking numbers overlap with identification entries
+    // MARK: 10: None of the blocking numbers overlap with identification entries
 
     func testNoOverlapWithIdentificationList() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group in this environment") }
@@ -129,7 +129,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "Scam blocking numbers must not appear in the institution identification list: \(overlap)")
     }
 
-    // MARK: 11 — Second write overwrites the first (not an append)
+    // MARK: 11: Second write overwrites the first (not an append)
 
     func testWriteOverwritesPrevious() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group in this environment") }
@@ -140,7 +140,7 @@ final class CallDirectoryExtendedTests: XCTestCase {
             "A second writeBlockingNumbers call must overwrite, not append: got \(result)")
     }
 
-    // MARK: 12 — International (UK) number is parsed correctly
+    // MARK: 12: International (UK) number is parsed correctly
 
     func testBlockingNumberHandlesInternational() {
         // "+44 20 7946 0958" → digits: 442079460958 (12 digits, within the 15-digit maximum)

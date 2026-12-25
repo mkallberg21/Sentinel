@@ -260,7 +260,7 @@ public final class SentinelService {
     // MARK: Fraud team alerts (docs/MEMBER-ALERTS.md)
 
     /// Alert the institution's fraud team. `kind` is "suspicious" or "scammed".
-    /// The Sentinel service forwards only the member's reference — no message, number or name.
+    /// The Sentinel service forwards only the member's reference, no message, number or name.
     @discardableResult
     public func askFraudTeam(kind: String, institutionId: String) async throws -> [String: Any] {
         guard !relay.isEmpty else { throw Failure.noRelay }

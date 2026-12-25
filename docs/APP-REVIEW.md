@@ -1,4 +1,4 @@
-# Sentinel — App Review Information Guide
+# Sentinel: App Review Information Guide
 
 **Bundle ID:** `com.projectrobz.sentinel`  
 **Developer:** Matt Kallberg / K6 Labs LLC, Nashville TN  
@@ -14,7 +14,7 @@ Navigate to: **App Store Connect → Sentinel → (select version) → App Revie
 
 ---
 
-## Field 1 — Sign-In Required
+## Field 1: Sign-In Required
 
 **Answer: No**
 
@@ -24,28 +24,28 @@ Select **"No"** for "Does your app require sign-in?"
 
 ---
 
-## Field 2 — Demo Account
+## Field 2: Demo Account
 
 **Leave blank.** No demo account is needed. The app launches directly to the main checker interface.
 
 ---
 
-## Field 3 — Notes for the Reviewer
+## Field 3: Notes for the Reviewer
 
-> **Copy-paste the block below into the "Notes" field in App Store Connect. It is approximately 1,850 characters — well within the 4,000-character limit.**
+> **Copy-paste the block below into the "Notes" field in App Store Connect. It is approximately 1,850 characters, well within the 4,000-character limit.**
 
 ---
 
 **[BEGIN COPY-PASTE BLOCK]**
 
-Sentinel is an on-device anti-scam app that checks messages, links, QR codes, and caller IDs for signs of fraud. All analysis runs entirely on the device — nothing is sent to a server to be scored. The only network calls are keyed fingerprint lookups through an oblivious relay (the relay sees only a domain fragment, never the full URL or any device identifier) and StoreKit in-app purchase transactions handled by Apple.
+Sentinel is an on-device anti-scam app that checks messages, links, QR codes, and caller IDs for signs of fraud. All analysis runs entirely on the device, nothing is sent to a server to be scored. The only network calls are keyed fingerprint lookups through an oblivious relay (the relay sees only a domain fragment, never the full URL or any device identifier) and StoreKit in-app purchase transactions handled by Apple.
 
-**Works out of the box — no setup required:**
+**Works out of the box: no setup required:**
 - Message checker: tap "Check a message or link," paste a suspicious text or URL, tap Check.
 - Link checker: paste or share a URL and tap Check.
-- QR scanner: tap the QR icon, point the camera at a code — result appears immediately.
+- QR scanner: tap the QR icon, point the camera at a code, result appears immediately.
 - Verify Caller: enter a phone number and tap Verify.
-- Worked example: in the Sentinel service section, tap "Run worked example" — this runs a canned scenario through the full analysis pipeline and displays a formatted threat report. Use this to verify the core engine is working.
+- Worked example: in the Sentinel service section, tap "Run worked example", this runs a canned scenario through the full analysis pipeline and displays a formatted threat report. Use this to verify the core engine is working.
 
 **Requires one-time setup in iOS Settings:**
 - Inbox Check (automated message scanning): Settings → Messages → Unknown & Spam → enable Sentinel. After this, the Messages Filter extension silently classifies incoming texts from unknown senders.
@@ -63,7 +63,7 @@ Sentinel is an on-device anti-scam app that checks messages, links, QR codes, an
 
 ---
 
-## Field 4 — Attachment
+## Field 4: Attachment
 
 Attach the worked-example output screenshot located at:
 
@@ -77,20 +77,20 @@ If that screenshot does not exist yet, run the worked example on a physical devi
 
 ---
 
-## Field 5 — Contact Information
+## Field 5: Contact Information
 
 | Field | Value |
 |---|---|
 | First name | Matt |
 | Last name | Kallberg |
-| Phone number | (enter your direct line — required by Apple) |
+| Phone number | (enter your direct line, required by Apple) |
 | Email | mkallberg@k6-labs.com |
 
 ---
 
 ## Additional Review Guidance (Internal Reference)
 
-The following section is for Matt's reference — do not paste this into App Store Connect.
+The following section is for Matt's reference, do not paste this into App Store Connect.
 
 ### Potential reviewer friction points and how to address them
 
@@ -115,15 +115,15 @@ Sentinel contains no violence, no adult content, no user-generated public conten
 The app uses only standard encryption: TLS 1.3 for all network calls, AES-256-GCM for locally stored secrets, and Ed25519/ECDH for cryptographic proofs. In App Store Connect → Compliance:
 
 - **"Does your app use encryption?"** → Yes
-- **"Does it qualify for the standard encryption exemption?"** → Yes (uses only ATS/TLS and Apple's CryptoKit — Exempt categories 1 and 2)
+- **"Does it qualify for the standard encryption exemption?"** → Yes (uses only ATS/TLS and Apple's CryptoKit, Exempt categories 1 and 2)
 - **"Do you use non-exempt encryption?"** → No
 
 Set `ITSAppUsesNonExemptEncryption` to `false` in `Info.plist`. This should allow you to select the exemption without filing an annual BIS self-classification report.
 
-### Guideline 5.1.1(v) — Account Deletion
+### Guideline 5.1.1(v): Account Deletion
 
 Sentinel has no accounts and stores no user data on any server, so the account-deletion requirement does not apply. If a reviewer raises this, the response is: "Sentinel has no user accounts. All data is stored on-device and can be cleared by deleting the app."
 
-### Guideline 2.1 — App Completeness
+### Guideline 2.1: App Completeness
 
 The app is fully functional without enrollment. All enrollment-dependent screens show a clear explanation of what setup is needed rather than crashing or showing blank content. The worked example demonstrates the full analysis pipeline with no setup.

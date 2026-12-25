@@ -117,7 +117,7 @@ final class StoreKitManager: ObservableObject {
                     await self.updatePurchasedProducts()
                     await transaction.finish()
                 } catch {
-                    // Verification failed — ignore
+                    // Verification failed, ignore
                 }
             }
         }
@@ -225,7 +225,7 @@ struct SubscriptionStatusRow: View {
             showSheet = true
         } label: {
             HStack {
-                Label(store.isSubscribed ? "Sentinel+ — active" : "Subscribe to Sentinel+",
+                Label(store.isSubscribed ? "Sentinel+ is active" : "Subscribe to Sentinel+",
                       systemImage: store.isSubscribed ? "checkmark.seal.fill" : "star.fill")
                     .foregroundStyle(store.isSubscribed ? .green : .primary)
                 Spacer()

@@ -11,7 +11,7 @@ final class MessageFilterTests: XCTestCase {
         engine = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
     }
 
-    // MARK: 1 — Impersonating text from unknown sender → .junk
+    // MARK: 1: Impersonating text from unknown sender → .junk
 
     func testImpersonatingSenderIsJunk() {
         // "+1 555 0199" is not a Harbor Financial number; body claims to be them.
@@ -22,7 +22,7 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 2 — Proven sender (registered institution short code) → .transaction
+    // MARK: 2: Proven sender (registered institution short code) → .transaction
 
     func testProvenShortCodeIsTransaction() {
         // "42742" is Harbor Financial's registered short code in the sample registry.
@@ -33,7 +33,7 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 3 — Ordinary friend text from unknown sender → .none
+    // MARK: 3: Ordinary friend text from unknown sender → .none
 
     func testOrdinaryFriendTextIsNone() {
         XCTAssertEqual(
@@ -43,7 +43,7 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 4 — Nil engine → .none (safe default; extensions may launch before the app)
+    // MARK: 4: Nil engine → .none (safe default; extensions may launch before the app)
 
     func testNilEngineReturnsNone() {
         XCTAssertEqual(
@@ -53,7 +53,7 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 5 — Empty body → .none
+    // MARK: 5: Empty body → .none
 
     func testEmptyBodyIsNone() {
         XCTAssertEqual(
@@ -62,7 +62,7 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 6 — Probe text: isProbe returns true for the word the app wrote, false otherwise
+    // MARK: 6: Probe text: isProbe returns true for the word the app wrote, false otherwise
 
     func testIsProbeOnlyMatchesWrittenWord() throws {
         guard SharedState.store != nil else { throw XCTSkip("no App Group defaults here") }
@@ -74,7 +74,7 @@ final class MessageFilterTests: XCTestCase {
         XCTAssertFalse(SharedState.isProbe(""))
     }
 
-    // MARK: 7 — Filter category tracks the engine verdict (quarantine/block → junk, deliver-verified → transaction)
+    // MARK: 7: Filter category tracks the engine verdict (quarantine/block → junk, deliver-verified → transaction)
 
     func testFilterCategoryMatchesEngineVerdict() throws {
         // quarantine → junk
@@ -102,11 +102,11 @@ final class MessageFilterTests: XCTestCase {
             "An ordinary deliver verdict must map to .none")
     }
 
-    // MARK: 8 — Text claiming to be a government agency with a link → .junk
+    // MARK: 8: Text claiming to be a government agency with a link → .junk
 
     func testGovernmentAgencyImpersonationIsJunk() {
         // The IRS is not in the fictional sample registry, so the engine cannot contradict
-        // the claim — it returns .none (not .junk). What matters is it must NOT be .transaction.
+        // the claim, it returns .none (not .junk). What matters is it must NOT be .transaction.
         // On a real device with the US starter registry, IRS impersonation IS quarantined.
         let result = Sentinel.filterCategory(
             engine: engine,
@@ -117,7 +117,7 @@ final class MessageFilterTests: XCTestCase {
             "government impersonation must never be classified as a proven sender")
     }
 
-    // MARK: 9 — Text using a legitimate-looking number but sender not in registry → .junk
+    // MARK: 9: Text using a legitimate-looking number but sender not in registry → .junk
 
     func testLegitimateClaimWithWrongSenderIsJunk() {
         // Body claims to be Harbor Financial, links to their real phone number, but the SMS
@@ -132,10 +132,10 @@ final class MessageFilterTests: XCTestCase {
         )
     }
 
-    // MARK: 10 — Unicode and emoji in body do not crash the filter
+    // MARK: 10: Unicode and emoji in body do not crash the filter
 
     func testUnicodeAndEmojiBodyDoesNotCrash() {
-        // No assertions about category — just verifying no exception is thrown.
+        // No assertions about category, just verifying no exception is thrown.
         let exotic = "🏦 Harbor Financial 🔒: παρακαλώ επαληθεύστε τον λογαριασμό σας 💳 https://harborfin.example/🔑"
         let category = Sentinel.filterCategory(engine: engine, sender: "+1 555 0199", body: exotic)
         // Impersonation with Unicode sender → junk or none; no crash is the key invariant.
