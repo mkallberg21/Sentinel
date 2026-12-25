@@ -10,7 +10,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-2 | Gmail and Outlook on Android | not started | | Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
 | CO-3 | Breach exposure check (email and phone) | building (branch `co-3-exposure-check`); release switch off | prefix-only lookup tested against test data | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
 | CO-4 | Account security check | building (branch `co-4-account-check`) | see below | none | 22 Jan 2027 |
-| CO-5 | Credit monitoring and data broker removal, by referral | not started | | partner agreement | 15 Jan 2027 |
+| CO-5 | Credit monitoring and data broker removal, by referral | building (branch `co-5-credit-referral`); hidden until a partner is set | | partner agreement | 15 Jan 2027 |
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
 | CO-7 | Silence reported scam numbers | building (branch `co-7-silence-reported`); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
 | CO-8 | Live caller labels on iPhone | not started | | Apple's approval of the lookup service | 5 Feb 2027 |
@@ -84,6 +84,20 @@ The member taps Check me with an email address or phone number. It is normalised
 | Only the hash prefix leaves the device | met in tests; network capture on a phone: GAP (CO-14 traffic review) | `only_six_characters_leave_and_the_match_is_local` (shield); `exposure_range_is_padded_and_matched_on_the_device` (service: fixed 64-line answers, bad prefixes refused) |
 | Known test accounts are found and unknown ones are not | met against test data | same tests: 3 breaches for the test email, 1 for the test phone, 0 for a control address |
 | Licensed data source | waiting | a breach data licence that allows partial-hash email and phone lookups (VERIFY provider and terms) |
+
+## CO-5 Credit monitoring and data broker removal, by referral
+
+A card that opens the partner's own page. The member signs up with the partner directly; Sentinel adds nothing to the link (no identifier, no member-specific referral code) and never receives or stores a Social Security number, credit file or bank login.
+
+- Android: `CreditPartner` and `CreditPartnerCard` (shown only when `NAME` and an `https://` `URL` are set).
+- iPhone: `CreditPartner` in SentinelKit and an app section (shown only when set; a URL with a query string is refused so nothing can be appended).
+- Desktop: not built (needs the opener plugin for external links in the desktop app).
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| Link-out works on all three platforms | Android and iPhone built (iPhone compiled only on CI); desktop GAP | hidden until a partner is set |
+| No identity data in Sentinel's traffic | by construction | the link is opened as configured; nothing is sent by Sentinel; network capture in the CO-14 traffic review |
+| Partner agreement | waiting | Project ROBZ to sign a partner |
 
 ## CO-9 Post-call review
 

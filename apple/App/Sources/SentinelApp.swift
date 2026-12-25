@@ -702,6 +702,12 @@ struct ContentView: View {
                     Text("Only the first 5 of 40 characters of a scrambled form of the password are sent; the match is made on this phone.").font(.footnote)
                 }
                 AccountCheckSection()
+                if let link = CreditPartner.link {
+                    Section("Credit monitoring and data removal") {
+                        Text("Offered by \(CreditPartner.name), a separate company. You sign up with them directly; Sentinel does not see or keep your Social Security number, credit report or bank logins.").font(.footnote)
+                        Link("Open \(CreditPartner.name)", destination: link)
+                    }
+                }
                 Section("Panic help") {
                     Text("Hang up. Use the institution's real number, not the number that called you.").font(.footnote)
                     if model.enrolled.isEmpty {
