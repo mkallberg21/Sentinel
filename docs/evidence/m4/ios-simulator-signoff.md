@@ -1,4 +1,4 @@
-# iOS Simulator evidence — milestone 1 item 6
+# iOS Simulator evidence: milestone 1 item 6
 
 **What this proves:** The shared Rust engine (sentinel-core, the same codebase used by Android and the desktop) is callable from the iOS Simulator through SentinelKit (Swift → XCFramework → Rust FFI). The worked example (29+ checks covering impersonation, erasure, link checking, shop detection and enrollment) passes on the iOS Simulator.
 
@@ -9,7 +9,7 @@ Date:        2026-12-21
 Xcode:       27.3 (Build version 27C47)
 Simulator:   iPhone Duo (iOS 27.x, aarch64-apple-ios-sim)
 Tests run:   131
-Tests passed: 112 (19 skipped — Keychain app-host tests, app-bundle-required notification tests)
+Tests passed: 112 (19 skipped, Keychain app-host tests, app-bundle-required notification tests)
 Failures:    0
 Result:      ** TEST SUCCEEDED **
 ```
@@ -50,7 +50,7 @@ Full log: `docs/evidence/m4/ios-simulator-tests.log`
 }
 ```
 
-`locked_in_ram: true` — the 4 MB arena is mlock'd. `measurement` is a 64-character SHA-256 hex of the arena after the erasure read-back, confirming zero residue.
+`locked_in_ram: true`, the 4 MB arena is mlock'd. `measurement` is a 64-character SHA-256 hex of the arena after the erasure read-back, confirming zero residue.
 
 ## What is not yet done (needs real iPhone with SIM)
 

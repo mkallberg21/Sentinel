@@ -36,7 +36,7 @@ public final class OAuthMailHelper: NSObject, ASWebAuthenticationPresentationCon
             }
         }
 
-        /// Placeholder client IDs — replace once the developer accounts are set up.
+        /// Placeholder client IDs, replace once the developer accounts are set up.
         var clientID: String {
             switch self {
             case .gmail:    return "PLACEHOLDER_GOOGLE_CLIENT_ID.apps.googleusercontent.com"

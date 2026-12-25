@@ -1,6 +1,6 @@
 //! Desktop billing via Stripe Checkout (docs/BILLING.md).
 //!
-//! The desktop app does not bill directly — it goes through Stripe via the Sentinel
+//! The desktop app does not bill directly, it goes through Stripe via the Sentinel
 //! relay service. The claim secret lives in the OS key store; only its hash is ever
 //! sent to the service or Stripe. The signed subscription token is verified offline.
 //!
@@ -69,8 +69,7 @@ pub fn checkout(plan: &str) -> Result<String, String> {
     if route.service.is_none() && route.oblivious.is_none() {
         return Err("Set the relay address first.".into());
     }
-    let body = serde_json::to_string(&json!({"plan": plan, "claim_hash": claim_hash}))
-        .map_err(|e| e.to_string())?;
+    let body = serde_json::to_string(&json!({"plan": plan, "claim_hash": claim_hash})).map_err(|e| e.to_string())?;
     let resp = net::ok(&route, "POST", "/v1/billing/checkout", None, Some(&body))?;
     let v: Value = serde_json::from_str(&resp).map_err(|e| format!("parse: {e}"))?;
     v["url"].as_str().map(str::to_owned).ok_or_else(|| "no URL in response".into())

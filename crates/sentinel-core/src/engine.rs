@@ -75,6 +75,9 @@ pub struct Analysis {
     pub reported_sender: bool,
     /// The institution's agent proven to have sent this (agent pass or agent beacon record).
     pub agent: Option<String>,
+    /// The text asks for a device-takeover step: install an app from outside the store,
+    /// or switch on accessibility or screen sharing (`stage::DEVICE_TAKEOVER`).
+    pub device_takeover: bool,
 }
 // SAFETY: every field is plain data, a String, or a Vec/Option of types built the same way
 // (derived Clone, no Rc, Arc, Cow or references), so clone is a deep copy.
@@ -892,6 +895,11 @@ impl Sentinel {
         if reported_sender && matches!(decision, Decision::Deliver) {
             decision = Decision::Warn;
         }
+        // asked to sideload an app or hand over accessibility or the screen: at least a
+        // warning, never for a proven sender (threat desk 2026-12-17)
+        if a.device_takeover && delta.tier != Tier::Proven && matches!(decision, Decision::Deliver) {
+            decision = Decision::Warn;
+        }
         // Change order 7: the member chose to silence calls from reported numbers. Silenced,
         // never rejected: the call still reaches the call log and voicemail.
         if reported_sender
@@ -1042,15 +1050,22 @@ fn decide(mode: Mode, channel: Channel, tier: Tier, risk: Risk, stages: u8, mode
 }
 
 /// A name in the text alone, with nothing to act on (no link, no number to call, no
-/// pretext, pressure or ask), is a mention ("I'm at Harbor Financial"), not a claim to be
-/// the institution.
+/// pretext, pressure or ask, no account alert), is a mention ("I'm at Harbor Financial"),
+/// not a claim to be the institution.
 fn is_mention(cl: &Claim, c: &Communication, stages: u8) -> bool {
     let only_name = cl.basis.iter().all(|b| *b == ClaimBasis::NameInText);
     let actionable = [Stage::Pretext, Stage::Pressure, Stage::Ask].iter().any(|s| stages & s.bit() != 0);
     // a caller presenting as the institution (caller name, or the name the caller gave
     // in Verify caller) is a claim, not a mention
     let caller_named = c.channel == Channel::Call && !c.display_name.trim().is_empty();
-    only_name && !actionable && !caller_named && link_hosts(&c.body).is_empty() && phone_numbers(&c.body).is_empty()
+    // checked last: it reads the words again, so only for what is otherwise a mention
+    // (threat desk 2026-12-18, the vishing kit's reply-bait alerts)
+    only_name
+        && !actionable
+        && !caller_named
+        && link_hosts(&c.body).is_empty()
+        && phone_numbers(&c.body).is_empty()
+        && !stage::account_alert(c)
 }
 
 fn entities(c: &Communication, claim: Option<&Claim>) -> Vec<(EntityKind, String)> {
@@ -1110,6 +1125,7 @@ fn analyze(
             owned_target: false,
             reported_sender: false,
             agent: None,
+            device_takeover: false,
         };
     };
     let enrolled = |i: &str| enrollments.get(i).map(|k| **k);
@@ -1117,7 +1133,7 @@ fn analyze(
         .institutions()
         .iter()
         .flat_map(|i| std::iter::once(i.name.as_str()).chain(i.aliases.iter().map(String::as_str)));
-    let stage_bits = stage::stages_masking(&c, names);
+    let (stage_bits, device_takeover) = stage::stages_and_takeover_masking(&c, names);
     let actionable = stage_bits != 0 || !link_hosts(&c.body).is_empty() || !phone_numbers(&c.body).is_empty();
     let model_score = match c.channel {
         Channel::Call | Channel::Voip => None,
@@ -1199,10 +1215,17 @@ fn analyze(
             delta.tier = Tier::Contradicted;
         }
     }
-    let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip | Channel::Chat)
-        && intel.is_some_and(|(key, reported, _)| {
-            crate::shop::number_fingerprint(key, &c.from).is_some_and(|f| reported.contains(&f))
-        });
+    // S10 for senders: numbers on calls, VoIP and chat; numbers, short codes and sender IDs
+    // on texts; exact addresses on email. Never a chat contact name, never a mail domain.
+    let reported_sender = intel.is_some_and(|(key, reported, _)| {
+        match c.channel {
+            Channel::Call | Channel::Voip | Channel::Chat => crate::shop::number_fingerprint(key, &c.from),
+            Channel::Sms => crate::shop::sms_sender_fingerprint(key, &c.from),
+            Channel::Email => crate::shop::email_sender_fingerprint(key, &c.from),
+            _ => None,
+        }
+        .is_some_and(|f| reported.contains(&f))
+    });
     let tokens = chain.tokens(now, &entities(&c, claim.as_ref()));
     Analysis {
         readable: true,
@@ -1220,6 +1243,7 @@ fn analyze(
         owned_target: false,
         reported_sender,
         agent,
+        device_takeover,
     }
 }
 
@@ -1283,6 +1307,7 @@ fn analyze_action(
         owned_target,
         reported_sender: false,
         agent: None,
+        device_takeover: false,
     };
     (a, inst_tokens)
 }
