@@ -68,7 +68,7 @@ The institution's app asks before a payment: `transferCheck(payee)` on Android (
 | Sign-off item | State | Evidence |
 |---|---|---|
 | The answer reveals nothing beyond yes or no | met in tests | `transfer_check_answers_yes_or_no_with_fixed_signals`: the whole answer compared byte for byte; an unknown snapshot field is refused |
-| The check works in a sample banking app on both platforms | not built | sample app with a pause screen still to do; iPhone tests (`TransferCheckTests`) run only on CI |
+| The check works in a sample banking app on both platforms | Android sample built (`android/sample-bank`), instrumented test compiled, not yet run on a device; iPhone sample not built | `SampleBankOnDeviceTest`: a payee from a scam text pauses the payment with the plain reason, an ordinary payee is sent; iPhone tests (`TransferCheckTests`) run only on CI |
 | Pilot institution's own app | waiting | a pilot institution |
 
 ## CO-3 Breach exposure check
