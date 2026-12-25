@@ -87,6 +87,7 @@ impl Fixture {
             institutions,
             revoked: vec![],
             advisory_keys: vec![advisory.public.clone()],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

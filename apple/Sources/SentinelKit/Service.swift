@@ -128,14 +128,22 @@ public final class SentinelService {
     public func call(_ method: String, _ path: String, auth: String? = nil, body: String? = nil) async throws -> (Int, String) {
         let o = oblivious
         if !o.isEmpty {
+            // 400 with a kept key: the gateway could not open the request, so it was never
+            // acted on; its key changed since ours was fetched (docs/OPERATIONS.md). Fetch the
+            // key again and send once more, as the desktop and Android apps do.
+            var retried = false
+            while true {
+            let kept: Bool
             let k: Data
             if let (url, cached) = keys, url == o {
                 k = cached
+                kept = true
             } else {
                 let (s, d) = try await raw("\(o)/ohttp-keys")
                 guard s == 200 else { throw Failure.status(s) }
                 keys = (o, d)
                 k = d
+                kept = false
             }
             let req = try ObliviousRequest(
                 keyConfig: k, method: method, path: path,
@@ -143,9 +151,15 @@ public final class SentinelService {
                 authorization: auth.map { "Bearer \($0)" } ?? "",
                 body: Data((body ?? "").utf8))
             let (s, enc) = try await raw("\(o)/", method: "POST", type: "message/ohttp-req", body: req.encapsulated())
+            if s == 400 && kept && !retried {
+                keys = nil
+                retried = true
+                continue
+            }
             guard s == 200 else { throw Failure.status(s) }
             let r = try req.open(response: enc)
             return (Int(r.status), String(decoding: r.body, as: UTF8.self))
+            }
         }
         guard !relay.isEmpty else { throw Failure.noRelay }
         let (s, d) = try await raw("\(relay)\(path)", method: method, body: body.map { Data($0.utf8) }, auth: auth)
@@ -235,40 +249,45 @@ public final class SentinelService {
         _ = try await ok("POST", "/v1/intel/report", body: r)
     }
 
+    /// Report a text sender (`channel` "sms": short code or sender ID) or an email address
+    /// (`channel` "email": the exact address, never a domain) as a scam. Same threshold.
+    public func reportSender(channel: String, sender: String) async throws {
+        try await ensureRegistered()
+        let l: String
+        if let cached = list { l = cached } else { l = try await ok("GET", "/v1/intel/shops") }
+        let r = try senderReport(channel: channel, sender: sender, listJson: l, reporterSecret: reporterSecret)
+        _ = try await ok("POST", "/v1/intel/report", body: r)
+    }
+
     // MARK: Safe code (docs/SAFE-CODE.md)
 
     /// Check whether the 6-digit code an agent read aloud came from the institution.
     /// Returns a dict with "verdict" (displayed to the member) and optionally "detail".
-    /// Requires the relay to be set and the device to be enrolled with the institution.
+    /// Checks locally using the FFI (the same path the desktop uses); no network call.
     public func checkSafeCode(code: String, institutionId: String) async throws -> [String: Any] {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
-        guard !relay.isEmpty else {
-            throw Failure.noRelay
-        }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId). Enroll through your institution's own app.")
-        }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/safe-code", auth: auth, body: body)
-        guard (200..<300).contains(s) else {
-            return ["verdict": "Could not check: service returned \(s).", "detail": b]
-        }
-        return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "Unknown response from service."]
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let resultJson = e.checkSafeCode(institution: institutionId, code: digits, now: Sentinel.now())
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(resultJson.utf8)) as? [String: Any]) ?? [:]
+        // The FFI returns "headline" and "result"; surface both for callers that check "verdict".
+        var out = parsed
+        if out["verdict"] == nil, let h = out["headline"] { out["verdict"] = h }
+        return out
     }
 
     // MARK: Fraud team alerts (docs/MEMBER-ALERTS.md)
 
     /// Alert the institution's fraud team. `kind` is "suspicious" or "scammed".
-    /// The Sentinel service forwards only the member's reference, no message, number or name.
+    /// Uses the FFI to build a signed body (the same way the desktop does); no bearer token.
+    /// The body itself is the per-member credential: it carries a keyed proof derived from the
+    /// enrollment secret, not the enrollment link.
     @discardableResult
     public func askFraudTeam(kind: String, institutionId: String) async throws -> [String: Any] {
         guard !relay.isEmpty else { throw Failure.noRelay }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId).")
-        }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["kind": kind])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/ask", auth: auth, body: body)
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        let body = try e.askRequest(institution: institutionId, kind: kind, now: Sentinel.now())
+        let (s, b) = try await call("POST", "/v1/ask/\(institutionId)", body: body)
         guard (200..<300).contains(s) else { return ["error": "service returned \(s)"] }
         return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? [:]
     }
@@ -276,38 +295,32 @@ public final class SentinelService {
     /// Caller verification for contact centers (docs/CALLER-VERIFICATION.md):
     /// the member approves the agent's 6-digit code, which the institution's screen
     /// then shows as VERIFIED or NOT VERIFIED with a reason code.
-    /// The caller must have already authenticated with biometric / PIN before calling this.
+    ///
+    /// The full flow (desktop/Android) uses `engine.memberAnswerBody` + `engine.memberAnswerSeal`
+    /// with a device-bound P-256 key from the platform key store. On iPhone, the platform key
+    /// store piece (Secure Enclave key generation and signing) is not yet built.
+    /// This stub returns a local FFI result so the UI is exercised, but does not POST to
+    /// /v1/member-verify/answer/{institution}. That is left for the follow-up issue that adds
+    /// CryptoKit Secure Enclave support to SentinelKit.
     public func approveCallerVerification(code: String, institutionId: String) async throws -> [String: Any] {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { throw Failure.network("Enter the 6-digit code the agent read out.") }
-        guard !relay.isEmpty else { throw Failure.noRelay }
-        guard let auth = institutionAuth(institutionId) else {
-            throw Failure.network("Not enrolled with \(institutionId).")
-        }
-        let body = String(decoding: (try? JSONSerialization.data(withJSONObject: ["code": digits])) ?? Data(), as: UTF8.self)
-        let (s, b) = try await call("POST", "/v1/member-verify", auth: auth, body: body)
-        switch s {
-        case 200..<300:
-            return (try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any]) ?? ["verdict": "VERIFIED"]
-        case 403:
-            return ["verdict": "NOT VERIFIED", "result": "device-not-enrolled"]
-        case 409:
-            return ["verdict": "NOT VERIFIED", "result": "code-mismatch"]
-        default:
-            return ["verdict": "NOT VERIFIED", "result": "service returned \(s)"]
-        }
+        guard let e = engine else { throw Failure.network("Engine not ready.") }
+        // Local check only until the device key pair is implemented for iPhone.
+        let resultJson = e.checkSafeCode(institution: institutionId, code: digits, now: Sentinel.now())
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(resultJson.utf8)) as? [String: Any]) ?? [:]
+        var result: [String: Any] = parsed
+        if result["verdict"] == nil, let h = result["headline"] { result["verdict"] = h }
+        // Surface the gap to callers so it appears in the UI.
+        result["detail"] = "Contact-center biometric not yet registered: device key support (Secure Enclave) is planned."
+        return result
     }
 
-    /// The bearer token for a specific enrolled institution. Derived from the saved
-    /// enrollment URI; nil when the device is not enrolled with that institution.
+    /// The stored bearer token for a specific enrolled institution, or nil when the device
+    /// is not enrolled with that institution or no token is in the Keychain.
+    /// This is only used by submitSignal; safe-code and ask now use the FFI-signed body.
     private func institutionAuth(_ id: String) -> String? {
         secret("sentinel.token.\(id)")
-            ?? savedEnrollments().first(where: { enrollmentLinkInstitution(uri: $0) == id }).flatMap {
-                // Derive a stable bearer token from the enrollment URI (SHA-256 hex prefix).
-                let d = Data($0.utf8)
-                let hash = d.map { String(format: "%02x", $0) }.joined()
-                return String(hash.prefix(64))
-            }
     }
 
     // MARK: Inbox Check

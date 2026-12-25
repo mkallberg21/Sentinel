@@ -1185,10 +1185,17 @@ fn analyze(
             delta.tier = Tier::Contradicted;
         }
     }
-    let reported_sender = matches!(c.channel, Channel::Call | Channel::Sms | Channel::Voip | Channel::Chat)
-        && intel.is_some_and(|(key, reported, _)| {
-            crate::shop::number_fingerprint(key, &c.from).is_some_and(|f| reported.contains(&f))
-        });
+    // S10 for senders: numbers on calls, VoIP and chat; numbers, short codes and sender IDs
+    // on texts; exact addresses on email. Never a chat contact name, never a mail domain.
+    let reported_sender = intel.is_some_and(|(key, reported, _)| {
+        match c.channel {
+            Channel::Call | Channel::Voip | Channel::Chat => crate::shop::number_fingerprint(key, &c.from),
+            Channel::Sms => crate::shop::sms_sender_fingerprint(key, &c.from),
+            Channel::Email => crate::shop::email_sender_fingerprint(key, &c.from),
+            _ => None,
+        }
+        .is_some_and(|f| reported.contains(&f))
+    });
     let tokens = chain.tokens(now, &entities(&c, claim.as_ref()));
     Analysis {
         readable: true,

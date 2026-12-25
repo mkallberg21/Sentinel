@@ -680,6 +680,43 @@ pub fn number_fingerprint(key: &[u8; 32], number: &str) -> Option<String> {
     Some(hex::encode(&sentinel_trust::hmac256(key, &[b"sentinel-intel-number/v1|", d.as_bytes()])[..16]))
 }
 
+/// The keyed fingerprint of an email sender for the reported-scam list: the exact address
+/// (lower case, display name and angle brackets removed), never the domain, so reports
+/// against one address at a shared mail provider cannot flag anyone else there. Same
+/// reports and threshold as stores and numbers, under its own label. None when `from`
+/// holds no address.
+pub fn email_sender_fingerprint(key: &[u8; 32], from: &str) -> Option<String> {
+    let a = match (from.rfind('<'), from.rfind('>')) {
+        (Some(i), Some(j)) if i < j => &from[i + 1..j],
+        _ => from,
+    };
+    let a = a.trim().to_ascii_lowercase();
+    let (local, domain) = a.rsplit_once('@')?;
+    if local.is_empty() || !domain.contains('.') || a.chars().any(|c| c.is_whitespace()) {
+        return None;
+    }
+    Some(hex::encode(&sentinel_trust::hmac256(key, &[b"sentinel-intel-sender/v1|email|", a.as_bytes()])[..16]))
+}
+
+/// The keyed fingerprint of a text's sender: a phone number keeps its number fingerprint
+/// (so a reported number is flagged on calls and texts alike); a short code (3 to 6 digits)
+/// or an alphanumeric sender ID (letters and digits, 3 to 11, case and punctuation ignored)
+/// gets its own label. Texts only: on chat apps the sender is a contact name, which must
+/// never be reportable.
+pub fn sms_sender_fingerprint(key: &[u8; 32], from: &str) -> Option<String> {
+    if !from.chars().any(|c| c.is_ascii_alphabetic()) {
+        if let Some(fp) = number_fingerprint(key, from) {
+            return Some(fp);
+        }
+    }
+    let id: String = from.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect();
+    let all_digits = id.chars().all(|c| c.is_ascii_digit());
+    if (all_digits && !(3..=6).contains(&id.len())) || (!all_digits && !(3..=11).contains(&id.len())) {
+        return None;
+    }
+    Some(hex::encode(&sentinel_trust::hmac256(key, &[b"sentinel-intel-sender/v1|sms|", id.as_bytes()])[..16]))
+}
+
 /// One device's report that a site is a scam store. Carries the site's fingerprint, the
 /// week, and a signature by a key this device uses only for reports (not linked to its
 /// other keys). No account, name or address.

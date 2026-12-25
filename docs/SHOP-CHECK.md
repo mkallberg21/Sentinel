@@ -50,7 +50,7 @@ A store is published only when it has been reported by at least 3 (configurable)
 | Reports from one network (IPv4 /24, IPv6 /48) count once per store; networks are kept as keyed hashes, not addresses | One person on one connection with many keys |
 | 20 reports per key per week; reports stop counting after 8 weeks | Flooding, and stores that have closed |
 
-What it does not stop: an attacker with many networks and days of patience. Device attestation (Play Integrity on Android, App Attest on iOS) is the production answer and needs the publisher's Google and Apple developer accounts. The relay operator holds the fingerprint key and could test guesses, and sees the IP address of each report until the oblivious relay is in place.
+What it does not stop: an attacker with many networks and days of patience. Device attestation (Play Integrity on Android, App Attest on iOS) is the production answer and needs the publisher's Google and Apple developer accounts. The relay operator holds the fingerprint key and could test guesses. Reports sent through the oblivious relay (desktop, Android and iPhone, whenever one is set) reach the service with only a keyed hash of the sender's network, never its address (docs/OBLIVIOUS-RELAY.md).
 
 ## Domain age
 
@@ -72,9 +72,24 @@ What it does not stop: an attacker with many networks and days of patience. Devi
 | Genuine stores stopped | 0 of 150 |
 | Genuine stores given a caution | 10 of 150 (7%): small handmade shops with a Gmail contact and "today only" |
 
+## Reported numbers and senders
+
+The same reports, threshold, defences and published list carry scam phone numbers and message senders. Each kind has its own fingerprint label, so the relay cannot tell a reported sender from a reported store (`tests/intel_senders.rs` checks the reports have the same shape).
+
+| Kind | Fingerprint of | Flagged on | Never |
+|---|---|---|---|
+| Phone number (`number_fingerprint`) | digits, with the country code added to 10-digit North American numbers | calls, VoIP, texts and chat messages from that number | fewer than 7 digits |
+| Text sender (`sms_sender_fingerprint`) | a phone number as above; otherwise a short code (3 to 6 digits) or a sender ID (3 to 11 letters and digits, case and punctuation ignored) | texts | chat apps: there the sender is a contact name, which must never be reportable |
+| Email sender (`email_sender_fingerprint`) | the exact address, lower case, display name removed | email | a domain: reports against one address at a shared mail provider must not flag anyone else there |
+
+A flag only raises Deliver to Warn and adds "Many people have reported this number / sender / address as a scam" to the headline. It never applies to a proven sender: worked example N2 reports a real institution's address and checks its proven email is still verified, which is the answer to a false-report campaign against a real sender. What it does not catch: a scammer who changes address or sender ID for each campaign, which is common; it helps against senders that are reused.
+
+Reporting: `sender_report(channel, sender, ...)` in the FFI (`sms` or `email`), "Report this sender as a scam" on the desktop, and the "Report a scam sender" card on Android (on-device test `scamSenderReportThroughTheObliviousRelay`: a sender ID and an address reported through the real relay are then flagged; another address at the same domain and another sender ID are not). iPhone reports numbers only.
+
 ## Tests
 
 - `cargo test -p sentinel-core shop`: lookalikes (and look-alike words that are not brands: `coachingpro`, `pineapple`, `legoland`), scoring, reports, and the library rates (tuning set asserted, held-out printed).
+- `cargo test -p sentinel-relay-svc --test intel_senders`: an email address, a short code and a sender ID stay unpublished with k - 1 devices for 30 days and publish at k; their reports have the same shape as a store report. `cargo test -p sentinel-ffi --test sender_report`: the app call reports by fingerprint only and refuses what is not a sender for the channel (a mail domain, a chat name).
 - `cargo test -p sentinel-relay-svc`: unregistered keys refused; three keys on one network never publish; new keys count only after a day; three mature keys on three networks publish; forged and flooding reports refused; domain age; the published and watch lists turn a store into a warning on the device.
 - Android (emulator in CI): a lookalike store is stopped on the device, and Sentinel is offered to open web links. iOS (simulator in CI): Shop Check for Safari and the share sheet.
 - `node browser-extension/e2e/run.mjs`: a real Chromium with the extension and the app: a YETI lookalike is stopped before loading and the warning links to yeti.com; a no-brand scam store is stopped after its page is read; a genuine store loads untouched; a weaker store gets the banner.
@@ -84,5 +99,6 @@ What it does not stop: an attacker with many networks and days of patience. Devi
 
 - Device attestation for reports (needs Google and Apple developer accounts), and the oblivious relay.
 - Reporting from iOS (needs an app group, which needs the Apple developer account).
+- A "Report this sender" button on iPhone (the FFI call exists), and one beside each Inbox Check result on the desktop.
 - Reading certificate transparency logs directly instead of crt.sh; human review step for the watch list.
 - Signed brand list that brands can join.

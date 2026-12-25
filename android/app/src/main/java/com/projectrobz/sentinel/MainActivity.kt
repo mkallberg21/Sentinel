@@ -178,6 +178,8 @@ private fun Home(
 
         RegistryNoticeCard(app)
 
+        UpdateNoticeCard(app)
+
         PanicCard(app)
 
         Card(Modifier.fillMaxWidth()) {
@@ -289,6 +291,7 @@ private fun Home(
         DeviceSafetyCard(app)
 
         VerifyCallerCard(app)
+        ReportSenderCard(app)
 
         SafeCodeCard(app)
         CallerVerificationCard(app)

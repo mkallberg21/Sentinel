@@ -228,12 +228,25 @@ pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Route
 /// [`with_beacon_proxy`], answering with the emergency stop notice in force for an
 /// institution ([`with_stops`]) instead of its beacon. The institution's own server is not
 /// asked at all then, so a breached beacon server cannot suppress the notice.
+/// One HTTP agent for every fetch from institutions' services, keeping connections open for
+/// reuse (`ureq::get` made a new agent, and so a new connection, per fetch).
+fn institution_agent() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| ureq::AgentBuilder::new().max_idle_connections(256).max_idle_connections_per_host(256).build())
+}
+
 pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>, stops: Option<Stops>) -> Router {
     let cache: BeaconCache = Arc::new(Mutex::new(HashMap::new()));
+    // One fetch per institution at a time: when the cache entry expires under load, the first
+    // request fetches and the rest wait for its answer instead of all asking the institution
+    // at once (0.04% of beacon requests failed with 502 at 64 and 256 simulated devices).
+    let fetching: HashMap<String, Arc<tokio::sync::Mutex<()>>> =
+        sources.keys().map(|k| (k.clone(), Arc::new(tokio::sync::Mutex::new(())))).collect();
+    let fetching = Arc::new(fetching);
     let sources = Arc::new(sources);
     let sources_for_ask = sources.clone();
     let serve = move |Path(id): Path<String>| {
-        let (cache, sources, stops) = (cache.clone(), sources.clone(), stops.clone());
+        let (cache, sources, stops, fetching) = (cache.clone(), sources.clone(), stops.clone(), fetching.clone());
         async move {
             if let Some(notice) =
                 stops.as_ref().and_then(|s| s.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned())
@@ -241,13 +254,29 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
                 return ([("content-type", "application/json")], notice).into_response();
             }
             let Some(url) = sources.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
-            if let Some((at, body)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
-                if at.elapsed() < std::time::Duration::from_secs(20) {
-                    return ([("content-type", "application/json")], body.clone()).into_response();
-                }
+            let fresh = |cache: &BeaconCache| {
+                cache
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(&id)
+                    .filter(|(at, _)| at.elapsed() < std::time::Duration::from_secs(20))
+                    .map(|(_, body)| body.clone())
+            };
+            if let Some(body) = fresh(&cache) {
+                return ([("content-type", "application/json")], body).into_response();
+            }
+            let Some(gate) = fetching.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
+            let _one = gate.lock().await;
+            // another request may have fetched it while this one waited
+            if let Some(body) = fresh(&cache) {
+                return ([("content-type", "application/json")], body).into_response();
             }
             let fetched = tokio::task::spawn_blocking(move || -> Result<String, String> {
-                let r = ureq::get(&url).timeout(std::time::Duration::from_secs(5)).call().map_err(|e| e.to_string())?;
+                let r = institution_agent()
+                    .get(&url)
+                    .timeout(std::time::Duration::from_secs(5))
+                    .call()
+                    .map_err(|e| e.to_string())?;
                 let mut s = String::new();
                 use std::io::Read;
                 r.into_reader().take(8 << 20).read_to_string(&mut s).map_err(|e| e.to_string())?;
@@ -262,7 +291,12 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
                         .insert(id, (std::time::Instant::now(), body.clone()));
                     ([("content-type", "application/json")], body).into_response()
                 }
-                _ => StatusCode::BAD_GATEWAY.into_response(),
+                Ok(Err(e)) => {
+                    // the institution's server, never a member: safe to log
+                    eprintln!("beacon fetch for {id} failed: {e}");
+                    StatusCode::BAD_GATEWAY.into_response()
+                }
+                Err(_) => StatusCode::BAD_GATEWAY.into_response(),
             }
         }
     };
@@ -292,7 +326,8 @@ fn forwarder(sources: Arc<HashMap<String, String>>, route: &'static str, suffix:
                 return StatusCode::BAD_REQUEST.into_response();
             }
             let sent = tokio::task::spawn_blocking(move || -> Result<(u16, String), String> {
-                let r = match ureq::post(&url)
+                let r = match institution_agent()
+                    .post(&url)
                     .set("content-type", "application/json")
                     .timeout(std::time::Duration::from_secs(8))
                     .send_bytes(&body)
