@@ -86,7 +86,7 @@ public final class MailWatcher: NSObject {
     private func fireNotification(count: Int) async {
         let content = UNMutableNotificationContent()
         content.title = "Sentinel: suspicious email"
-        // Intentionally vague — do not reveal count or any detail about the message.
+        // Intentionally vague, do not reveal count or any detail about the message.
         content.body = count == 1
             ? "A suspicious email is in your inbox. Open Sentinel to review it."
             : "Suspicious emails are in your inbox. Open Sentinel to review them."

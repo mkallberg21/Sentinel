@@ -51,17 +51,22 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # Support and privacy URLs (required by App Store Connect)
         NSHumanReadableCopyright: "Copyright © 2026 Project ROBZ / K6 Labs"
-        # LocalAuthentication (Face ID / Touch ID) usage description — required when calling
+        # LocalAuthentication (Face ID / Touch ID) usage description: required when calling
         # LAContext.evaluatePolicy on iPhone (caller verification, approve-with-biometric).
         NSFaceIDUsageDescription: "Sentinel uses Face ID to confirm it is really you before approving a call to your institution."
-        # Camera — required for the QR code scanner (link checking and enrollment).
+        # Camera: required for the QR code scanner (link checking and enrollment).
         NSCameraUsageDescription: "Sentinel uses the camera to scan QR codes. The image is processed on this phone and never sent anywhere."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel
         GENERATE_INFOPLIST_FILE: NO
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.9.0"
         CURRENT_PROJECT_VERSION: "1"
+        # Set DEVELOPMENT_TEAM to your 10-character Apple Team ID when you sign.
+        # The submit.sh script patches this automatically:
+        #   TEAM_ID=XXXXXXXXXX bash scripts/submit.sh
+        # For unsigned CI builds leave this unset (CODE_SIGNING_ALLOWED=NO).
+        CODE_SIGN_STYLE: Automatic
   SentinelMessageFilter:
     type: app-extension
     entitlements:

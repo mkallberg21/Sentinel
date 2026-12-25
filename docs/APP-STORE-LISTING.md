@@ -1,4 +1,4 @@
-# App Store listing — Sentinel
+# App Store listing: Sentinel
 
 For App Store Connect. Bundle ID: `com.projectrobz.sentinel`. Category: Utilities.
 
@@ -9,7 +9,7 @@ Sentinel
 Prove it. Stop the scam.
 
 ## Description (4000 chars max)
-Sentinel checks calls, texts, emails and links against the institutions they claim to be — not by guessing from the words, but by asking the institution itself.
+Sentinel checks calls, texts, emails and links against the institutions they claim to be, not by guessing from the words, but by asking the institution itself.
 
 **What Sentinel does**
 
@@ -18,7 +18,7 @@ Sentinel checks calls, texts, emails and links against the institutions they cla
 • Blocks phone numbers confirmed as scam sources by multiple independent reports.
 • Checks every link in Safari and shows a warning before you open a fake store or a spoofed bank login page.
 • Checks photos you share: a picture of a suspicious text is read on your phone with Apple's Vision, offline, and the result is shown without sending the picture anywhere.
-• Runs a safety scan for signs of screen-sharing or recording during a call — the main way remote-access scams happen on iPhone — and tells you what to do.
+• Runs a safety scan for signs of screen-sharing or recording during a call, the main way remote-access scams happen on iPhone, and tells you what to do.
 • Checks your email inbox read-only and shows whether the sender is who they say they are.
 • Sends a private alert to a trusted family member when a high-risk scam reaches you. The alert carries no message, number or name.
 
@@ -32,7 +32,7 @@ Family Guardian alerts are sealed on your phone for your guardian's device. Sent
 
 **Working with your bank**
 
-When your bank or credit union connects to Sentinel, incoming calls and texts from their real numbers are confirmed against their own contact record. You can verify a caller is really from your bank, check whether a 6-digit code an agent read out is genuine, or alert the fraud team with one tap — without giving any details to Sentinel.
+When your bank or credit union connects to Sentinel, incoming calls and texts from their real numbers are confirmed against their own contact record. You can verify a caller is really from your bank, check whether a 6-digit code an agent read out is genuine, or alert the fraud team with one tap, without giving any details to Sentinel.
 
 **What Sentinel does not do**
 
@@ -62,8 +62,8 @@ See docs/APP-PRIVACY.md for the full table. Summary for the questionnaire:
 - **Data collected** (Other Data Types, used for App Functionality, not linked to the person, not used for tracking): scam reports (keyed fingerprints sent through the privacy relay), Family Guardian sealed alerts
 - **Tracking**: No
 
-## Screenshots (required: 6.9" — 1320×2868 px)
-Minimum: one screenshot at 6.9" (iPhone 16 Pro Max). Recommended: 3–5 screenshots.
+## Screenshots (required: 6.9": 1320×2868 px)
+Minimum: one screenshot at 6.9" (iPhone 16 Pro Max). Recommended: 3 to 5 screenshots.
 
 Suggested frames:
 1. Home screen showing the "Protection is on" status and memory lock confirmation
@@ -72,7 +72,7 @@ Suggested frames:
 4. Family Guardian pairing screen with QR code
 5. Device safety scan showing no problems found
 
-(Screenshots must be generated from a real device or Simulator build — see docs/TESTFLIGHT.md)
+(Screenshots must be generated from a real device or Simulator build, see docs/TESTFLIGHT.md)
 
 ## Export Compliance
 - Uses encryption: **Yes**
