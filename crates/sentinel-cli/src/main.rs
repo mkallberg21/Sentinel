@@ -238,6 +238,47 @@ enum DirectoryCmd {
         #[arg(long)]
         registry: String,
         directory: String,
+        /// Emergency stops to apply after verifying (as a device that has received them).
+        #[arg(long)]
+        stop: Vec<String>,
+    },
+    /// Add an entry to a directory source file, or replace the entry with the same id with
+    /// --replace. The entry is checked against the directory format first.
+    Add {
+        #[arg(long)]
+        source: String,
+        /// The entry as JSON (id, name, role, numbers?, addresses?, domains?, keys?,
+        /// safe_route, may_ask?).
+        #[arg(long)]
+        entry: String,
+        #[arg(long)]
+        replace: bool,
+    },
+    /// Remove the entry with this id from a directory source file.
+    Remove {
+        #[arg(long)]
+        source: String,
+        #[arg(long)]
+        id: String,
+    },
+    /// Make an emergency key for stop notices: secret to --out (keep offline, apart from the
+    /// directory key), public key to --out.pub.json (add it to the source's
+    /// `emergency_keys`, then sign a new directory).
+    EmergencyKeygen {
+        #[arg(long)]
+        out: String,
+    },
+    /// Sign an emergency stop that revokes keys (entry keys, employee device keys or the
+    /// directory key) on every device that reads it, without waiting for a new directory.
+    Stop {
+        #[arg(long)]
+        emergency_key: String,
+        #[arg(long)]
+        tenant: String,
+        #[arg(long, required = true)]
+        revoke: Vec<String>,
+        #[arg(long)]
+        out: String,
     },
 }
 
@@ -287,19 +328,82 @@ fn directory_cmd(c: DirectoryCmd) -> Result<String, String> {
             std::fs::write(&out, serde_json::to_string_pretty(&s).unwrap()).map_err(|e| e.to_string())?;
             Ok(format!("directory serial {serial} for {} with {n} entries written to {out}", s.body.tenant))
         }
-        DirectoryCmd::Verify { key, tenant, institution, root, registry, directory } => {
+        DirectoryCmd::Verify { key, tenant, institution, root, registry, directory, stop } => {
             let key: HybridPublic = serde_json::from_str(&read(&key)?).map_err(|e| e.to_string())?;
             let root: HybridPublic = serde_json::from_str(&read(&root)?).map_err(|e| e.to_string())?;
             let r: SignedRegistry = serde_json::from_str(&read(&registry)?).map_err(|e| e.to_string())?;
             let public = r.verify(&root, now(), None).map_err(|e| format!("registry refused: {e:?}"))?;
             let d: SignedDirectory = serde_json::from_str(&read(&directory)?).map_err(|e| e.to_string())?;
             let pin = DirectoryPin { tenant, key, institution };
-            let v = d.verify(&pin, &public, now(), None).map_err(|e| format!("refused: {e:?}"))?;
+            let mut v = d.verify(&pin, &public, now(), None).map_err(|e| format!("refused: {e:?}"))?;
             let mut msg = format!("valid: {} serial {}, {} entries", v.tenant(), v.serial(), v.entries().len());
+            for f in &stop {
+                let st: sentinel_trust::directory::SignedDirectoryStop =
+                    serde_json::from_str(&read(f)?).map_err(|e| format!("{f}: {e}"))?;
+                let added = v.apply_stop(&st).map_err(|e| format!("stop {f} refused: {e:?}"))?;
+                msg.push_str(&format!("\nstop applied: {} key(s) revoked", added.len()));
+            }
             for (id, why) in v.refused() {
                 msg.push_str(&format!("\nleft out: {id} ({})", serde_json::to_value(why).unwrap().as_str().unwrap()));
             }
             Ok(msg)
+        }
+        DirectoryCmd::Add { source, entry, replace } => {
+            use sentinel_trust::directory::Entry;
+            let mut src: serde_json::Value = serde_json::from_str(&read(&source)?).map_err(|e| e.to_string())?;
+            let e: Entry = serde_json::from_str(&entry).map_err(|e| format!("entry: {e}"))?;
+            let list = src.get_mut("entries").and_then(|v| v.as_array_mut()).ok_or("source has no entries list")?;
+            let at = list.iter().position(|x| x.get("id").and_then(|i| i.as_str()) == Some(e.id.as_str()));
+            let id = e.id.clone();
+            match (at, replace) {
+                (Some(_), false) => return Err(format!("{id} is already in the directory; use --replace")),
+                (Some(i), true) => list[i] = serde_json::to_value(&e).unwrap(),
+                (None, true) => return Err(format!("{id} is not in the directory; nothing to replace")),
+                (None, false) => list.push(serde_json::to_value(&e).unwrap()),
+            }
+            let n = list.len();
+            std::fs::write(&source, serde_json::to_string_pretty(&src).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "{} {id} in {source} ({n} entries); sign a new serial to publish it",
+                if replace { "replaced" } else { "added" }
+            ))
+        }
+        DirectoryCmd::Remove { source, id } => {
+            let mut src: serde_json::Value = serde_json::from_str(&read(&source)?).map_err(|e| e.to_string())?;
+            let list = src.get_mut("entries").and_then(|v| v.as_array_mut()).ok_or("source has no entries list")?;
+            let before = list.len();
+            list.retain(|x| x.get("id").and_then(|i| i.as_str()) != Some(id.as_str()));
+            if list.len() == before {
+                return Err(format!("{id} is not in the directory"));
+            }
+            let n = list.len();
+            std::fs::write(&source, serde_json::to_string_pretty(&src).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "removed {id} from {source} ({n} entries); sign a new serial to publish it, and revoke its keys with --revoke or a stop"
+            ))
+        }
+        DirectoryCmd::EmergencyKeygen { out } => {
+            if std::path::Path::new(&out).exists() {
+                return Err(format!("{out} exists; not overwriting an emergency key"));
+            }
+            let k = sentinel_trust::sig::KeyPair::generate();
+            std::fs::write(&out, k.secret_hex_dev_only()).map_err(|e| e.to_string())?;
+            let pub_path = format!("{out}.pub.json");
+            std::fs::write(&pub_path, serde_json::to_string_pretty(&k.public).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("emergency key written to {out} (secret: keep offline) and {pub_path} (add to emergency_keys)"))
+        }
+        DirectoryCmd::Stop { emergency_key, tenant, revoke, out } => {
+            let k = sentinel_trust::sig::KeyPair::from_secret_hex(read(&emergency_key)?.trim())
+                .ok_or("not an emergency key file")?;
+            if revoke.len() > sentinel_trust::directory::STOP_MAX_REVOKE {
+                return Err(format!("at most {} keys per stop", sentinel_trust::directory::STOP_MAX_REVOKE));
+            }
+            if !revoke.iter().all(|r| r.len() == 64 && sentinel_trust::canonical_hex(r)) {
+                return Err("each --revoke is a key id: 64 lower-case hex characters".into());
+            }
+            let s = sentinel_trust::directory::SignedDirectoryStop::sign(&k, &tenant, &revoke, now());
+            std::fs::write(&out, serde_json::to_string_pretty(&s).unwrap()).map_err(|e| e.to_string())?;
+            Ok(format!("stop for {tenant} revoking {} key(s) written to {out}", s.stop.revoke.len()))
         }
     }
 }

@@ -356,6 +356,54 @@ impl SignedDirectory {
     }
 }
 
+/// Key ids one directory stop may revoke.
+pub const STOP_MAX_REVOKE: usize = 16;
+
+/// An emergency stop for a company directory (design WT-8): signed by one of the directory's
+/// `emergency_keys`, which the company's security team keeps offline, it revokes entry keys,
+/// employee device keys or the directory key itself without waiting for a new directory. It
+/// can only take trust away. Its own label (`sentinel-directory-stop/v1`) keeps it from being
+/// read as an institution's stop notice ([`crate::stop`]) or the reverse.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DirectoryStopBody {
+    pub format: u32,
+    pub tenant: String,
+    /// Key ids to revoke, sorted and unique.
+    pub revoke: Vec<String>,
+    pub issued_at: u64,
+    /// The emergency key that signed.
+    pub key_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignedDirectoryStop {
+    pub stop: DirectoryStopBody,
+    pub sig: String,
+}
+
+fn stop_message(b: &DirectoryStopBody) -> String {
+    format!("sentinel-directory-stop/v1|{}", crate::canon(b))
+}
+
+impl SignedDirectoryStop {
+    pub fn sign(emergency: &crate::sig::KeyPair, tenant: &str, revoke: &[String], now: u64) -> Self {
+        let mut revoke = revoke.to_vec();
+        revoke.sort();
+        revoke.dedup();
+        let stop = DirectoryStopBody {
+            format: FORMAT,
+            tenant: tenant.into(),
+            revoke,
+            issued_at: now,
+            key_id: emergency.public.id.clone(),
+        };
+        let sig = emergency.sign(stop_message(&stop));
+        Self { stop, sig }
+    }
+}
+
 /// A verified directory. Only [`SignedDirectory::verify`] makes one.
 #[derive(Clone, Debug)]
 pub struct Directory {
@@ -418,6 +466,38 @@ impl Directory {
     pub fn get(&self, id: &str) -> Option<Match<'_>> {
         self.entries.iter().find(|e| e.id == id).map(|entry| Match { directory: self, entry })
     }
+    /// Apply an emergency stop: check it was signed by one of this directory's emergency keys
+    /// for this tenant, then revoke its keys here. Returns the key ids it revoked. A stop
+    /// signed by a key the directory also uses for an entry is refused.
+    pub fn apply_stop(&mut self, s: &SignedDirectoryStop) -> Result<Vec<String>, Reason> {
+        let b = &s.stop;
+        let sorted = b.revoke.windows(2).all(|w| w[0] < w[1]);
+        if b.format != FORMAT || b.revoke.is_empty() || b.revoke.len() > STOP_MAX_REVOKE || !sorted {
+            return Err(Reason::Malformed);
+        }
+        if b.tenant != self.tenant {
+            return Err(Reason::UnknownInstitution);
+        }
+        if self.entries.iter().flat_map(|e| e.keys.iter()).any(|k| k.id == b.key_id) {
+            return Err(Reason::UnknownSigner);
+        }
+        let key = self.emergency_keys.iter().find(|k| k.id == b.key_id).ok_or(Reason::UnknownSigner)?;
+        if self.is_revoked(&b.key_id) {
+            return Err(Reason::RevokedKey);
+        }
+        if !crate::sig::verify(key, stop_message(b), &s.sig) {
+            return Err(Reason::BadSignature);
+        }
+        let mut added = vec![];
+        for id in &b.revoke {
+            if let Err(i) = self.revoked.binary_search(id) {
+                self.revoked.insert(i, id.clone());
+                added.push(id.clone());
+            }
+        }
+        Ok(added)
+    }
+
     pub fn is_revoked(&self, key_id: &str) -> bool {
         self.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
     }
@@ -667,5 +747,57 @@ pub(crate) mod tests {
         b.revoked = vec![key.public.id.clone()];
         let d = SignedDirectory::sign(&k, b).verify(&pin(&k), &p, 2_000, Some(1)).unwrap();
         assert_eq!(d.active_key("it-help-desk", &key.public.id).unwrap_err(), Reason::RevokedKey);
+    }
+
+    #[test]
+    fn emergency_stop_revokes_and_only_takes_trust_away() {
+        use crate::sig::KeyPair;
+        use crate::stop::SignedStop;
+        let t = 1_781_546_520;
+        let dk = HybridKeyPair::generate();
+        let p = public();
+        let verified = |b: DirectoryBody| SignedDirectory::sign(&dk, b).verify(&pin(&dk), &p, 2_000, None).unwrap();
+        let emergency = KeyPair::generate();
+        let entry_key = KeyPair::generate();
+        let mut b = body(1);
+        b.emergency_keys = vec![emergency.public.clone()];
+        b.entries[0].keys = vec![entry_key.public.clone()];
+        let tenant = b.tenant.clone();
+        let mut d = verified(b.clone());
+        assert!(d.active_key(&b.entries[0].id, &entry_key.public.id).is_ok());
+        let stop = SignedDirectoryStop::sign(&emergency, &tenant, std::slice::from_ref(&entry_key.public.id), t);
+        assert_eq!(d.apply_stop(&stop).unwrap(), vec![entry_key.public.id.clone()]);
+        assert_eq!(d.active_key(&b.entries[0].id, &entry_key.public.id), Err(Reason::RevokedKey));
+        // applying again changes nothing
+        assert!(d.apply_stop(&stop).unwrap().is_empty());
+        // another tenant, a key that is not an emergency key, an entry's own key, a changed body
+        let mut fresh = verified(b.clone());
+        let other = SignedDirectoryStop::sign(&emergency, "other-co", &["aa".repeat(32)], t);
+        assert_eq!(fresh.apply_stop(&other), Err(Reason::UnknownInstitution));
+        let stranger = SignedDirectoryStop::sign(&KeyPair::generate(), &tenant, &["aa".repeat(32)], t);
+        assert_eq!(fresh.apply_stop(&stranger), Err(Reason::UnknownSigner));
+        let by_entry = SignedDirectoryStop::sign(&entry_key, &tenant, &["aa".repeat(32)], t);
+        assert_eq!(fresh.apply_stop(&by_entry), Err(Reason::UnknownSigner));
+        let mut forged = SignedDirectoryStop::sign(&emergency, &tenant, &["aa".repeat(32)], t);
+        forged.stop.revoke = vec!["bb".repeat(32)];
+        assert_eq!(fresh.apply_stop(&forged), Err(Reason::BadSignature));
+        let mut empty = SignedDirectoryStop::sign(&emergency, &tenant, &["aa".repeat(32)], t);
+        empty.stop.revoke.clear();
+        assert_eq!(fresh.apply_stop(&empty), Err(Reason::Malformed));
+        // an institution's stop notice is not a directory stop: different label and fields
+        let inst = SignedStop::sign(&emergency, &tenant, &["aa".repeat(32)], t);
+        let as_dir: Result<SignedDirectoryStop, _> = serde_json::from_value(serde_json::to_value(&inst).unwrap());
+        assert!(as_dir.is_err());
+        let relabelled = SignedDirectoryStop {
+            stop: DirectoryStopBody {
+                format: FORMAT,
+                tenant: tenant.clone(),
+                revoke: inst.stop.revoke.clone(),
+                issued_at: t,
+                key_id: emergency.public.id.clone(),
+            },
+            sig: inst.sig.clone(),
+        };
+        assert_eq!(fresh.apply_stop(&relabelled), Err(Reason::BadSignature));
     }
 }
