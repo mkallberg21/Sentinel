@@ -1,5 +1,5 @@
 {
- "gradle_inputs": "c77f39c302cb83f27be146c8502654983182d48b2e75f15a7eceff7bab70452c",
+ "gradle_inputs": "789012b1c1025781242679578dc827876ad93a74acfc51b2b0cb4fbe326eeea9",
  "libraries": [
   {
    "library": "androidx.activity:activity:1.9.3",
