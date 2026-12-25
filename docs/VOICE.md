@@ -215,6 +215,46 @@ Each cell: synthetic clips caught / real clips flagged. v6 ft-xlsr is scored on 
 
 With 600 real clips, 2% is 12 recordings; the 95% interval around 16 flagged (2.7%) is roughly 1.6 to 4.3%, so the gap between passing and failing is a handful of recordings.
 
+## Model v8 candidate (not adopted): measured, every test set scored once
+
+Plan, data, blind test and adoption rule fixed before training: `docs/VOICE-V8-PLAN.md` (committed before the run, with amendment 1 recorded before any result). Run on a rented GPU (Runpod A40, 24 December 2026, about 7.8 hours and about 4.62 USD, no restarts) with `scripts/voice/gpu_run_v8.sh`. New in v8: v6's training data and recipe plus random band limiting (half of all training clips, real and synthetic alike, low-passed at a cut-off between 3.4 and 7 kHz before the channel), and a new blind test: Dia 1.6B, a cloning system never used in training, cloning 600 held-out speakers whose recordings no earlier round downloaded (200 each from unseen Multilingual LibriSpeech training shards, LibriSpeech train-clean-100 and Earnings-22 company earnings calls), 600 of 600 clones made, scored against those 600 real recordings. The band-limited real stratum (under 0.25% of energy above 4.6 kHz, chosen from the audio alone before scoring) holds 165 of the 600. Report: `docs/voice-model-v8-report.json`, table written from it by `scripts/voice/render_report.py`. Weights are not committed (not adopted).
+
+- **ft-xlsr**: XLS-R 300M fine-tuned end to end with band limiting (epoch 5 chosen on dev).
+
+Each cell: synthetic clips caught / real clips flagged. v7 ft-xlsr is scored on the same sets for comparison.
+
+| Test set | Condition | v3 (shipped) | v7 ft-xlsr | v8 ft-xlsr |
+|---|---|---|---|---|
+| **Blind: Dia clones of held-out MLS, LibriSpeech and Earnings-22 speakers (600 synthetic, 600 real)** | clean | 27.0% / 7.8% | 94.2% / 18.2% | 82.7% / 16.8% |
+|  | phone band | 2.5% / 0.8% | 93.7% / 19.0% | 82.2% / 16.5% |
+|  | opus 16k | 9.0% / 4.2% | 93.8% / 19.5% | 78.2% / 17.0% |
+|  | g711 | 2.7% / 1.0% | 93.7% / 18.2% | 81.3% / 15.7% |
+|  | g711 3% loss | 2.8% / 0.8% | 94.3% / 19.2% | 82.2% / 16.0% |
+| ASVspoof 2019 attacks A07 to A19 (4,000 synthetic, 2,000 real) | clean | 49.9% / 0.2% | 97.6% / 0.0% | 97.4% / 0.0% |
+|  | phone band | 47.0% / 4.4% | 98.4% / 0.0% | 97.9% / 0.0% |
+|  | opus 16k | 48.2% / 2.4% | 98.9% / 0.0% | 98.0% / 0.1% |
+|  | g711 | 47.8% / 5.3% | 98.7% / 0.0% | 98.1% / 0.0% |
+|  | g711 3% loss | 47.0% / 5.5% | 99.3% / 0.1% | 98.8% / 0.1% |
+| Microsoft Edge voices against real speech (300 synthetic, 300 real) | clean | 0.3% / 3.0% | 98.3% / 0.0% | 99.3% / 0.3% |
+|  | phone band | 1.3% / 1.3% | 99.7% / 0.7% | 99.7% / 1.0% |
+|  | opus 16k | 0.7% / 2.7% | 98.7% / 1.0% | 99.3% / 1.0% |
+|  | g711 | 1.7% / 1.3% | 98.7% / 0.3% | 97.7% / 0.7% |
+|  | g711 3% loss | 1.7% / 1.3% | 99.0% / 1.0% | 99.0% / 0.7% |
+
+**Adoption rule** (plan): v8 replaces v3 only if, on the blind test in every condition, it flags at most 2% of real clips, at most 2% of the band-limited stratum, and catches more than v3. **It does not pass.** It flags 94 to 102 of 600 real clips (15.7 to 17.0%; the limit is 12) and 12 to 14 of the 165 band-limited clips (the limit is 3). The thresholds were set on dev before the test and are not moved after it. v3 stays in the desktop app.
+
+**Signed milestone 5 target** (docs/M1-SCOPE-CONFIRMATION.md: at least 80% caught at no more than 2% flagged, held-out ASVspoof 2019, clean): met as written by v8 ft-xlsr (97.4% at 0.0%), as by v6 and v7 ft-xlsr. Not met by v3, the shipped model. Our own stricter blind-test rule is what keeps it out.
+
+**A data fault in this blind test (finding F-30), found after the run.** The decoder for parquet corpora scaled integer PCM only if the samples were still integers after mixing channels, so stereo 16-bit files came out about 32768 times too loud and were clipped to a square wave. 79 of the 200 real Earnings-22 clips (13 of 33 calls, stored as stereo 16-bit WAV) were such square waves, and both models flagged all 79, correctly in a sense: they were not speech. The Dia clones of those calls were made from equally broken references. Earlier rounds were not affected (their parquet sources are mono float; LibriSpeech is copied, not decoded). The verdict above stands: the test was scored once and the rule applied as fixed, and the corrected figures below still fail it.
+
+**What this shows.** Diagnosis on the CPU, after the run, on the 200 real Earnings-22 clips only (`scripts/voice/diag_v8_calls.py`; it tunes nothing and changes no threshold; output `docs/voice-v8-calls-diagnosis.json` with the clips as scored and `docs/voice-v8-calls-diagnosis-redecoded.json` with the decoder fixed). Rescoring the clips as scored reproduced the run's counts exactly (v8 91, v7 98 of 200).
+1. Real calls are still the hardest real speech, at about a fifth of what the run showed. Re-decoded correctly, v8 flags 22 of the 200 real Earnings-22 clips (11.0%) and v7 ft-xlsr 29 (14.5%), against 1.5% on LibriSpeech and 3.5 to 4.0% on Multilingual LibriSpeech. With the corrected call clips, v8 would flag about 32 of 600 real blind clips on clean audio (5.3%); the limit is 12.
+2. The remaining call false alarms are mostly phone-band audio. Of the 22 flagged correctly decoded calls, 91% are narrow band, against 67% of the unflagged; the flags are spread over 12 of the 33 calls (at most 4 of 6 clips in one call), not concentrated in a few. Level, clipping, noise floor and dynamic range do not separate flagged from unflagged clips.
+3. Band limiting in training helped on real calls: on the correctly decoded calls v8 flags 22 against v7's 29, while catching fewer Dia clones (78.2 to 82.7% against 93.7 to 94.3%; part of that blind clone set was made from broken references, so the catch rates are approximate).
+4. Next step, before any GPU spend: a v9 plan with real phone and conference-call speech in training and a rebuilt blind set (decoder fixed, new speakers and calls; these 600 real clips and the 13 broken calls have been examined and must not be used to choose a model).
+
+With 600 real clips, 2% is 12 recordings; the 95% interval around v8's worst count (102, 17.0%) is about 14.2 to 20.2%, so this miss is far outside chance.
+
 ## Not built yet
 
 | Item | Why |
