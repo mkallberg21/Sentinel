@@ -14,7 +14,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
 | CO-7 | Silence reported scam numbers | building (branch `co-7-silence-reported`); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
 | CO-8 | Live caller labels on iPhone | not started | | Apple's approval of the lookup service | 5 Feb 2027 |
-| CO-9 | Post-call review | not started | | legal review before release | 29 Jan 2027 |
+| CO-9 | Post-call review | building (branch `co-9-post-call-review`); release switch off | answers join the chain (tested) | legal review before release | 29 Jan 2027 |
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
 | CO-12 | Small business edition | design only (branch `workforce-design`) | | a small business pilot customer | 12 Feb 2027 |
@@ -68,7 +68,7 @@ The institution's app asks before a payment: `transferCheck(payee)` on Android (
 | Sign-off item | State | Evidence |
 |---|---|---|
 | The answer reveals nothing beyond yes or no | met in tests | `transfer_check_answers_yes_or_no_with_fixed_signals`: the whole answer compared byte for byte; an unknown snapshot field is refused |
-| The check works in a sample banking app on both platforms | not built | sample app with a pause screen still to do; iPhone tests (`TransferCheckTests`) run only on CI |
+| The check works in a sample banking app on both platforms | Android sample built (`android/sample-bank`), instrumented test compiled, not yet run on a device; iPhone sample not built | `SampleBankOnDeviceTest`: a payee from a scam text pauses the payment with the plain reason, an ordinary payee is sent; iPhone tests (`TransferCheckTests`) run only on CI |
 | Pilot institution's own app | waiting | a pilot institution |
 
 ## CO-3 Breach exposure check
@@ -84,4 +84,19 @@ The member taps Check me with an email address or phone number. It is normalised
 | Only the hash prefix leaves the device | met in tests; network capture on a phone: GAP (CO-14 traffic review) | `only_six_characters_leave_and_the_match_is_local` (shield); `exposure_range_is_padded_and_matched_on_the_device` (service: fixed 64-line answers, bad prefixes refused) |
 | Known test accounts are found and unknown ones are not | met against test data | same tests: 3 breaches for the test email, 1 for the test phone, 0 for a control address |
 | Licensed data source | waiting | a breach data licence that allows partial-hash email and phone lookups (VERIFY provider and terms) |
+
+## CO-9 Post-call review
+
+After a call has ended, the member can answer three yes or no questions: were you asked to move money, to read out a code, to keep the call secret? There is no audio, no transcript and nothing during the call; Sentinel never listens. The answers join the scam chain as a call event from that number, written as fixed phrases chosen by the code (never the member's own words), so a later text, link or payment from the same scam is linked to the call. The result gives plain advice and, when the call claimed a registry institution, its real number.
+
+- FFI `post_call_review(number, {"money", "code", "secret"})`, answer `{"concern", "asked", "institution", "safe_route", "advice"}`; unknown answer fields are refused, so no free text can enter.
+- Android: Review a call card, hidden while `ReleaseSwitches.POST_CALL_REVIEW` is false.
+- iPhone: `PostCallReview.review` in SentinelKit (`released = false`); the app screen is still to do.
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| Works on Android and iPhone | Android built, not run on a device; iPhone tests (`PostCallReviewTests`) run only on CI | `post_call_review_joins_the_chain_without_the_members_words`: concern, real number for a Harbor call, a payment to a reviewed scam number is then flagged, all-no is no concern, unknown fields refused |
+| Legal review completed before release | waiting | then turn on the release switches |
+
+Patent guardrail: nothing is analysed during the call (Gen Digital US10455085B1 analyses call contents during the call); the review happens only after the call and uses the member's taps, not the call.
 
