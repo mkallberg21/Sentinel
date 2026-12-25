@@ -803,6 +803,7 @@ struct ContentView: View {
                     }.disabled(callerNumber.filter(\.isNumber).count < 7)
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).font(.footnote) }
                 }
+                ReportSenderSection(model: model)
                 Section("Family Guardian") {
                     Text("Someone you trust is told when a high-risk scam reaches you. They never see the message, the number or who it claimed to be.").font(.footnote)
 
@@ -919,10 +920,87 @@ struct ContentView: View {
                         .font(.caption).disabled(model.service.weeklySummary == "No checks this week.")
                 }
                 Section("Sentinel+") { SubscriptionStatusRow() }
+                SupportDetailsSection(engine: model.engine)
                 Section { Text("Sample registry (fictional institutions)").font(.footnote) }
                 Section { NavigationLink("Open-source licences") { NoticesView() } }
             }
             .navigationTitle("Sentinel")
+        }
+    }
+}
+
+/// Report a sender that is not a phone number (threshold intel, docs/SHOP-CHECK.md, worked
+/// example N2): a text short code or sender ID, or an email address. Only a keyed
+/// fingerprint leaves the phone, under the same threshold as stores and numbers.
+struct ReportSenderSection: View {
+    @ObservedObject var model: Model
+    @State private var channel = "sms"
+    @State private var sender = ""
+    @State private var note = ""
+
+    var body: some View {
+        Section("Report a scam sender") {
+            Text("A text from a short code or a name, or an email address. Phone numbers: use the report above.").font(.footnote)
+            Picker("Sender", selection: $channel) {
+                Text("Text sender").tag("sms")
+                Text("Email address").tag("email")
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: channel) { _ in note = "" }
+            TextField(channel == "sms" ? "Short code or sender name" : "Email address", text: $sender)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(channel == "email" ? .emailAddress : .default)
+            Button("Report this sender as a scam") {
+                let (c, v) = (channel, sender)
+                note = "Reporting..."
+                Task { @MainActor in
+                    do {
+                        try await model.service.reportSender(channel: c, sender: v)
+                        sender = ""
+                        note = "Reported. When enough people report this sender, everyone will be warned."
+                    } catch {
+                        note = "Not reported: \(error)"
+                    }
+                }
+            }
+            .disabled(sender.trimmingCharacters(in: .whitespaces).isEmpty || note == "Reporting...")
+            if !note.isEmpty { Text(note).font(.footnote) }
+        }
+    }
+}
+
+/// "Show support details" (docs/SUPPORT.md): a fixed list of facts built by the shared core,
+/// shown in full before the person copies it. Nothing is sent.
+struct SupportDetailsSection: View {
+    let engine: SentinelEngine?
+    @State private var details: String?
+    @State private var copied = false
+
+    var body: some View {
+        Section("Getting help") {
+            Text("Sentinel support will never ask for a code, a password or your messages. If they ask for details, show them here, read them, then copy them.").font(.footnote)
+            Button("Show support details") {
+                Task { @MainActor in
+                    let n = await UNUserNotificationCenter.current().notificationSettings()
+                    let settings = "{\"notifications\": \(n.authorizationStatus == .authorized ? "true" : "false")}"
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+                    do {
+                        guard let engine else { details = "The engine did not start on this iPhone."; return }
+                        details = try engine.supportDetails(appVersion: version, platform: "ios", settingsJson: settings, now: Sentinel.now())
+                    } catch {
+                        details = "Could not read the details: \(error)"
+                    }
+                    copied = false
+                }
+            }
+            if let details {
+                Text(details).font(.caption).textSelection(.enabled)
+                Button(copied ? "Copied" : "Copy") {
+                    UIPasteboard.general.string = details
+                    copied = true
+                }
+            }
         }
     }
 }

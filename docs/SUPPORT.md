@@ -64,5 +64,5 @@ The incident steps are in docs/OPERATIONS.md (Incident steps) and docs/BREACH-CO
 | Support channel, hours and staff | Project ROBZ chooses them (the pilot runbook leaves this as a pilot decision) |
 | Help-desk tool | Chosen with the channel; it must not be set to collect message screenshots |
 | Support address in the store listings | `support@k6labs.com` is a placeholder in docs/GOOGLE-PLAY-LISTING.md |
-| Support details on iPhone | The core function exists (`support_details` in the FFI); the iPhone screen waits for the Mac build (GitHub Actions returns 1 January 2027) |
+| Support details on iPhone | Written (`SupportDetailsSection` in apple/App/Sources/SentinelApp.swift, against the generated Swift binding); compiled and run once GitHub Actions returns on 1 January 2027 |
 | Agent training using this page | When the staff are chosen |
