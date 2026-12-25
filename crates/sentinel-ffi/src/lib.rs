@@ -565,6 +565,40 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).update_registry(&r, now).map_err(refused)
     }
 
+    /// Workforce edition: load or replace the company directory. `pin_json` is what device
+    /// management configured (`{"tenant", "key", "institution"?}`, docs/FORMATS.md 4a); the
+    /// directory must verify against it and the current registry, and an older serial than
+    /// one already accepted is refused. Afterwards every item carries `staff` when it involves
+    /// a directory contact.
+    pub fn load_directory(&self, directory_json: String, pin_json: String, now: u64) -> Result<(), SentinelError> {
+        let d: sentinel_trust::directory::SignedDirectory = serde_json::from_str(&directory_json).map_err(bad)?;
+        let pin: sentinel_trust::directory::DirectoryPin = serde_json::from_str(&pin_json).map_err(bad)?;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).load_directory(&d, &pin, now).map_err(refused)
+    }
+
+    /// Workforce edition: apply a directory emergency stop; returns how many keys it newly
+    /// revoked. Kept with the durable state.
+    pub fn apply_directory_stop(&self, stop_json: String) -> Result<u32, SentinelError> {
+        let st: sentinel_trust::directory::SignedDirectoryStop = serde_json::from_str(&stop_json).map_err(bad)?;
+        let n = self.inner.lock().unwrap_or_else(|e| e.into_inner()).apply_directory_stop(&st).map_err(refused)?;
+        Ok(n as u32)
+    }
+
+    /// Workforce edition: loaded company directories, JSON `[{"tenant", "company", "serial"}]`.
+    pub fn directories(&self) -> String {
+        let v: Vec<_> = self
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .directories()
+            .into_iter()
+            .map(
+                |(tenant, company, serial)| serde_json::json!({"tenant": tenant, "company": company, "serial": serial}),
+            )
+            .collect();
+        serde_json::to_string(&v).expect("serializable")
+    }
+
     /// Institutions in the current registry: id, name, kind and safe route (JSON array).
     pub fn institutions(&self) -> String {
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -904,6 +938,32 @@ fn summary(o: &serde_json::Value) -> serde_json::Value {
     }
     if let Some(r) = o["advisory"].as_str() {
         h.push_str(&format!(". {r}"));
+    }
+    // Workforce edition: a company directory contact. Only when no institution was claimed
+    // (the institution check comes first); a mere mention (not confirmed, nothing asked)
+    // changes nothing on screen.
+    let mut level = level;
+    if inst.is_none() {
+        if let Ok(sc) = serde_json::from_value::<sentinel_core::workforce::StaffCheck>(o["staff"].clone()) {
+            use sentinel_core::workforce::{StaffReason, StaffTier};
+            let bank = sc.reasons.contains(&StaffReason::BankDetailChange);
+            match sc.tier {
+                StaffTier::Verified if level == "ok" => {
+                    level = "verified";
+                    h = sc.headline();
+                }
+                StaffTier::Contradicted => {
+                    h = format!("{}. Contact them at {}", sc.headline(), sc.safe_route.phone);
+                }
+                StaffTier::NotConfirmed if bank => {
+                    h = format!(
+                        "Caution: confirm any bank detail change with {} by calling {} from the company directory",
+                        sc.who, sc.safe_route.phone
+                    );
+                }
+                _ => {}
+            }
+        }
     }
     if o["reported_sender"].as_bool() == Some(true) {
         let what = match o["channel"].as_str() {
@@ -1508,6 +1568,61 @@ mod tests {
         );
         assert!(e.set_advisories(serde_json::to_string(&other).unwrap(), demo::T0).is_err());
         assert!(e.set_advisories("{}".into(), demo::T0).is_err());
+    }
+
+    #[test]
+    fn a_company_directory_through_the_ffi_surface() {
+        use sentinel_trust::hybrid::HybridKeyPair;
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let dk = HybridKeyPair::generate();
+        let route = serde_json::json!({"phone": "+1 555 0100", "url": "https://intranet.acme.example/help"});
+        let body = sentinel_trust::directory::DirectoryBody {
+            format: sentinel_trust::directory::FORMAT,
+            tenant: "acme".into(),
+            company: "Acme".into(),
+            serial: 1,
+            issued_at: demo::T0 - 60,
+            expires_at: demo::T0 + 86_400,
+            entries: serde_json::from_value(serde_json::json!([
+                {"id": "it-help-desk", "name": "IT Help Desk", "aliases": ["IT Service Desk"], "role": "help-desk",
+                 "numbers": ["+1 555 0100"], "may_ask": ["remote-access"], "safe_route": route},
+                {"id": "northwind", "name": "Northwind Supplies", "aliases": ["Northwind"], "role": "vendor",
+                 "domains": ["northwind.example"], "safe_route": route}
+            ]))
+            .unwrap(),
+            revoked: vec![],
+            emergency_keys: vec![],
+            policy: Default::default(),
+        };
+        let signed = serde_json::to_string(&sentinel_trust::directory::SignedDirectory::sign(&dk, body)).unwrap();
+        let pin = serde_json::json!({"tenant": "acme", "key": dk.public()}).to_string();
+        assert!(e.load_directory(signed.clone(), r#"{"tenant": "acme"}"#.into(), demo::T0).is_err());
+        e.load_directory(signed, pin, demo::T0).unwrap();
+        assert!(e.directories().contains("\"tenant\":\"acme\""));
+        let summary = |json: &str| -> serde_json::Value {
+            let o = e.receive(json.into(), demo::T0 + 60).unwrap();
+            serde_json::from_str(&outcome_summary(o).unwrap()).unwrap()
+        };
+        let fake = summary(
+            r#"{"channel":"sms","from":"+1 555 0199","body":"This is the IT Service Desk. Install this tool: AnyDesk"}"#,
+        );
+        assert_eq!(fake["headline"], "Warning: this is not Acme IT Help Desk. Contact them at +1 555 0100");
+        assert_eq!(fake["level"], "caution");
+        assert!(!fake["headline"].as_str().unwrap().contains("0199"));
+        let real = summary(r#"{"channel":"call","from":"+1 555 0100","body":"","evidence":{"stir":"A"}}"#);
+        assert_eq!(
+            (real["level"].as_str(), real["headline"].as_str()),
+            (Some("verified"), Some("Verified: Acme IT Help Desk"))
+        );
+        let bank = summary(
+            r#"{"channel":"email","from":"ar@northwind.example","body":"We changed banks. Please update our bank details.","evidence":{"dkim_domain":"northwind.example","dmarc_pass":true}}"#,
+        );
+        assert!(
+            bank["headline"].as_str().unwrap().starts_with("Caution: confirm any bank detail change with Acme"),
+            "{bank}"
+        );
+        let plain = summary(r#"{"channel":"sms","from":"+1 555 0123","body":"Saw Jane at lunch"}"#);
+        assert_eq!(plain["level"], "ok");
     }
 
     #[test]
