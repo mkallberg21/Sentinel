@@ -857,21 +857,48 @@ fn reported_number_checks(out: &mut Vec<Check>, f: &Fixture) {
     check(out, "N1", "control: another number is not flagged", false, other.reported_sender);
     let call = s.receive(json(&comm(Channel::Call, scammer, "")), t + 3).unwrap();
     check(out, "N1", "a call from it is flagged too", true, call.reported_sender);
-    check(out, "N3", "option off (default): a call from a reported number rings with a warning", Decision::Warn, call.decision);
+    check(
+        out,
+        "N3",
+        "option off (default): a call from a reported number rings with a warning",
+        Decision::Warn,
+        call.decision,
+    );
     s.silence_reported_calls = true;
     let quiet = s.receive(json(&comm(Channel::Call, scammer, "")), t + 4).unwrap();
-    check(out, "N3", "option on: a call from a reported number is silenced, not rejected", Decision::Silence, quiet.decision);
+    check(
+        out,
+        "N3",
+        "option on: a call from a reported number is silenced, not rejected",
+        Decision::Silence,
+        quiet.decision,
+    );
     let other_call = s.receive(json(&comm(Channel::Call, "+1 202 555 0188", "")), t + 5).unwrap();
-    check(out, "N3", "control: a call from a number nobody reported is not silenced", Decision::Deliver, other_call.decision);
+    check(
+        out,
+        "N3",
+        "control: a call from a number nobody reported is not silenced",
+        Decision::Deliver,
+        other_call.decision,
+    );
     let sms = s.receive(json(&comm(Channel::Sms, scammer, text)), t + 6).unwrap();
     check(out, "N3", "a text from it is still warned, not silenced", Decision::Warn, sms.decision);
     // a proven caller is never silenced, even if its number was reported
     let real = "+1 800 555 0142";
-    s.set_shop_intel(key, [crate::shop::number_fingerprint(&key, scammer).unwrap(), crate::shop::number_fingerprint(&key, real).unwrap()]);
+    s.set_shop_intel(
+        key,
+        [crate::shop::number_fingerprint(&key, scammer).unwrap(), crate::shop::number_fingerprint(&key, real).unwrap()],
+    );
     let mut c = comm(Channel::Call, real, "");
     c.evidence.stir = Some(Stir::A);
     let proven = s.receive(json(&c), t + 7).unwrap();
-    check(out, "N3", "control: a proven call from a reported registry number still rings", (Tier::Proven, false), (proven.tier, proven.decision == Decision::Silence));
+    check(
+        out,
+        "N3",
+        "control: a proven call from a reported registry number still rings",
+        (Tier::Proven, false),
+        (proven.tier, proven.decision == Decision::Silence),
+    );
 }
 
 /// S10 for senders that are not phone numbers: an email address, a text short code or a
