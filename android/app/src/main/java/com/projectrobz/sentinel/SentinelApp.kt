@@ -24,6 +24,7 @@ class SentinelApp : Application() {
         // Development builds run on the sample registry (fictional institutions). The
         // signed production registry is fetched and pinned in milestone 2.
         engine = startEngine()
+        CallOptions.apply(this)
         restoreEnrollments()
         Notifier.createChannel(this)
         Guardian.load(this)

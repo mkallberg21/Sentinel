@@ -12,7 +12,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-4 | Account security check | building (branch `co-4-account-check`) | see below | none | 22 Jan 2027 |
 | CO-5 | Credit monitoring and data broker removal, by referral | not started | | partner agreement | 15 Jan 2027 |
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
-| CO-7 | Silence reported scam numbers | not started | | IP attorney review before release | 15 Jan 2027 |
+| CO-7 | Silence reported scam numbers | building (branch `co-7-silence-reported`); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
 | CO-8 | Live caller labels on iPhone | not started | | Apple's approval of the lookup service | 5 Feb 2027 |
 | CO-9 | Post-call review | not started | | legal review before release | 29 Jan 2027 |
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
@@ -47,3 +47,17 @@ Sign-off item "the checklist runs on Android, iPhone and desktop with no network
 ## CO-6 Breach-aware protection
 
 Threat advisories already do what change order 6 describes: when a verified breach at a registry institution is published, the watchtower signs an `institution:<id>` advisory lasting 90 days, and an unproven text or email claiming that institution with a story, pressure or a request is held rather than warned; a proven sender is never affected (worked example B1 to B5, `cargo test -p sentinel-watchtower`). Android, iPhone and desktop load the signed list from `GET /v1/advisories`. What remains is the production advisory key in a key store, listed in the production registry (milestone 3 and 6 hosting and key storage).
+
+## CO-7 Silence reported scam numbers
+
+An option for the member: a call from a number on the published reported-scam list (threshold intel, docs/SHOP-CHECK.md) rings silently instead of with a warning. The number is on the list or it is not; there is no reputation score, no behaviour analysis and no call audio. Silenced is never rejected: the call still reaches the call log and voicemail. A proven caller (for example a registry number with the carrier's STIR/SHAKEN A attestation) is never silenced, even if its number was reported. Texts from a reported number are still warned, not hidden.
+
+- Engine: `Sentinel::silence_reported_calls` (off by default), applied after the reported-number warning; FFI `set_silence_reported_calls`.
+- Android: a switch under the mode chips, saved in the app's private preferences and handed to the engine at start. Hidden and inactive while `ReleaseSwitches.SILENCE_REPORTED_CALLS` is false.
+- iPhone: not in this change order (an iPhone app cannot silence a single call; the Call Directory can only block or label numbers).
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| A published number is silenced and a registry number never is | met in the worked example; real Android phone: GAP until the next device run | `sentinel demo` N3: option off warns; option on silences a reported number's call; another number rings; a text is still only warned; a proven call from a reported registry number still rings |
+| Release | waiting | IP attorney review, in particular against Hiya US10080112B2 in docs/COMPETITIVE-ANALYSIS.md (a personalized database of unwanted callers; Sentinel's published list is the same for every member and is not read by the system caller ID); then set `ReleaseSwitches.SILENCE_REPORTED_CALLS` to true |
+

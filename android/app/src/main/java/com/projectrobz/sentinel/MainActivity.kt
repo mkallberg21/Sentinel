@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -200,6 +201,20 @@ private fun Home(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (m in listOf("balanced", "fortress")) {
                 FilterChip(selected = mode == m, onClick = { mode = m; app.engine.setMode(m) }, label = { Text(m.replaceFirstChar { it.uppercase() }) })
+            }
+        }
+
+        if (ReleaseSwitches.SILENCE_REPORTED_CALLS) {
+            var silence by remember { mutableStateOf(CallOptions.silenceReported(app)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Silence reported scam numbers", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Calls from numbers many Sentinel users reported as scams ring silently. They still appear in your call log and can leave voicemail. Your bank's verified number is never silenced.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = silence, onCheckedChange = { silence = it; CallOptions.setSilenceReported(app, it) })
             }
         }
 
