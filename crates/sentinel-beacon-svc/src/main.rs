@@ -103,6 +103,12 @@ struct Args {
     /// Accept employee device keys that are not in secure hardware (test devices only).
     #[arg(long, requires = "staff_tenant")]
     staff_allow_software_keys: bool,
+    /// How many staff the company has (decides whether weekly reports are allowed).
+    #[arg(long, requires = "staff_tenant", default_value_t = 0)]
+    staff_count: u32,
+    /// Weekly staff reports instead of monthly (200 staff or more only).
+    #[arg(long, requires = "staff_tenant")]
+    staff_weekly_reports: bool,
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: String,
 }
@@ -216,11 +222,23 @@ async fn main() {
         s = s.with_security_log(f.into());
     }
     if let (Some(tenant), Some(audience)) = (a.staff_tenant.clone(), a.staff_audience.clone()) {
-        s = s.with_staff(sentinel_beacon_svc::staff::Config {
+        let c = sentinel_beacon_svc::staff::Config {
             tenant,
             audience,
             hardware_only: !a.staff_allow_software_keys,
+            report_period: if a.staff_weekly_reports {
+                sentinel_beacon_svc::staff_report::Period::Weekly
+            } else {
+                sentinel_beacon_svc::staff_report::Period::Monthly
+            },
+            staff_count: a.staff_count,
+        }
+        .check()
+        .unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2);
         });
+        s = s.with_staff(c);
     }
     if let Some(f) = &a.lookup_key_file {
         s = s.with_lookup_key_file(std::path::Path::new(f)).unwrap_or_else(|e| {

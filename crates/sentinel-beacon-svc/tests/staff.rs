@@ -47,10 +47,17 @@ fn state(staff: bool) -> AppState {
         sys("helpdesk", "hd-key", vec![Scope::Helpdesk]),
         sys("finance", "fin-key", vec![Scope::Payments]),
         sys("soc", "soc-key", vec![Scope::Risk]),
+        sys("siem", "siem-key", vec![Scope::Report]),
         sys("dialer", "dialer-key", vec![Scope::Contacts]),
     ]);
     if staff {
-        s.with_staff(Config { tenant: TENANT.into(), audience: AUD.into(), hardware_only: true })
+        s.with_staff(Config {
+            tenant: TENANT.into(),
+            audience: AUD.into(),
+            hardware_only: true,
+            report_period: sentinel_beacon_svc::staff_report::Period::Monthly,
+            staff_count: 40,
+        })
     } else {
         s
     }
@@ -402,4 +409,59 @@ async fn help_desk_page_is_served_locked_down() {
     let off = router(state(false));
     let r = off.oneshot(Request::builder().uri("/v1/staff/console").body(Body::empty()).unwrap()).await.unwrap();
     assert_eq!(r.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn monthly_report_counts_without_people() {
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    let (_, pat) = enroll(&app, "00u6ivy", KeyStore::Strongbox).await;
+    for i in 0..6 {
+        let c = challenge(&app, "00u6ivy").await;
+        let code = c["code"].as_str().unwrap().to_string();
+        let d = if i < 5 { ApprovalDecision::Approve } else { ApprovalDecision::SomeoneCalledMe };
+        answer(&app, &pat, "00u6ivy", &c, &code, d, DeviceState::Ok).await;
+    }
+    // the current month is not reported; move to the next month
+    advance(32 * 86_400);
+    let (st, r) = send(&app, "GET", "/v1/staff/report?periods=2", Some("siem-key"), Value::Null).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!((r["tenant"].as_str(), r["period"].as_str()), (Some(TENANT), Some("monthly")));
+    let periods = r["periods"].as_array().unwrap();
+    let busy = periods
+        .iter()
+        .find(|p| p["counts"]["helpdesk_checks_started"].as_u64() == Some(6))
+        .expect("the month with the checks");
+    assert_eq!(busy["counts"]["helpdesk_verified"], 5);
+    // one someone-called-me and one enrollment are below the floor of 5
+    assert_eq!(busy["counts"]["helpdesk_someone_called_me"], 0);
+    let sup: Vec<&str> = busy["suppressed"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert!(sup.contains(&"helpdesk_someone_called_me") && sup.contains(&"devices_registered"), "{sup:?}");
+    // no employee id, device key or code anywhere in the report
+    let text = r.to_string();
+    assert!(!text.contains("00u6ivy") && !text.contains(&pat.public.id), "{text}");
+    // scopes and bounds
+    assert_eq!(send(&app, "GET", "/v1/staff/report", Some("hd-key"), Value::Null).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        send(&app, "GET", "/v1/staff/report?periods=99", Some("siem-key"), Value::Null).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(&app, "GET", "/v1/staff/report?who=00u6ivy", Some("siem-key"), Value::Null).await.0,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[test]
+fn weekly_reports_need_200_staff() {
+    use sentinel_beacon_svc::staff_report::Period;
+    let c = |n| Config {
+        tenant: TENANT.into(),
+        audience: AUD.into(),
+        hardware_only: true,
+        report_period: Period::Weekly,
+        staff_count: n,
+    };
+    assert!(c(40).check().unwrap_err().contains("200 staff"));
+    assert!(c(250).check().is_ok());
 }
