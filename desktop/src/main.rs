@@ -195,6 +195,56 @@ async fn password_check(password: String) -> Result<Value, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Account security check answers (change order 4), kept beside the engine state on this
+/// computer only. Holds fixed question ids and yes, no or not-sure; nothing else.
+fn account_check_path() -> std::path::PathBuf {
+    state_path().with_file_name("account-check.json")
+}
+
+fn account_check_load() -> serde_json::Map<String, Value> {
+    std::fs::read_to_string(account_check_path())
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("answers").and_then(|a| a.as_object()).cloned())
+        .unwrap_or_default()
+}
+
+fn account_check_report(answers: &serde_json::Map<String, Value>) -> Result<Value, String> {
+    let body = json!({"format": 1, "answers": answers}).to_string();
+    let r = sentinel_ffi::account_check_report(body).map_err(|e| e.to_string())?;
+    serde_json::from_str(&r).map_err(|e| e.to_string())
+}
+
+/// The account security report for the stored answers.
+#[tauri::command]
+fn account_check() -> Result<Value, String> {
+    account_check_report(&account_check_load())
+}
+
+/// Record one answer, then return the new report. The answer is checked against the fixed
+/// list before it is saved, so an unknown id or value is refused and nothing is written.
+#[tauri::command]
+fn account_answer(id: String, value: String) -> Result<Value, String> {
+    let mut a = account_check_load();
+    a.insert(id, Value::String(value));
+    let r = account_check_report(&a)?;
+    let p = account_check_path();
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, json!({"format": 1, "answers": a}).to_string()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    Ok(r)
+}
+
+/// Forget every answer.
+#[tauri::command]
+fn account_clear() -> Result<Value, String> {
+    let _ = std::fs::remove_file(account_check_path());
+    account_check_report(&serde_json::Map::new())
+}
+
 /// Shown while the registry has expired and no newer one could be downloaded
 /// (docs/RESILIENCE.md): protection keeps running, nothing is shown as verified.
 const REGISTRY_OUT_OF_DATE: &str = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and open Sentinel to update it.";
@@ -1107,6 +1157,9 @@ fn main() {
             notices,
             device_scan,
             password_check,
+            account_check,
+            account_answer,
+            account_clear,
             status,
             check,
             run_demo,
@@ -1204,6 +1257,20 @@ mod tests {
         let current = SentinelEngine::sample("balanced".into(), now()).unwrap();
         assert_eq!(registry_notice(&current, now()), None);
         assert!(!REGISTRY_OUT_OF_DATE.contains('\u{2014}') && REGISTRY_OUT_OF_DATE.contains("out of date"));
+    }
+
+    #[test]
+    fn account_check_refuses_unknown_answers_before_saving() {
+        let mut a = serde_json::Map::new();
+        a.insert("bank-two-step".into(), Value::String("yes".into()));
+        let r = account_check_report(&a).unwrap();
+        assert_eq!(r["done"], 1);
+        a.insert("not-a-question".into(), Value::String("yes".into()));
+        assert!(account_check_report(&a).is_err());
+        let mut b = serde_json::Map::new();
+        b.insert("bank-two-step".into(), Value::String("maybe".into()));
+        assert!(account_check_report(&b).is_err());
+        assert!(account_check_path().ends_with("Sentinel/account-check.json"));
     }
 
     #[test]

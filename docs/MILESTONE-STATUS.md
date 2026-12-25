@@ -154,6 +154,10 @@ From the acquirer plan (docs/ACQUIRER-PLAN.md). Not part of the milestone price,
 
 Not in the milestone plan; the percentages above do not change. docs/ASSURANCE.md: 14 coverage-guided fuzz targets with a seed corpus, crash triage and stored regressions (`fuzz/`, `scripts/fuzz.sh`); scans for secrets, `unsafe` without a safety comment, app permission drift, insecure storage, SBOM and licences, and cryptography in use (`scripts/assurance/scan.py`); mutation testing of the security modules (`.cargo/mutants.toml`); a publisher that turns an agent's proposal into a draft pull request only, and an egress allowlist for the containers. First results: 854,608 fuzz inputs, one real defect (F-22, fixed), one test gap from mutation testing (F-21, fixed), every `unsafe` site documented and 10 crates forbidding `unsafe` (F-20, fixed; the review found and fixed F-24, an undeclared AVX-512 register). Dependency advisories checked with `cargo audit` and reviewed (F-23: ML-DSA library patched). Missing: a dedicated runner, the fix agent's model, a repository token and a ruleset on main (owner decisions).
 
+## Change orders
+
+Optional work added by change orders 1 to 16; it does not change the milestone percentages above. Status of each, with evidence and what is still needed: docs/CHANGE-ORDERS.md.
+
 ## Beyond the milestones: billing
 
 Needed to sell the apps; not part of the milestone price, so the percentages above leave it out. Details: docs/BILLING.md.

@@ -669,6 +669,21 @@ pub fn breach_check(password: String, range: String) -> String {
     serde_json::json!({"times": times, "verdict": sentinel_shield::breach::verdict(times)}).to_string()
 }
 
+/// The account security checklist (change order 4) as JSON: id, question, why, fix, weight.
+/// Answered by the member on the device; nothing is read from their accounts.
+#[uniffi::export]
+pub fn account_check_items() -> String {
+    sentinel_shield::accounts::items_json()
+}
+
+/// The account security report for the member's stored answers
+/// (`{"format": 1, "answers": {"<id>": "yes" | "no" | "not-sure"}}`, or "" for none).
+/// Pure function: no network, no storage; the app keeps the answers on the device.
+#[uniffi::export]
+pub fn account_check_report(answers_json: String) -> Result<String, SentinelError> {
+    sentinel_shield::accounts::report_json(&answers_json).map_err(|detail| SentinelError::BadInput { detail })
+}
+
 /// The registrable domain of a web address (what domain-age lookups and reports use).
 #[uniffi::export]
 pub fn site_of(url: String) -> Option<String> {

@@ -696,6 +696,7 @@ struct ContentView: View {
                     if !model.passwordNote.isEmpty { Text(model.passwordNote).bold() }
                     Text("Only the first 5 of 40 characters of a scrambled form of the password are sent; the match is made on this phone.").font(.footnote)
                 }
+                AccountCheckSection()
                 Section("Panic help") {
                     Text("Hang up. Use the institution's real number, not the number that called you.").font(.footnote)
                     if model.enrolled.isEmpty {
@@ -914,4 +915,46 @@ struct NoticesView: View {
         }
         .navigationTitle("Open-source licences")
     }
+}
+
+/// Account security check (change order 4): questions from the shared core, answers kept
+/// on this iPhone only. Nothing is read from the member's accounts.
+struct AccountCheckSection: View {
+    @State private var report: [String: Any] = (try? AccountCheck().report()) ?? [:]
+    @State private var open = false
+    private let check = AccountCheck()
+
+    var body: some View {
+        Section("Account security check") {
+            Text("A few questions about your bank and email settings, the ones that stop scammers taking over an account. You answer; nothing is read from your accounts and your answers stay on this iPhone.").font(.footnote)
+            if let summary = report["summary"] as? String {
+                Text(summary).bold()
+            } else {
+                Text("Could not load the checklist.").font(.footnote)
+            }
+            Button(open ? "Hide questions" : "Answer or review") { open.toggle() }
+            if open, let lines = report["lines"] as? [[String: Any]] {
+                let given = check.answers()
+                ForEach(lines.indices, id: \.self) { i in
+                    let id = lines[i]["id"] as? String ?? ""
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(lines[i]["question"] as? String ?? "").font(.subheadline)
+                        Picker("Answer", selection: Binding(
+                            get: { given[id] ?? "" },
+                            set: { v in check.answer(id, v); refresh() }
+                        )) {
+                            ForEach(AccountCheck.choices, id: \.value) { c in Text(c.label).tag(c.value) }
+                        }
+                        .pickerStyle(.segmented)
+                        if (lines[i]["status"] as? String) == "to-do", let why = lines[i]["why"] as? String, let fix = lines[i]["fix"] as? String {
+                            Text("\(why) What to do: \(fix)").font(.footnote)
+                        }
+                    }
+                }
+                Button("Clear my answers", role: .destructive) { check.clear(); refresh() }
+            }
+        }
+    }
+
+    private func refresh() { report = (try? check.report()) ?? [:] }
 }

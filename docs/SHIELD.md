@@ -42,6 +42,10 @@ Android limit: Android shows an app only the apps its manifest asks about. An ad
 
 Tests: `registry_release_adds_remote_access_tools` (crates/sentinel-ffi: a tool added by a signed release raises the scam alarm on desktop and is listed for Android; a release from another key changes nothing), `tools_added_by_a_registry_release_are_caught` (crates/sentinel-shield), and the CLI release test (signs a source with a tool, refuses a badly formed one).
 
+## Account security check
+
+A checklist the member answers about their bank, email and carrier settings (two-step sign-in, recovery details, alerts, unique passwords, carrier PIN, the institution's real number saved), with why each matters and what to do. Nothing is read from those accounts and nothing is sent; answers stay on the device. Rules in `crates/sentinel-shield/src/accounts.rs`, shown on Android, iPhone and desktop. Change order 4; status in docs/CHANGE-ORDERS.md.
+
 ## Privacy
 
 - The scan reads facts about the device (settings, which apps hold which powers, running program names), never messages, files, contacts or browsing. The snapshot format refuses unknown fields, so no field can carry content (`json_surface_refuses_unknown_fields`).
