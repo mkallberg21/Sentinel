@@ -315,6 +315,8 @@ private fun Home(
 
         CallerChallengeCard(app)
 
+        if (ReleaseSwitches.POST_CALL_REVIEW) PostCallReviewCard(app)
+
         GuardianCard(app)
 
         WeeklyReportCard(app)

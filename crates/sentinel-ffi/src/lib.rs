@@ -257,6 +257,57 @@ impl SentinelEngine {
         Ok(serde_json::json!({"caution": !signals.is_empty(), "signals": signals}).to_string())
     }
 
+    /// Change order 9: a review the member taps through after a call has ended. No audio, no
+    /// transcript and nothing during the call: the member answers three yes or no questions
+    /// (`{"money": bool, "code": bool, "secret": bool}`: were you asked to move money, to
+    /// read out a code, to keep it secret). The answers join the scam chain as a call event
+    /// from `number`, written as fixed phrases this code chooses (never the member's words),
+    /// so a later text, link or payment from the same scam links to it. Answers
+    /// `{"concern": bool, "asked": [...], "institution": name or null, "safe_route": ... or
+    /// null, "advice": "..."}`.
+    pub fn post_call_review(&self, number: String, answers_json: String, now: u64) -> Result<String, SentinelError> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Answers {
+            money: bool,
+            code: bool,
+            secret: bool,
+        }
+        let a: Answers = serde_json::from_str(&answers_json).map_err(bad)?;
+        let mut asked: Vec<&'static str> = Vec::new();
+        let mut body = String::new();
+        if a.money {
+            asked.push("money");
+            body.push_str("asked to pay by wire transfer. ");
+        }
+        if a.code {
+            asked.push("code");
+            body.push_str("asked to read me the verification code. ");
+        }
+        if a.secret {
+            asked.push("secret");
+            body.push_str("told do not tell anyone. ");
+        }
+        let item = serde_json::json!({"channel": "call", "from": number, "body": body});
+        let o: serde_json::Value = serde_json::from_str(&self.receive(item.to_string(), now)?).map_err(bad)?;
+        let concern = !asked.is_empty();
+        let advice = if !concern {
+            "Nothing in this call matches how scams work. If anything still feels wrong, call the company back on a number you look up yourself."
+        } else if o["safe_route"].is_object() {
+            "Do not send money or read out any code. Call the real number below yourself and tell them what happened."
+        } else {
+            "Do not send money or read out any code. Real banks and agencies do not ask for these on a call. Call the company back on a number you look up yourself, such as the one on your card."
+        };
+        Ok(serde_json::json!({
+            "concern": concern,
+            "asked": asked,
+            "institution": o["institution"],
+            "safe_route": o["safe_route"],
+            "advice": advice,
+        })
+        .to_string())
+    }
+
     /// S7 for an action the user is about to take. Returns the outcome as JSON.
     pub fn check_action(&self, mut action_json: String, now: u64) -> Result<String, SentinelError> {
         let a = serde_json::from_str::<Action>(&action_json);
@@ -1302,6 +1353,45 @@ mod tests {
         assert_eq!(r["signals"], serde_json::json!(["call-in-progress", "remote-control-active"]));
         // a snapshot with a field the scanner does not know is refused, not ignored
         assert!(e.transfer_check("x".into(), r#"{"platform":"android","sms_body":"hi"}"#.into(), now + 70).is_err());
+    }
+
+    /// Change order 9: answers only, after the call; they join the chain so a follow-up is linked.
+    #[test]
+    fn post_call_review_joins_the_chain_without_the_members_words() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let now = demo::T0 + 120;
+        let quiet = |r: String| -> serde_json::Value { serde_json::from_str(&r).unwrap() };
+        // a call claiming Harbor by its real number, then the review: asked for a code and secrecy
+        let r = quiet(
+            e.post_call_review("+1 800 555 0142".into(), r#"{"money":false,"code":true,"secret":true}"#.into(), now)
+                .unwrap(),
+        );
+        assert_eq!(r["concern"], true);
+        assert_eq!(r["asked"], serde_json::json!(["code", "secret"]));
+        assert_eq!(r["institution"], "Harbor Financial");
+        assert_eq!(r["safe_route"]["phone"], "+1 800 555 0142");
+        assert!(r["advice"].as_str().unwrap().starts_with("Do not send money"));
+        // a payment to the scam's number afterwards links to the reviewed call
+        let scammer = "+1 202 555 0123";
+        e.post_call_review(scammer.into(), r#"{"money":true,"code":false,"secret":false}"#.into(), now + 10).unwrap();
+        let t = quiet(e.transfer_check(scammer.into(), String::new(), now + 60).unwrap());
+        assert_eq!(t["signals"], serde_json::json!(["payee-flagged"]), "{t}");
+        // control: all no is no concern, and nothing links to a number never reviewed
+        let r = quiet(
+            e.post_call_review(
+                "+1 202 555 0188".into(),
+                r#"{"money":false,"code":false,"secret":false}"#.into(),
+                now + 70,
+            )
+            .unwrap(),
+        );
+        assert_eq!(r["concern"], false);
+        assert_eq!(r["asked"], serde_json::json!([]));
+        // the answer has exactly these keys; an unknown answer field is refused
+        assert_eq!(r.as_object().unwrap().len(), 5);
+        assert!(e
+            .post_call_review("x".into(), r#"{"money":true,"code":false,"secret":false,"notes":"he said"}"#.into(), now)
+            .is_err());
     }
 
     #[test]
