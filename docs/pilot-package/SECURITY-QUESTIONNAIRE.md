@@ -78,7 +78,7 @@ Architecture and data flows: `ARCHITECTURE.md` in this folder. Threat model: `do
 | # | Question | Answer |
 |---|---|---|
 | G1 | Incident response plan and notification time | **K6 Labs to supply** |
-| G2 | Business continuity and disaster recovery | The beacon service holds no long-term data except customer secrets; losing them means customers enroll again, and devices show NOT CONFIRMED (the safe direction) until then. Backup of the secrets: **Planned** with the institution's database. Plan: **K6 Labs to supply** |
+| G2 | Business continuity and disaster recovery | The beacon service holds no long-term data except customer secrets; losing them means customers enroll again, and devices show NOT CONFIRMED (the safe direction) until then. Backup of the secrets: **Planned** with the institution's database. Plan: **Draft** (k6-policy-drafts/CONTINUITY.md: recovery targets, what is backed up and where, restore test); the restore itself is rehearsed (`scripts/ops/drills.py backup-restore`, 17 of 17). The decisions in it are K6 Labs' to make |
 | G3 | What happens if the service is down? | Devices answer `unavailable` or, for a beacon older than 3 minutes, `stale`; neither shows CONFIRMED. Sentinel's other checks continue |
 | G4 | Subprocessors | Planned: a host for the Sentinel service, and an independent oblivious relay operator. Names: **K6 Labs to supply** once chosen |
 | G5 | Insurance, SOC 2, ISO 27001 | **K6 Labs to supply** |

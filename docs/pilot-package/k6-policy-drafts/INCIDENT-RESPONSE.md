@@ -27,7 +27,8 @@ Sentinel is built so that a breach takes trust away rather than adding it: when 
 
 - Security events from each beacon service: one JSON line per event, no member data (`docs/BREACH-CONTAINMENT.md` section 3.2), forwarded to **[K6 decision]** monitoring.
 - The spike pause (over 20,000 contacts in a minute) pauses a beacon service by itself and writes `spike_pause`.
-- Health checks on every role (`GET /healthz`). **GAP**: no uptime checker, alerting or on-call rota exists yet (`docs/OPERATIONS.md`); they come with the hosting choice.
+- Member reports through support (docs/SUPPORT.md): "Sentinel showed CONFIRMED for a scam" goes to the incident lead at once.
+- Health checks on every role (`GET /healthz`). Outside check: `scripts/ops/monitor.py` (health, TLS certificates, registry signature and expiry, relay key, beacon freshness; posts failures to a webhook). **GAP**: a host to run it from, the alerting tool and the on-call rota come with the hosting choice (`docs/OPERATIONS.md`).
 - Reports from institutions and from the public (`SECURITY.md`).
 
 ## 4. Response steps
