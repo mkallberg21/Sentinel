@@ -60,4 +60,4 @@ if answer["caution"] as? Bool == true { showPauseScreen() }
 
 What the institution does with a caution is its own decision (a pause screen, a call from the fraud team, a hold). Sentinel never blocks the payment itself and never tells the institution why beyond the signal names. Tested in `transfer_check_answers_yes_or_no_with_fixed_signals` (the whole answer is compared byte for byte, so nothing else can be in it) and `TransferCheckTests` on iPhone.
 
-Not built yet: a sample banking app showing the pause screen, and a pilot institution's own app (change order 13 sign-off).
+Sample banking app: `android/sample-bank` (Gradle module `:sample-bank`) shows the check in a pretend transfer screen with the bank's own pause screen; it runs on the fictional sample registry through `SentinelSdk.sample(context)`, which is for development only. Not built yet: the iPhone sample, and a pilot institution's own app (change order 13 sign-off).
