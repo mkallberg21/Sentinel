@@ -444,6 +444,7 @@ pub fn run() -> Vec<Check> {
     verify_caller_checks(&mut out, &f);
     advisory_checks(&mut out, &f);
     reported_number_checks(&mut out, &f);
+    reported_sender_checks(&mut out, &f);
     chat_and_report_checks(&mut out, &f);
     safe_code_checks(&mut out, &f);
     agent_checks(&mut out, &f);
@@ -734,6 +735,75 @@ fn reported_number_checks(out: &mut Vec<Check>, f: &Fixture) {
     check(out, "N1", "control: another number is not flagged", false, other.reported_sender);
     let call = s.receive(json(&comm(Channel::Call, scammer, "")), t + 3).unwrap();
     check(out, "N1", "a call from it is flagged too", true, call.reported_sender);
+}
+
+/// S10 for senders that are not phone numbers: an email address, a text short code or a
+/// sender ID reported by enough independent users is flagged on the next message from it.
+/// Controls: another address at the same mail domain, a chat contact name, and a proven
+/// sender whose address was reported anyway (a false-report attack) are not affected.
+fn reported_sender_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::shop::{email_sender_fingerprint as email_fp, sms_sender_fingerprint as sms_fp};
+    let t = T0 + 55 * 60;
+    let key = [43u8; 32];
+    let scam = "refunds.desk@mailbox.example";
+    check(
+        out,
+        "N2",
+        "email fingerprints ignore case and the display name",
+        email_fp(&key, scam),
+        email_fp(&key, "Refund Desk <Refunds.Desk@Mailbox.example>"),
+    );
+    check(out, "N2", "no fingerprint for a mail domain alone", None::<String>, email_fp(&key, "mailbox.example"));
+    check(out, "N2", "sender IDs ignore case and punctuation", sms_fp(&key, "USPS-Alert"), sms_fp(&key, "uspsalert"));
+    check(
+        out,
+        "N2",
+        "a phone number keeps its number fingerprint on texts",
+        crate::shop::number_fingerprint(&key, "+1 202 555 0177"),
+        sms_fp(&key, "+1 202 555 0177"),
+    );
+    let reported = [
+        email_fp(&key, scam).unwrap(),
+        sms_fp(&key, "USPS-Alert").unwrap(),
+        sms_fp(&key, "72345").unwrap(),
+        sms_fp(&key, "Mom").unwrap(),
+        email_fp(&key, "alerts@harborfinancial.example").unwrap(),
+    ];
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let text = "Your refund is ready. Reply with your card number to receive it.";
+    let before = s.receive(json(&comm(Channel::Email, scam, text)), t).unwrap();
+    s.set_shop_intel(key, reported);
+    let mail = s.receive(json(&comm(Channel::Email, scam, text)), t + 1).unwrap();
+    check(out, "N2", "reported email address: flagged", (true, Decision::Warn), (mail.reported_sender, mail.decision));
+    check(out, "N2", "before it was reported: not flagged", false, before.reported_sender);
+    let neighbour = s.receive(json(&comm(Channel::Email, "someone.else@mailbox.example", text)), t + 2).unwrap();
+    check(
+        out,
+        "N2",
+        "control: another address at the same mail domain is not flagged",
+        false,
+        neighbour.reported_sender,
+    );
+    let id = s.receive(json(&comm(Channel::Sms, "USPS-ALERT", text)), t + 3).unwrap();
+    check(out, "N2", "reported sender ID: flagged", true, id.reported_sender);
+    let code = s.receive(json(&comm(Channel::Sms, "72345", text)), t + 4).unwrap();
+    check(out, "N2", "reported short code: flagged", true, code.reported_sender);
+    let other_code = s.receive(json(&comm(Channel::Sms, "72346", text)), t + 5).unwrap();
+    check(out, "N2", "control: another short code is not flagged", false, other_code.reported_sender);
+    let chat = s.receive(json(&comm(Channel::Chat, "Mom", "Are you coming for dinner?")), t + 6).unwrap();
+    check(out, "N2", "control: a chat contact name is never matched, even if reported", false, chat.reported_sender);
+    let mut real = comm(Channel::Email, "alerts@harborfinancial.example", "Harbor Financial: your statement is ready.");
+    real.display_name = "Harbor Financial".into();
+    real.evidence.dkim_domain = Some("harborfinancial.example".into());
+    real.evidence.dmarc_pass = true;
+    let o = s.receive(json(&real), t + 7).unwrap();
+    check(
+        out,
+        "N2",
+        "control: a proven sender reported anyway is still verified, not flagged",
+        (Decision::DeliverVerified, false),
+        (o.decision, o.reported_sender),
+    );
 }
 
 /// Threat advisories (a breach at an institution): unproven claims of it that tell a

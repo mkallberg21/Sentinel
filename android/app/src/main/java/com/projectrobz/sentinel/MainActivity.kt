@@ -291,6 +291,7 @@ private fun Home(
         DeviceSafetyCard(app)
 
         VerifyCallerCard(app)
+        ReportSenderCard(app)
 
         SafeCodeCard(app)
         CallerVerificationCard(app)

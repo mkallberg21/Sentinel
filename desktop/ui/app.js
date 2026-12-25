@@ -248,6 +248,12 @@ $("vc-report").addEventListener("click", async () => {
   try { await invoke("number_report", { number: $("vc-number").value }); out.textContent = "Reported. Thank you: once enough people report it, Sentinel warns everyone it calls."; }
   catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
 });
+$("rs-go").addEventListener("click", async () => {
+  const out = $("rs-out");
+  out.className = "result";
+  try { await invoke("sender_report", { channel: $("rs-channel").value, sender: $("rs-sender").value }); out.textContent = "Reported. Thank you: once enough people report this sender, Sentinel warns everyone it writes to."; }
+  catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
+});
 $("qr-go").addEventListener("click", async () => {
   const out = $("qr-out");
   out.textContent = "Looking for QR codes...";

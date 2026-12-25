@@ -62,7 +62,7 @@ Releases expire after `--days`, so this must happen before each expiry. **GAP**:
 
 | What | Where | If lost |
 |---|---|---|
-| `gateway.seed` | service volume | The OHTTP key changes. The desktop and Android apps keep the key they fetched until they restart, so their requests through the relay fail until then (**GAP**: fetch the key again after a failed request). Keep the seed |
+| `gateway.seed` | service volume | The OHTTP key changes. The apps notice on their next request (the gateway answers 400 when it cannot open a request), fetch the new key and send once more: desktop (`desktop/src/net.rs`) and Android (device test `aChangedGatewayKeyIsFetchedAgain`); iPhone (`SentinelKit/Service.swift`) does the same, not yet run in CI (Actions paused). Keep the seed anyway |
 | `report-state.json` | service volume | Weekly report subscribers stop getting emails and must subscribe again. It holds email addresses: encrypt the backup |
 | Beacon keys and audit logs | beacon volume | Lost keys mean re-enrolling every customer and a registry update; the audit log is the institution's record |
 | The registry root key | offline only | Every phone needs a new app release to trust a new root |
@@ -79,7 +79,7 @@ Every role answers `GET /healthz` with `ok`; the containers' health checks call 
 |---|---|
 | Service down | `docker compose ps`, `docker compose logs --tail 200 service`, restart. Phones keep working offline on their cached registry; beacon checks and intel wait |
 | Oblivious relay secret leaked | Generate a new `relay.secret`, give it to both operators, restart both |
-| Gateway key suspected leaked | Stop the service, delete `gateway.seed` and every backup of it, start it: a new key is made. Running apps fail through the relay until they restart (see Backups) |
+| Gateway key suspected leaked | Stop the service, delete `gateway.seed` and every backup of it, start it: a new key is made. Running apps fetch the new key on their next request (see Backups) |
 | Institution key compromised | Revoke it in the registry (`revoked` list), sign and publish a new serial at once; phones then refuse passes and beacons under it (docs/REGISTRY-RELEASES.md) |
 | Root key compromised | Not recoverable by the service: a new app release with a new root. This is why the root key stays offline |
 

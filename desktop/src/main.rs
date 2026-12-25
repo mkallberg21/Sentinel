@@ -67,7 +67,12 @@ pub fn headline(o: &Value) -> String {
         h.push_str(&format!(". {r}"));
     }
     if o["reported_sender"].as_bool() == Some(true) {
-        h.push_str(". Many people have reported this number as a scam");
+        let what = match o["channel"].as_str() {
+            Some("email") => "address",
+            Some("sms") => "sender",
+            _ => "number",
+        };
+        h.push_str(&format!(". Many people have reported this {what} as a scam"));
     }
     h
 }
@@ -500,6 +505,13 @@ async fn shop_report(url: String) -> Result<Value, String> {
 #[tauri::command]
 async fn number_report(number: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || shopcheck::report_number(&number)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sender_report(channel: String, sender: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || shopcheck::report_sender(&channel, &sender))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// This week so far, and the weekly email address if subscribed.
@@ -1133,6 +1145,7 @@ fn main() {
             guardian_unpair,
             shop_report,
             number_report,
+            sender_report,
             scan_screen_qr,
             check_screenshot,
             set_relay,
