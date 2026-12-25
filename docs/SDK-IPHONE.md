@@ -153,3 +153,7 @@ Measurements will be published once the first signed build is profiled on a real
 | Sample app | Planned |
 | Developer portal / package registry | Planned |
 | Size and battery measurements | Planned |
+
+## Ask before sending money (change order 13)
+
+`TransferCheck.ask(engine:payee:)` answers `{"caution": Bool, "signals": [...]}` from the same fixed list as Android (docs/SDK.md): `payee-flagged`, `call-in-progress` (CallKit) and `remote-control-active` (screen shared or recorded during a call). Nothing else is returned. Verified only on CI (paused until 1 January 2027).

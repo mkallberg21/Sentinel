@@ -18,7 +18,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
 | CO-12 | Small business edition | design only (branch `workforce-design`) | | a small business pilot customer | 12 Feb 2027 |
-| CO-13 | Scam check inside the institution's own app | not started | | a pilot institution for its own app | 29 Jan 2027 |
+| CO-13 | Scam check inside the institution's own app | building (branch `co-13-app-check`) | yes-or-no answer tested | a pilot institution for its own app | 29 Jan 2027 |
 | CO-14 | Independent proof of privacy | not started | | the audit firm | 5 Feb 2027 |
 | CO-15 | Scam reimbursement and identity theft insurance (product side) | not started | | insurer contract and counsel review | 29 Jan 2027 |
 | CO-16 | Verified contact guarantee (product side) | not started | | change order 15 insurer and counsel | 12 Feb 2027 |
@@ -60,4 +60,14 @@ An option for the member: a call from a number on the published reported-scam li
 |---|---|---|
 | A published number is silenced and a registry number never is | met in the worked example; real Android phone: GAP until the next device run | `sentinel demo` N3: option off warns; option on silences a reported number's call; another number rings; a text is still only warned; a proven call from a reported registry number still rings |
 | Release | waiting | IP attorney review, in particular against Hiya US10080112B2 in docs/COMPETITIVE-ANALYSIS.md (a personalized database of unwanted callers; Sentinel's published list is the same for every member and is not read by the system caller ID); then set `ReleaseSwitches.SILENCE_REPORTED_CALLS` to true |
+
+## CO-13 Scam check inside the institution's own app
+
+The institution's app asks before a payment: `transferCheck(payee)` on Android (`SentinelSdk`), `TransferCheck.ask` on iPhone (SentinelKit), FFI `transfer_check`. The answer is `{"caution": bool, "signals": [...]}` with signals from a fixed list (`payee-flagged`, `call-in-progress`, `remote-control-active`); integration guide in docs/SDK.md.
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| The answer reveals nothing beyond yes or no | met in tests | `transfer_check_answers_yes_or_no_with_fixed_signals`: the whole answer compared byte for byte; an unknown snapshot field is refused |
+| The check works in a sample banking app on both platforms | not built | sample app with a pause screen still to do; iPhone tests (`TransferCheckTests`) run only on CI |
+| Pilot institution's own app | waiting | a pilot institution |
 

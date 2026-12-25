@@ -37,3 +37,27 @@ The SDK declares nothing else: it reads no texts, call logs, notifications or ot
 ## Measurements
 
 Not measured yet. Size will be reported per ABI as built, stripped and gzip of the release library and the AAR; battery and CPU per scenario on real phones with the existing energy test in Test Lab. No figure will be published before it is measured.
+
+## Ask before sending money (change order 13)
+
+Before the institution's app sends a payment, it asks Sentinel on the phone: is there a reason for caution? The answer is a yes or no plus signal names from a fixed list, and nothing else: no message, number, name, time or payee leaves the check.
+
+| Signal | Meaning | Source |
+|---|---|---|
+| `payee-flagged` | the payee appeared in a recent message or call Sentinel warned about or held, or itself poses as an institution (a lookalike link) | the SDK's own engine on this phone |
+| `call-in-progress` | the member is on a call right now | the platform's yes or no (Android audio mode, iPhone CallKit) |
+| `remote-control-active` | a remote-access or screen-sharing tool is in control during the call | the device safety scan (Android: when the host app passes a snapshot; iPhone: screen shared or recorded) |
+
+```kotlin
+val answer = JSONObject(sdk.transferCheck(payee))   // {"caution": true, "signals": ["call-in-progress"]}
+if (answer.getBoolean("caution")) showPauseScreen() // the institution decides what to do
+```
+
+```swift
+let answer = try TransferCheck.ask(engine: engine, payee: payee)
+if answer["caution"] as? Bool == true { showPauseScreen() }
+```
+
+What the institution does with a caution is its own decision (a pause screen, a call from the fraud team, a hold). Sentinel never blocks the payment itself and never tells the institution why beyond the signal names. Tested in `transfer_check_answers_yes_or_no_with_fixed_signals` (the whole answer is compared byte for byte, so nothing else can be in it) and `TransferCheckTests` on iPhone.
+
+Not built yet: a sample banking app showing the pause screen, and a pilot institution's own app (change order 13 sign-off).
