@@ -124,7 +124,10 @@ pub fn verify_stripe_signature(secret: &str, header: &str, body: &[u8], now: u64
     if t.abs_diff(now) > TOLERANCE_SECS {
         return false;
     }
-    let mac = sentinel_trust::hmac256(secret.as_bytes(), &[t.to_string().as_bytes(), b".", body]);
+    // Stripe's scheme: HMAC-SHA-256 over "{t}.{body}", plain concatenation
+    let mut signed = format!("{t}.").into_bytes();
+    signed.extend_from_slice(body);
+    let mac = sentinel_trust::hmac256_plain(secret.as_bytes(), &signed);
     let expect: String = mac.iter().map(|b| format!("{b:02x}")).collect();
     // constant-time comparison
     sigs.iter()
@@ -349,7 +352,9 @@ mod tests {
     use super::*;
 
     fn sign(secret: &str, t: u64, body: &[u8]) -> String {
-        let m = sentinel_trust::hmac256(secret.as_bytes(), &[t.to_string().as_bytes(), b".", body]);
+        let mut signed = format!("{t}.").into_bytes();
+        signed.extend_from_slice(body);
+        let m = sentinel_trust::hmac256_plain(secret.as_bytes(), &signed);
         format!("t={t},v1={}", m.iter().map(|b| format!("{b:02x}")).collect::<String>())
     }
 
@@ -366,6 +371,18 @@ mod tests {
         // a rolled secret: either signature may match
         let both = format!("{},v1={}", sign("whsec_test", 1000, body), "ab".repeat(32));
         assert!(verify_stripe_signature("whsec_test", &both, body, 1000));
+    }
+
+    /// A signature computed outside this code base (Python's hmac module, as Stripe documents
+    /// the scheme: HMAC-SHA-256 of "{t}.{body}" keyed with the endpoint secret). The fake-Stripe
+    /// tests sign with this crate's own helper, so only a fixed outside value catches a scheme
+    /// that differs from Stripe's: an earlier version length-prefixed the parts and would have
+    /// refused every real webhook.
+    #[test]
+    fn stripe_signature_matches_an_independent_vector() {
+        let body = br#"{"id":"evt_1"}"#;
+        let h = "t=1000,v1=387e46d34ab34bb0f3624adcaa371a0332240720155daad95713dfea27253ccd";
+        assert!(verify_stripe_signature("whsec_test", h, body, 1000));
     }
 
     #[test]
