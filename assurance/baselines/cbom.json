@@ -76,7 +76,7 @@
       "crates/sentinel-trust/tests/acvp_mldsa.rs"
     ],
     "versions": [
-      "0.5.1"
+      "0.5.2"
     ]
   },
   {
