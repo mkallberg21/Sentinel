@@ -60,6 +60,13 @@ class SentinelSdk private constructor(
             } ?: SentinelEngine(config.rootJson, config.registryJson, config.mode, now())
             return SentinelSdk(app, config, engine)
         }
+
+        /**
+         * Development and sample apps only: the SDK on the fictional sample registry (Harbor
+         * Financial, Summit Card, Lakeside Pay), with no saved state. Never ship this.
+         */
+        fun sample(context: Context): SentinelSdk =
+            SentinelSdk(context.applicationContext, Config("harbor-financial", "", ""), SentinelEngine.sample("balanced", now()))
     }
 
     /** Save rollback and replay state; call after checks (the SDK also does after enroll). */
