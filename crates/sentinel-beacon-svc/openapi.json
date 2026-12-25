@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md).",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md). Version 1.9.0 adds the workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md), answered only when the service runs as a staff tenant: IT enrollment codes and device-key registration (`/v1/staff/it-code`, `/v1/staff/register`, `/v1/staff/revoke`), help-desk caller verification (`/v1/staff/challenge`, `/v1/staff/approve`), payment and bank-detail change checks (`/v1/staff/payment`) and employee risk claims (`/v1/staff/risk`), with scopes `helpdesk`, `payments` and `risk`.",
     "contact": {
       "name": "K6 Labs"
     }
@@ -40,6 +40,10 @@
     {
       "name": "Monitoring",
       "description": "Aggregate counts for the institution's own monitoring tools."
+    },
+    {
+      "name": "Workforce staff",
+      "description": "The company's own staff: help-desk checks, payment checks and risk claims signed by employees' device-bound keys."
     }
   ],
   "paths": {
@@ -832,6 +836,462 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/staff/it-code": {
+      "post": {
+        "operationId": "staffItCode",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "A one-time enrollment code for an employee",
+        "description": "IT gives the eight digits to the employee in person or through a channel it already trusts; the employee's app registers its device key with them within 10 minutes. Single use, bound to the employee. At most 5 an hour per employee. Scope: `helpdesk`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffItCodeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/register": {
+      "post": {
+        "operationId": "staffRegister",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "Register an employee's device-bound key",
+        "description": "A registration statement with the IT code. A key not in secure hardware is refused when the tenant requires hardware. A new key for the same employee retires the old one. No API key: signed by the employee's registered device-bound key (docs/FORMATS.md, staff device statements). A statement for another tenant or receiver, expired, replayed, from an unknown or revoked key, or from a key registered to another employee is refused with 403 and a security event.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSigned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRegisterResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Refused (one reason code in the security log). No body."
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          },
+          "429": {
+            "description": "Too many refused statements from this device key this hour. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/revoke": {
+      "post": {
+        "operationId": "staffRevoke",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "Revoke an employee device key",
+        "description": "For a lost, stolen or replaced device. Statements signed by it are refused from then on. Scope: `helpdesk`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffRevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRevokeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/challenge": {
+      "post": {
+        "operationId": "staffChallenge",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "Verify a caller who says they are an employee",
+        "description": "The help desk reads the six digits to the caller, who enters them in the employee's Sentinel app and approves with the device's biometric or PIN. With no registered device key the answer is NOT VERIFIED `no-enrolled-device` at once and no code is issued. The code can be answered for 120 seconds. At most 10 an hour per employee. Pull only: nothing is sent to the device. Scope: `helpdesk`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffChallengeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/challenge/{id}": {
+      "get": {
+        "operationId": "staffChallengeStatus",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The result of a help-desk check",
+        "description": "VERIFIED, NOT VERIFIED with one reason code, or pending with the code and its expiry. Scope: `helpdesk`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffChallengeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/approve": {
+      "post": {
+        "operationId": "staffApprove",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The employee's signed answer to a help-desk check",
+        "description": "Approve, decline or someone-called-me, with the device's state (a remote-access tool or screen sharing active makes it NOT VERIFIED `device-at-risk`). Digits that do not match make it `wrong-code`; a device registered to another employee makes it `wrong-employee`. No API key: signed by the employee's registered device-bound key (docs/FORMATS.md, staff device statements). A statement for another tenant or receiver, expired, replayed, from an unknown or revoked key, or from a key registered to another employee is refused with 403 and a security event.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSigned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReceived"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Refused (one reason code in the security log). No body."
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          },
+          "429": {
+            "description": "Too many refused statements from this device key this hour. No body."
+          },
+          "409": {
+            "description": "The check is no longer pending (answered or expired). No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/payment": {
+      "post": {
+        "operationId": "staffPayment",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "Record a payment or bank-detail change check",
+        "description": "The case id, the directory entry the request was checked against, and verified or not verified. Returns every check recorded for the case. No API key: signed by the employee's registered device-bound key (docs/FORMATS.md, staff device statements). A statement for another tenant or receiver, expired, replayed, from an unknown or revoked key, or from a key registered to another employee is refused with 403 and a security event.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSigned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Refused (one reason code in the security log). No body."
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          },
+          "429": {
+            "description": "Too many refused statements from this device key this hour. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/payment/{case}": {
+      "get": {
+        "operationId": "staffPaymentStatus",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The checks recorded for a payment case",
+        "description": "Each check with the approver's device key id and employee, the number of distinct device keys that verified, and whether any said not verified (hold the payment). The second-approver threshold is the company's procedure. Scope: `payments`.",
+        "parameters": [
+          {
+            "name": "case",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPaymentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/risk": {
+      "post": {
+        "operationId": "staffRisk",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "An employee device's risk claim",
+        "description": "Sent by the device when its risk changes: a level (none, elevated, high) and one category from a closed list. Lives at most 5 minutes. No API key: signed by the employee's registered device-bound key (docs/FORMATS.md, staff device statements). A statement for another tenant or receiver, expired, replayed, from an unknown or revoked key, or from a key registered to another employee is refused with 403 and a security event.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSigned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReceived"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Refused (one reason code in the security log). No body."
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
+          },
+          "429": {
+            "description": "Too many refused statements from this device key this hour. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/risk/{user}": {
+      "get": {
+        "operationId": "staffRiskStatus",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "An employee's current risk",
+        "description": "The latest live claim from the employee's device, with its level and category. With no live claim the answer is `expired` or `no-claim` and carries no level: a missing claim is never \"no risk\" (the design's WT-6). Names the employee and the kind of risk, never who contacted them or what was said. Scope: `risk`.",
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The risk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRiskView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant, or no such item. No body."
           }
         }
       }
@@ -1869,6 +2329,277 @@
             "type": "string"
           }
         }
+      },
+      "StaffUser": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._@:/-]{1,128}$",
+        "description": "The identity provider's subject id for the employee (opaque, not a name)."
+      },
+      "StaffUserRequest": {
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          }
+        }
+      },
+      "StaffItCodeResponse": {
+        "type": "object",
+        "required": [
+          "code",
+          "expires_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "expires_at": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffSigned": {
+        "type": "object",
+        "required": [
+          "statement",
+          "sig"
+        ],
+        "additionalProperties": false,
+        "description": "A staff device statement (`sentinel_trust::devicekey::Signed`): `statement` with `kind` registration, approval, payment or risk and the fields of docs/FORMATS.md, and `sig`, the device key's ECDSA P-256 signature (r || s, hex) over `sentinel-staff-device/v1\\n` + the canonical JSON of the statement. Unknown fields are refused.",
+        "properties": {
+          "statement": {
+            "type": "object"
+          },
+          "sig": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "StaffKeyStore": {
+        "type": "string",
+        "enum": [
+          "strongbox",
+          "tee",
+          "secure-enclave",
+          "tpm",
+          "software-key"
+        ]
+      },
+      "StaffRegisterResponse": {
+        "type": "object",
+        "required": [
+          "registered",
+          "store"
+        ],
+        "properties": {
+          "registered": {
+            "type": "boolean"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StaffKeyStore"
+          }
+        }
+      },
+      "StaffRevokeRequest": {
+        "type": "object",
+        "required": [
+          "device_key"
+        ],
+        "properties": {
+          "device_key": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "StaffRevokeResponse": {
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StaffChallengeStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "verified",
+          "not-verified"
+        ]
+      },
+      "StaffChallengeReason": {
+        "type": "string",
+        "enum": [
+          "no-enrolled-device",
+          "no-answer",
+          "declined",
+          "someone-called-me",
+          "wrong-code",
+          "wrong-employee",
+          "device-at-risk"
+        ]
+      },
+      "StaffChallengeResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StaffChallengeStatus"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/StaffChallengeReason"
+          },
+          "answered_after_secs": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffReceived": {
+        "type": "object",
+        "required": [
+          "received"
+        ],
+        "properties": {
+          "received": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StaffPaymentResult": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "not-verified"
+        ]
+      },
+      "StaffPaymentCheck": {
+        "type": "object",
+        "required": [
+          "entry",
+          "result",
+          "device_key",
+          "user",
+          "at"
+        ],
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/StaffPaymentResult"
+          },
+          "device_key": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          },
+          "at": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffPaymentResponse": {
+        "type": "object",
+        "required": [
+          "case",
+          "checks",
+          "verified_by",
+          "any_not_verified"
+        ],
+        "properties": {
+          "case": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffPaymentCheck"
+            }
+          },
+          "verified_by": {
+            "type": "integer"
+          },
+          "any_not_verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StaffRiskLevel": {
+        "type": "string",
+        "enum": [
+          "none",
+          "elevated",
+          "high"
+        ]
+      },
+      "StaffRiskCategory": {
+        "type": "string",
+        "enum": [
+          "none",
+          "unverified-contact",
+          "remote-access-during-call",
+          "screen-share-during-call",
+          "scam-link",
+          "posture",
+          "helpdesk-check-failed"
+        ]
+      },
+      "StaffRiskView": {
+        "type": "object",
+        "required": [
+          "user",
+          "claim"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          },
+          "claim": {
+            "$ref": "#/components/schemas/StaffClaimState"
+          },
+          "level": {
+            "$ref": "#/components/schemas/StaffRiskLevel"
+          },
+          "category": {
+            "$ref": "#/components/schemas/StaffRiskCategory"
+          },
+          "device_key": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "expires_at": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffClaimState": {
+        "type": "string",
+        "enum": [
+          "live",
+          "expired",
+          "no-claim"
+        ],
+        "description": "A missing or expired claim is never \"no risk\": the receiver decides what to do without one."
       }
     }
   }

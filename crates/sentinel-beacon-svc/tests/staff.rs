@@ -1,0 +1,367 @@
+//! Workforce staff routes end to end (docs/workforce/PHASE0-DESIGN.md 6.2, 6.3, 9.3): the
+//! help desk verifies a caller claiming to be an employee, and every acceptance case of the
+//! design is refused or passed for the stated reason.
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use sentinel_beacon_svc::staff::Config;
+use sentinel_beacon_svc::{router, AppState, Scope, System};
+use sentinel_core::demo;
+use sentinel_trust::devicekey::{
+    signing_bytes, ApprovalDecision, DeviceState, Envelope, KeyStore, PaymentResult, RiskCategory, RiskLevel, Signed,
+    Statement, FORMAT,
+};
+use sentinel_trust::sig::KeyPair;
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use tower::ServiceExt;
+
+#[global_allocator]
+static A: sentinel_erasure::DomainAllocator = sentinel_erasure::DomainAllocator;
+
+const TENANT: &str = "harbor-cu-staff";
+const AUD: &str = "harbor-cu-staff-service";
+static NOW: AtomicU64 = AtomicU64::new(demo::T0);
+static NONCE: AtomicU8 = AtomicU8::new(1);
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn clock() -> u64 {
+    NOW.load(Ordering::SeqCst)
+}
+
+fn advance(s: u64) {
+    NOW.fetch_add(s, Ordering::SeqCst);
+}
+
+fn state(staff: bool) -> AppState {
+    let f = demo::fixture(demo::T0);
+    let key = KeyPair::from_secret_hex(&f.harbor_key.secret_hex_dev_only()).unwrap();
+    let sys = |name: &str, key: &str, scopes: Vec<Scope>| System {
+        name: name.into(),
+        key_sha256: hex::encode(sentinel_trust::sha256(key)),
+        scopes,
+        per_minute: 1_000,
+    };
+    let s = AppState::new("harbor-cu", key, "unused", clock).with_systems(vec![
+        sys("helpdesk", "hd-key", vec![Scope::Helpdesk]),
+        sys("finance", "fin-key", vec![Scope::Payments]),
+        sys("soc", "soc-key", vec![Scope::Risk]),
+        sys("dialer", "dialer-key", vec![Scope::Contacts]),
+    ]);
+    if staff {
+        s.with_staff(Config { tenant: TENANT.into(), audience: AUD.into(), hardware_only: true })
+    } else {
+        s
+    }
+}
+
+async fn send(app: &axum::Router, method: &str, path: &str, key: Option<&str>, body: Value) -> (StatusCode, Value) {
+    let mut r = Request::builder().method(method).uri(path).header("content-type", "application/json");
+    if let Some(k) = key {
+        r = r.header("authorization", format!("Bearer {k}"));
+    }
+    let body = if body.is_null() { Body::empty() } else { Body::from(body.to_string()) };
+    let resp = app.clone().oneshot(r.body(body).unwrap()).await.unwrap();
+    let st = resp.status();
+    let b = resp.into_body().collect().await.unwrap().to_bytes();
+    (st, serde_json::from_slice(&b).unwrap_or(Value::Null))
+}
+
+fn env(kp: &KeyPair, user: &str) -> Envelope {
+    let n = NONCE.fetch_add(1, Ordering::SeqCst);
+    Envelope {
+        format: FORMAT,
+        tenant: TENANT.into(),
+        user: user.into(),
+        device_key: kp.public.id.clone(),
+        issued_at: clock(),
+        expires_at: clock() + 120,
+        nonce: hex::encode([n; 16]),
+        audience: AUD.into(),
+    }
+}
+
+fn signed(kp: &KeyPair, s: Statement) -> Value {
+    let sig = kp.sign(signing_bytes(&s));
+    serde_json::to_value(Signed { statement: s, sig }).unwrap()
+}
+
+/// IT issues a code; the employee's device registers its key with it.
+async fn enroll(app: &axum::Router, user: &str, store: KeyStore) -> (StatusCode, KeyPair) {
+    let (st, c) = send(app, "POST", "/v1/staff/it-code", Some("hd-key"), json!({"user": user})).await;
+    assert_eq!(st, StatusCode::OK);
+    let kp = KeyPair::generate();
+    let reg = Statement::Registration {
+        env: env(&kp, user),
+        public_sec1: kp.public.sec1.clone(),
+        store,
+        attestation: vec![],
+        it_code: Some(c["code"].as_str().unwrap().into()),
+    };
+    let (st, _) = send(app, "POST", "/v1/staff/register", None, signed(&kp, reg)).await;
+    (st, kp)
+}
+
+async fn challenge(app: &axum::Router, user: &str) -> Value {
+    let (st, c) = send(app, "POST", "/v1/staff/challenge", Some("hd-key"), json!({"user": user})).await;
+    assert_eq!(st, StatusCode::OK);
+    c
+}
+
+async fn answer(
+    app: &axum::Router,
+    kp: &KeyPair,
+    user: &str,
+    c: &Value,
+    code: &str,
+    d: ApprovalDecision,
+    ds: DeviceState,
+) -> StatusCode {
+    let a = Statement::Approval {
+        env: env(kp, user),
+        challenge: c["id"].as_str().unwrap().into(),
+        code: code.into(),
+        decision: d,
+        device_state: ds,
+    };
+    send(app, "POST", "/v1/staff/approve", None, signed(kp, a)).await.0
+}
+
+async fn result(app: &axum::Router, c: &Value) -> Value {
+    let (st, r) =
+        send(app, "GET", &format!("/v1/staff/challenge/{}", c["id"].as_str().unwrap()), Some("hd-key"), Value::Null)
+            .await;
+    assert_eq!(st, StatusCode::OK);
+    r
+}
+
+#[tokio::test]
+async fn help_desk_verification_acceptance_cases() {
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    let (st, pat) = enroll(&app, "00u1pat", KeyStore::Strongbox).await;
+    assert_eq!(st, StatusCode::OK);
+
+    // control: the genuine employee approves on the enrolled device
+    let c = challenge(&app, "00u1pat").await;
+    assert_eq!(c["status"], "pending");
+    let code = c["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app, &pat, "00u1pat", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::OK
+    );
+    assert_eq!(result(&app, &c).await["status"], "verified");
+
+    // a caller with no enrolled device: refused at once, no code issued
+    let c = challenge(&app, "00u7nobody").await;
+    assert_eq!(
+        (c["status"].as_str(), c["reason"].as_str(), c.get("code")),
+        (Some("not-verified"), Some("no-enrolled-device"), None)
+    );
+
+    // stolen password plus SIM swap: a fresh device with no registered key is refused
+    let c = challenge(&app, "00u1pat").await;
+    let thief = KeyPair::generate();
+    let code = c["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app, &thief, "00u1pat", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::FORBIDDEN
+    );
+    // ... and registering that device needs an IT code it does not have
+    let reg = Statement::Registration {
+        env: env(&thief, "00u1pat"),
+        public_sec1: thief.public.sec1.clone(),
+        store: KeyStore::Strongbox,
+        attestation: vec![],
+        it_code: Some("12345678".into()),
+    };
+    assert_eq!(send(&app, "POST", "/v1/staff/register", None, signed(&thief, reg)).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(result(&app, &c).await["status"], "pending");
+
+    // the right device with a wrong code
+    assert_eq!(
+        answer(&app, &pat, "00u1pat", &c, "000000", ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::OK
+    );
+    assert_eq!(result(&app, &c).await["reason"], "wrong-code");
+
+    // an expired code
+    let c = challenge(&app, "00u1pat").await;
+    advance(121);
+    let code = c["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app, &pat, "00u1pat", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(result(&app, &c).await["reason"], "no-answer");
+
+    // "someone called me" declines and is a security event
+    let c = challenge(&app, "00u1pat").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    answer(&app, &pat, "00u1pat", &c, &code, ApprovalDecision::SomeoneCalledMe, DeviceState::Ok).await;
+    assert_eq!(result(&app, &c).await["reason"], "someone-called-me");
+
+    // a replayed approval is refused
+    let c = challenge(&app, "00u1pat").await;
+    let a = Statement::Approval {
+        env: env(&pat, "00u1pat"),
+        challenge: c["id"].as_str().unwrap().into(),
+        code: c["code"].as_str().unwrap().into(),
+        decision: ApprovalDecision::Approve,
+        device_state: DeviceState::Ok,
+    };
+    let body = signed(&pat, a);
+    assert_eq!(send(&app, "POST", "/v1/staff/approve", None, body.clone()).await.0, StatusCode::OK);
+    assert_eq!(send(&app, "POST", "/v1/staff/approve", None, body).await.0, StatusCode::FORBIDDEN);
+
+    // remote access active on the device: device-at-risk
+    let c = challenge(&app, "00u1pat").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    answer(&app, &pat, "00u1pat", &c, &code, ApprovalDecision::Approve, DeviceState::RemoteAccessActive).await;
+    assert_eq!(result(&app, &c).await["reason"], "device-at-risk");
+
+    // another employee's enrolled device answers Pat's code: wrong-employee
+    let (_, sam) = enroll(&app, "00u9sam", KeyStore::SecureEnclave).await;
+    let c = challenge(&app, "00u1pat").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    answer(&app, &sam, "00u9sam", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await;
+    assert_eq!(result(&app, &c).await["reason"], "wrong-employee");
+
+    // a revoked device key is refused
+    let (st, _) = send(&app, "POST", "/v1/staff/revoke", Some("hd-key"), json!({"device_key": pat.public.id})).await;
+    assert_eq!(st, StatusCode::OK);
+    let c = challenge(&app, "00u1pat").await;
+    assert_eq!(c["reason"], "no-enrolled-device");
+    let c2 = challenge(&app, "00u9sam").await;
+    let code = c2["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app, &pat, "00u1pat", &c2, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn enrollment_rules() {
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    // policy refuses software keys
+    let (st, _) = enroll(&app, "00u2lee", KeyStore::SoftwareKey).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    // an IT code is single use and bound to its employee
+    let (st, c) = send(&app, "POST", "/v1/staff/it-code", Some("hd-key"), json!({"user": "00u2lee"})).await;
+    assert_eq!(st, StatusCode::OK);
+    let code = c["code"].as_str().unwrap().to_string();
+    let kp = KeyPair::generate();
+    let reg = |user: &str| Statement::Registration {
+        env: env(&kp, user),
+        public_sec1: kp.public.sec1.clone(),
+        store: KeyStore::Tee,
+        attestation: vec![],
+        it_code: Some(code.clone()),
+    };
+    assert_eq!(
+        send(&app, "POST", "/v1/staff/register", None, signed(&kp, reg("00u9sam"))).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(send(&app, "POST", "/v1/staff/register", None, signed(&kp, reg("00u2lee"))).await.0, StatusCode::OK);
+    assert_eq!(
+        send(&app, "POST", "/v1/staff/register", None, signed(&kp, reg("00u2lee"))).await.0,
+        StatusCode::FORBIDDEN
+    );
+    // a new device for the same employee retires the old key
+    let (st, newer) = enroll(&app, "00u2lee", KeyStore::Strongbox).await;
+    assert_eq!(st, StatusCode::OK);
+    let c = challenge(&app, "00u2lee").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app, &kp, "00u2lee", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        answer(&app, &newer, "00u2lee", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::OK
+    );
+    // scopes: finance cannot start help-desk checks
+    let (st, _) = send(&app, "POST", "/v1/staff/challenge", Some("fin-key"), json!({"user": "00u2lee"})).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn payment_checks_and_risk_claims() {
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    let (_, a) = enroll(&app, "00u3ana", KeyStore::Strongbox).await;
+    let (_, b) = enroll(&app, "00u4ben", KeyStore::Tee).await;
+    let pay = |kp: &KeyPair, user: &str, result| Statement::Payment {
+        env: env(kp, user),
+        case: "WIRE-2027-0042".into(),
+        entry: format!("{TENANT}/vendor-acme"),
+        result,
+    };
+    assert_eq!(
+        send(&app, "POST", "/v1/staff/payment", None, signed(&a, pay(&a, "00u3ana", PaymentResult::Verified))).await.0,
+        StatusCode::OK
+    );
+    let (st, v) =
+        send(&app, "POST", "/v1/staff/payment", None, signed(&b, pay(&b, "00u4ben", PaymentResult::Verified))).await;
+    assert_eq!(
+        (st, v["verified_by"].as_u64(), v["any_not_verified"].as_bool()),
+        (StatusCode::OK, Some(2), Some(false))
+    );
+    let (st, v) = send(&app, "GET", "/v1/staff/payment/WIRE-2027-0042", Some("fin-key"), Value::Null).await;
+    assert_eq!((st, v["checks"].as_array().map(|c| c.len())), (StatusCode::OK, Some(2)));
+    // the security team cannot read payments
+    assert_eq!(
+        send(&app, "GET", "/v1/staff/payment/WIRE-2027-0042", Some("soc-key"), Value::Null).await.0,
+        StatusCode::FORBIDDEN
+    );
+
+    // risk: no claim yet is not "no risk" (WT-6), high while it lives, expired after
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u3ana", Some("soc-key"), Value::Null).await;
+    assert_eq!((r["claim"].as_str(), r.get("level")), (Some("no-claim"), None));
+    let claim = Statement::Risk {
+        env: env(&a, "00u3ana"),
+        level: RiskLevel::High,
+        category: RiskCategory::RemoteAccessDuringCall,
+    };
+    assert_eq!(send(&app, "POST", "/v1/staff/risk", None, signed(&a, claim)).await.0, StatusCode::OK);
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u3ana", Some("soc-key"), Value::Null).await;
+    assert_eq!(
+        (r["claim"].as_str(), r["level"].as_str(), r["category"].as_str()),
+        (Some("live"), Some("high"), Some("remote-access-during-call"))
+    );
+    // Ben's device cannot send a claim about Ana
+    let forged = Statement::Risk { env: env(&b, "00u3ana"), level: RiskLevel::None, category: RiskCategory::None };
+    assert_eq!(send(&app, "POST", "/v1/staff/risk", None, signed(&b, forged)).await.0, StatusCode::FORBIDDEN);
+    advance(121);
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u3ana", Some("soc-key"), Value::Null).await;
+    assert_eq!((r["claim"].as_str(), r.get("level")), (Some("expired"), None));
+}
+
+#[tokio::test]
+async fn off_unless_configured_and_keys_survive_a_restart() {
+    let _g = SERIAL.lock().await;
+    let off = router(state(false));
+    assert_eq!(
+        send(&off, "POST", "/v1/staff/challenge", Some("hd-key"), json!({"user": "00u1pat"})).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(send(&off, "POST", "/v1/staff/approve", None, json!({})).await.0, StatusCode::NOT_FOUND);
+
+    let s = state(true);
+    let app = router(s.clone());
+    let (_, kp) = enroll(&app, "00u5kim", KeyStore::Strongbox).await;
+    let saved = s.export_state();
+    assert!(saved["staff_keys"].as_object().unwrap().contains_key(&kp.public.id));
+    let s2 = state(true);
+    s2.import_state(saved.clone());
+    let app2 = router(s2);
+    let c = challenge(&app2, "00u5kim").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    assert_eq!(
+        answer(&app2, &kp, "00u5kim", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await,
+        StatusCode::OK
+    );
+    assert_eq!(result(&app2, &c).await["status"], "verified");
+}

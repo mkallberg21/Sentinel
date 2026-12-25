@@ -93,6 +93,16 @@ struct Args {
     /// key file once the service has started.
     #[arg(long, requires = "state_key_file")]
     previous_state_key_file: Option<String>,
+    /// Workforce edition: run as this staff tenant (the company directory's tenant id), so the
+    /// `/v1/staff/...` routes answer. Off by default.
+    #[arg(long, requires = "staff_audience")]
+    staff_tenant: Option<String>,
+    /// The audience employee devices name in their statements (this service's id).
+    #[arg(long, requires = "staff_tenant")]
+    staff_audience: Option<String>,
+    /// Accept employee device keys that are not in secure hardware (test devices only).
+    #[arg(long, requires = "staff_tenant")]
+    staff_allow_software_keys: bool,
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: String,
 }
@@ -204,6 +214,13 @@ async fn main() {
     }
     if let Some(f) = &a.security_log {
         s = s.with_security_log(f.into());
+    }
+    if let (Some(tenant), Some(audience)) = (a.staff_tenant.clone(), a.staff_audience.clone()) {
+        s = s.with_staff(sentinel_beacon_svc::staff::Config {
+            tenant,
+            audience,
+            hardware_only: !a.staff_allow_software_keys,
+        });
     }
     if let Some(f) = &a.lookup_key_file {
         s = s.with_lookup_key_file(std::path::Path::new(f)).unwrap_or_else(|e| {
