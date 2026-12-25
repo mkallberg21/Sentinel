@@ -17,6 +17,8 @@
 //!   reason code, or pending.
 //! * `POST /v1/staff/payment` (no API key) and `GET /v1/staff/payment/{case}` (scope
 //!   `payments`): signed verifications of a payment case, with the approvers' device key ids.
+//! * `GET /v1/staff/report` (scope `report`): monthly aggregate counts (W15,
+//!   [`crate::staff_report`]).
 //! * `GET /v1/staff/console` (no API key): the help desk page (W8), which asks the agent for
 //!   the help desk key and calls the routes above from the browser.
 //! * `POST /v1/staff/risk` (no API key) and `GET /v1/staff/risk/{user}` (scope `risk`): the
@@ -60,6 +62,24 @@ pub struct Config {
     pub audience: String,
     /// Refuse device keys that are not in secure hardware.
     pub hardware_only: bool,
+    /// Report periods (decision 4): monthly unless a company of 200 or more chose weekly.
+    pub report_period: crate::staff_report::Period,
+    /// Staff the company has, as it states it; decides whether weekly reports are allowed.
+    pub staff_count: u32,
+}
+
+impl Config {
+    /// Refuse settings the design does not allow (weekly reports below 200 staff).
+    pub fn check(self) -> Result<Self, String> {
+        use crate::staff_report::{Period, WEEKLY_FROM_STAFF};
+        if self.report_period == Period::Weekly && self.staff_count < WEEKLY_FROM_STAFF {
+            return Err(format!(
+                "weekly staff reports need {WEEKLY_FROM_STAFF} staff or more ({} given); monthly reports keep small teams' counts from showing one person",
+                self.staff_count
+            ));
+        }
+        Ok(self)
+    }
 }
 
 /// A registered employee device key (saved with the service state).
@@ -158,6 +178,7 @@ pub struct Staff {
     nonces: NonceLog,
     payments: HashMap<String, Vec<PaymentCheck>>,
     risk: HashMap<String, RiskView>,
+    pub(crate) stats: crate::staff_report::StaffStats,
 }
 
 fn within_hour(v: &mut Vec<u64>, t: u64) -> usize {
@@ -215,6 +236,7 @@ fn check(s: &AppState, scope: Scope, event: &str, body: &[u8]) -> Result<(Statem
             if r != Refusal::Replayed {
                 g.staff.bad.entry(key_id).or_default().push(t);
             }
+            g.staff.stats.bump(t, "statements_refused");
             security_event(&g, &format!("{event}_{}", r.as_str().replace('-', "_")), WHO, scope, StatusCode::FORBIDDEN);
             Err(StatusCode::FORBIDDEN)
         }
@@ -259,6 +281,7 @@ pub async fn it_code(
     }
     let expires_at = t + IT_CODE_TTL_SECS;
     g.staff.it_codes.insert(code.clone(), ItCode { user: r.user.clone(), expires_at });
+    g.staff.stats.bump(t, "it_codes_issued");
     if let Some(a) = g.audit.as_mut() {
         a.record(t, &who, Scope::Helpdesk, Some(&r.user), 200);
     }
@@ -300,7 +323,9 @@ pub async fn register(State(s): State<AppState>, body: axum::body::Bytes) -> Res
         });
     if replaced > 0 {
         security_event(&g, "staff_key_replaced", WHO, Scope::Helpdesk, StatusCode::OK);
+        g.staff.stats.bump(t, "devices_replaced");
     }
+    g.staff.stats.bump(t, "devices_registered");
     g.staff.keys.insert(
         key.id.clone(),
         StaffKey {
@@ -344,6 +369,7 @@ pub async fn revoke(
     };
     k.registered.revoked = true;
     let user = k.registered.user.clone();
+    g.staff.stats.bump(t, "devices_revoked");
     if let Some(a) = g.audit.as_mut() {
         a.record(t, &who, Scope::Helpdesk, Some(&user), 200);
     }
@@ -409,6 +435,10 @@ pub async fn start(
         answered_at: None,
     };
     let resp = view(&id, &c);
+    g.staff.stats.bump(t, "helpdesk_checks_started");
+    if !has_key {
+        g.staff.stats.bump(t, "helpdesk_no_enrolled_device");
+    }
     g.staff.challenges.insert(id.clone(), c);
     g.staff.order.push_back(id);
     while g.staff.order.len() > KEPT {
@@ -479,6 +509,20 @@ pub async fn approve(State(s): State<AppState>, body: axum::body::Bytes) -> Resu
     c.reason = reason;
     c.answered_at = Some(t);
     let user = c.user.clone();
+    // an answer can only verify or end in one of these reasons; no-enrolled-device is counted
+    // at the start and no-answer is the difference between started and answered checks
+    let counter = match reason {
+        None => Some("helpdesk_verified"),
+        Some(Reason::Declined) => Some("helpdesk_declined"),
+        Some(Reason::SomeoneCalledMe) => Some("helpdesk_someone_called_me"),
+        Some(Reason::WrongCode) => Some("helpdesk_wrong_code"),
+        Some(Reason::WrongEmployee) => Some("helpdesk_wrong_employee"),
+        Some(Reason::DeviceAtRisk) => Some("helpdesk_device_at_risk"),
+        Some(Reason::NoEnrolledDevice | Reason::NoAnswer) => None,
+    };
+    if let Some(c) = counter {
+        g.staff.stats.bump(t, c);
+    }
     match reason {
         Some(Reason::WrongEmployee) => {
             security_event(&g, "staff_check_wrong_employee", WHO, Scope::Helpdesk, StatusCode::OK)
@@ -537,6 +581,10 @@ pub async fn post_payment(State(s): State<AppState>, body: axum::body::Bytes) ->
     if result == PaymentResult::NotVerified {
         security_event(&g, "staff_payment_not_verified", WHO, Scope::Payments, StatusCode::OK);
     }
+    g.staff.stats.bump(
+        t,
+        if result == PaymentResult::Verified { "payment_checks_verified" } else { "payment_checks_not_verified" },
+    );
     if let Some(a) = g.audit.as_mut() {
         a.record(t, WHO, Scope::Payments, Some(&env.user), 200);
     }
@@ -571,6 +619,14 @@ pub async fn post_risk(State(s): State<AppState>, body: axum::body::Bytes) -> Re
     if level == RiskLevel::High {
         security_event(&g, "staff_risk_high", WHO, Scope::Risk, StatusCode::OK);
     }
+    g.staff.stats.bump(
+        t,
+        match level {
+            RiskLevel::None => "risk_claims_none",
+            RiskLevel::Elevated => "risk_claims_elevated",
+            RiskLevel::High => "risk_claims_high",
+        },
+    );
     g.staff.risk.insert(
         env.user.clone(),
         RiskView {
@@ -613,6 +669,37 @@ pub async fn get_risk(
     drop(g);
     log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
     Ok(Json(v))
+}
+
+/// `GET /v1/staff/report?periods=N` (scope `report`): aggregate counts per completed period
+/// ([`crate::staff_report`]), no per-employee rows, counts of 1 to 4 suppressed.
+pub async fn report(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    axum::extract::RawQuery(raw): axum::extract::RawQuery,
+) -> Result<Json<crate::staff_report::Report>, StatusCode> {
+    let cfg = config(&s)?;
+    let who = authorize(&s, &h, Scope::Report)?;
+    let mut n = 3u64;
+    for pair in raw.as_deref().unwrap_or("").split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("periods", v)) => {
+                n = v
+                    .parse()
+                    .ok()
+                    .filter(|d| (1..=crate::staff_report::KEPT_MONTHS).contains(d))
+                    .ok_or(StatusCode::BAD_REQUEST)?
+            }
+            _ => return Err(StatusCode::BAD_REQUEST),
+        }
+    }
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let r = g.staff.stats.report(&cfg.tenant, t, n);
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Report, None, 200);
+    }
+    Ok(Json(r))
 }
 
 // ------------------------------------------------------------------ help desk page (W8)

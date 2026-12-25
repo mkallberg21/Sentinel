@@ -54,6 +54,7 @@ pub mod member_verify;
 pub mod sealed_state;
 pub mod signal;
 pub mod staff;
+pub mod staff_report;
 pub mod stats;
 pub mod tenants;
 
@@ -351,7 +352,11 @@ impl AppState {
 
     /// Run as a workforce staff tenant ([`staff`]): the staff routes answer only after this.
     pub fn with_staff(self, c: staff::Config) -> Self {
-        self.lock().staff.config = Some(c);
+        {
+            let mut g = self.lock();
+            g.staff.stats.period = c.report_period;
+            g.staff.config = Some(c);
+        }
         self
     }
 
@@ -1153,6 +1158,7 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/staff/payment/{case}", get(staff::get_payment))
         .route("/v1/staff/risk", post(staff::post_risk).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/staff/risk/{user}", get(staff::get_risk))
+        .route("/v1/staff/report", get(staff::report))
         .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
