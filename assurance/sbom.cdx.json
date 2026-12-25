@@ -3040,9 +3040,9 @@
      "value": "Cargo.toml"
     }
    ],
-   "purl": "pkg:cargo/fips204@0.5.1",
+   "purl": "pkg:cargo/fips204@0.5.2",
    "type": "library",
-   "version": "0.5.1"
+   "version": "0.5.2"
   },
   {
    "licenses": [
