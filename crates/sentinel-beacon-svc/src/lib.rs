@@ -1159,6 +1159,12 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/staff/risk", post(staff::post_risk).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/staff/risk/{user}", get(staff::get_risk))
         .route("/v1/staff/report", get(staff::report))
+        .route(
+            "/v1/staff/security-report",
+            post(staff::post_security_report).layer(axum::extract::DefaultBodyLimit::max(96 * 1024)),
+        )
+        .route("/v1/staff/security-reports", get(staff::get_security_reports))
+        .route("/v1/staff/security-reports/{id}/attachment", get(staff::get_report_attachment))
         .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))
