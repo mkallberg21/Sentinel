@@ -735,6 +735,33 @@ pub fn account_check_report(answers_json: String) -> Result<String, SentinelErro
     sentinel_shield::accounts::report_json(&answers_json).map_err(|detail| SentinelError::BadInput { detail })
 }
 
+/// Change order 3: the six hash characters an email or phone breach check sends
+/// (`GET /v1/exposure/range/{prefix}`, through the oblivious relay). `kind` is "email" or
+/// "phone". The identifier itself never leaves the device.
+#[uniffi::export]
+pub fn exposure_prefix(kind: String, value: String) -> Result<String, SentinelError> {
+    let mut value = value;
+    let k = sentinel_shield::exposure::Kind::parse(&kind)
+        .ok_or_else(|| SentinelError::BadInput { detail: "kind is email or phone".into() })?;
+    let q = sentinel_shield::exposure::ExposureQuery::new(k, &value);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut value);
+    q.map(|q| q.prefix).ok_or_else(|| SentinelError::BadInput { detail: format!("not a valid {kind}") })
+}
+
+/// In how many known breaches the email or phone number appears, matched on the device
+/// against the range the service returned: `{"breaches": n, "verdict": "..."}`.
+#[uniffi::export]
+pub fn exposure_check(kind: String, value: String, range: String) -> Result<String, SentinelError> {
+    let mut value = value;
+    let k = sentinel_shield::exposure::Kind::parse(&kind)
+        .ok_or_else(|| SentinelError::BadInput { detail: "kind is email or phone".into() })?;
+    let q = sentinel_shield::exposure::ExposureQuery::new(k, &value);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut value);
+    let q = q.ok_or_else(|| SentinelError::BadInput { detail: format!("not a valid {kind}") })?;
+    let n = q.breaches(&range);
+    Ok(serde_json::json!({"breaches": n, "verdict": sentinel_shield::exposure::verdict(k, n)}).to_string())
+}
+
 /// The registrable domain of a web address (what domain-age lookups and reports use).
 #[uniffi::export]
 pub fn site_of(url: String) -> Option<String> {

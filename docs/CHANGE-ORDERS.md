@@ -8,7 +8,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 |---|---|---|---|---|---|
 | CO-1 | New scam sites in minutes | not started | | phishing feed licences | 12 Feb 2027 |
 | CO-2 | Gmail and Outlook on Android | not started | | Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
-| CO-3 | Breach exposure check (email and phone) | not started | | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
+| CO-3 | Breach exposure check (email and phone) | building (branch `co-3-exposure-check`); release switch off | prefix-only lookup tested against test data | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
 | CO-4 | Account security check | building (branch `co-4-account-check`) | see below | none | 22 Jan 2027 |
 | CO-5 | Credit monitoring and data broker removal, by referral | not started | | partner agreement | 15 Jan 2027 |
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
@@ -70,4 +70,18 @@ The institution's app asks before a payment: `transferCheck(payee)` on Android (
 | The answer reveals nothing beyond yes or no | met in tests | `transfer_check_answers_yes_or_no_with_fixed_signals`: the whole answer compared byte for byte; an unknown snapshot field is refused |
 | The check works in a sample banking app on both platforms | not built | sample app with a pause screen still to do; iPhone tests (`TransferCheckTests`) run only on CI |
 | Pilot institution's own app | waiting | a pilot institution |
+
+## CO-3 Breach exposure check
+
+The member taps Check me with an email address or phone number. It is normalised (lower-case email; phone digits with country code) and hashed with SHA-256 on the device; only the first 6 of 64 hex characters are sent, through the Sentinel service and the oblivious relay. The service answers every breached hash in that range, padded to 64 lines so the size reveals nothing, and the match and the advice happen on the device. Run only when the member taps; never in the background.
+
+- Shared rules: `crates/sentinel-shield/src/exposure.rs`; FFI `exposure_prefix`, `exposure_check`.
+- Service: `GET /v1/exposure/range/{prefix}` (`with_exposure_ranges`), enabled with `--exposure-test-file`. **Test data only** until a licensed source is signed; the hash format must then be matched to the provider's.
+- Android: "Has my email or phone number leaked?" in Device safety, hidden while `ReleaseSwitches.EXPOSURE_CHECK` is false. iPhone and desktop screens: still to do.
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| Only the hash prefix leaves the device | met in tests; network capture on a phone: GAP (CO-14 traffic review) | `only_six_characters_leave_and_the_match_is_local` (shield); `exposure_range_is_padded_and_matched_on_the_device` (service: fixed 64-line answers, bad prefixes refused) |
+| Known test accounts are found and unknown ones are not | met against test data | same tests: 3 breaches for the test email, 1 for the test phone, 0 for a control address |
+| Licensed data source | waiting | a breach data licence that allows partial-hash email and phone lookups (VERIFY provider and terms) |
 
