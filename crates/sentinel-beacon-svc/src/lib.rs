@@ -53,6 +53,7 @@ pub mod hsm;
 pub mod member_verify;
 pub mod sealed_state;
 pub mod signal;
+pub mod staff;
 pub mod stats;
 pub mod tenants;
 
@@ -78,9 +79,15 @@ pub enum Scope {
     Signal,
     /// Daily aggregate counts for the institution's monitoring, `GET /v1/report` ([`stats`]).
     Report,
+    /// Workforce edition: the help desk's employee checks and IT device enrollment ([`staff`]).
+    Helpdesk,
+    /// Workforce edition: finance reads payment checks ([`staff`]).
+    Payments,
+    /// Workforce edition: the security team reads employee risk claims ([`staff`]).
+    Risk,
 }
 
-pub const ALL_SCOPES: [Scope; 10] = [
+pub const ALL_SCOPES: [Scope; 13] = [
     Scope::Enroll,
     Scope::Unenroll,
     Scope::Contacts,
@@ -91,6 +98,9 @@ pub const ALL_SCOPES: [Scope; 10] = [
     Scope::Report,
     Scope::MemberVerify,
     Scope::Signal,
+    Scope::Helpdesk,
+    Scope::Payments,
+    Scope::Risk,
 ];
 
 impl Scope {
@@ -106,6 +116,9 @@ impl Scope {
             Scope::Report => "report",
             Scope::MemberVerify => "member_verify",
             Scope::Signal => "signal",
+            Scope::Helpdesk => "helpdesk",
+            Scope::Payments => "payments",
+            Scope::Risk => "risk",
         }
     }
 }
@@ -167,6 +180,8 @@ pub struct Inner {
     stats: std::cell::RefCell<stats::Stats>,
     /// Caller verification: device keys and open challenges ([`member_verify`]).
     verify: member_verify::Verifications,
+    /// Workforce edition staff routes ([`staff`]); off unless [`AppState::with_staff`].
+    staff: staff::Staff,
     /// Request nonces of accepted Sentinel Signals, until they expire ([`signal`]).
     signals_seen: HashMap<String, u64>,
     /// Where the state is saved after every change ([`AppState::with_state_store`]).
@@ -239,6 +254,7 @@ impl AppState {
             agents: HashMap::new(),
             stats: Default::default(),
             verify: member_verify::Verifications::default(),
+            staff: staff::Staff::default(),
             signals_seen: HashMap::new(),
             state_store: None,
             clock,
@@ -331,6 +347,12 @@ impl AppState {
     pub fn with_alerts_file(self, f: std::path::PathBuf) -> Result<Self, String> {
         self.lock().alerts.open(f)?;
         Ok(self)
+    }
+
+    /// Run as a workforce staff tenant ([`staff`]): the staff routes answer only after this.
+    pub fn with_staff(self, c: staff::Config) -> Self {
+        self.lock().staff.config = Some(c);
+        self
     }
 
     /// Caller verification policy (cooling period for new device keys, hardware keys only).
@@ -452,6 +474,7 @@ impl AppState {
         let mut v = serde_json::json!({
             "phones": phones,
             "device_keys": &g.verify.keys,
+            "staff_keys": &g.staff.keys,
         });
         v["customers"] = serde_json::Value::Object(customers);
         if !g.lookup_key_external {
@@ -599,6 +622,9 @@ impl AppState {
         }
         if let Ok(k) = serde_json::from_value::<HashMap<String, member_verify::DeviceKey>>(v["device_keys"].clone()) {
             g.verify.keys = k;
+        }
+        if let Ok(k) = serde_json::from_value::<HashMap<String, staff::StaffKey>>(v["staff_keys"].clone()) {
+            g.staff.keys = k;
         }
         if let Ok(p) = serde_json::from_value::<HashMap<String, Vec<String>>>(v["phones"].clone()) {
             for (h, refs) in p {
@@ -1114,6 +1140,16 @@ pub fn router(s: AppState) -> Router {
             post(member_verify::post_answer).layer(axum::extract::DefaultBodyLimit::max(4096)),
         )
         .route("/v1/member-verify/{id}", get(member_verify::status))
+        .route("/v1/staff/it-code", post(staff::it_code))
+        .route("/v1/staff/register", post(staff::register).layer(axum::extract::DefaultBodyLimit::max(65536)))
+        .route("/v1/staff/revoke", post(staff::revoke))
+        .route("/v1/staff/challenge", post(staff::start))
+        .route("/v1/staff/challenge/{id}", get(staff::status))
+        .route("/v1/staff/approve", post(staff::approve).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/v1/staff/payment", post(staff::post_payment).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/v1/staff/payment/{case}", get(staff::get_payment))
+        .route("/v1/staff/risk", post(staff::post_risk).layer(axum::extract::DefaultBodyLimit::max(4096)))
+        .route("/v1/staff/risk/{user}", get(staff::get_risk))
         .route("/v1/signal/check", post(signal::check).layer(axum::extract::DefaultBodyLimit::max(8192)))
         .route("/v1/pause", post(pause))
         .route("/v1/beacon", get(beacon))

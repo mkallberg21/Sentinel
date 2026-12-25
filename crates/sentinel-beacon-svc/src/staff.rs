@@ -1,0 +1,614 @@
+//! The workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md D2, 6.2, 6.3, 9.3;
+//! Phase 1 item W7): the help desk verifies a caller who claims to be an employee, finance
+//! records payment and bank-detail change checks, and the security team reads short-lived risk
+//! claims. Every statement from an employee's device is signed by its device-bound key and
+//! checked by [`sentinel_trust::devicekey`].
+//!
+//! * `POST /v1/staff/it-code` (scope `helpdesk`): a one-time enrollment code for an employee,
+//!   given to them in person or through a channel IT already trusts.
+//! * `POST /v1/staff/register` (no API key; the employee's app): register the device key,
+//!   with the IT code. A new key for the same employee replaces the old one.
+//! * `POST /v1/staff/revoke` (scope `helpdesk`): revoke a device key (lost or replaced phone).
+//! * `POST /v1/staff/challenge` (scope `helpdesk`): the agent's screen starts a check for an
+//!   employee and reads its six digits to the caller, or gets NOT VERIFIED
+//!   `no-enrolled-device` at once.
+//! * `POST /v1/staff/approve` (no API key; the employee's app): the signed answer.
+//! * `GET /v1/staff/challenge/{id}` (scope `helpdesk`): VERIFIED, NOT VERIFIED with one
+//!   reason code, or pending.
+//! * `POST /v1/staff/payment` (no API key) and `GET /v1/staff/payment/{case}` (scope
+//!   `payments`): signed verifications of a payment case, with the approvers' device key ids.
+//! * `POST /v1/staff/risk` (no API key) and `GET /v1/staff/risk/{user}` (scope `risk`): the
+//!   employee device's latest risk claim; with none live the answer says `expired` or
+//!   `no-claim` and carries no level, because a missing claim is not "no risk" (WT-6).
+//!
+//! Pull only (D4): nothing is pushed to a device, and the service never picks a device to
+//! contact; the employee's app sends each statement when the employee acts. Nothing here
+//! carries message content, numbers, links or app names: the statements have closed forms.
+//! The routes answer 404 until the service is configured as a staff tenant
+//! ([`crate::AppState::with_staff`]). State: device keys are saved with the service state;
+//! codes, challenges, payment checks and risk claims are kept in memory only (GAP for a
+//! multi-instance service).
+
+use crate::{authorize, log, security_event, AppState, Scope};
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use sentinel_trust::devicekey::{
+    self as dk, ApprovalDecision, DeviceState, KeyStore, NonceLog, PaymentResult, Refusal, RiskCategory, RiskLevel,
+    Signed, Statement,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
+
+/// How long a help-desk code may be answered.
+pub const CODE_TTL_SECS: u64 = 120;
+/// How long an IT enrollment code lives.
+pub const IT_CODE_TTL_SECS: u64 = 600;
+pub const CHALLENGES_PER_USER_PER_HOUR: usize = 10;
+pub const IT_CODES_PER_USER_PER_HOUR: usize = 5;
+/// Refused statements from one device key in an hour before it is refused outright.
+pub const BAD_PER_KEY_PER_HOUR: usize = 5;
+pub const KEPT: usize = 50_000;
+
+/// How this service runs as a staff tenant.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub tenant: String,
+    /// The audience employee devices name in every statement (this service's id).
+    pub audience: String,
+    /// Refuse device keys that are not in secure hardware.
+    pub hardware_only: bool,
+}
+
+/// A registered employee device key (saved with the service state).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StaffKey {
+    pub registered: dk::Registered,
+    pub registered_at: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Pending,
+    Verified,
+    NotVerified,
+}
+
+/// Why a help-desk check did not verify. Every NOT VERIFIED carries exactly one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reason {
+    /// The employee has no registered device key: verify another way.
+    NoEnrolledDevice,
+    /// No answer before the code expired.
+    NoAnswer,
+    /// The employee declined.
+    Declined,
+    /// The employee says someone called them and asked for this: treat the caller as an
+    /// attacker relaying a takeover.
+    SomeoneCalledMe,
+    /// The digits entered were not the ones read out.
+    WrongCode,
+    /// The answer came from a device key registered to another employee.
+    WrongEmployee,
+    /// The device reported a remote-access tool or screen sharing active when it answered.
+    DeviceAtRisk,
+}
+
+struct Challenge {
+    user: String,
+    code: String,
+    issued_at: u64,
+    status: Status,
+    reason: Option<Reason>,
+    answered_at: Option<u64>,
+}
+
+struct ItCode {
+    user: String,
+    expires_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PaymentCheck {
+    pub entry: String,
+    pub result: PaymentResult,
+    pub device_key: String,
+    pub user: String,
+    pub at: u64,
+}
+
+/// Whether a risk answer comes from a live claim. A missing or expired claim is never "no
+/// risk" (design WT-6): the receiver decides what to do without one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClaimState {
+    Live,
+    Expired,
+    NoClaim,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RiskView {
+    pub user: String,
+    pub claim: ClaimState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<RiskLevel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<RiskCategory>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<u64>,
+}
+
+#[derive(Default)]
+pub struct Staff {
+    pub config: Option<Config>,
+    pub(crate) keys: HashMap<String, StaffKey>,
+    it_codes: HashMap<String, ItCode>,
+    challenges: HashMap<String, Challenge>,
+    order: VecDeque<String>,
+    started: HashMap<String, Vec<u64>>,
+    it_issued: HashMap<String, Vec<u64>>,
+    bad: HashMap<String, Vec<u64>>,
+    nonces: NonceLog,
+    payments: HashMap<String, Vec<PaymentCheck>>,
+    risk: HashMap<String, RiskView>,
+}
+
+fn within_hour(v: &mut Vec<u64>, t: u64) -> usize {
+    v.retain(|x| *x + 3600 > t);
+    v.len()
+}
+
+fn random_digits(n: u32) -> String {
+    let mut b = [0u8; 8];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+    format!("{:0w$}", u64::from_be_bytes(b) % 10u64.pow(n), w = n as usize)
+}
+
+fn random_id() -> String {
+    let mut b = [0u8; 16];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+    hex::encode(b)
+}
+
+fn user_ok(u: &str) -> bool {
+    !u.is_empty() && u.len() <= 128 && u.bytes().all(|b| b.is_ascii_alphanumeric() || b"._@:/-".contains(&b))
+}
+
+fn settle(c: &mut Challenge, t: u64) {
+    if c.status == Status::Pending && t >= c.issued_at + CODE_TTL_SECS {
+        c.status = Status::NotVerified;
+        c.reason = Some(Reason::NoAnswer);
+    }
+}
+
+/// The staff config, or 404 when this service is not a staff tenant.
+fn config(s: &AppState) -> Result<Config, StatusCode> {
+    s.lock().staff.config.clone().ok_or(StatusCode::NOT_FOUND)
+}
+
+/// Verify a statement from an employee device; a refusal is a security event and 403.
+fn check(s: &AppState, scope: Scope, event: &str, body: &[u8]) -> Result<(Statement, u64), StatusCode> {
+    const WHO: &str = "staff-app";
+    let cfg = config(s)?;
+    let signed: Signed = serde_json::from_slice(body).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let key_id = signed.statement.envelope().device_key.clone();
+    if within_hour(g.staff.bad.entry(key_id.clone()).or_default(), t) >= BAD_PER_KEY_PER_HOUR {
+        security_event(&g, "staff_statement_limit", WHO, scope, StatusCode::TOO_MANY_REQUESTS);
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    let expect = dk::Expect { tenant: &cfg.tenant, audience: &cfg.audience, hardware_only: cfg.hardware_only };
+    let staff = &mut g.staff;
+    let keys = &staff.keys;
+    let lookup = |id: &str| keys.get(id).map(|k| k.registered.clone());
+    match dk::verify(&signed, &expect, &lookup, &mut staff.nonces, t) {
+        Ok(st) => Ok((st, t)),
+        Err(r) => {
+            if r != Refusal::Replayed {
+                g.staff.bad.entry(key_id).or_default().push(t);
+            }
+            security_event(&g, &format!("{event}_{}", r.as_str().replace('-', "_")), WHO, scope, StatusCode::FORBIDDEN);
+            Err(StatusCode::FORBIDDEN)
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct UserReq {
+    pub user: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ItCodeResp {
+    pub code: String,
+    pub expires_at: u64,
+}
+
+/// `POST /v1/staff/it-code`: IT issues a one-time enrollment code for an employee.
+pub async fn it_code(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<ItCodeResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Helpdesk)?;
+    let r: UserReq = crate::parse(&s, &who, Scope::Helpdesk, &body)?;
+    if !user_ok(&r.user) {
+        log(&s, &who, Scope::Helpdesk, None, StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let mut g = s.lock();
+    let t = (g.clock)();
+    if within_hour(g.staff.it_issued.entry(r.user.clone()).or_default(), t) >= IT_CODES_PER_USER_PER_HOUR {
+        security_event(&g, "staff_it_code_limit", &who, Scope::Helpdesk, StatusCode::TOO_MANY_REQUESTS);
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    g.staff.it_issued.entry(r.user.clone()).or_default().push(t);
+    g.staff.it_codes.retain(|_, c| c.expires_at > t);
+    let mut code = random_digits(8);
+    while g.staff.it_codes.contains_key(&code) {
+        code = random_digits(8);
+    }
+    let expires_at = t + IT_CODE_TTL_SECS;
+    g.staff.it_codes.insert(code.clone(), ItCode { user: r.user.clone(), expires_at });
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Helpdesk, Some(&r.user), 200);
+    }
+    Ok(Json(ItCodeResp { code, expires_at }))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct RegisterResp {
+    pub registered: bool,
+    pub store: KeyStore,
+}
+
+/// `POST /v1/staff/register`: the employee's app registers its device key with an IT code.
+pub async fn register(State(s): State<AppState>, body: axum::body::Bytes) -> Result<Json<RegisterResp>, StatusCode> {
+    const WHO: &str = "staff-app";
+    let (st, t) = check(&s, Scope::Helpdesk, "staff_register", &body)?;
+    let Statement::Registration { env, public_sec1, store, it_code, .. } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    let ok = it_code
+        .as_deref()
+        .and_then(|c| g.staff.it_codes.get(c))
+        .is_some_and(|c| c.user == env.user && c.expires_at > t);
+    if !ok {
+        security_event(&g, "staff_register_no_code", WHO, Scope::Helpdesk, StatusCode::FORBIDDEN);
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if let Some(c) = it_code.as_deref() {
+        g.staff.it_codes.remove(c);
+    }
+    let b = hex::decode(&public_sec1).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or(StatusCode::BAD_REQUEST)?;
+    // one active device per employee in Phase 1: a new key retires the old one
+    let replaced =
+        g.staff.keys.values_mut().filter(|k| k.registered.user == env.user && !k.registered.revoked).fold(0, |n, k| {
+            k.registered.revoked = true;
+            n + 1
+        });
+    if replaced > 0 {
+        security_event(&g, "staff_key_replaced", WHO, Scope::Helpdesk, StatusCode::OK);
+    }
+    g.staff.keys.insert(
+        key.id.clone(),
+        StaffKey {
+            registered: dk::Registered { key, user: env.user.clone(), store, revoked: false },
+            registered_at: t,
+        },
+    );
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Helpdesk, Some(&env.user), 200);
+    }
+    drop(g);
+    crate::saved_or_503(&s, WHO, Scope::Helpdesk)?;
+    Ok(Json(RegisterResp { registered: true, store }))
+}
+
+#[derive(Deserialize)]
+pub struct RevokeReq {
+    pub device_key: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct RevokeResp {
+    pub revoked: bool,
+}
+
+/// `POST /v1/staff/revoke`: IT revokes a device key.
+pub async fn revoke(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<RevokeResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Helpdesk)?;
+    let r: RevokeReq = crate::parse(&s, &who, Scope::Helpdesk, &body)?;
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let Some(k) = g.staff.keys.get_mut(&r.device_key) else {
+        drop(g);
+        log(&s, &who, Scope::Helpdesk, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    k.registered.revoked = true;
+    let user = k.registered.user.clone();
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Helpdesk, Some(&user), 200);
+    }
+    drop(g);
+    crate::saved_or_503(&s, &who, Scope::Helpdesk)?;
+    Ok(Json(RevokeResp { revoked: true }))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ChallengeResp {
+    pub id: String,
+    pub status: Status,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Reason>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub answered_after_secs: Option<u64>,
+}
+
+fn view(id: &str, c: &Challenge) -> ChallengeResp {
+    let pending = c.status == Status::Pending;
+    ChallengeResp {
+        id: id.to_string(),
+        status: c.status,
+        code: pending.then(|| c.code.clone()),
+        expires_at: pending.then_some(c.issued_at + CODE_TTL_SECS),
+        reason: c.reason,
+        answered_after_secs: c.answered_at.map(|a| a - c.issued_at),
+    }
+}
+
+/// `POST /v1/staff/challenge`: the help desk starts a check for an employee.
+pub async fn start(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<ChallengeResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Helpdesk)?;
+    let r: UserReq = crate::parse(&s, &who, Scope::Helpdesk, &body)?;
+    if !user_ok(&r.user) {
+        log(&s, &who, Scope::Helpdesk, None, StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let mut g = s.lock();
+    let t = (g.clock)();
+    if within_hour(g.staff.started.entry(r.user.clone()).or_default(), t) >= CHALLENGES_PER_USER_PER_HOUR {
+        security_event(&g, "staff_challenge_limit", &who, Scope::Helpdesk, StatusCode::TOO_MANY_REQUESTS);
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    g.staff.started.entry(r.user.clone()).or_default().push(t);
+    let has_key = g.staff.keys.values().any(|k| k.registered.user == r.user && !k.registered.revoked);
+    let id = random_id();
+    let c = Challenge {
+        user: r.user.clone(),
+        code: random_digits(6),
+        issued_at: t,
+        status: if has_key { Status::Pending } else { Status::NotVerified },
+        reason: (!has_key).then_some(Reason::NoEnrolledDevice),
+        answered_at: None,
+    };
+    let resp = view(&id, &c);
+    g.staff.challenges.insert(id.clone(), c);
+    g.staff.order.push_back(id);
+    while g.staff.order.len() > KEPT {
+        if let Some(old) = g.staff.order.pop_front() {
+            g.staff.challenges.remove(&old);
+        }
+    }
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Helpdesk, Some(&r.user), 200);
+    }
+    Ok(Json(resp))
+}
+
+/// `GET /v1/staff/challenge/{id}`: the help desk reads the result.
+pub async fn status(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<ChallengeResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Helpdesk)?;
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let Some(c) = g.staff.challenges.get_mut(&id) else {
+        drop(g);
+        log(&s, &who, Scope::Helpdesk, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    settle(c, t);
+    Ok(Json(view(&id, c)))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Received {
+    pub received: bool,
+}
+
+/// `POST /v1/staff/approve`: the employee's signed answer to a help-desk check.
+pub async fn approve(State(s): State<AppState>, body: axum::body::Bytes) -> Result<Json<Received>, StatusCode> {
+    const WHO: &str = "staff-app";
+    let (st, t) = check(&s, Scope::Helpdesk, "staff_approve", &body)?;
+    let Statement::Approval { env, challenge, code, decision, device_state } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    let Some(c) = g.staff.challenges.get_mut(&challenge) else {
+        drop(g);
+        log(&s, WHO, Scope::Helpdesk, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    settle(c, t);
+    if c.status != Status::Pending {
+        return Err(StatusCode::CONFLICT);
+    }
+    let reason = if c.user != env.user {
+        Some(Reason::WrongEmployee)
+    } else if c.code != code {
+        Some(Reason::WrongCode)
+    } else {
+        match decision {
+            ApprovalDecision::Decline => Some(Reason::Declined),
+            ApprovalDecision::SomeoneCalledMe => Some(Reason::SomeoneCalledMe),
+            ApprovalDecision::Approve if device_state != DeviceState::Ok => Some(Reason::DeviceAtRisk),
+            ApprovalDecision::Approve => None,
+        }
+    };
+    c.status = if reason.is_some() { Status::NotVerified } else { Status::Verified };
+    c.reason = reason;
+    c.answered_at = Some(t);
+    let user = c.user.clone();
+    match reason {
+        Some(Reason::WrongEmployee) => {
+            security_event(&g, "staff_check_wrong_employee", WHO, Scope::Helpdesk, StatusCode::OK)
+        }
+        Some(Reason::SomeoneCalledMe) => {
+            security_event(&g, "staff_check_relay_reported", WHO, Scope::Helpdesk, StatusCode::OK)
+        }
+        Some(Reason::DeviceAtRisk) => {
+            security_event(&g, "staff_check_device_at_risk", WHO, Scope::Helpdesk, StatusCode::OK)
+        }
+        _ => {}
+    }
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Helpdesk, Some(&user), 200);
+    }
+    Ok(Json(Received { received: true }))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct PaymentResp {
+    pub case: String,
+    pub checks: Vec<PaymentCheck>,
+    /// Distinct device keys that recorded `verified` for this case.
+    pub verified_by: usize,
+    /// Whether any check said `not-verified`: hold the payment.
+    pub any_not_verified: bool,
+}
+
+fn payment_view(case: &str, v: &[PaymentCheck]) -> PaymentResp {
+    let mut keys: Vec<&str> =
+        v.iter().filter(|c| c.result == PaymentResult::Verified).map(|c| c.device_key.as_str()).collect();
+    keys.sort();
+    keys.dedup();
+    PaymentResp {
+        case: case.to_string(),
+        checks: v.to_vec(),
+        verified_by: keys.len(),
+        any_not_verified: v.iter().any(|c| c.result == PaymentResult::NotVerified),
+    }
+}
+
+/// `POST /v1/staff/payment`: an employee records a payment or bank-detail change check.
+pub async fn post_payment(State(s): State<AppState>, body: axum::body::Bytes) -> Result<Json<PaymentResp>, StatusCode> {
+    const WHO: &str = "staff-app";
+    let (st, t) = check(&s, Scope::Payments, "staff_payment", &body)?;
+    let Statement::Payment { env, case, entry, result } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    let v = g.staff.payments.entry(case.clone()).or_default();
+    if v.len() >= 20 {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    v.push(PaymentCheck { entry, result, device_key: env.device_key.clone(), user: env.user.clone(), at: t });
+    let resp = payment_view(&case, v);
+    if result == PaymentResult::NotVerified {
+        security_event(&g, "staff_payment_not_verified", WHO, Scope::Payments, StatusCode::OK);
+    }
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Payments, Some(&env.user), 200);
+    }
+    Ok(Json(resp))
+}
+
+/// `GET /v1/staff/payment/{case}`: finance reads the checks recorded for a case.
+pub async fn get_payment(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(case): Path<String>,
+) -> Result<Json<PaymentResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Payments)?;
+    let g = s.lock();
+    let Some(v) = g.staff.payments.get(&case) else {
+        drop(g);
+        log(&s, &who, Scope::Payments, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    Ok(Json(payment_view(&case, v)))
+}
+
+/// `POST /v1/staff/risk`: the employee device's risk claim, sent when its risk changes.
+pub async fn post_risk(State(s): State<AppState>, body: axum::body::Bytes) -> Result<Json<Received>, StatusCode> {
+    const WHO: &str = "staff-app";
+    let (st, t) = check(&s, Scope::Risk, "staff_risk", &body)?;
+    let Statement::Risk { env, level, category } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    if level == RiskLevel::High {
+        security_event(&g, "staff_risk_high", WHO, Scope::Risk, StatusCode::OK);
+    }
+    g.staff.risk.insert(
+        env.user.clone(),
+        RiskView {
+            user: env.user.clone(),
+            claim: ClaimState::Live,
+            level: Some(level),
+            category: Some(category),
+            device_key: Some(env.device_key.clone()),
+            expires_at: Some(env.expires_at),
+        },
+    );
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Risk, Some(&env.user), 200);
+    }
+    Ok(Json(Received { received: true }))
+}
+
+/// `GET /v1/staff/risk/{user}`: the employee's live risk claim, or `expired` / `no-claim`
+/// with no level (a missing claim is not "no risk").
+pub async fn get_risk(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(user): Path<String>,
+) -> Result<Json<RiskView>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Risk)?;
+    let g = s.lock();
+    let t = (g.clock)();
+    let v = match g.staff.risk.get(&user) {
+        Some(r) if r.expires_at.is_some_and(|e| e > t) => r.clone(),
+        found => RiskView {
+            user: user.clone(),
+            claim: if found.is_some() { ClaimState::Expired } else { ClaimState::NoClaim },
+            level: None,
+            category: None,
+            device_key: None,
+            expires_at: None,
+        },
+    };
+    drop(g);
+    log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
+    Ok(Json(v))
+}
