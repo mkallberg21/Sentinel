@@ -64,6 +64,20 @@ public enum DeviceSafety {
     }
     #endif
 
+    /// Change order 3: hidden in the app until a licensed breach data source serves the route.
+    public static let exposureCheckReleased = false
+
+    /// Has this email address or phone number been in a data breach? Only 6 of 64 hash
+    /// characters go to the Sentinel service; the match is made here.
+    public static func emailOrPhoneCheck(_ value: String, service: SentinelService) async throws -> String {
+        let kind = value.contains("@") ? "email" : "phone"
+        let prefix = try exposurePrefix(kind: kind, value: value)
+        let (code, range) = try await service.call("GET", "/v1/exposure/range/\(prefix)")
+        guard code == 200 else { return "Could not check: the service answered \(code)." }
+        let v = try JSONSerialization.jsonObject(with: Data(exposureCheck(kind: kind, value: value, range: range).utf8)) as! [String: Any]
+        return v["verdict"] as? String ?? ""
+    }
+
     /// Has this password been in a data breach? Only five hash characters go to the Sentinel
     /// service (and through the privacy relay when one is set); the match is made here.
     public static func passwordCheck(_ password: String, service: SentinelService) async throws -> String {

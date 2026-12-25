@@ -180,6 +180,25 @@ function acctDraw(r) {
   } catch (e) { $("acct-summary").textContent = String(e); }
 })();
 $("acct-open").addEventListener("click", () => $("acct-list").classList.toggle("hidden"));
+// Change order 3: shown only when this build switches it on.
+(async () => {
+  try {
+    const f = await invoke("released_features");
+    if (f.exposure_check) $("ex-box").classList.remove("hidden");
+  } catch (e) { /* older build: leave hidden */ }
+})();
+$("ex-go").addEventListener("click", async () => {
+  const out = $("ex-out");
+  const v = $("ex-in").value.trim();
+  if (!v) return;
+  out.className = "result";
+  out.textContent = "Checking...";
+  try {
+    const r = await invoke("exposure_check", { value: v });
+    out.className = "result " + (r.breaches > 0 ? "danger" : "verified");
+    out.textContent = r.verdict;
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
 $("vc-go").addEventListener("click", async () => {
   const out = $("vc-out");
   out.className = "result";
