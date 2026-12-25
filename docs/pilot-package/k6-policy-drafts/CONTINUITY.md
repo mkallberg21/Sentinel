@@ -31,7 +31,7 @@ From `docs/OPERATIONS.md` (Backups), which lists what each loss costs:
 | `gateway.seed` | Encrypted backup | Losing it changes the relay key; apps fetch the new key on their next request (`docs/OPERATIONS.md`, Backups) |
 | `report-state.json` | Encrypted backup | Holds subscribers' email addresses |
 | Registry root key | Offline only, **[K6 decision]** two copies in separate safes | Losing every copy needs a new app release; never backed up online |
-| Guardian mailboxes and scam intel counts | Not backed up: held in memory today | **GAP** (`docs/OPERATIONS.md`): a restart drops queued alerts and the intel counts |
+| `relay-state.json` (queued guardian alerts, scam intel counts and the intel key) and its key `relay-state.key` | Encrypted backup, the two in separate places | Kept across restarts since #101 (`crates/sentinel-relay-svc/tests/restart.rs`); written at most every 5 seconds and on shutdown, so a crash loses at most 5 seconds. Losing both means guardians miss uncollected alerts and intel counts start again |
 
 **GAP**: encrypted backups are not set up yet; they come with the hosting choice.
 
