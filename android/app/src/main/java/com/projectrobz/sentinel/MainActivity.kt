@@ -290,6 +290,8 @@ private fun Home(
 
         DeviceSafetyCard(app)
 
+        AccountCheckCard(app)
+
         VerifyCallerCard(app)
         ReportSenderCard(app)
 

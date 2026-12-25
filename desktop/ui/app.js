@@ -131,6 +131,55 @@ $("pw-go").addEventListener("click", async () => {
     out.textContent = r.verdict;
   } catch (e) { out.className = "result caution"; out.textContent = String(e); }
 });
+// Account security check (change order 4): answers stay on this computer.
+const ACCT_CHOICES = [["yes", "Yes"], ["no", "No"], ["not-sure", "Not sure"]];
+function acctDraw(r) {
+  const sum = $("acct-summary");
+  sum.className = "result " + (r.urgent > 0 ? "danger" : r.done === r.total ? "verified" : "caution");
+  sum.textContent = r.summary;
+  const list = $("acct-list");
+  list.replaceChildren();
+  for (const l of r.lines) {
+    const box = document.createElement("div");
+    box.className = "acct-q";
+    const q = document.createElement("p");
+    q.textContent = l.question;
+    const row = document.createElement("div");
+    row.className = "row";
+    for (const [value, label] of ACCT_CHOICES) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.className = l.answer === value ? "" : "secondary";
+      b.addEventListener("click", async () => {
+        try {
+          acctDraw(await invoke("account_answer", { id: l.id, value }));
+        } catch (e) { sum.className = "result caution"; sum.textContent = String(e); }
+      });
+      row.append(b);
+    }
+    box.append(q, row);
+    if (l.status === "to-do" && l.fix) {
+      const f = document.createElement("p");
+      f.className = "small";
+      f.textContent = l.why + " What to do: " + l.fix;
+      box.append(f);
+    }
+    list.append(box);
+  }
+  const clear = document.createElement("button");
+  clear.className = "secondary";
+  clear.textContent = "Clear my answers";
+  clear.addEventListener("click", async () => {
+    try { acctDraw(await invoke("account_clear")); } catch (e) { sum.textContent = String(e); }
+  });
+  list.append(clear);
+}
+(async () => {
+  try {
+    acctDraw(await invoke("account_check"));
+  } catch (e) { $("acct-summary").textContent = String(e); }
+})();
+$("acct-open").addEventListener("click", () => $("acct-list").classList.toggle("hidden"));
 $("vc-go").addEventListener("click", async () => {
   const out = $("vc-out");
   out.className = "result";
