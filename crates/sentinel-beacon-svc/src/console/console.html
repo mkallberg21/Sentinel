@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel help desk check</title>
+<link rel="stylesheet" href="/v1/staff/console.css">
+</head>
+<body>
+<main>
+  <h1>Verify a caller who says they work here</h1>
+  <p class="muted">Start a check, read the six digits to the caller, and wait for the result. The employee approves on their enrolled work phone with their fingerprint, face or PIN. Nothing is sent to their phone: they enter the digits themselves.</p>
+
+  <section id="key-box">
+    <label for="api-key">Help desk API key</label>
+    <div class="row"><input id="api-key" type="password" autocomplete="off"><button id="key-save">Use this key</button></div>
+    <p class="muted">Kept in this browser tab only and forgotten when the tab closes.</p>
+  </section>
+
+  <section id="check-box" hidden>
+    <label for="user">Employee id (from the identity provider)</label>
+    <div class="row"><input id="user" autocomplete="off" placeholder="00u1abc..."><button id="start">Start check</button></div>
+    <div id="out" class="result" hidden></div>
+    <p class="muted">If the caller cannot pass, do not reset anything. Call the employee back on the number in the company directory.</p>
+    <details>
+      <summary>Enroll or revoke a work phone</summary>
+      <div class="row"><button id="it-code">Issue enrollment code for this employee</button></div>
+      <div id="it-out" class="result" hidden></div>
+      <label for="device-key">Device key id to revoke</label>
+      <div class="row"><input id="device-key" autocomplete="off"><button id="revoke">Revoke</button></div>
+      <div id="rv-out" class="result" hidden></div>
+    </details>
+    <p><button id="key-forget" class="link">Forget the key</button></p>
+  </section>
+</main>
+<script src="/v1/staff/console.js"></script>
+</body>
+</html>

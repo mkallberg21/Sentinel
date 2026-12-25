@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md). Version 1.9.0 adds the workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md), answered only when the service runs as a staff tenant: IT enrollment codes and device-key registration (`/v1/staff/it-code`, `/v1/staff/register`, `/v1/staff/revoke`), help-desk caller verification (`/v1/staff/challenge`, `/v1/staff/approve`), payment and bank-detail change checks (`/v1/staff/payment`) and employee risk claims (`/v1/staff/risk`), with scopes `helpdesk`, `payments` and `risk`.",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md). Version 1.9.0 adds the workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md), answered only when the service runs as a staff tenant: IT enrollment codes and device-key registration (`/v1/staff/it-code`, `/v1/staff/register`, `/v1/staff/revoke`), help-desk caller verification (`/v1/staff/challenge`, `/v1/staff/approve`), payment and bank-detail change checks (`/v1/staff/payment`) and employee risk claims (`/v1/staff/risk`), with scopes `helpdesk`, `payments` and `risk`. Version 1.10.0 adds the help desk page (`GET /v1/staff/console`, with its script and style).",
     "contact": {
       "name": "K6 Labs"
     }
@@ -1292,6 +1292,84 @@
           },
           "404": {
             "description": "This service is not configured as a staff tenant, or no such item. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/console": {
+      "get": {
+        "operationId": "staffConsole",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The help desk page",
+        "description": "A small page for help desk agents: start a check for an employee, read the six digits to the caller, see VERIFIED or NOT VERIFIED with the reason in plain words; issue an enrollment code; revoke a phone. No API key to load it: the agent types the help desk key, kept in the browser tab only. Served with a content security policy allowing only its own script and style and calls to this service, never framed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The help desk page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/console.js": {
+      "get": {
+        "operationId": "staffConsoleScript",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The help desk page's script",
+        "description": "Loaded by the help desk page.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The help desk page's script",
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/console.css": {
+      "get": {
+        "operationId": "staffConsoleStyle",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The help desk page's style",
+        "description": "Loaded by the help desk page.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The help desk page's style",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant. No body."
           }
         }
       }

@@ -35,7 +35,7 @@ def free_port():
 def main():
     svc = os.path.abspath(sys.argv[1])
     d = tempfile.mkdtemp(prefix="sentinel-inst-")
-    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD", "SIEM")}
+    keys = {n: secrets.token_hex(16) for n in ("DESK", "DIALER", "MAIL", "AGENT", "FRAUD", "SIEM", "HELPDESK", "FINANCE", "SOC")}
     sha = lambda k: __import__("hashlib").sha256(k.encode()).hexdigest()  # noqa: E731
     systems = [
         {"name": "enrollment-desk", "key_sha256": sha(keys["DESK"]), "scopes": ["enroll", "unenroll"]},
@@ -44,6 +44,9 @@ def main():
         {"name": "agent-desktop", "key_sha256": sha(keys["AGENT"]), "scopes": ["safe_code", "member_verify"]},
         {"name": "fraud-desk", "key_sha256": sha(keys["FRAUD"]), "scopes": ["alerts"]},
         {"name": "siem", "key_sha256": sha(keys["SIEM"]), "scopes": ["report"]},
+        {"name": "helpdesk", "key_sha256": sha(keys["HELPDESK"]), "scopes": ["helpdesk"]},
+        {"name": "finance", "key_sha256": sha(keys["FINANCE"]), "scopes": ["payments"]},
+        {"name": "soc", "key_sha256": sha(keys["SOC"]), "scopes": ["risk"]},
     ]
     with open(os.path.join(d, "systems.json"), "w") as f:
         json.dump(systems, f)
@@ -52,7 +55,8 @@ def main():
     audit = os.path.join(d, "audit.jsonl")
     p = subprocess.Popen(
         [svc, "--institution", "harbor-financial", "--key-file", os.path.join(d, "key"), "--systems-file", os.path.join(d, "systems.json"),
-         "--audit-log", audit, "--audit-key-file", os.path.join(d, "audit.key"), "--listen", f"127.0.0.1:{port}"],
+         "--audit-log", audit, "--audit-key-file", os.path.join(d, "audit.key"),
+         "--staff-tenant", "harbor-financial-staff", "--staff-audience", "harbor-financial-staff-service", "--listen", f"127.0.0.1:{port}"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         for _ in range(100):
@@ -83,6 +87,21 @@ def main():
         v = agent.verify_member("customer-123")
         ok(v["status"] == "not-verified" and v["reason"] == "no-device" and "code" not in v, "caller verification without a device key")
         ok(agent.member_verify_status(v["id"])["reason"] == "no-device", "agent reads the result")
+        helpdesk, finance, soc = (Client(base, keys[k]) for k in ("HELPDESK", "FINANCE", "SOC"))
+        hv = helpdesk.verify_caller("00u1pat")
+        ok(hv["status"] == "not-verified" and hv["reason"] == "no-enrolled-device" and "code" not in hv, "help desk check without an enrolled phone")
+        ok(helpdesk.staff_check_status(hv["id"])["reason"] == "no-enrolled-device", "help desk reads the result")
+        ic = helpdesk.it_code("00u1pat")
+        ok(re.fullmatch(r"[0-9]{8}", ic["code"]) and ic["expires_at"] > time.time(), "help desk issues an enrollment code")
+        ok(soc.staff_risk("00u1pat")["claim"] == "no-claim" and "level" not in soc.staff_risk("00u1pat"), "no claim is not no risk")
+        page = urllib.request.urlopen(base + "/v1/staff/console")
+        ok("script-src 'self'" in page.headers["content-security-policy"] and b"/v1/staff/console.js" in page.read(), "help desk page served with its policy")
+        for client, call, code in [(finance, lambda c: c.payment_case("WIRE-1"), 404), (agent, lambda c: c.verify_caller("00u1pat"), 403), (soc, lambda c: c.it_code("00u1pat"), 403), (finance, lambda c: c.staff_risk("00u1pat"), 403), (helpdesk, lambda c: c.revoke_device("ab" * 32), 404)]:
+            try:
+                call(client)
+                ok(False, f"expected {code}")
+            except SentinelError as e:
+                ok(e.status == code, f"status {e.status} != {code}")
         alerts, last = fraud.alerts()
         ok(alerts == [] and last is None, "fraud desk reads an empty alert feed")
         siem = Client(base, keys["SIEM"])

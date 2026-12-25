@@ -68,6 +68,39 @@ export class Client {
     return this.#post("/v1/member-verify", { customer_ref: customerRef });
   }
 
+  async #get(path) {
+    const r = await fetch(this.base + path, {
+      headers: { authorization: "Bearer " + this.key },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return r.json();
+  }
+  // ----- workforce edition (staff tenant): help desk, finance, security team
+  /** Help desk: start a check for a caller who says they are this employee. Pending: code to read out. */
+  async verifyCaller(user) {
+    return this.#post("/v1/staff/challenge", { user });
+  }
+  /** Result of verifyCaller: pending, verified or not-verified with one reason. */
+  async staffCheckStatus(id) {
+    return this.#get("/v1/staff/challenge/" + encodeURIComponent(id));
+  }
+  /** Help desk: one-time enrollment code for an employee's work phone (10 minutes). Never give it to a caller. */
+  async itCode(user) {
+    return this.#post("/v1/staff/it-code", { user });
+  }
+  /** Help desk: revoke a work phone's key. */
+  async revokeDevice(deviceKey) {
+    return (await this.#post("/v1/staff/revoke", { device_key: deviceKey })).revoked;
+  }
+  /** Finance: checks recorded for a payment case (verified_by, any_not_verified). 404 if none. */
+  async paymentCase(caseId) {
+    return this.#get("/v1/staff/payment/" + encodeURIComponent(caseId));
+  }
+  /** Security team: live risk claim, or claim "expired" / "no-claim" with no level (not "no risk"). */
+  async staffRisk(user) {
+    return this.#get("/v1/staff/risk/" + encodeURIComponent(user));
+  }
   /** The result of a caller verification: status pending, verified or not-verified (with a reason). */
   async memberVerifyStatus(id) {
     const r = await fetch(this.base + "/v1/member-verify/" + encodeURIComponent(id), {

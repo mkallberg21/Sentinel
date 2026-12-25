@@ -17,6 +17,8 @@
 //!   reason code, or pending.
 //! * `POST /v1/staff/payment` (no API key) and `GET /v1/staff/payment/{case}` (scope
 //!   `payments`): signed verifications of a payment case, with the approvers' device key ids.
+//! * `GET /v1/staff/console` (no API key): the help desk page (W8), which asks the agent for
+//!   the help desk key and calls the routes above from the browser.
 //! * `POST /v1/staff/risk` (no API key) and `GET /v1/staff/risk/{user}` (scope `risk`): the
 //!   employee device's latest risk claim; with none live the answer says `expired` or
 //!   `no-claim` and carries no level, because a missing claim is not "no risk" (WT-6).
@@ -611,4 +613,43 @@ pub async fn get_risk(
     drop(g);
     log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
     Ok(Json(v))
+}
+
+// ------------------------------------------------------------------ help desk page (W8)
+
+/// The help desk page's content security policy: only this page's own script and style, calls
+/// only to this service, never framed.
+pub const CONSOLE_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+fn asset(s: &AppState, kind: &'static str, body: &'static str) -> Result<axum::response::Response, StatusCode> {
+    use axum::http::header;
+    use axum::response::IntoResponse;
+    config(s)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, kind),
+            (header::CONTENT_SECURITY_POLICY, CONSOLE_CSP),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response())
+}
+
+/// `GET /v1/staff/console`: the help desk page. No API key to load it; the agent types the
+/// help desk key, which the page keeps in the browser tab only and sends as a bearer key.
+pub async fn console(State(s): State<AppState>) -> Result<axum::response::Response, StatusCode> {
+    asset(&s, "text/html; charset=utf-8", include_str!("console/console.html"))
+}
+
+/// `GET /v1/staff/console.js`
+pub async fn console_js(State(s): State<AppState>) -> Result<axum::response::Response, StatusCode> {
+    asset(&s, "text/javascript; charset=utf-8", include_str!("console/console.js"))
+}
+
+/// `GET /v1/staff/console.css`
+pub async fn console_css(State(s): State<AppState>) -> Result<axum::response::Response, StatusCode> {
+    asset(&s, "text/css; charset=utf-8", include_str!("console/console.css"))
 }

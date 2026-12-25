@@ -365,3 +365,41 @@ async fn off_unless_configured_and_keys_survive_a_restart() {
     );
     assert_eq!(result(&app2, &c).await["status"], "verified");
 }
+
+#[tokio::test]
+async fn help_desk_page_is_served_locked_down() {
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    for (path, kind) in [
+        ("/v1/staff/console", "text/html"),
+        ("/v1/staff/console.js", "text/javascript"),
+        ("/v1/staff/console.css", "text/css"),
+    ] {
+        let r = app.clone().oneshot(Request::builder().uri(path).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK, "{path}");
+        let h = r.headers();
+        assert!(h["content-type"].to_str().unwrap().starts_with(kind), "{path}");
+        let csp = h["content-security-policy"].to_str().unwrap();
+        assert!(
+            csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'") && !csp.contains("unsafe"),
+            "{csp}"
+        );
+        assert_eq!(h["x-content-type-options"], "nosniff");
+        let body = String::from_utf8(r.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+        // no inline script or style, nothing loaded from elsewhere
+        assert!(!body.contains("http://") && !body.contains("https://"), "{path} loads from elsewhere");
+        if kind == "text/html" {
+            assert!(
+                !body.contains("<script>") && !body.contains("style=") && !body.contains("onclick"),
+                "inline code in the page"
+            );
+        }
+    }
+    // the page never stores the key beyond the tab
+    let js = include_str!("../src/console/console.js");
+    assert!(js.contains("sessionStorage") && !js.contains("localStorage") && !js.contains("document.cookie"));
+    // off unless the service is a staff tenant
+    let off = router(state(false));
+    let r = off.oneshot(Request::builder().uri("/v1/staff/console").body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
+}
