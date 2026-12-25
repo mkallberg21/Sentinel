@@ -290,8 +290,52 @@ async fn lookalikes_collisions_and_lost_domains_are_not_listed() {
         json!({"legal_name": "X", "display_name": "X", "kind": "Utility", "domains": ["x.example"], "safe_route": {"phone": "+1 555 0100", "url": "https://x.example"}, "contact_email": "a@x.example"}),
         json!({"legal_name": "X", "display_name": "X", "kind": "utility", "domains": ["X.example"], "safe_route": {"phone": "+1 555 0100", "url": "https://x.example"}, "contact_email": "a@x.example"}),
         json!({"legal_name": "X", "display_name": "X", "kind": "utility", "domains": ["x.example"], "safe_route": {"phone": "+1 555 0100", "url": "http://x.example"}, "contact_email": "a@x.example"}),
+        // an IP address literal is not a domain (F-27: the service fetches from it)
+        json!({"legal_name": "X", "display_name": "X", "kind": "utility", "domains": ["10.0.0.5"], "safe_route": {"phone": "+1 555 0100", "url": "https://x.example"}, "contact_email": "a@x.example"}),
+        json!({"legal_name": "X", "display_name": "X", "kind": "utility", "domains": ["169.254.169.254"], "safe_route": {"phone": "+1 555 0100", "url": "https://x.example"}, "contact_email": "a@x.example"}),
     ] {
         assert_eq!(call(&app, "POST", "/v1/senders", None, bad.clone()).await.0, StatusCode::BAD_REQUEST, "{bad}");
     }
     let _ = MIN_DOMAIN_AGE_SECS;
+}
+
+/// F-27: the domain check fetches from a name the applicant chose. Names that resolve to the
+/// service's own network are never connected to; public addresses are.
+#[test]
+fn domain_proof_fetches_only_from_public_addresses() {
+    use sentinel_relay_svc::senders::{is_public, public_only};
+    use std::net::IpAddr;
+    for private in [
+        "127.0.0.1",
+        "10.1.2.3",
+        "172.16.0.1",
+        "192.168.1.1",
+        "169.254.169.254",
+        "100.64.0.1",
+        "0.0.0.0",
+        "192.0.0.8",
+        "198.18.0.1",
+        "240.0.0.1",
+        "255.255.255.255",
+        "224.0.0.1",
+        "::1",
+        "::",
+        "fc00::1",
+        "fd12:3456::1",
+        "fe80::1",
+        "::ffff:127.0.0.1",
+        "::ffff:10.0.0.1",
+        "64:ff9b::a00:1",
+        "2001:db8::1",
+    ] {
+        assert!(!is_public(private.parse::<IpAddr>().unwrap()), "{private} must not count as public");
+    }
+    for public in ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "::ffff:8.8.8.8", "64:ff9b::808:808"] {
+        assert!(is_public(public.parse::<IpAddr>().unwrap()), "{public} is public");
+    }
+    // the resolver ureq connects with: loopback names and literals give no address at all
+    for netloc in ["localhost:443", "127.0.0.1:443", "[::1]:443", "10.0.0.5:443"] {
+        assert!(public_only(netloc).is_err(), "{netloc}");
+    }
+    assert!(sentinel_relay_svc::senders::fetch_well_known("localhost").is_none());
 }

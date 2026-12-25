@@ -73,7 +73,7 @@ Data is encrypted in transit (HTTPS) for every network call in release builds.
 
 ## Not yet done
 
-- Upload key and release signing: needs Project ROBZ to create the key.
+- Upload key and release signing: needs Project ROBZ to create the key. Rehearsed on 21 December 2026 with a throwaway key made and deleted on this PC (`bundleRelease`, signature verified with `jarsigner -verify`, native libraries for arm64-v8a and x86_64 in the bundle). `jarsigner -strict` reports the certificate as self-signed, which every upload key is. Give the real key a validity of at least 25 years (Google Play requires it to run past 22 October 2033); keep it and its passwords out of the repo.
 - Store listing graphics: feature graphic (1024 x 500) and at least two phone screenshots. The icon is done.
 - Privacy policy review by counsel and a public address.
 - The demo video for the SMS declaration.
