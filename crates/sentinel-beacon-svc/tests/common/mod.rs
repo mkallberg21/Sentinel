@@ -66,6 +66,7 @@ pub fn registry_with_agent(key: &PublicKey, agent_key: Option<&PublicKey>) -> Re
         }],
         revoked: vec![],
         advisory_keys: vec![],
+        min_app_versions: vec![],
         billing_keys: vec![],
         emergency_keys: vec![],
         remote_access: vec![],

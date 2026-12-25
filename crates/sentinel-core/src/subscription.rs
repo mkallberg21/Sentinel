@@ -159,6 +159,7 @@ mod tests {
             institutions: vec![],
             revoked,
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: billing.iter().map(|k| k.public.clone()).collect(),
             emergency_keys: vec![],
             remote_access: vec![],
