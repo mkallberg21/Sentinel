@@ -12,6 +12,9 @@ object ReleaseSwitches {
 
     /** Change order 3. Turn on only once a licensed breach data source serves the route. */
     const val EXPOSURE_CHECK = false
+
+    /** Change order 9. Turn on only after legal review (docs/CHANGE-ORDERS.md). */
+    const val POST_CALL_REVIEW = false
 }
 
 /**
