@@ -96,6 +96,25 @@ class SentinelSdk private constructor(
     /** Two-way safe code: the code an agent read out to the member (docs/SAFE-CODE.md). */
     fun checkSafeCode(code: String): String = engine.checkSafeCode(config.institution, code, now())
 
+    /**
+     * Change order 13: ask before sending money. Returns `{"caution": bool, "signals": [...]}`
+     * with signals from a fixed list (`payee-flagged`, `call-in-progress`,
+     * `remote-control-active`) and nothing else: no message, number, name or time. The payee
+     * is checked against what this SDK has seen on this phone; "call in progress" is the
+     * platform's yes or no (audio mode, no permission needed). Pass [deviceSnapshotJson] if
+     * the host app collects a device safety snapshot, to add the remote-access check.
+     */
+    fun transferCheck(payee: String, deviceSnapshotJson: String? = null): String =
+        engine.transferCheck(payee, deviceSnapshotJson ?: callSnapshot(), now())
+
+    /** The platform's call state only, as a device safety snapshot. */
+    internal fun callSnapshot(): String {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            ?: return ""
+        val inCall = am.mode == android.media.AudioManager.MODE_IN_CALL || am.mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+        return JSONObject().put("platform", "android").put("call_active", inCall).toString()
+    }
+
     /** Hang up and call the verified number: the registry's routes, enrolled first. */
     fun panicRoutes(): String = engine.panicRoutes()
 

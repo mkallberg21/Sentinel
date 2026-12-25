@@ -219,6 +219,44 @@ impl SentinelEngine {
         })
     }
 
+    /// Change order 13: the question an institution's own app asks before it sends money.
+    /// Answers `{"caution": bool, "signals": [...]}` and nothing else: no content, number,
+    /// name, time or payee leaves this call. Signals come from a fixed list:
+    /// `payee-flagged` (the payee appeared in a recent message or call Sentinel warned about
+    /// or held, or itself poses as an institution, such as a lookalike link), `call-in-progress` (a yes or no from the platform), and
+    /// `remote-control-active` (a remote-access or screen-sharing tool in control, from the
+    /// device safety scan). `device_snapshot_json` is the platform's device safety snapshot,
+    /// or "" when the host app does not collect one.
+    pub fn transfer_check(
+        &self,
+        payee: String,
+        device_snapshot_json: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let mut signals: Vec<&'static str> = Vec::new();
+        let action = Action { kind: sentinel_core::engine::ActionKind::Payment, target: payee };
+        let linked = {
+            let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            s.check_action(&action, now).map_err(engine_err)?.intervention != sentinel_core::engine::Intervention::Allow
+        };
+        drop(action);
+        if linked {
+            signals.push("payee-flagged");
+        }
+        if !device_snapshot_json.trim().is_empty() {
+            let snap: serde_json::Value = serde_json::from_str(&device_snapshot_json).map_err(bad)?;
+            let report: serde_json::Value =
+                serde_json::from_str(&self.shield_scan(device_snapshot_json)?).map_err(bad)?;
+            if snap["call_active"].as_bool().unwrap_or(false) {
+                signals.push("call-in-progress");
+            }
+            if report["scam_in_progress"].as_bool().unwrap_or(false) {
+                signals.push("remote-control-active");
+            }
+        }
+        Ok(serde_json::json!({"caution": !signals.is_empty(), "signals": signals}).to_string())
+    }
+
     /// S7 for an action the user is about to take. Returns the outcome as JSON.
     pub fn check_action(&self, mut action_json: String, now: u64) -> Result<String, SentinelError> {
         let a = serde_json::from_str::<Action>(&action_json);
@@ -1222,6 +1260,48 @@ mod tests {
         let got: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
         assert_eq!(got, ["danger", "danger", "verified", "danger", "ok"], "{out}");
         assert!(!out.contains("Verify your account") && !out.contains("board games"));
+    }
+
+    /// Change order 13: an institution's own app asks before a transfer and learns only a yes
+    /// or no and fixed signal names.
+    #[test]
+    fn transfer_check_answers_yes_or_no_with_fixed_signals() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let now = demo::T0 + 60;
+        let quiet = |r: &str| -> serde_json::Value { serde_json::from_str(r).unwrap() };
+        // an ordinary payee, nothing seen yet: no caution
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), String::new(), now).unwrap());
+        assert_eq!(r, serde_json::json!({"caution": false, "signals": []}));
+        // a payee that is itself a lookalike of a registry institution is flagged on its own
+        let r = quiet(&e.transfer_check("https://harbor-secure-login.example/pay".into(), String::new(), now).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["payee-flagged"]));
+        // a payee that only appears in a scam text: flagged once the text was seen
+        let fresh = "+1 202 555 0123";
+        let r = quiet(&e.transfer_check(fresh.into(), String::new(), now).unwrap());
+        assert_eq!(r["caution"], false, "{r}");
+        // a scam text with a link, then the member is about to pay that same link
+        let scam = serde_json::json!({"channel": "sms", "from": "+1 555 0199",
+            "body": "Harbor Financial: unusual sign-in. To release your account send the fee by Zelle to +1 202 555 0123 now"});
+        e.receive(scam.to_string(), now).unwrap();
+        let out = e.transfer_check(fresh.into(), String::new(), now + 30).unwrap();
+        let r = quiet(&out);
+        assert_eq!(r["caution"], true, "{out}");
+        assert_eq!(r["signals"], serde_json::json!(["payee-flagged"]));
+        // the whole answer, byte for byte: nothing from the message, sender or payee
+        assert_eq!(out, r#"{"caution":true,"signals":["payee-flagged"]}"#);
+        // control: a payee never mentioned is not linked
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), String::new(), now + 40).unwrap());
+        assert_eq!(r["caution"], false);
+        // a call in progress, from the platform's yes or no
+        let call = r#"{"platform":"android","call_active":true}"#;
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), call.into(), now + 50).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["call-in-progress"]));
+        // a remote-access tool in control during the call: the remote-access scam
+        let remote = r#"{"platform":"android","call_active":true,"apps":[{"id":"com.anydesk.anydeskandroid","label":"AnyDesk","running":true}]}"#;
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), remote.into(), now + 60).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["call-in-progress", "remote-control-active"]));
+        // a snapshot with a field the scanner does not know is refused, not ignored
+        assert!(e.transfer_check("x".into(), r#"{"platform":"android","sms_body":"hi"}"#.into(), now + 70).is_err());
     }
 
     #[test]
