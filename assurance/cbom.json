@@ -46,6 +46,7 @@
     "crates/sentinel-relay-svc/tests/intel_threshold.rs",
     "crates/sentinel-relay-svc/tests/relay.rs",
     "crates/sentinel-relay-svc/tests/senders.rs",
+    "crates/sentinel-trust/src/devicekey.rs",
     "crates/sentinel-trust/src/directory.rs",
     "crates/sentinel-trust/src/hybrid.rs",
     "crates/sentinel-trust/src/pass.rs",
