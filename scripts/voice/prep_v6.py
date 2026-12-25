@@ -52,10 +52,14 @@ def decode(b):
         st = c.streams.audio[0]
         sr, ch = st.rate, st.channels
         frames = [f.to_ndarray() for f in c.decode(audio=0)]
+    # scale integer PCM to [-1, 1] BEFORE mixing channels: averaging first turned int16 into
+    # float, so the scaling below was skipped and stereo 16-bit files came out about 32768
+    # times too loud, clipped to a square wave (F-30, 79 of the 200 real Earnings-22 clips)
+    frames = [f.astype(np.float64) / float(np.iinfo(f.dtype).max + 1) if f.dtype.kind == "i" else f.astype(np.float64)
+              for f in frames]
     if ch > 1:
         frames = [f.mean(0) if f.shape[0] == ch else f.reshape(-1, ch).mean(1) for f in frames]
     x = np.concatenate([f.reshape(-1) for f in frames])
-    x = x.astype(np.float64) / 32768.0 if x.dtype.kind == "i" else x.astype(np.float64)
     if sr != 16000:
         from math import gcd
         g = gcd(sr, 16000)
@@ -92,6 +96,9 @@ def write_clips(root, wanted):
         n = 0
         for i, o in sorted(todo.items()):
             x = decode(col[i].as_py()["bytes"])[: SECONDS * 16000]
+            if np.abs(x).max(initial=0.0) > 1.0 + 1e-6:
+                # decoded audio outside [-1, 1] means the decoder mis-scaled it (F-30); never clip it silently
+                raise SystemExit(f"{os.path.basename(p)} row {i}: decoded peak {np.abs(x).max():.1f}, above full scale")
             if len(x) < 3 * 16000:
                 short_ones.add(o)
                 continue

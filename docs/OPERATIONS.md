@@ -62,7 +62,7 @@ Releases expire after `--days`, so this must happen before each expiry. **GAP**:
 
 | What | Where | If lost |
 |---|---|---|
-| `gateway.seed` | service volume | The OHTTP key changes. The desktop and Android apps keep the key they fetched until they restart, so their requests through the relay fail until then (**GAP**: fetch the key again after a failed request). Keep the seed |
+| `gateway.seed` | service volume | The OHTTP key changes. The apps notice on their next request (the gateway answers 400 when it cannot open a request), fetch the new key and send once more: desktop (`desktop/src/net.rs`) and Android (device test `aChangedGatewayKeyIsFetchedAgain`); iPhone (`SentinelKit/Service.swift`) does the same, not yet run in CI (Actions paused). Keep the seed anyway |
 | `report-state.json` | service volume | Weekly report subscribers stop getting emails and must subscribe again. It holds email addresses: encrypt the backup |
 | Beacon keys and audit logs | beacon volume | Lost keys mean re-enrolling every customer and a registry update; the audit log is the institution's record |
 | The registry root key | offline only | Every phone needs a new app release to trust a new root |
@@ -71,7 +71,7 @@ Guardian mailboxes (alerts are kept 14 days at most, docs/GUARDIAN.md) and scam 
 
 ## Monitoring
 
-Every role answers `GET /healthz` with `ok`; the containers' health checks call it every 30 seconds, and an outside uptime checker should call it through TLS as well. **GAP**: no uptime checker, alerting or on-call rota is set up yet; they come with the hosting choice.
+Every role answers `GET /healthz` with `ok`; the containers' health checks call it every 30 seconds. From another machine, run `scripts/ops/monitor.py` on a schedule (every few minutes): it checks each role's health and TLS certificate, that the registry verifies against the pinned root and is not about to expire, that the oblivious relay hands out the gateway's key, and that every institution's beacon is fresh, and posts failures to a webhook for the alerting tool. **GAP**: the monitoring host, the alerting tool and an on-call rota come with the hosting choice.
 
 ## Incident steps
 
@@ -79,13 +79,13 @@ Every role answers `GET /healthz` with `ok`; the containers' health checks call 
 |---|---|
 | Service down | `docker compose ps`, `docker compose logs --tail 200 service`, restart. Phones keep working offline on their cached registry; beacon checks and intel wait |
 | Oblivious relay secret leaked | Generate a new `relay.secret`, give it to both operators, restart both |
-| Gateway key suspected leaked | Stop the service, delete `gateway.seed` and every backup of it, start it: a new key is made. Running apps fail through the relay until they restart (see Backups) |
+| Gateway key suspected leaked | Stop the service, delete `gateway.seed` and every backup of it, start it: a new key is made. Running apps fetch the new key on their next request (see Backups) |
 | Institution key compromised | Revoke it in the registry (`revoked` list), sign and publish a new serial at once; phones then refuse passes and beacons under it (docs/REGISTRY-RELEASES.md) |
 | Root key compromised | Not recoverable by the service: a new app release with a new root. This is why the root key stays offline |
 
 ## Sizing
 
-Not measured. The services hold little state and do small amounts of work per request, but no load test has been run: **GAP**, closed by a load test against the chosen host before the pilot.
+Measured on one desktop PC, not yet on a host (docs/audit/INTERNAL-PENTEST.md, Load test): through the oblivious relay, the ring-time beacon check answered about 4,800 to 5,000 requests per second at 64 and 256 simulated devices with 0 errors, and 0 errors in 1.46 million requests over 5 minutes (median 12 ms, 99th percentile 38 ms). The test found and fixed two defects under load (F-28). **GAP:** the same test against the chosen host before the pilot (`cargo run --release -p sentinel-cli --example load`).
 
 ## What is not done
 
@@ -95,6 +95,6 @@ Not measured. The services hold little state and do small amounts of work per re
 | An independent oblivious relay operator | An agreement with a second operator (for example a relay provider, or a partner organisation) |
 | Postmark account for weekly reports | An account with the sending domain verified |
 | HSM for the registry root and institution keys (SR-10) | An HSM or cloud KMS and the signing code changed to use it |
-| Uptime checks, alerting, on-call | Chosen with the host |
+| Uptime checks, alerting, on-call | The check exists (`scripts/ops/monitor.py`); a host to run it, an alerting tool and a rota are chosen with the hosting |
 | Load test | Run against the chosen host |
-| Encrypted backups | Set up with the host's storage |
+| Encrypted backups | Set up with the host's storage. The restore itself is rehearsed: `scripts/ops/drills.py backup-restore` (members need not re-enroll; a wrong state key refuses to start) |

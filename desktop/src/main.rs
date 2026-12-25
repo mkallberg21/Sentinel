@@ -67,7 +67,12 @@ pub fn headline(o: &Value) -> String {
         h.push_str(&format!(". {r}"));
     }
     if o["reported_sender"].as_bool() == Some(true) {
-        h.push_str(". Many people have reported this number as a scam");
+        let what = match o["channel"].as_str() {
+            Some("email") => "address",
+            Some("sms") => "sender",
+            _ => "number",
+        };
+        h.push_str(&format!(". Many people have reported this {what} as a scam"));
     }
     h
 }
@@ -203,6 +208,17 @@ fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
     engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)
 }
 
+/// This app's build number: raise it with every release. A signed registry can name a
+/// minimum desktop build (docs/REGISTRY-RELEASES.md, "Minimum app versions").
+const DESKTOP_BUILD: u64 = 1;
+
+/// Shown when the registry's minimum desktop build is above this one. Same words on every app.
+const UPDATE_NEEDED: &str = "This version of Sentinel is out of date. Checks still run, but some protections need the newest version. Download the newest Sentinel for this computer.";
+
+fn update_notice(engine: &SentinelEngine) -> Option<&'static str> {
+    engine.update_required("desktop".into(), DESKTOP_BUILD).then_some(UPDATE_NEEDED)
+}
+
 /// Open-source notices for the third-party software built into this app
 /// (scripts/notices/generate.py; the scan fails when they are out of date).
 const NOTICES: &str = include_str!("../third-party-notices.txt");
@@ -226,6 +242,7 @@ fn status(app: State<App>) -> Value {
         "guard": app.guard.load(Ordering::Relaxed),
         "institutions": serde_json::from_str::<Value>(&app.engine.institutions()).unwrap_or(Value::Null),
         "registry_notice": registry_notice(&app.engine, now()),
+        "update_notice": update_notice(&app.engine),
     })
 }
 
@@ -490,6 +507,13 @@ async fn number_report(number: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || shopcheck::report_number(&number)).await.map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn sender_report(channel: String, sender: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || shopcheck::report_sender(&channel, &sender))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// This week so far, and the weekly email address if subscribed.
 #[tauri::command]
 fn weekly_status() -> Value {
@@ -505,16 +529,12 @@ fn billing_status() -> Value {
 
 #[tauri::command]
 async fn billing_checkout(plan: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn billing_portal() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(billing::portal)
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(billing::portal).await.map_err(|e| e.to_string())?
 }
 
 /// Open a URL in the default browser (free function so other modules can call it).
@@ -554,9 +574,9 @@ async fn mail_oauth_connect(provider: String) -> Result<String, String> {
         "outlook" => oauth_mail::Provider::Outlook,
         _ => return Err(format!("Unknown provider: {provider}")),
     };
-    tauri::async_runtime::spawn_blocking(move || {
-        oauth_mail::sign_in(p).map_err(|e| e.to_string())
-    }).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || oauth_mail::sign_in(p).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -604,9 +624,7 @@ async fn guardian_collect(handle: tauri::AppHandle) -> Result<Vec<Value>, String
     let alerts = tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())??;
     // Show a desktop notification when new non-refused alerts arrive.
     // Privacy: the notification body names no sender, number, message or institution.
-    let new_real: Vec<_> = alerts.iter()
-        .filter(|a| a["kind"].as_str() != Some("refused"))
-        .collect();
+    let new_real: Vec<_> = alerts.iter().filter(|a| a["kind"].as_str() != Some("refused")).collect();
     if !new_real.is_empty() {
         let _ = handle
             .notification()
@@ -1127,6 +1145,7 @@ fn main() {
             guardian_unpair,
             shop_report,
             number_report,
+            sender_report,
             scan_screen_qr,
             check_screenshot,
             set_relay,
@@ -1204,6 +1223,9 @@ mod tests {
         let current = SentinelEngine::sample("balanced".into(), now()).unwrap();
         assert_eq!(registry_notice(&current, now()), None);
         assert!(!REGISTRY_OUT_OF_DATE.contains('\u{2014}') && REGISTRY_OUT_OF_DATE.contains("out of date"));
+        // the sample registry names no minimum build, so no update is asked for
+        assert_eq!(update_notice(&current), None);
+        assert!(!UPDATE_NEEDED.contains('\u{2014}') && UPDATE_NEEDED.contains("out of date"));
     }
 
     #[test]

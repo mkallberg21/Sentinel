@@ -426,7 +426,7 @@ final class Model: ObservableObject {
         // Format Int64 as +1XXXXXXXXXX
         let formatted = "+" + String(number)
         panicPhone = formatted
-        panicInstitution = "Call \(formatted) — this number was published by the institution, not taken from the caller."
+        panicInstitution = "Call \(formatted). This number was published by the institution, not taken from the caller."
     }
 
     // MARK: - Fraud team alerts
@@ -437,7 +437,7 @@ final class Model: ObservableObject {
         fraudAlertNote = "Sending..."
         Task {
             // Sends to every enrolled institution; the service forwards
-            // only the member reference — no message, number or name.
+            // only the member reference, no message, number or name.
             var sent = 0
             for id in enr {
                 _ = try? await svc.askFraudTeam(kind: kind, institutionId: id)
@@ -522,7 +522,7 @@ final class Model: ObservableObject {
                 try await context.evaluatePolicy(
                     .deviceOwnerAuthentication,
                     localizedReason: "Confirm you are approving this call to \(institutionId)")
-                // Authentication passed — send the approval.
+                // Authentication passed, send the approval.
                 let r = try? await svc.approveCallerVerification(code: code, institutionId: institutionId)
                 callerVerifyResult = r?["verdict"] as? String
                     ?? r?["result"] as? String
@@ -606,6 +606,11 @@ struct ContentView: View {
                         Text(notice).foregroundStyle(.orange)
                     }
                 }
+                if let e = model.engine, let notice = Sentinel.updateNotice(e) {
+                    Section("Please update Sentinel") {
+                        Text(notice).foregroundStyle(.orange)
+                    }
+                }
                 Section {
                     Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
                     Text(model.status).font(.footnote)
@@ -650,7 +655,7 @@ struct ContentView: View {
                     if !model.callerAnswer.isEmpty { Text(model.callerAnswer).bold() }
                 }
                 Section("Safe code") {
-                    Text("An agent should read you a code from their system. Type it here to check it really came from your institution — not a scammer reading a code from a fake call.").font(.footnote)
+                    Text("An agent should read you a code from their system. Type it here to check it really came from your institution, not a scammer reading a code from a fake call.").font(.footnote)
                     if model.enrolled.isEmpty {
                         Text("Enroll with your institution to use this feature.").font(.footnote).foregroundStyle(.secondary)
                     } else {
@@ -712,7 +717,7 @@ struct ContentView: View {
                     }
                 }
                 Section("Fraud team alerts") {
-                    Text("Think you are talking to a scammer? Or know you have been? Alert your institution's fraud team now — they will contact you through their official channels, not by calling back.").font(.footnote)
+                    Text("Think you are talking to a scammer? Or know you have been? Alert your institution's fraud team now. They will contact you through their official channels, not by calling back.").font(.footnote)
                     if model.enrolled.isEmpty {
                         Text("Enroll with your institution to send alerts.").font(.footnote).foregroundStyle(.secondary)
                     } else {
@@ -841,7 +846,7 @@ struct ContentView: View {
                     if !model.serviceNote.isEmpty { Text(model.serviceNote).font(.footnote) }
                 }
                 Section("Caller verification") {
-                    Text("You called your institution and the agent needs to confirm it is really you. They will read a 6-digit code from their screen. Enter it here and approve with Face ID or PIN — the agent's screen shows VERIFIED.").font(.footnote)
+                    Text("You called your institution and the agent needs to confirm it is really you. They will read a 6-digit code from their screen. Enter it here and approve with Face ID or PIN, the agent's screen shows VERIFIED.").font(.footnote)
                     if model.enrolled.isEmpty {
                         Text("Enroll with your institution to use caller verification.").font(.footnote).foregroundStyle(.secondary)
                     } else {
@@ -867,7 +872,7 @@ struct ContentView: View {
                     }
                 }
                 Section("Delete all my data") {
-                    Text("Removes all keys, enrollments, pairings and settings from this phone. This cannot be undone. Your institution's records are separate — contact them directly if needed.").font(.footnote)
+                    Text("Removes all keys, enrollments, pairings and settings from this phone. This cannot be undone. Your institution's records are separate: contact them directly if needed.").font(.footnote)
                     if !deleteConfirm {
                         Button("Delete all data", role: .destructive) { deleteConfirm = true }
                     } else {

@@ -307,6 +307,56 @@ mod tests {
     }
 
     #[test]
+    fn mutated_streams_never_panic_or_echo_unbounded() {
+        // Mutation fuzzing of the framing and the request handler (the browser is outside
+        // input): 20,000 streams made by flipping, inserting and cutting bytes of valid
+        // frames. Every stream must end in Ok(None), Ok(Some) or Err without a panic, no
+        // reply may echo an url over MAX_URL, and no read may allocate past MAX_IN.
+        let check = |u: String| -> Result<Value, String> { Ok(json!({"level": "ok", "headline": u})) };
+        let shop = |v: Value| -> Result<Value, String> { Ok(json!({"len": v["text"].as_str().map(str::len)})) };
+        let report = |u: String| -> Result<Value, String> { Ok(json!({"reported": u})) };
+        let h = Handlers { link: &check, shop: &shop, report: &report };
+        let mut seeds = vec![];
+        for m in [
+            json!({"id": 1, "type": "check-link", "url": "https://a.example/x"}),
+            json!({"id": 2, "type": "check-shop", "url": "https://s.example/", "text": "t", "checkout_hosts": ["p.example"]}),
+            json!({"id": 3, "type": "report-shop", "url": "https://s.example/a"}),
+            json!({"id": [1, {"a": null}], "type": 5, "url": ["x"]}),
+        ] {
+            let mut b = vec![];
+            write_message(&mut b, &m).unwrap();
+            seeds.push(b);
+        }
+        let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for _ in 0..20_000 {
+            let mut s = seeds[(next() % seeds.len() as u64) as usize].clone();
+            for _ in 0..1 + next() % 4 {
+                let i = (next() as usize) % s.len().max(1);
+                match next() % 4 {
+                    0 if !s.is_empty() => s[i] ^= 1 << (next() % 8),
+                    1 => s.insert(i.min(s.len()), next() as u8),
+                    2 if !s.is_empty() => s.truncate(i),
+                    _ if s.len() >= 4 => s[..4].copy_from_slice(&((next() % (2 * MAX_IN as u64)) as u32).to_ne_bytes()),
+                    _ => {}
+                }
+            }
+            let mut r = &s[..];
+            while let Ok(Some(msg)) = read_message(&mut r) {
+                let out = handle(&msg, &h);
+                for k in ["headline", "reported"] {
+                    assert!(out[k].as_str().is_none_or(|u| u.len() <= MAX_URL), "unbounded echo: {out}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn launch_detection_and_manifests() {
         assert!(launched_by_browser(&["x".into(), format!("chrome-extension://{CHROMIUM_EXTENSION_ID}/")]));
         assert!(launched_by_browser(&["x".into(), "/p/host.json".into(), FIREFOX_EXTENSION_ID.into()]));

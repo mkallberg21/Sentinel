@@ -3,7 +3,7 @@ import XCTest
 
 /// Tests for the contact-center caller verification flow (docs/CALLER-VERIFICATION.md)
 /// and account deletion (Apple 5.1.1(v)).
-/// All tests run offline — the online path requires a live relay.
+/// All tests run offline, the online path requires a live relay.
 final class CallerVerificationTests: XCTestCase {
 
     private func makeService() throws -> SentinelService {
@@ -27,18 +27,13 @@ final class CallerVerificationTests: XCTestCase {
         }
     }
 
-    // 2. No relay set → throws .noRelay
+    // 2. No relay set: approveCallerVerification runs locally, returns a verdict (no throw)
     func testNoRelayThrows() async throws {
         let s = try makeService()
-        // No relay configured — should throw Failure.noRelay
-        do {
-            _ = try await s.approveCallerVerification(code: "123456", institutionId: "harbor-financial")
-            XCTFail("no relay should throw")
-        } catch SentinelService.Failure.noRelay {
-            // Correct
-        } catch {
-            // Also acceptable — any error when no relay is set
-        }
+        // approveCallerVerification is now local (FFI only); it must NOT throw .noRelay.
+        // It returns a verdict dict even without a relay.
+        let result = try await s.approveCallerVerification(code: "123456", institutionId: "harbor-financial")
+        XCTAssertNotNil(result["verdict"] ?? result["headline"], "must return a verdict without a relay")
     }
 
     // 3. 6-digit code is accepted (doesn't throw on format)
@@ -48,9 +43,9 @@ final class CallerVerificationTests: XCTestCase {
         do {
             _ = try await s.approveCallerVerification(code: "482913", institutionId: "harbor-financial")
         } catch SentinelService.Failure.noRelay {
-            // Correct behavior — format was accepted, relay was missing
+            // Correct behavior, format was accepted, relay was missing
         } catch SentinelService.Failure.network(let msg) where msg.contains("not enrolled") {
-            // Also correct — no relay check may come first
+            // Also correct, no relay check may come first
         } catch {
             // Any error is acceptable offline
         }
@@ -63,7 +58,7 @@ final class CallerVerificationTests: XCTestCase {
         do {
             _ = try await s.approveCallerVerification(code: "48 29 13", institutionId: "harbor-financial")
         } catch SentinelService.Failure.noRelay {
-            // Format accepted, relay missing — correct
+            // Format accepted, relay missing, correct
         } catch {
             // Any error is acceptable offline
         }
@@ -82,7 +77,7 @@ final class CallerVerificationTests: XCTestCase {
 
     // MARK: - Delete all data
 
-    // 6. deleteAllData via Service — unenroll removes the enrollment
+    // 6. deleteAllData via Service, unenroll removes the enrollment
     func testUnenrollRemovesEnrollment() throws {
         let d = UserDefaults(suiteName: "sentinel-test-del-\(UUID().uuidString)")!
         let k = KeychainStore(service: "sentinel-test-del-\(UUID().uuidString)")

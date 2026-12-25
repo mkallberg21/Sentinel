@@ -197,4 +197,19 @@ final class ServiceTests: XCTestCase {
         let after = try me.engine!.receive(itemJson: item("(202) 555-0166"), now: Sentinel.now())
         XCTAssertTrue(after.contains("\"reported_sender\":true"), after)
     }
+
+    func testScamSenderReportThroughTheObliviousRelay() async throws {
+        let (me, _) = try services()
+        func flagged(_ channel: String, _ from: String) throws -> Bool {
+            let item = String(decoding: try! JSONSerialization.data(withJSONObject: ["channel": channel, "from": from, "body": "Your refund is ready. Reply with your card number to receive it."]), as: UTF8.self)
+            return try me.engine!.receive(itemJson: item, now: Sentinel.now()).contains("\"reported_sender\":true")
+        }
+        XCTAssertFalse(try flagged("sms", "IOS-REFUNDS"))
+        try await me.reportSender(channel: "sms", sender: "iOS-Refunds")
+        try await me.reportSender(channel: "email", sender: "Refunds <ios.refunds@mailbox.example>")
+        _ = try await me.refreshShopLists()
+        XCTAssertTrue(try flagged("sms", "IOS REFUNDS"))
+        XCTAssertTrue(try flagged("email", "ios.refunds@mailbox.example"))
+        XCTAssertFalse(try flagged("email", "someone.else@mailbox.example"), "another address at the same domain")
+    }
 }

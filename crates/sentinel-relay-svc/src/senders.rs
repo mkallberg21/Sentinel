@@ -62,9 +62,69 @@ pub struct Providers {
 }
 
 pub fn fetch_well_known(domain: &str) -> Option<String> {
-    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(10)).redirects(0).build();
+    // The applicant chooses the domain, so the name may resolve to the service's own network.
+    // Connect only to public addresses (F-27): the filtering resolver is the one ureq
+    // connects with, so a name that answers differently a second time cannot slip through.
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirects(0)
+        .resolver(public_only)
+        .build();
     let body = agent.get(&format!("https://{domain}/{WELL_KNOWN}")).call().ok()?.into_string().ok()?;
     (body.len() <= 4096).then_some(body)
+}
+
+/// Resolve `netloc` (host:port) and keep only public unicast addresses; none left is an error.
+pub fn public_only(netloc: &str) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    use std::net::ToSocketAddrs;
+    let all: Vec<_> = netloc.to_socket_addrs()?.collect();
+    let public: Vec<_> = all.into_iter().filter(|a| is_public(a.ip())).collect();
+    if public.is_empty() {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "no public address"));
+    }
+    Ok(public)
+}
+
+/// True for an address on the public internet: not loopback, private, link-local, shared
+/// (carrier NAT), documentation, benchmarking, reserved, multicast or unspecified, and for
+/// IPv6 also not unique-local, and judged by the IPv4 address it maps or translates to.
+pub fn is_public(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v) => {
+            let o = v.octets();
+            !(v.is_private()
+                || v.is_loopback()
+                || v.is_link_local()
+                || v.is_broadcast()
+                || v.is_documentation()
+                || v.is_unspecified()
+                || v.is_multicast()
+                || o[0] == 0
+                || (o[0] == 100 && (64..128).contains(&o[1]))
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+                || (o[0] == 198 && (o[1] == 18 || o[1] == 19))
+                || o[0] >= 240)
+        }
+        IpAddr::V6(v) => {
+            if let Some(m) = v.to_ipv4_mapped() {
+                return is_public(IpAddr::V4(m));
+            }
+            let s = v.segments();
+            if s[0] == 0x64 && s[1] == 0xff9b {
+                let [a, b] = s[6].to_be_bytes();
+                let [c, d] = s[7].to_be_bytes();
+                return is_public(IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d)));
+            }
+            !(v.is_loopback()
+                || v.is_unspecified()
+                || v.is_multicast()
+                || v.is_unique_local()
+                || v.is_unicast_link_local()
+                || (s[0] == 0x2001 && s[1] == 0x0db8)
+                || s[0] == 0)
+        }
+    }
 }
 
 /// GLEIF's public API (no key). VERIFY: terms of use for automated lookups.
@@ -246,6 +306,8 @@ fn domain_ok(d: &str) -> bool {
         && d.len() <= 253
         && d.split('.')
             .all(|l| !l.is_empty() && l.len() <= 63 && l.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
+        // no top-level domain is all digits, so this refuses IP address literals (F-27)
+        && !d.rsplit('.').next().is_some_and(|tld| tld.bytes().all(|c| c.is_ascii_digit()))
 }
 
 fn words(s: &str) -> String {
