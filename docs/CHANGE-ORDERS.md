@@ -19,7 +19,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
 | CO-12 | Small business edition | design only (branch `workforce-design`) | | a small business pilot customer | 12 Feb 2027 |
 | CO-13 | Scam check inside the institution's own app | building (branch `co-13-app-check`) | yes-or-no answer tested | a pilot institution for its own app | 29 Jan 2027 |
-| CO-14 | Independent proof of privacy | not started | | the audit firm | 5 Feb 2027 |
+| CO-14 | Independent proof of privacy | building (branch `co-14-repro-android`) | Android builds match on this PC (two runs) | the audit firm; a second machine for the independent build | 5 Feb 2027 |
 | CO-15 | Scam reimbursement and identity theft insurance (product side) | not started | | insurer contract and counsel review | 29 Jan 2027 |
 | CO-16 | Verified contact guarantee (product side) | not started | | change order 15 insurer and counsel | 12 Feb 2027 |
 
@@ -98,4 +98,23 @@ A card that opens the partner's own page. The member signs up with the partner d
 | Link-out works on all three platforms | Android and iPhone built (iPhone compiled only on CI); desktop GAP | hidden until a partner is set |
 | No identity data in Sentinel's traffic | by construction | the link is opened as configured; nothing is sent by Sentinel; network capture in the CO-14 traffic review |
 | Partner agreement | waiting | Project ROBZ to sign a partner |
+
+## CO-14 Independent proof of privacy (engineering side)
+
+- **Traffic review plan** for the milestone 6 app security auditor: docs/audit/TRAFFIC-REVIEW.md (setup, planted values that must never appear, what each feature may send and to which route, report format).
+- **Android reproducible build**: `scripts/repro-check-android.sh` builds the shared core for Android (arm64-v8a, release, build paths mapped to fixed names, symbols stripped) twice in separate target folders and compares SHA-256, then builds the unsigned release APK twice from clean Gradle outputs and compares it.
+
+First run, 24 December 2026, on this PC (real):
+
+| Artifact | Result |
+|---|---|
+| `libsentinel_ffi.so` (arm64-v8a) | same in both builds, `553fc090...01fdce2` |
+| app release APK, unsigned | same in both builds, `01521e5d...6f0e5` |
+
+What this does and does not show: both runs used the same checkout folder, the same toolchain and the same PC. The two-machine check (a second person builds from the same commit on another machine and compares) is the sign-off item and still to do; the x86_64 library in the APK came from a debug build and is not part of the comparison's claim. The signed store APK differs from the unsigned one only by its signature block, which the comparison has to strip (apksigner) once a signing key exists.
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| The audit firm's report includes the traffic review | waiting | the plan is ready; the firm is hired by Project ROBZ |
+| Two independent Android builds match byte for byte | same-machine runs match; second machine to do | `scripts/repro-check-android.sh` output above |
 
