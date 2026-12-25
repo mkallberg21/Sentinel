@@ -76,10 +76,18 @@ class RevocationOnDeviceTest {
             JSONObject().put("customer_ref", "revocation-A").put("channel", "call").put("origin", number).toString(),
             env.getString("dialer_key"))).getBoolean("recorded"))
         recordCall()
-        val b1 = ShopCheck.call(app, "GET", "/v1/beacon/$inst", null)
-        assertEquals(200, b1?.first)
-        e.addBeacon(b1!!.second)
-        val before = JSONObject(e.verifyCaller(number, "", nowSecs()).checkJson)
+        // The service caches each institution's beacon for 20 seconds. When another test
+        // (PilotInstitutionOnDeviceTest) fetched it just before, the cached copy predates
+        // this call: fetch again once the cache window has passed.
+        var before = JSONObject()
+        for (attempt in 0..1) {
+            if (attempt == 1) Thread.sleep(21_000)
+            val b1 = ShopCheck.call(app, "GET", "/v1/beacon/$inst", null)
+            assertEquals(200, b1?.first)
+            e.addBeacon(b1!!.second)
+            before = JSONObject(e.verifyCaller(number, "", nowSecs()).checkJson)
+            if (before.getString("result") == "confirmed") break
+        }
         log("before: ${before.getString("result")} (${before.getString("headline")})")
         assertEquals("confirmed", before.getString("result"))
 
