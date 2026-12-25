@@ -54,6 +54,7 @@ fn account(s: &Saved, password: String) -> mail::Account {
         plain: false,
         limit: 25,
         authserv_id: None,
+        access_token: None,
     }
 }
 

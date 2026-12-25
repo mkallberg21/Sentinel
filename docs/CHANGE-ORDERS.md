@@ -126,7 +126,7 @@ The Android app now has Inbox Check: the newest messages of an IMAP inbox, read-
 |---|---|---|
 | A phishing email claiming a registry institution is flagged on an Android phone, and a genuine one passes | core path tested; phone run: GAP | `scan_over_a_stream_the_platform_opened` (scripted server, 7-byte reads, verdict carries neither subject nor body, read-only commands only); Android build and lint pass |
 | No mail content leaves the device | by construction; capture in the CO-14 traffic review | the only connection is from the phone to the member's own mail server |
-| Outlook accounts | waiting | Microsoft sign-in (OAuth) needs a Microsoft Entra app registration (client id) owned by Project ROBZ; basic IMAP sign-in for Outlook.com is no longer accepted by Microsoft (VERIFY current policy) |
+| Outlook accounts | sign-in built in the core (AUTHENTICATE XOAUTH2, test `xoauth2_sign_in_and_a_refused_token`); waiting | Microsoft sign-in (OAuth) needs a Microsoft Entra app registration (client id) owned by Project ROBZ; basic IMAP sign-in for Outlook.com is no longer accepted by Microsoft (VERIFY current policy) |
 | Gmail accounts | waiting | Google sign-in needs a client id and Google's restricted-scope security assessment (already listed outside the fixed price) |
 
 ## CO-9 Post-call review

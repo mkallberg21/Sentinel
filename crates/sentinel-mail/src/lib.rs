@@ -29,7 +29,12 @@ pub struct Account {
     #[serde(default = "default_port")]
     pub port: u16,
     pub user: String,
+    #[serde(default)]
     pub password: String,
+    /// An OAuth access token (Outlook or Gmail sign-in); when set it is used with
+    /// AUTHENTICATE XOAUTH2 instead of the password.
+    #[serde(default)]
+    pub access_token: Option<String>,
     /// Plain IMAP (no TLS). Only accepted for localhost, for testing.
     #[serde(default)]
     pub plain: bool,
@@ -60,6 +65,9 @@ impl Account {
 impl Drop for Account {
     fn drop(&mut self) {
         self.password.zeroize();
+        if let Some(t) = self.access_token.as_mut() {
+            t.zeroize();
+        }
     }
 }
 
@@ -460,13 +468,20 @@ pub fn scan_stream<S: imap::Stream>(
     scan_session(imap::Session::new(stream)?, acct, check)
 }
 
+fn sign_in<S: imap::Stream>(s: &mut imap::Session<S>, acct: &Account) -> Result<(), String> {
+    match acct.access_token.as_deref() {
+        Some(t) if !t.is_empty() => s.authenticate_xoauth2(&acct.user, t),
+        _ => s.login(&acct.user, &acct.password),
+    }
+}
+
 fn scan_session<S: imap::Stream>(
     mut s: imap::Session<S>,
     acct: &Account,
     check: &dyn Fn(String) -> Result<Value, String>,
 ) -> Result<Vec<MailVerdict>, String> {
     let mut out = Vec::new();
-    s.login(&acct.user, &acct.password)?;
+    sign_in(&mut s, acct)?;
     let mb = s.examine("INBOX")?;
     if mb.exists > 0 {
         let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
@@ -541,7 +556,7 @@ pub fn scan_new(
     let addr = (acct.host.as_str(), acct.port);
     let mut out = Vec::new();
     let mut s = open(acct, addr)?;
-    s.login(&acct.user, &acct.password)?;
+    sign_in(&mut s, acct)?;
     let mb = s.examine("INBOX")?;
     let now = Cursor {
         uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
@@ -771,6 +786,7 @@ Authentication-Results: body",
             plain: true,
             limit: 5,
             authserv_id: None,
+            access_token: None,
         };
         let check = |_: String| -> Result<Value, String> { unreachable!() };
         assert!(scan(&a, &check).unwrap_err().contains("only allowed"));

@@ -24,6 +24,9 @@ use zeroize::Zeroize;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 
 /// A stream an IMAP session runs over (TCP, or TLS over TCP).
+/// The empty line that answers a SASL challenge.
+const CRLF: &[u8] = b"\r\n";
+
 pub trait Stream: Read + Write {}
 impl<T: Read + Write> Stream for T {}
 
@@ -146,6 +149,61 @@ impl<S: Stream> Session<S> {
             .map_err(|e| format!("sign-in failed: {e}"))?;
         self.authenticated = true;
         Ok(())
+    }
+
+    /// AUTHENTICATE XOAUTH2 with an OAuth access token (Outlook and Gmail sign-in), sent in
+    /// one line (SASL-IR, RFC 4959). On a refused token the server sends a `+` challenge
+    /// with its error; the client answers with an empty line, as the mechanism requires,
+    /// and the server then completes the command with NO. The token buffer is wiped.
+    pub fn authenticate_xoauth2(&mut self, user: &str, access_token: &str) -> Result<(), String> {
+        if self.authenticated {
+            return Ok(());
+        }
+        use base64::Engine as _;
+        let mut sasl = Vec::with_capacity(user.len() + access_token.len() + 24);
+        sasl.extend_from_slice(b"user=");
+        sasl.extend_from_slice(user.as_bytes());
+        sasl.extend_from_slice(b"\x01auth=Bearer ");
+        sasl.extend_from_slice(access_token.as_bytes());
+        sasl.extend_from_slice(b"\x01\x01");
+        let mut b64 = base64::engine::general_purpose::STANDARD.encode(&sasl);
+        sasl.zeroize();
+        let tag = format!("s{}", self.next_tag);
+        self.next_tag += 1;
+        let mut line = Vec::with_capacity(b64.len() + 32);
+        line.extend_from_slice(format!("{tag} AUTHENTICATE XOAUTH2 ").as_bytes());
+        line.extend_from_slice(b64.as_bytes());
+        line.extend_from_slice(b"\r\n");
+        b64.zeroize();
+        let sent = self.send(&line);
+        line.zeroize();
+        sent?;
+        enum Step {
+            Challenge,
+            Done(Result<(), String>),
+            Skip,
+        }
+        loop {
+            let len = self.read_frame()?;
+            let step = match Response::parse(&self.buf[..len]) {
+                Ok((_, Response::Continue { .. })) => Step::Challenge,
+                Ok((_, Response::Done { tag: t, status, outcome })) if t.0 == tag => Step::Done(match status {
+                    Status::Ok => Ok(()),
+                    _ => Err(format!("sign-in failed: {}", information(&outcome))),
+                }),
+                _ => Step::Skip,
+            };
+            self.consume(len);
+            match step {
+                Step::Challenge => self.send(CRLF)?,
+                Step::Done(r) => {
+                    r?;
+                    self.authenticated = true;
+                    return Ok(());
+                }
+                Step::Skip => {}
+            }
+        }
     }
 
     /// EXAMINE (read-only select).
@@ -395,6 +453,28 @@ mod tests {
         }
         r.extend_from_slice(format!("{tag} OK Fetch completed\r\n").as_bytes());
         r
+    }
+
+    #[test]
+    fn xoauth2_sign_in_and_a_refused_token() {
+        use base64::Engine as _;
+        let ok = b"* OK ready\r\ns1 OK AUTHENTICATE completed\r\n";
+        let mut script = Script::new(ok, 5);
+        let mut s = Session::new(&mut script).unwrap();
+        s.authenticate_xoauth2("alex@outlook.example", "tok-123").unwrap();
+        drop(s);
+        let sent = String::from_utf8(script.sent.clone()).unwrap();
+        let b64 = sent.strip_prefix("s1 AUTHENTICATE XOAUTH2 ").unwrap().trim_end();
+        let raw = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        assert_eq!(raw, b"user=alex@outlook.example\x01auth=Bearer tok-123\x01\x01");
+        // refused: the server's JSON challenge is answered with an empty line, then NO
+        let refused = b"* OK ready\r\n+ eyJzdGF0dXMiOiI0MDEifQ==\r\ns1 NO AUTHENTICATE failed\r\n";
+        let mut script = Script::new(refused, 3);
+        let mut s = Session::new(&mut script).unwrap();
+        let e = s.authenticate_xoauth2("alex@outlook.example", "expired").unwrap_err();
+        assert!(e.starts_with("sign-in failed"), "{e}");
+        drop(s);
+        assert!(script.sent.ends_with(b"\r\n\r\n"), "{:?}", String::from_utf8_lossy(&script.sent));
     }
 
     #[test]
