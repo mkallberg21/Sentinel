@@ -32,6 +32,7 @@
       "crates/sentinel-core/tests/fuzz.rs",
       "crates/sentinel-core/tests/safe_code.rs",
       "crates/sentinel-core/tests/us_starter.rs",
+      "crates/sentinel-core/tests/workforce_engine.rs",
       "crates/sentinel-ffi/src/lib.rs",
       "crates/sentinel-ffi/tests/min_app_version.rs",
       "crates/sentinel-ffi/tests/shield_registry.rs",

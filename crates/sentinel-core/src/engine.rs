@@ -53,6 +53,8 @@ type ShopIntel = ([u8; 32], HashSet<String>, HashSet<String>);
 #[derive(Clone, Debug, PartialEq)]
 pub struct Analysis {
     pub readable: bool,
+    /// Company directory check (workforce edition), computed inside the gate.
+    pub staff: Option<crate::workforce::StaffCheck>,
     pub channel: Option<Channel>,
     pub claim: Option<Claim>,
     pub proofs: Vec<Proof>,
@@ -129,6 +131,10 @@ pub struct Outcome {
     /// when the contact is verified (docs/AGENT-CONTACT.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    /// The company directory check, when the item involves a directory contact (workforce
+    /// edition): Verified, Not confirmed or Contradicted, with the directory's real route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staff: Option<crate::workforce::StaffCheck>,
     pub receipt: SignedReceipt,
 }
 
@@ -295,6 +301,12 @@ pub struct Sentinel {
     /// reported-scam list rings silently instead of with a warning. The number is on the
     /// list or not; there is no score and no call audio. A proven caller is never affected.
     pub silence_reported_calls: bool,
+    /// Company directories (workforce edition), each verified against its pin.
+    directories: Vec<sentinel_trust::directory::Directory>,
+    /// Highest directory serial accepted per tenant (rollback refused).
+    directory_serials: std::collections::BTreeMap<String, u64>,
+    /// Directory key ids revoked by directory emergency stops, kept for good.
+    directory_stopped: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -333,6 +345,12 @@ pub struct Durable {
     /// those secrets are refused for good; enrolling again gives a new secret.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stopped_secrets: Vec<String>,
+    /// Workforce edition: the highest company directory serial accepted per tenant.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub directory_serials: std::collections::BTreeMap<String, u64>,
+    /// Workforce edition: key ids revoked by directory emergency stops.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directory_stopped: Vec<String>,
 }
 
 /// A tag for an enrollment secret that reveals nothing about it: HMAC of a fixed label
@@ -477,6 +495,8 @@ impl Sentinel {
         s.stopped_keys = saved.stopped_keys.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.registry.revoke_locally(&s.stopped_keys);
         s.stopped_secrets = saved.stopped_secrets.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
+        s.directory_serials = saved.directory_serials.clone();
+        s.directory_stopped = saved.directory_stopped.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
         if s.checkpoint.is_none() {
             s.checkpoint = saved.checkpoint.clone();
@@ -493,6 +513,8 @@ impl Sentinel {
             advisory_serial: self.advisory_serial,
             stopped_keys: self.stopped_keys.clone(),
             stopped_secrets: self.stopped_secrets.clone(),
+            directory_serials: self.directory_serials.clone(),
+            directory_stopped: self.directory_stopped.clone(),
             pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
         }
     }
@@ -518,6 +540,9 @@ impl Sentinel {
             stopped_secrets: Vec::new(),
             mode,
             silence_reported_calls: false,
+            directories: Vec::new(),
+            directory_serials: Default::default(),
+            directory_stopped: Vec::new(),
         })
     }
 
@@ -551,6 +576,47 @@ impl Sentinel {
         self.registry = s.verify(&self.root, now, Some(self.registry.serial()))?;
         self.registry.revoke_locally(&self.stopped_keys);
         Ok(())
+    }
+
+    /// Workforce edition: load or replace a company directory. It must verify against the pin
+    /// device management gave (tenant, directory key, optional institution) and the current
+    /// public registry, and its serial may not be lower than one already accepted for that
+    /// tenant. Keys revoked by earlier directory stops stay revoked.
+    pub fn load_directory(
+        &mut self,
+        signed: &sentinel_trust::directory::SignedDirectory,
+        pin: &sentinel_trust::directory::DirectoryPin,
+        now: u64,
+    ) -> Result<(), Reason> {
+        let last = self.directory_serials.get(&pin.tenant).copied();
+        let mut d = signed.verify(pin, &self.registry, now, last)?;
+        d.revoke_locally(&self.directory_stopped);
+        self.directory_serials.insert(d.tenant().to_string(), d.serial());
+        self.directories.retain(|x| x.tenant() != d.tenant());
+        self.directories.push(d);
+        Ok(())
+    }
+
+    /// Workforce edition: apply a directory emergency stop to the directory of its tenant.
+    /// The revoked key ids are kept with the durable state.
+    pub fn apply_directory_stop(
+        &mut self,
+        stop: &sentinel_trust::directory::SignedDirectoryStop,
+    ) -> Result<usize, Reason> {
+        let d =
+            self.directories.iter_mut().find(|d| d.tenant() == stop.stop.tenant).ok_or(Reason::UnknownInstitution)?;
+        let added = d.apply_stop(stop)?;
+        for id in &added {
+            if !self.directory_stopped.contains(id) && self.directory_stopped.len() < STOPPED_KEYS_KEPT {
+                self.directory_stopped.push(id.clone());
+            }
+        }
+        Ok(added.len())
+    }
+
+    /// Company directories loaded (tenant, company, serial).
+    pub fn directories(&self) -> Vec<(String, String, u64)> {
+        self.directories.iter().map(|d| (d.tenant().to_string(), d.company().to_string(), d.serial())).collect()
     }
 
     /// Store the pairwise secret set up when the user enrolled with an institution.
@@ -832,8 +898,10 @@ impl Sentinel {
         let beacons = &self.beacons;
         let seen: HashSet<String> = self.pass_seen.keys().cloned().collect();
         let intel = self.shop_intel.as_ref();
-        let settled =
-            self.gate.inspect(raw, |bytes| analyze(bytes, registry, chain, enrollments, beacons, &seen, intel, now))?;
+        let dirs = &self.directories;
+        let settled = self
+            .gate
+            .inspect(raw, |bytes| analyze(bytes, registry, chain, enrollments, beacons, &seen, intel, dirs, now))?;
         let a = settled.value;
         let receipt = self.sign_receipt(settled.report);
 
@@ -862,6 +930,7 @@ impl Sentinel {
                 advisory: None,
                 reported_sender: false,
                 agent: None,
+                staff: None,
                 receipt,
             });
         };
@@ -918,6 +987,22 @@ impl Sentinel {
             Tier::Contradicted | Tier::Unproven => inst.map(|i| i.safe_route.clone()),
             _ => None,
         };
+        // Workforce edition: a contradicted directory claim, or any bank-detail change, is at
+        // least a warning. A verified directory contact never relaxes the institution check.
+        let staff = a.staff.clone();
+        if let Some(sc) = &staff {
+            use crate::workforce::{StaffReason, StaffTier};
+            let warn = sc.tier == StaffTier::Contradicted || sc.reasons.contains(&StaffReason::BankDetailChange);
+            if warn && decision == Decision::Deliver {
+                decision = Decision::Warn;
+            }
+            if sc.tier == StaffTier::Contradicted
+                && self.mode == Mode::Fortress
+                && matches!(decision, Decision::Warn | Decision::Silence)
+            {
+                decision = Decision::Quarantine;
+            }
+        }
         let out = Outcome {
             decision,
             tier: delta.tier,
@@ -934,6 +1019,7 @@ impl Sentinel {
             advisory,
             reported_sender,
             agent,
+            staff,
             chain: view,
             safe_route,
             receipt,
@@ -1106,11 +1192,13 @@ fn analyze(
     beacons: &HashMap<String, Beacon>,
     seen: &HashSet<String>,
     intel: Option<&ShopIntel>,
+    dirs: &[sentinel_trust::directory::Directory],
     now: u64,
 ) -> Analysis {
     let Ok(c) = serde_json::from_slice::<Communication>(bytes) else {
         return Analysis {
             readable: false,
+            staff: None,
             channel: None,
             claim: None,
             proofs: vec![],
@@ -1227,8 +1315,10 @@ fn analyze(
         .is_some_and(|f| reported.contains(&f))
     });
     let tokens = chain.tokens(now, &entities(&c, claim.as_ref()));
+    let staff = crate::workforce::check(dirs, &c);
     Analysis {
         readable: true,
+        staff,
         channel: Some(c.channel),
         stages: stage_bits,
         actionable,
@@ -1293,6 +1383,7 @@ fn analyze_action(
         .collect();
     let a = Analysis {
         readable: true,
+        staff: None,
         channel: Some(channel),
         claim,
         proofs: vec![],

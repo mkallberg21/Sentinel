@@ -498,6 +498,15 @@ impl Directory {
         Ok(added)
     }
 
+    /// Revoke key ids this device already learned of (from earlier emergency stops).
+    pub fn revoke_locally(&mut self, ids: &[String]) {
+        for id in ids {
+            if let Err(i) = self.revoked.binary_search(id) {
+                self.revoked.insert(i, id.clone());
+            }
+        }
+    }
+
     pub fn is_revoked(&self, key_id: &str) -> bool {
         self.revoked.binary_search_by(|k| k.as_str().cmp(key_id)).is_ok()
     }
