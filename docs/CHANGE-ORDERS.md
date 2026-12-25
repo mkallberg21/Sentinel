@@ -39,7 +39,7 @@ Sign-off item "the checklist runs on Android, iPhone and desktop with no network
 | Platform | State | Evidence |
 |---|---|---|
 | Shared core | tested | `cargo test -p sentinel-shield` (8 tests in `accounts`) |
-| Android | built; instrumented tests compile | `AccountCheckOnDeviceTest` (answers persist, important gaps first, stored file holds only fixed ids and choices); run on an emulator or phone: GAP until the next device run |
+| Android | built; instrumented tests pass on an Android 14 emulator (3 of 3, docs/evidence/android-emulator-run-2026-12-25.log; simulated device) | `AccountCheckOnDeviceTest` (answers persist, important gaps first, stored file holds only fixed ids and choices); real phone: GAP |
 | iPhone | written, not yet compiled | `AccountCheckTests` (3 tests); iPhone code is verified only by CI, paused until 1 January 2027 |
 | Desktop | built | desktop `cargo test` and clippy |
 | No network requests | by construction | none of the new code calls the network; a traffic capture on each platform is part of the CO-14 traffic review |
@@ -68,7 +68,7 @@ The institution's app asks before a payment: `transferCheck(payee)` on Android (
 | Sign-off item | State | Evidence |
 |---|---|---|
 | The answer reveals nothing beyond yes or no | met in tests | `transfer_check_answers_yes_or_no_with_fixed_signals`: the whole answer compared byte for byte; an unknown snapshot field is refused |
-| The check works in a sample banking app on both platforms | Android sample built (`android/sample-bank`), instrumented test compiled, not yet run on a device; iPhone sample not built | `SampleBankOnDeviceTest`: a payee from a scam text pauses the payment with the plain reason, an ordinary payee is sent; iPhone tests (`TransferCheckTests`) run only on CI |
+| The check works in a sample banking app on both platforms | Android sample built (`android/sample-bank`), instrumented test passes on an Android 14 emulator (2 of 2, docs/evidence/android-emulator-run-2026-12-25.log; real phone: GAP); iPhone sample not built | `SampleBankOnDeviceTest`: a payee from a scam text pauses the payment with the plain reason, an ordinary payee is sent; iPhone tests (`TransferCheckTests`) run only on CI |
 | Pilot institution's own app | waiting | a pilot institution |
 
 ## CO-3 Breach exposure check
