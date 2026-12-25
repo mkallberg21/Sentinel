@@ -30,6 +30,7 @@ Kept in `deploy/config/<role>/` on the host (git-ignored, mounted read-only). No
 | service | `registry.json` | The signed registry release | Signed offline (below), copied in |
 | service | `beacon-sources.json` | Institution id to its beacon address, for example `{"harbor-financial": "https://beacon.harbor.example/v1/beacon"}` | From each institution at onboarding |
 | service | `relay.secret` | Secret shared with the oblivious relay (64 hex characters) | `head -c 32 /dev/urandom \| od -An -tx1 \| tr -d ' \n'`, sent to the relay operator over a secure channel |
+| service | `relay-state.key` | Key that seals `relay-state.json` (64 hex characters) | Same command as `relay.secret`; kept and backed up apart from the service volume |
 | service | `postmark.token` | Postmark server token for weekly report emails | The Postmark account (**GAP**: no account yet) |
 | oblivious | `relay.secret` | The same secret | From the service operator |
 | beacon | `tenants.json` | Tenants, each with its keys, systems (API keys stored as SHA-256), audit log path and branding | `crates/sentinel-beacon-svc/sandbox/tenants.json` is the format; the institution supplies its systems |
@@ -63,11 +64,12 @@ Releases expire after `--days`, so this must happen before each expiry. **GAP**:
 | What | Where | If lost |
 |---|---|---|
 | `gateway.seed` | service volume | The OHTTP key changes. The apps notice on their next request (the gateway answers 400 when it cannot open a request), fetch the new key and send once more: desktop (`desktop/src/net.rs`) and Android (device test `aChangedGatewayKeyIsFetchedAgain`); iPhone (`SentinelKit/Service.swift`) does the same, not yet run in CI (Actions paused). Keep the seed anyway |
+| `relay-state.json` and `config/service/relay-state.key` | service volume, config mount | Queued guardian alerts and the scam-store and scam-number intel (with its fingerprint key and network salt) are lost: guardians miss alerts not yet collected, intel counts start again from zero and phones fetch the new intel key. Sealed (AES-256-GCM) under the key; back the two up to different places. A state file that does not open with the key stops the service rather than starting empty |
 | `report-state.json` | service volume | Weekly report subscribers stop getting emails and must subscribe again. It holds email addresses: encrypt the backup |
 | Beacon keys and audit logs | beacon volume | Lost keys mean re-enrolling every customer and a registry update; the audit log is the institution's record |
 | The registry root key | offline only | Every phone needs a new app release to trust a new root |
 
-Guardian mailboxes (alerts are kept 14 days at most, docs/GUARDIAN.md) and scam intel reports are held in memory, so a restart drops queued alerts and the intel counts. **GAP**: persistence, or a restart policy that waits for guardians to collect, before relying on a hosted relay for alerts.
+Guardian mailboxes (alerts are kept 14 days at most, docs/GUARDIAN.md) and scam intel reports are kept across restarts in `relay-state.json` (`--state-file`, `--state-key-file`; `crates/sentinel-relay-svc/src/persist.rs`, test `tests/restart.rs`): changes are written at most every 5 seconds and on shutdown (Ctrl-C or SIGTERM, as `docker compose stop` sends), so a crash loses at most the last 5 seconds. Without `--state-file` they are in memory only, as before. Domain ages are a cache and are not kept.
 
 ## Monitoring
 

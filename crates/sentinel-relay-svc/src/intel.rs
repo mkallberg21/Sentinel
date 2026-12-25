@@ -20,7 +20,7 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use sentinel_core::shop::{intel_fingerprint, week_of, IntelList, IntelReport, ReporterRegistration};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -59,7 +59,47 @@ pub struct Intel {
     pub proxies: crate::proxy::TrustedProxies,
 }
 
+/// The intel state kept across restarts ([`crate::persist`]). Domain ages are a cache and
+/// are not kept.
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct IntelSnapshot {
+    pub key: String,
+    pub net_salt: String,
+    pub reporters: BTreeMap<String, u64>,
+    pub reports: BTreeMap<String, BTreeMap<String, (String, u64)>>,
+    pub per_reporter: Vec<(String, u64, usize)>,
+}
+
 impl Intel {
+    pub fn snapshot(&self) -> IntelSnapshot {
+        let g = self.lock();
+        let mut per_reporter: Vec<_> = g.per_reporter.iter().map(|((k, w), n)| (k.clone(), *w, *n)).collect();
+        per_reporter.sort();
+        IntelSnapshot {
+            key: hex_of(&self.key),
+            net_salt: hex_of(&self.net_salt),
+            reporters: g.reporters.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            reports: g.reports.clone(),
+            per_reporter,
+        }
+    }
+
+    /// Put back saved intel, including its fingerprint key and network salt, so published
+    /// fingerprints and network counts mean the same after a restart.
+    pub fn restore(&mut self, s: IntelSnapshot) -> Result<(), String> {
+        let k32 = |h: &str| -> Result<[u8; 32], String> {
+            hex::decode(h).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| "relay state: bad intel key".to_string())
+        };
+        self.key = k32(&s.key)?;
+        self.net_salt = k32(&s.net_salt)?;
+        let mut g = self.lock();
+        g.reporters = s.reporters.into_iter().collect();
+        g.reports = s.reports;
+        g.per_reporter = s.per_reporter.into_iter().map(|(k, w, n)| ((k, w), n)).collect();
+        Ok(())
+    }
+
     pub fn new(key: [u8; 32], net_salt: [u8; 32], threshold: usize) -> Self {
         Self {
             store: Arc::default(),
@@ -155,6 +195,7 @@ pub async fn register(State(r): State<crate::Relay>, Json(reg): Json<ReporterReg
     }
     let t = (r.clock)();
     i.lock().reporters.entry(reg.reporter.id).or_insert(t);
+    r.changed();
     StatusCode::CREATED
 }
 
@@ -187,6 +228,8 @@ pub async fn report(
     }
     *n += 1;
     g.reports.entry(rep.fingerprint).or_default().insert(rep.reporter.id, (net, rep.week));
+    drop(g);
+    r.changed();
     StatusCode::ACCEPTED
 }
 

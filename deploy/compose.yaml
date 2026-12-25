@@ -12,7 +12,8 @@
 #
 # The containers write their keys and state to named volumes. Back them up
 # (docs/OPERATIONS.md, "Backups"); losing gateway.seed rotates the OHTTP key, losing
-# report-state.json loses weekly-report subscriptions.
+# report-state.json loses weekly-report subscriptions, losing relay-state.json (or its key
+# in config) loses queued guardian alerts and the scam intel counts.
 
 x-sentinel: &sentinel
   image: ${SENTINEL_IMAGE:-sentinel-services:latest}
@@ -41,6 +42,10 @@ services:
       - --ohttp-seed-file=/data/gateway.seed
       - --relay-secret-file=/config/relay.secret
       - --report-state-file=/data/report-state.json
+      # queued guardian alerts and threshold intel, kept across restarts, sealed under a
+      # key on the config mount (create it once: openssl rand -hex 32 > relay-state.key)
+      - --state-file=/data/relay-state.json
+      - --state-key-file=/config/relay-state.key
       - --report-public-url=https://${SERVICE_DOMAIN:?set SERVICE_DOMAIN}
       - --postmark-token-file=/config/postmark.token
       - --intel-threshold=${INTEL_THRESHOLD:-3}

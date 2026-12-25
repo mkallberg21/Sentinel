@@ -38,6 +38,7 @@ rm -rf "$C"; mkdir -p "$C/service" "$C/oblivious"
 echo '{}' > "$C/service/beacon-sources.json"
 head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$C/service/relay.secret"
 cp "$C/service/relay.secret" "$C/oblivious/relay.secret"
+head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$C/service/relay-state.key"
 echo "smoke-test-no-mail" > "$C/service/postmark.token"
 chmod -R a+rX "$C"
 

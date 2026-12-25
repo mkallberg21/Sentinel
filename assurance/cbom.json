@@ -47,6 +47,7 @@
     "crates/sentinel-relay-svc/tests/intel_senders.rs",
     "crates/sentinel-relay-svc/tests/intel_threshold.rs",
     "crates/sentinel-relay-svc/tests/relay.rs",
+    "crates/sentinel-relay-svc/tests/restart.rs",
     "crates/sentinel-relay-svc/tests/senders.rs",
     "crates/sentinel-trust/src/devicekey.rs",
     "crates/sentinel-trust/src/directory.rs",
@@ -167,7 +168,8 @@
    "used_in": [
     "crates/sentinel-beacon-svc/src/sealed_state.rs",
     "crates/sentinel-core/src/guardian.rs",
-    "crates/sentinel-core/tests/wycheproof_aes_gcm.rs"
+    "crates/sentinel-core/tests/wycheproof_aes_gcm.rs",
+    "crates/sentinel-relay-svc/src/persist.rs"
    ]
   },
   {
