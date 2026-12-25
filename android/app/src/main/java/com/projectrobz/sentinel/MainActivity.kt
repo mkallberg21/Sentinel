@@ -338,6 +338,8 @@ private fun Home(
             Text("${e.channel}: ${e.verdict.headline}", style = MaterialTheme.typography.bodySmall)
         }
 
+        SupportDetailsCard(app)
+
         TextButton(onClick = onNotices) { Text("Open-source licences") }
     }
 }

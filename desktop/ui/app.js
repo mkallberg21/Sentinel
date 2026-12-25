@@ -530,6 +530,22 @@ listen("mail-new", (ev) => {
 listen("mail-watch-error", (ev) => { $("m-watch-out").textContent = "Last check failed: " + ev.payload; });
 invoke("mail_watch_status").then(watchShow);
 
+// Support details: shown first, copied only on the person's tap.
+$("support-show").addEventListener("click", async () => {
+  const pre = $("support-text");
+  try {
+    pre.textContent = await invoke("support_details");
+  } catch (e) {
+    pre.textContent = `Could not read the details: ${e}`;
+  }
+  pre.hidden = false;
+  $("support-copy").hidden = false;
+});
+$("support-copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("support-text").textContent);
+  $("support-copy").textContent = "Copied";
+});
+
 // Open-source notices: loaded the first time the section is opened.
 $("notices").addEventListener("toggle", async () => {
   const pre = $("notices-text");
