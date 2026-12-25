@@ -356,6 +356,39 @@ pub fn run() -> Vec<Check> {
         (o.tier, o.proofs.clone(), o.decision),
     );
 
+    // threat desk 2026-12-18 (operator-run vishing kit): its texts warn of a pending
+    // charge, a blocked sign-in, a changed password or an outgoing transfer and ask for
+    // a YES or NO reply, with no link and no number; such a text is a claim to be the
+    // institution, not a mention. A fresh engine, so only this signal can speak
+    let mut kit = Sentinel::new(f.root.public(), &f.registry, t, Mode::Balanced).expect("engine");
+    let bait = "Summit Card Services: an outgoing transfer of $2,950.00 is scheduled for today. Reply NO to cancel it.";
+    let o = kit.receive(json(&comm(Channel::Sms, "+1 555 0175", bait)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "kit reply bait naming Summit from an unlisted number: a claim, contradicted, held",
+        (Tier::Contradicted, vec![Contradiction::SenderNumberNotTheirs], Decision::Quarantine),
+        (o.tier, o.contradictions.clone(), o.decision),
+    );
+    let genuine = "Lakeside Pay: your password was changed. If this was not you, reply NO.";
+    let o = kit.receive(json(&comm(Channel::Sms, "52900", genuine)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "control: the same kind of alert from Lakeside's registered short code: verified",
+        (Tier::Proven, Decision::DeliverVerified),
+        (o.tier, o.decision),
+    );
+    let friend = "My password was changed on the game account, can you reply when you are free?";
+    let o = kit.receive(json(&comm(Channel::Sms, "+1 555 0111", friend)), t + 29).unwrap();
+    check(
+        &mut out,
+        "VK1",
+        "control: the same words with no institution named: delivered",
+        Decision::Deliver,
+        o.decision,
+    );
+
     let mut passed =
         comm(Channel::Email, "notices@harbor-mail.example", "Harbor Financial: your new card has shipped.");
     passed.to = "pat@example.com".into();
@@ -427,6 +460,39 @@ pub fn run() -> Vec<Check> {
         (o.model_flag, o.decision),
     );
 
+    // threat desk 2026-12-17 (GhostBroker, sideloaded through a fake investment
+    // platform): an unproven message that asks to sideload an app or switch on
+    // accessibility or screen sharing is warned about; a fresh engine, so only this
+    // signal can speak
+    let mut fresh = Sentinel::new(f.root.public(), &f.registry, t, Mode::Balanced).expect("engine");
+    let lure = "Install the trading app from https://northwind-ex.example/app.apk, it is not on the Play \
+                Store yet so allow installs from unknown sources.";
+    let o = fresh.receive(json(&comm(Channel::Chat, "Mia", lure)), t + 77).unwrap();
+    check(&mut out, "DT1", "sideload lure in a chat: warned", (Tier::NoClaim, Decision::Warn), (o.tier, o.decision));
+    let steps = "Once the app is installed, open settings, turn on accessibility for it and allow screen sharing.";
+    let o = fresh.receive(json(&comm(Channel::Chat, "Mia", steps)), t + 78).unwrap();
+    check(&mut out, "DT1", "accessibility and screen-sharing steps: warned", Decision::Warn, o.decision);
+    let o = fresh
+        .receive(json(&comm(Channel::Chat, "Sam", "Did you install the new game yet? Level 3 is hard")), t + 79)
+        .unwrap();
+    check(&mut out, "DT2", "control: install alone in a chat is delivered", Decision::Deliver, o.decision);
+    let mut notice = comm(
+        Channel::Email,
+        "news@harborfinancial.example",
+        "We will never send you an apk file or ask you to turn on accessibility or share your screen.",
+    );
+    notice.subject = "Staying safe with the Harbor Financial app".into();
+    notice.evidence.dkim_domain = Some("harborfinancial.example".into());
+    notice.evidence.dmarc_pass = true;
+    let o = fresh.receive(json(&notice), t + 80).unwrap();
+    check(
+        &mut out,
+        "DT2",
+        "control: proven Harbor notice naming the same steps: verified",
+        (Tier::Proven, Decision::DeliverVerified),
+        (o.tier, o.decision),
+    );
+
     s.mode = Mode::Fortress;
     let o = s.receive(json(&comm(Channel::Call, "+1 555 0122", "")), t + 80).unwrap();
     check(&mut out, "C7", "Fortress: unknown caller silenced", Decision::Silence, o.decision);
@@ -449,7 +515,63 @@ pub fn run() -> Vec<Check> {
     safe_code_checks(&mut out, &f);
     agent_checks(&mut out, &f);
     resilience_checks(&mut out);
+    lookalike_sender_checks(&mut out, &f);
     out
+}
+
+/// Threat desk 2026-12-19 (travel identity-verification breach, Malwarebytes Labs, 18
+/// December 2026): a follow-up email from a domain that carries the institution's name
+/// ("summitcard-travel.example") asks for a photo of the card and its security code, with
+/// no link and no number. It names the institution, so it is a claim and the sender domain
+/// contradicts it. Controls: the genuine institution, a domain that only contains the name
+/// inside a longer word, and a domain carrying the name in an email that does not name it.
+fn lookalike_sender_checks(out: &mut Vec<Check>, f: &Fixture) {
+    use crate::origin::ClaimBasis;
+    let t = T0 + 55 * 60;
+    let ask = "Summit Card travel desk: your passport details were exposed in a travel site breach. \
+               Reply to this email with a photo of your card and its security code so we can reissue it.";
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&comm(Channel::Email, "travel@summitcard-travel.example", ask)), t).unwrap();
+    check(
+        out,
+        "LS1",
+        "lookalike sender domain naming Summit Card: held, sender domain not theirs",
+        (Decision::Quarantine, true, true),
+        (
+            o.decision,
+            o.contradictions.contains(&Contradiction::SenderDomainNotTheirs),
+            o.claim_basis.contains(&ClaimBasis::NameInSenderDomain),
+        ),
+    );
+    let mut genuine = comm(
+        Channel::Email,
+        "service@summitcard.example",
+        "Travelling soon? Add a travel notice in the Summit Card app. We never ask for your security code.",
+    );
+    genuine.evidence.dkim_domain = Some("summitcard.example".into());
+    genuine.evidence.dmarc_pass = true;
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&genuine), t + 1).unwrap();
+    check(out, "LS1", "control: genuine Summit Card email still verified", Decision::DeliverVerified, o.decision);
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let o = s.receive(json(&comm(Channel::Email, "travel@summitcardinals.example", ask)), t + 2).unwrap();
+    check(
+        out,
+        "LS1",
+        "control: a longer word that only contains the name is not a lookalike",
+        false,
+        o.claim_basis.contains(&ClaimBasis::NameInSenderDomain),
+    );
+    let mut s = Sentinel::new(f.root.public(), &f.registry, T0, Mode::Balanced).expect("engine");
+    let note = "Hi Alex, your table for two is booked for Friday at 7 pm. See you then!";
+    let o = s.receive(json(&comm(Channel::Email, "bookings@harbor-bistro.example", note)), t + 3).unwrap();
+    check(
+        out,
+        "LS1",
+        "control: a name in the domain alone, not in the text, is not a claim",
+        (Decision::Deliver, None::<String>),
+        (o.decision, o.institution),
+    );
 }
 
 /// Verified AI-agent contact (docs/AGENT-CONTACT.md): Harbor lists an assistant that may send
