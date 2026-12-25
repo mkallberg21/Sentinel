@@ -237,13 +237,23 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |x, (p, q)| x | (p ^ q)) == 0
 }
 
+/// Whether Twilio's signature settings header asks for HMAC-SHA256 (read as twilio-python's
+/// `get_signature_algorithm` does: parts in any order, spaces allowed around them and the `=`).
+fn wants_sha256(h: &HeaderMap) -> bool {
+    h.get("x-twilio-webhooks-signature-settings")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| {
+            s.split(',').find_map(|p| {
+                let (k, v) = p.split_once('=')?;
+                (k.trim().eq_ignore_ascii_case("algorithm")).then(|| v.trim().to_string())
+            })
+        })
+        .is_some_and(|a| a.eq_ignore_ascii_case("hmac_sha256"))
+}
+
 fn twilio_valid(secret: &[u8], url: &str, h: &HeaderMap, params: &[(String, String)]) -> bool {
     let Some(given) = h.get("x-twilio-signature").and_then(|v| v.to_str().ok()) else { return false };
-    let sha256 = h
-        .get("x-twilio-webhooks-signature-settings")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split(',').find_map(|p| p.trim().strip_prefix("algorithm=")))
-        .is_some_and(|a| a.trim().eq_ignore_ascii_case("hmac_sha256"));
+    let sha256 = wants_sha256(h);
     url_variants(url)
         .iter()
         .any(|u| same(twilio_signature(secret, u, params, sha256).as_bytes(), given.trim().as_bytes()))
@@ -434,6 +444,29 @@ mod tests {
         ]);
         assert_eq!(twilio_signature(b"12345", url, &dup, false), "IK+Dwps556ElfBT0I3Rgjkr1wJU=");
         assert_ne!(twilio_signature(b"12345", url, &p, true), twilio_signature(b"12345", url, &p, false));
+        // HMAC-SHA256 over the same data, computed with Python's hmac module from the same
+        // construction that reproduces Twilio's published SHA1 value above (twilio-python's own
+        // SHA256 test computes its expected value the same way)
+        assert_eq!(twilio_signature(b"12345", url, &p, true), "033hgUJA9M/hXIZsYjwkerEP/DBm35nEri5FhCYjA5s=");
+    }
+
+    /// The signature settings header as Twilio's validator reads it (twilio-python
+    /// `get_signature_algorithm` tests): any order, spaces around the parts and the `=`, and
+    /// SHA1 when the algorithm is missing or empty.
+    #[test]
+    fn twilio_signature_settings_header() {
+        let wants = |v: &str| {
+            let mut h = HeaderMap::new();
+            h.insert("x-twilio-webhooks-signature-settings", v.parse().unwrap());
+            wants_sha256(&h)
+        };
+        assert!(wants("key=webhooks_sharedkey_1,algorithm=HMAC_SHA256"));
+        assert!(wants(" key=k , algorithm = HMAC_SHA256 "));
+        assert!(!wants("algorithm=HMAC_SHA1,key=k"));
+        for v in ["", "key=k", "key=k,algorithm="] {
+            assert!(!wants(v), "{v}");
+        }
+        assert!(!wants_sha256(&HeaderMap::new()));
     }
 
     #[test]
