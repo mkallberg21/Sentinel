@@ -143,6 +143,31 @@
       "domains": [],
       "pin_set": false
     },
+    "android/sample-bank/src/main/AndroidManifest.xml": {
+      "application": {
+        "allowBackup": "false",
+        "dataExtractionRules": null,
+        "debuggable": null,
+        "fullBackupContent": null,
+        "networkSecurityConfig": null,
+        "usesCleartextTraffic": null
+      },
+      "components": [
+        {
+          "exported": "true",
+          "filters": [
+            [
+              "android.intent.action.MAIN"
+            ]
+          ],
+          "name": ".MainActivity",
+          "permission": null,
+          "tag": "activity"
+        }
+      ],
+      "features": [],
+      "permissions": []
+    },
     "android/sentinel-sdk/src/main/AndroidManifest.xml": {
       "application": {},
       "components": [],

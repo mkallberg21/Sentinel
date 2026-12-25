@@ -1,0 +1,81 @@
+# Full Android on-device suite (app: 47 tests; sample bank: 2) on an Android 14 emulator (sentinel34 AVD, x86_64, google_apis) on Windows 11, main 2e5511c plus the RevocationOnDeviceTest fix in this commit.
+# Services on the host as in CI's device job (relay-svc :8791, oblivious relay :8792, pilot-test-env.py --serve 8793 --device-host 10.0.2.2). Simulated device, not a real phone.
+# First full run failed one test: RevocationOnDeviceTest got not-confirmed because PilotInstitutionOnDeviceTest had fetched the beacon 3 s earlier and the service caches beacons for 20 s, so the cached copy predated the new call. The test now fetches again after the cache window; product code unchanged.
+
+app tests 47 fail 0 err 0 skip 0
+   AccountCheckOnDeviceTest {'ok': 3}
+   CallScreeningTimingOnDeviceTest {'ok': 2}
+   CallerChallengeOnDeviceTest {'ok': 2}
+   ChatAndReportOnDeviceTest {'ok': 2}
+   DeviceScanOnDeviceTest {'ok': 3}
+   DisclosureOnDeviceTest {'ok': 2}
+   DnsGuardOnDeviceTest {'ok': 2}
+   EnergyOnDeviceTest {'ok': 2}
+   EngineOnDeviceTest {'ok': 12}
+   GuardianDeviceReviewTest {'ok': 1}
+   PilotInstitutionOnDeviceTest {'ok': 1}
+   QrScanOnDeviceTest {'ok': 2}
+   RevocationOnDeviceTest {'ok': 1}
+   SafeCodeOnDeviceTest {'ok': 3}
+   SecureStoreOnDeviceTest {'ok': 3}
+   ServiceOnDeviceTest {'ok': 6}
+sample-bank tests 2 fail 0 err 0 skip 0
+   SampleBankOnDeviceTest {'ok': 2}
+
+## Sentinel log lines
+  6592  6614 I SentinelTiming: locked memory on sdk_gphone64_x86_64 (x86_64): mmap 57344 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 4437 bytes (a 4357-character text used 36928 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+  6592  6614 I SentinelTiming: ring-time check on Google sdk_gphone64_x86_64 (x86_64, arm64-v8a, Android 14): 400 calls, median 6.76 ms, 99th percentile 18.02 ms, worst 24.19 ms; limit 5000 ms
+  6592  6614 I SentinelTest: weekly tally after chat checks: chats {"checked":2,"warned":0,"stopped":1}
+  6592  6614 I SentinelTest: device scan: level=at_risk score=40 findings=3 apps_seen=0 not_checked=["screen sharing"] ms=218.6128
+  6592  6614 I SentinelTest: disclosure: texts explained before the permission prompt; Not now granted nothing
+  6592  6614 I SentinelTest: disclosure: Link Guard explained before the VPN prompt; Not now left it off
+  6592  6614 I SentinelTest: erasure status: {"arch":"x86_64","lock":{"detail":"mmap 57344 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"88a2110fb938af912240c67d45e82b260e02fe7055affe96cf8fb2126df447ec","vector_bits":512,"vector_registers":32}
+  8095  8116 I SentinelTiming: locked memory on sdk_gphone64_x86_64 (x86_64): mmap 57344 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 4437 bytes (a 4357-character text used 36928 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+  8095  8116 I SentinelTiming: ring-time check on Google sdk_gphone64_x86_64 (x86_64, arm64-v8a, Android 14): 400 calls, median 4.27 ms, 99th percentile 21.32 ms, worst 352.97 ms; limit 5000 ms
+  8095  8116 I SentinelTest: weekly tally after chat checks: chats {"checked":2,"warned":0,"stopped":1}
+  8095  8116 I SentinelTest: device scan: level=at_risk score=40 findings=3 apps_seen=0 not_checked=["screen sharing"] ms=52.3109
+  8095  8116 I SentinelTest: disclosure: texts explained before the permission prompt; Not now granted nothing
+  8095  8116 I SentinelTest: disclosure: Link Guard explained before the VPN prompt; Not now left it off
+  8095  8116 I SentinelTest: erasure status: {"arch":"x86_64","lock":{"detail":"mmap 57344 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"88a2110fb938af912240c67d45e82b260e02fe7055affe96cf8fb2126df447ec","vector_bits":512,"vector_registers":32}
+  8095  8116 I SentinelTest: guardian review: alerts received: 3; on screen: Grandma: Paired. You will be told when a high-risk scam attempt reaches them. | Grandma: At 13:07 UTC, a high-risk scam attempt across 3 channels reached the payment or code request stage. Consider calling them. | Grandma: At 13:07 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+  8095  8116 I SentinelTest: guardian review: reviewed 949 characters (guardian.xml 235, 1 decrypted SecureStore entries, 3 alerts); planted values found: none
+  8095  8116 I SentinelTest: guardian review: control: a value planted in guardian.xml is found by the same search
+  8095  8116 I SentinelTest: pilot sign-off: real call confirmed (K6 Test Bank confirms it called you.)
+  8095  8116 I SentinelTest: pilot sign-off: spoofed call not-confirmed (K6 Test Bank has no record of calling you. This is likely a scam. Hang up and call K6 Test Bank on +1 800 555 0100.)
+  8095  8116 I SentinelTest: pilot sign-off: the institution saw 1 beacon download(s), none naming a phone or customer
+  8095  8116 I SentinelTest: revocation sign-off: before: not-confirmed (K6 Test Bank has no record of calling you. This is likely a scam. Hang up and call K6 Test Bank on +1 800 555 0100.)
+  8095  8116 I SentinelTest: guardian sees: Person 1: Paired. You will be told when a high-risk scam attempt reaches them.
+  8095  8116 I SentinelTest: Person 1: At 13:07 UTC, a high-risk scam attempt across 4 channels reached the payment or code request stage. Consider calling them.
+  8095  8116 I SentinelTest: Person 1: At 13:07 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+  8095  8116 I SentinelTest: guardian summary: Person 1: Today: Sentinel stopped or paused 1 to 4 scam attempts.
+  8095  8116 I SentinelTest: household caregiver sees: Mom: Paired. You will be told when a high-risk scam attempt reaches them.
+  8095  8116 I SentinelTest: Mom: At 13:07 UTC, they told the fraud team at their bank or credit union they think they have been scammed. Call them now.
+  8095  8116 I SentinelTest: Dad: Paired. You will be told when a high-risk scam attempt reaches them.
+  8095  8116 I SentinelTest: Dad: At 13:07 UTC, they told the fraud team at their bank or credit union they think they have been scammed. Call them now.
+  8813  8834 I SentinelTiming: locked memory on sdk_gphone64_x86_64 (x86_64): mmap 57344 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a; locked=true; largest item checked: 4437 bytes (a 4357-character text used 36928 of 57344 locked bytes, erased with read-back); a longer text is held and the gate stays usable
+  8813  8834 I SentinelTiming: ring-time check on Google sdk_gphone64_x86_64 (x86_64, arm64-v8a, Android 14): 400 calls, median 4.05 ms, 99th percentile 9.20 ms, worst 10.74 ms; limit 5000 ms
+  8813  8834 I SentinelTest: weekly tally after chat checks: chats {"checked":2,"warned":0,"stopped":1}
+  8813  8834 I SentinelTest: device scan: level=at_risk score=40 findings=3 apps_seen=0 not_checked=["screen sharing"] ms=58.0524
+  8813  8834 I SentinelTest: disclosure: texts explained before the permission prompt; Not now granted nothing
+  8813  8834 I SentinelTest: disclosure: Link Guard explained before the VPN prompt; Not now left it off
+  8813  8834 I SentinelTest: erasure status: {"arch":"x86_64","lock":{"detail":"mmap 57344 B; mlock ok; MADV_DONTDUMP n\/a; PR_SET_DUMPABLE=0 n\/a","excluded_from_dumps":false,"locked_in_ram":true,"process_not_dumpable":false},"measurement":"88a2110fb938af912240c67d45e82b260e02fe7055affe96cf8fb2126df447ec","vector_bits":512,"vector_registers":32}
+  8813  8834 I SentinelTest: guardian review: alerts received: 3; on screen: Grandma: Paired. You will be told when a high-risk scam attempt reaches them. | Grandma: At 13:19 UTC, a high-risk scam attempt across 3 channels reached the payment or code request stage. Consider calling them. | Grandma: At 13:19 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+  8813  8834 I SentinelTest: guardian review: reviewed 949 characters (guardian.xml 235, 1 decrypted SecureStore entries, 3 alerts); planted values found: none
+  8813  8834 I SentinelTest: guardian review: control: a value planted in guardian.xml is found by the same search
+  8813  8834 I SentinelTest: pilot sign-off: real call confirmed (K6 Test Bank confirms it called you.)
+  8813  8834 I SentinelTest: pilot sign-off: spoofed call not-confirmed (K6 Test Bank has no record of calling you. This is likely a scam. Hang up and call K6 Test Bank on +1 800 555 0100.)
+  8813  8834 I SentinelTest: pilot sign-off: the institution saw 1 beacon download(s), none naming a phone or customer
+  8813  8834 I SentinelTest: revocation sign-off: before: confirmed (K6 Test Bank confirms it called you.)
+  8813  8834 I SentinelTest: revocation sign-off: offline (airplane mode); release 2 revoking 81fc327499a8... is published meanwhile
+  8813  8834 I SentinelTest: revocation sign-off: back online, synced registry release 2
+  8813  8834 I SentinelTest: revocation sign-off: beacon signed with the revoked key refused: reason=revoked-key
+  8813  8834 I SentinelTest: revocation sign-off: after: cannot-confirm (Sentinel cannot confirm this call: Sentinel could not get their latest call record. To be safe, hang up and call K6 Test Bank on +1 800 555 0100.)
+  8813  8834 I SentinelTest: revocation sign-off: result: revoked key refused (beacon refused: true, call cannot-confirm)
+  8813  8834 I SentinelTest: guardian sees: Person 1: Paired. You will be told when a high-risk scam attempt reaches them.
+  8813  8834 I SentinelTest: Person 1: At 13:19 UTC, a high-risk scam attempt across 4 channels reached the payment or code request stage. Consider calling them.
+  8813  8834 I SentinelTest: Person 1: At 13:19 UTC, Sentinel paused them before opening a link during a high-risk scam attempt. Consider calling them.
+  8813  8834 I SentinelTest: guardian summary: Person 1: Today: Sentinel stopped or paused 1 to 4 scam attempts.
+  8813  8834 I SentinelTest: household caregiver sees: Mom: Paired. You will be told when a high-risk scam attempt reaches them.
+  8813  8834 I SentinelTest: Mom: At 13:20 UTC, they told the fraud team at their bank or credit union they think they have been scammed. Call them now.
+  8813  8834 I SentinelTest: Dad: Paired. You will be told when a high-risk scam attempt reaches them.
+  8813  8834 I SentinelTest: Dad: At 13:20 UTC, they told the fraud team at their bank or credit union they think they have been scammed. Call them now.
