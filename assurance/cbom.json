@@ -40,6 +40,7 @@
     "crates/sentinel-relay-svc/src/main.rs",
     "crates/sentinel-relay-svc/tests/billing.rs",
     "crates/sentinel-relay-svc/tests/breach.rs",
+    "crates/sentinel-relay-svc/tests/intel_threshold.rs",
     "crates/sentinel-relay-svc/tests/relay.rs",
     "crates/sentinel-relay-svc/tests/senders.rs",
     "crates/sentinel-trust/src/hybrid.rs",
@@ -69,7 +70,7 @@
    "algorithm": "ML-DSA-65 and ML-DSA-87 (FIPS 204)",
    "crate": "fips204",
    "versions": [
-    "0.5.1"
+    "0.5.2"
    ],
    "purpose": "post-quantum half of the registry root signature",
    "used_in": [
