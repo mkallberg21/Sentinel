@@ -14,7 +14,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
 | CO-7 | Silence reported scam numbers | building (branch `co-7-silence-reported`); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
 | CO-8 | Live caller labels on iPhone | not started | | Apple's approval of the lookup service | 5 Feb 2027 |
-| CO-9 | Post-call review | not started | | legal review before release | 29 Jan 2027 |
+| CO-9 | Post-call review | building (branch `co-9-post-call-review`); release switch off | answers join the chain (tested) | legal review before release | 29 Jan 2027 |
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
 | CO-12 | Small business edition | design only (branch `workforce-design`) | | a small business pilot customer | 12 Feb 2027 |
@@ -77,7 +77,7 @@ The member taps Check me with an email address or phone number. It is normalised
 
 - Shared rules: `crates/sentinel-shield/src/exposure.rs`; FFI `exposure_prefix`, `exposure_check`.
 - Service: `GET /v1/exposure/range/{prefix}` (`with_exposure_ranges`), enabled with `--exposure-test-file`. **Test data only** until a licensed source is signed; the hash format must then be matched to the provider's.
-- Android: "Has my email or phone number leaked?" in Device safety, hidden while `ReleaseSwitches.EXPOSURE_CHECK` is false. iPhone and desktop screens: still to do.
+- Android: "Has my email or phone number leaked?" in Device safety, hidden while `ReleaseSwitches.EXPOSURE_CHECK` is false. iPhone (Device safety section, `DeviceSafety.exposureCheckReleased`) and desktop (Device safety card, `EXPOSURE_CHECK_RELEASED`): built, hidden the same way.
 
 | Sign-off item | State | Evidence |
 |---|---|---|
@@ -128,4 +128,19 @@ The Android app now has Inbox Check: the newest messages of an IMAP inbox, read-
 | No mail content leaves the device | by construction; capture in the CO-14 traffic review | the only connection is from the phone to the member's own mail server |
 | Outlook accounts | waiting | Microsoft sign-in (OAuth) needs a Microsoft Entra app registration (client id) owned by Project ROBZ; basic IMAP sign-in for Outlook.com is no longer accepted by Microsoft (VERIFY current policy) |
 | Gmail accounts | waiting | Google sign-in needs a client id and Google's restricted-scope security assessment (already listed outside the fixed price) |
+
+## CO-9 Post-call review
+
+After a call has ended, the member can answer three yes or no questions: were you asked to move money, to read out a code, to keep the call secret? There is no audio, no transcript and nothing during the call; Sentinel never listens. The answers join the scam chain as a call event from that number, written as fixed phrases chosen by the code (never the member's own words), so a later text, link or payment from the same scam is linked to the call. The result gives plain advice and, when the call claimed a registry institution, its real number.
+
+- FFI `post_call_review(number, {"money", "code", "secret"})`, answer `{"concern", "asked", "institution", "safe_route", "advice"}`; unknown answer fields are refused, so no free text can enter.
+- Android: Review a call card, hidden while `ReleaseSwitches.POST_CALL_REVIEW` is false.
+- iPhone: `PostCallReview.review` in SentinelKit and a Review a call section in the app, hidden while `released` is false.
+
+| Sign-off item | State | Evidence |
+|---|---|---|
+| Works on Android and iPhone | Android built, not run on a device; iPhone tests (`PostCallReviewTests`) run only on CI | `post_call_review_joins_the_chain_without_the_members_words`: concern, real number for a Harbor call, a payment to a reviewed scam number is then flagged, all-no is no concern, unknown fields refused |
+| Legal review completed before release | waiting | then turn on the release switches |
+
+Patent guardrail: nothing is analysed during the call (Gen Digital US10455085B1 analyses call contents during the call); the review happens only after the call and uses the member's taps, not the call.
 
