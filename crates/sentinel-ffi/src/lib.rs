@@ -245,6 +245,12 @@ impl SentinelEngine {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).max_item_bytes() as u64
     }
 
+    /// Change order 7 option: silence (never reject) calls from numbers on the published
+    /// reported-scam list. Off by default; a proven caller is never affected.
+    pub fn set_silence_reported_calls(&self, on: bool) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).silence_reported_calls = on;
+    }
+
     pub fn set_mode(&self, mode_name: String) -> Result<(), SentinelError> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).mode = mode(&mode_name)?;
         Ok(())

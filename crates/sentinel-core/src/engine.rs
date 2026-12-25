@@ -291,6 +291,10 @@ pub struct Sentinel {
     /// Tags of enrollment secrets held when a stop notice arrived ([`secret_tag`]).
     stopped_secrets: Vec<String>,
     pub mode: Mode,
+    /// Change order 4 option (off by default): a call from a number on the published
+    /// reported-scam list rings silently instead of with a warning. The number is on the
+    /// list or not; there is no score and no call audio. A proven caller is never affected.
+    pub silence_reported_calls: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -513,6 +517,7 @@ impl Sentinel {
             stopped_keys: Vec::new(),
             stopped_secrets: Vec::new(),
             mode,
+            silence_reported_calls: false,
         })
     }
 
@@ -894,6 +899,15 @@ impl Sentinel {
         // warning, never for a proven sender (threat desk 2026-12-17)
         if a.device_takeover && delta.tier != Tier::Proven && matches!(decision, Decision::Deliver) {
             decision = Decision::Warn;
+        }
+        // Change order 7: the member chose to silence calls from reported numbers. Silenced,
+        // never rejected: the call still reaches the call log and voicemail.
+        if reported_sender
+            && self.silence_reported_calls
+            && matches!(channel, Channel::Call | Channel::Voip)
+            && decision == Decision::Warn
+        {
+            decision = Decision::Silence;
         }
         let inst = a.claim.as_ref().and_then(|c| self.registry.get(&c.institution));
         let agent = match (delta.tier, inst, &a.agent) {
