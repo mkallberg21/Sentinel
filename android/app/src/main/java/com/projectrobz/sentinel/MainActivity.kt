@@ -307,6 +307,8 @@ private fun Home(
 
         AccountCheckCard(app)
 
+        InboxCheckCard(app)
+
         CreditPartnerCard()
 
         VerifyCallerCard(app)

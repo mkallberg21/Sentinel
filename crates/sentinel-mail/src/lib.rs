@@ -440,14 +440,32 @@ pub fn check_raw_with(
 }
 
 /// Fetch the newest `limit` messages from INBOX (read-only) and check each.
+#[cfg(feature = "tls")]
 pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> Result<Vec<MailVerdict>, String> {
     let local = matches!(acct.host.as_str(), "localhost" | "127.0.0.1" | "::1");
     if acct.plain && !local {
         return Err("plain IMAP is only allowed to this computer; use TLS (port 993)".into());
     }
     let addr = (acct.host.as_str(), acct.port);
+    scan_session(open(acct, addr)?, acct, check)
+}
+
+/// [`scan`] over a connection the platform opened (Android: its own TLS socket, with the
+/// greeting not yet read). The IMAP protocol and every parser stay in this crate.
+pub fn scan_stream<S: imap::Stream>(
+    stream: S,
+    acct: &Account,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Result<Vec<MailVerdict>, String> {
+    scan_session(imap::Session::new(stream)?, acct, check)
+}
+
+fn scan_session<S: imap::Stream>(
+    mut s: imap::Session<S>,
+    acct: &Account,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Result<Vec<MailVerdict>, String> {
     let mut out = Vec::new();
-    let mut s = open(acct, addr)?;
     s.login(&acct.user, &acct.password)?;
     let mb = s.examine("INBOX")?;
     if mb.exists > 0 {
@@ -466,10 +484,12 @@ pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> 
 }
 
 /// How long a mail server may take to answer before Inbox Check gives up.
+#[cfg(feature = "tls")]
 const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Connects (TLS unless `plain`, which the callers allow only to this computer) and reads
 /// the greeting.
+#[cfg(feature = "tls")]
 fn open(acct: &Account, addr: (&str, u16)) -> Result<imap::Session<Box<dyn imap::Stream>>, String> {
     use std::net::{TcpStream, ToSocketAddrs};
     let mut last = String::from("the mail server's address did not resolve");
@@ -508,6 +528,7 @@ pub struct Cursor {
 /// the server renumbered the mailbox (UIDVALIDITY changed) only set the cursor: mail that
 /// was already there is for [`scan`], not for new-mail alerts. At most `limit` messages
 /// are checked per poll; older ones in a burst are skipped, not queued.
+#[cfg(feature = "tls")]
 pub fn scan_new(
     acct: &Account,
     since: Option<Cursor>,
@@ -562,6 +583,63 @@ MIME-Version: 1.0\r\n\
 Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
 --b1\r\nContent-Type: text/plain\r\n\r\nWe noticed unusual activity. Verify within 24 hours.\r\n\
 --b1\r\nContent-Type: text/html\r\n\r\n<p>We noticed unusual activity.</p><a href=\"https://harborfinancial-secure.example/verify\">Verify now</a><img src=\"https://t.example/p.gif\">\r\n--b1--\r\n";
+
+    /// A scripted IMAP server over an in-memory stream, as Android hands in its own TLS
+    /// socket (change order 2): the whole read-only session runs here and each message is
+    /// checked; the reply never carries the subject or body.
+    struct Scripted {
+        reply: Vec<u8>,
+        at: usize,
+        sent: Vec<u8>,
+    }
+
+    impl std::io::Read for Scripted {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            let n = 7.min(out.len()).min(self.reply.len() - self.at);
+            out[..n].copy_from_slice(&self.reply[self.at..self.at + n]);
+            self.at += n;
+            Ok(n)
+        }
+    }
+
+    impl std::io::Write for Scripted {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.sent.extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn scan_over_a_stream_the_platform_opened() {
+        let mut reply = b"* OK ready\r\ns1 OK LOGIN completed\r\n* 1 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT 6] ok\r\ns2 OK [READ-ONLY] EXAMINE completed\r\n".to_vec();
+        reply.extend_from_slice(format!("* 1 FETCH (UID 5 BODY[] {{{}}}\r\n", PHISH.len()).as_bytes());
+        reply.extend_from_slice(PHISH);
+        reply.extend_from_slice(b")\r\ns3 OK Fetch completed\r\n* BYE\r\ns4 OK LOGOUT completed\r\n");
+        let acct: Account = serde_json::from_value(serde_json::json!({
+            "host": "imap.mail.example", "user": "alex@harbortest.local", "password": "app-password", "limit": 5
+        }))
+        .unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        let check = |item: String| -> Result<Value, String> {
+            seen.borrow_mut().push(item);
+            Ok(serde_json::json!({"level": "danger", "headline": "Not from Harbor Financial", "erased": true}))
+        };
+        let mut stream = Scripted { reply, at: 0, sent: Vec::new() };
+        let v = scan_stream(&mut stream, &acct, &check).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!((v[0].uid, v[0].level.as_str(), v[0].erased), (5, "danger", true));
+        assert!(v[0].from.contains("harborfinancial-secure.example"));
+        // the engine saw the message; the verdict carries neither subject nor body
+        assert!(seen.borrow()[0].contains("unusual activity"));
+        let out = serde_json::to_string(&v).unwrap();
+        assert!(!out.contains("verify your account") && !out.contains("unusual activity"), "{out}");
+        // read-only: EXAMINE and BODY.PEEK, never SELECT or a STORE
+        let sent = String::from_utf8_lossy(&stream.sent).to_string();
+        assert!(sent.contains("EXAMINE") && !sent.contains("SELECT") && !sent.contains("STORE"), "{sent}");
+    }
 
     #[test]
     fn authentication_results() {

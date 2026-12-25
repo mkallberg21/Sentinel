@@ -30,7 +30,7 @@ for run in a b; do
   flags="$(remap "$root" /sentinel)$(remap "$cargo_home" /cargo)$(remap "$CARGO_TARGET_DIR" /target)"
   [ -n "${ANDROID_NDK_HOME:-}" ] && flags="$flags$(remap "$ANDROID_NDK_HOME" /ndk)"
   export RUSTFLAGS="${flags# } -C strip=symbols"
-  (cd "$root" && cargo ndk -t arm64-v8a -P 29 build --release --locked -p sentinel-ffi) || exit 2
+  (cd "$root" && cargo ndk -t arm64-v8a -P 29 build --release --locked -p sentinel-ffi --features mail-stream) || exit 2
 done
 unset RUSTFLAGS CARGO_TARGET_DIR
 

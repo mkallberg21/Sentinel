@@ -19,7 +19,10 @@ required-features = ["cli"]
 cli = ["uniffi/cli"]
 # Inbox Check (IMAP over TLS with the platform's TLS): Apple builds only; Android reads
 # mail through its own apps.
-mail = ["dep:sentinel-mail"]
+mail = ["dep:sentinel-mail", "sentinel-mail/tls"]
+# Inbox Check on Android (change order 2): the app opens the TLS connection with Android's
+# own TLS and hands it to the same IMAP client (`mail_scan_connection`).
+mail-stream = ["dep:sentinel-mail"]
 
 [dependencies]
 sentinel-core.workspace = true
