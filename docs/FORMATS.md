@@ -221,5 +221,6 @@ These are not signed and carry no format number; they are versioned with the app
 | Oblivious HTTP request and response (RFC 9458) | RFC 9458 | `sentinel-oblivious`, docs/OBLIVIOUS-RELAY.md |
 | Enrollment link `sentinel://enroll?v=2&...` (signed by the institution; version 1 only for links the app saved) | 2 | `sentinel_core::beacon`, section 6 |
 | Federated registry release, transparency log checkpoint and cosignature (RFC 9162 Merkle tree, leaf `sentinel-registry-leaf/v1\|` + canonical quorum release); library only, not yet read by the apps | 1 | `sentinel_trust::transparency`, docs/spec/verified-contact.md section 9 |
+| Staff device statements (workforce edition W3): registration, help-desk approval, payment verification, risk claim; signed by the employee's device-bound key over `sentinel-staff-device/v1\n` + canonical JSON; every field from a closed form, unknown fields refused, at most 5 minutes' life, nonce and audience; one refusal code each | 1 | `sentinel_trust::devicekey`, docs/workforce/PHASE0-DESIGN.md D3, 6.2, 6.3, 9.3 |
 
 Not yet specified: the zero-knowledge form of the Sender Pass (milestone 5) and a binary encoding of the beacon (the JSON form above is used everywhere today).

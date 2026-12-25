@@ -12,6 +12,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod devicekey;
 pub mod directory;
 pub mod hybrid;
 pub mod pass;
