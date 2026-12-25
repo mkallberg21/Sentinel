@@ -9,8 +9,8 @@ use sentinel_beacon_svc::staff::Config;
 use sentinel_beacon_svc::{router, AppState, Scope, System};
 use sentinel_core::demo;
 use sentinel_trust::devicekey::{
-    signing_bytes, ApprovalDecision, DeviceState, Envelope, KeyStore, PaymentResult, RiskCategory, RiskLevel, Signed,
-    Statement, FORMAT,
+    signing_bytes, ApprovalDecision, AttachmentRef, DeviceState, Envelope, KeyStore, PaymentResult, ReportCategory,
+    ReportVerdict, RiskCategory, RiskLevel, Signed, Statement, FORMAT,
 };
 use sentinel_trust::sig::KeyPair;
 use serde_json::{json, Value};
@@ -464,4 +464,137 @@ fn weekly_reports_need_200_staff() {
     };
     assert!(c(40).check().unwrap_err().contains("200 staff"));
     assert!(c(250).check().is_ok());
+}
+
+#[tokio::test]
+async fn report_to_security_with_and_without_an_attachment() {
+    use base64::Engine as _;
+    let _g = SERIAL.lock().await;
+    let app = router(state(true));
+    let (_, pat) = enroll(&app, "00u7ray", KeyStore::Strongbox).await;
+    let minute = clock() / 60 * 60;
+    let rep = |kp: &KeyPair, user: &str, attachment: Option<AttachmentRef>| Statement::Report {
+        env: env(kp, user),
+        category: ReportCategory::ImpersonationCall,
+        verdict: ReportVerdict::Contradicted,
+        seen_at: minute - 120,
+        claimed: Some(format!("{TENANT}/it-help-desk")),
+        attachment,
+    };
+    // without an attachment
+    let (st, r) = send(
+        &app,
+        "POST",
+        "/v1/staff/security-report",
+        None,
+        json!({"report": signed(&pat, rep(&pat, "00u7ray", None))}),
+    )
+    .await;
+    assert_eq!((st, r["received"].as_bool()), (StatusCode::OK, Some(true)));
+    // with one the employee confirmed: the bytes must match the hash the signed report names
+    let content = b"Caller: this is IT, read me the code on your screen".to_vec();
+    let att = AttachmentRef { sha256: sentinel_trust::h256(&content), bytes: content.len() as u32 };
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&content);
+    let (st, r2) = send(
+        &app,
+        "POST",
+        "/v1/staff/security-report",
+        None,
+        json!({"report": signed(&pat, rep(&pat, "00u7ray", Some(att.clone()))), "attachment_b64": b64}),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    // swapped content, content without a named attachment, a named attachment without content
+    let other = base64::engine::general_purpose::STANDARD.encode(b"something else entirely, same idea");
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/v1/staff/security-report",
+            None,
+            json!({"report": signed(&pat, rep(&pat, "00u7ray", Some(att.clone()))), "attachment_b64": other})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/v1/staff/security-report",
+            None,
+            json!({"report": signed(&pat, rep(&pat, "00u7ray", None)), "attachment_b64": b64})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/v1/staff/security-report",
+            None,
+            json!({"report": signed(&pat, rep(&pat, "00u7ray", Some(att)))})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    // another device cannot report as Ray; a free-text field is refused
+    let thief = KeyPair::generate();
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/v1/staff/security-report",
+            None,
+            json!({"report": signed(&thief, rep(&thief, "00u7ray", None))})
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/v1/staff/security-report",
+            None,
+            json!({"report": signed(&pat, rep(&pat, "00u7ray", None)), "note": "hi"})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+
+    // the security team's queue: two reports, the attachment only on request
+    let (st, q) = send(&app, "GET", "/v1/staff/security-reports", Some("soc-key"), Value::Null).await;
+    assert_eq!(st, StatusCode::OK);
+    let list = q["reports"].as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(
+        (list[0]["category"].as_str(), list[0]["verdict"].as_str()),
+        (Some("impersonation-call"), Some("contradicted"))
+    );
+    assert!(list[0].get("attachment_bytes").is_none() && list[1]["attachment_bytes"] == content.len());
+    assert!(!q.to_string().contains("read me the code"), "attachment content in the queue");
+    let path = format!("/v1/staff/security-reports/{}/attachment", r2["id"]);
+    let resp = app
+        .clone()
+        .oneshot(Request::builder().uri(&path).header("authorization", "Bearer soc-key").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.into_body().collect().await.unwrap().to_bytes().to_vec(), content);
+    let (st, q2) =
+        send(&app, "GET", &format!("/v1/staff/security-reports?after={}", r["id"]), Some("soc-key"), Value::Null).await;
+    assert_eq!((st, q2["reports"].as_array().map(|a| a.len())), (StatusCode::OK, Some(1)));
+    // the help desk and finance cannot read reports
+    assert_eq!(
+        send(&app, "GET", "/v1/staff/security-reports", Some("hd-key"), Value::Null).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(send(&app, "GET", &path, Some("fin-key"), Value::Null).await.0, StatusCode::FORBIDDEN);
 }

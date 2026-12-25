@@ -17,6 +17,9 @@
 //!   reason code, or pending.
 //! * `POST /v1/staff/payment` (no API key) and `GET /v1/staff/payment/{case}` (scope
 //!   `payments`): signed verifications of a payment case, with the approvers' device key ids.
+//! * `POST /v1/staff/security-report` (device-signed) and `GET /v1/staff/security-reports`
+//!   (scope `risk`): "Report this to security" (W16): category, verdict, minute and claimed
+//!   contact, plus an attachment only if the employee confirmed it separately.
 //! * `GET /v1/staff/report` (scope `report`): monthly aggregate counts (W15,
 //!   [`crate::staff_report`]).
 //! * `GET /v1/staff/console` (no API key): the help desk page (W8), which asks the agent for
@@ -178,6 +181,8 @@ pub struct Staff {
     nonces: NonceLog,
     payments: HashMap<String, Vec<PaymentCheck>>,
     risk: HashMap<String, RiskView>,
+    reports: VecDeque<SecurityReport>,
+    next_report: u64,
     pub(crate) stats: crate::staff_report::StaffStats,
 }
 
@@ -216,9 +221,14 @@ fn config(s: &AppState) -> Result<Config, StatusCode> {
 
 /// Verify a statement from an employee device; a refusal is a security event and 403.
 fn check(s: &AppState, scope: Scope, event: &str, body: &[u8]) -> Result<(Statement, u64), StatusCode> {
+    config(s)?;
+    let signed: Signed = serde_json::from_slice(body).map_err(|_| StatusCode::BAD_REQUEST)?;
+    check_signed(s, scope, event, signed)
+}
+
+fn check_signed(s: &AppState, scope: Scope, event: &str, signed: Signed) -> Result<(Statement, u64), StatusCode> {
     const WHO: &str = "staff-app";
     let cfg = config(s)?;
-    let signed: Signed = serde_json::from_slice(body).map_err(|_| StatusCode::BAD_REQUEST)?;
     let mut g = s.lock();
     let t = (g.clock)();
     let key_id = signed.statement.envelope().device_key.clone();
@@ -669,6 +679,176 @@ pub async fn get_risk(
     drop(g);
     log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
     Ok(Json(v))
+}
+
+/// Reports kept for the security team (oldest dropped first), and how long.
+pub const REPORTS_KEPT: usize = 1_000;
+pub const REPORT_KEEP_SECS: u64 = 30 * 86_400;
+/// Reports one employee may send in an hour.
+pub const REPORTS_PER_USER_PER_HOUR: usize = 20;
+
+/// An employee's report to security, as the security team reads it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SecurityReport {
+    pub id: u64,
+    pub received_at: u64,
+    pub user: String,
+    pub device_key: String,
+    pub category: dk::ReportCategory,
+    pub verdict: dk::ReportVerdict,
+    pub seen_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claimed: Option<String>,
+    /// Size of the attachment the employee chose to add; read it with
+    /// `GET /v1/staff/security-reports/{id}/attachment`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attachment_bytes: Option<u32>,
+    #[serde(skip)]
+    attachment: Option<zeroize::Zeroizing<Vec<u8>>>,
+}
+
+/// What the employee's app posts: the signed report and, only if the employee confirmed it
+/// as a separate step, the attachment whose hash the report carries.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportPost {
+    pub report: Signed,
+    #[serde(default)]
+    pub attachment_b64: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ReportResp {
+    pub received: bool,
+    pub id: u64,
+}
+
+/// `POST /v1/staff/security-report`: "Report this to security" from an employee's app.
+pub async fn post_security_report(
+    State(s): State<AppState>,
+    body: axum::body::Bytes,
+) -> Result<Json<ReportResp>, StatusCode> {
+    use base64::Engine as _;
+    const WHO: &str = "staff-app";
+    config(&s)?;
+    let r: ReportPost = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
+    // the attachment must be exactly the one the signed report names, or absent on both sides
+    let named = match &r.report.statement {
+        Statement::Report { attachment, .. } => attachment.clone(),
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    let bytes = match (&named, &r.attachment_b64) {
+        (None, None) => None,
+        (Some(a), Some(b)) => {
+            let raw = zeroize::Zeroizing::new(
+                base64::engine::general_purpose::STANDARD.decode(b).map_err(|_| StatusCode::BAD_REQUEST)?,
+            );
+            if raw.len() as u64 != u64::from(a.bytes) || sentinel_trust::h256(raw.as_slice()) != a.sha256 {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            Some(raw)
+        }
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    drop(body);
+    let (st, t) = check_signed(&s, Scope::Risk, "staff_security_report", r.report)?;
+    let Statement::Report { env, category, verdict, seen_at, claimed, .. } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    if within_hour(g.staff.started.entry(format!("report:{}", env.user)).or_default(), t) >= REPORTS_PER_USER_PER_HOUR {
+        security_event(&g, "staff_security_report_limit", WHO, Scope::Risk, StatusCode::TOO_MANY_REQUESTS);
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    g.staff.started.entry(format!("report:{}", env.user)).or_default().push(t);
+    g.staff.next_report += 1;
+    let id = g.staff.next_report;
+    g.staff.reports.retain(|x| x.received_at + REPORT_KEEP_SECS > t);
+    g.staff.reports.push_back(SecurityReport {
+        id,
+        received_at: t,
+        user: env.user.clone(),
+        device_key: env.device_key.clone(),
+        category,
+        verdict,
+        seen_at,
+        claimed,
+        attachment_bytes: bytes.as_ref().map(|b| b.len() as u32),
+        attachment: bytes,
+    });
+    while g.staff.reports.len() > REPORTS_KEPT {
+        g.staff.reports.pop_front();
+    }
+    g.staff.stats.bump(t, "security_reports_received");
+    security_event(&g, "staff_security_report", WHO, Scope::Risk, StatusCode::OK);
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Risk, Some(&env.user), 200);
+    }
+    Ok(Json(ReportResp { received: true, id }))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ReportsResp {
+    pub reports: Vec<SecurityReport>,
+}
+
+/// `GET /v1/staff/security-reports?after=N` (scope `risk`): the security team's queue,
+/// oldest first, without attachments.
+pub async fn get_security_reports(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    axum::extract::RawQuery(raw): axum::extract::RawQuery,
+) -> Result<Json<ReportsResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Risk)?;
+    let mut after = 0u64;
+    for pair in raw.as_deref().unwrap_or("").split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("after", v)) => after = v.parse().map_err(|_| StatusCode::BAD_REQUEST)?,
+            _ => return Err(StatusCode::BAD_REQUEST),
+        }
+    }
+    let g = s.lock();
+    let reports = g.staff.reports.iter().filter(|r| r.id > after).cloned().collect();
+    drop(g);
+    log(&s, &who, Scope::Risk, None, StatusCode::OK);
+    Ok(Json(ReportsResp { reports }))
+}
+
+/// `GET /v1/staff/security-reports/{id}/attachment` (scope `risk`): the attachment an employee
+/// chose to send, as bytes. Every read is in the audit log under the reporting employee.
+pub async fn get_report_attachment(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<u64>,
+) -> Result<axum::response::Response, StatusCode> {
+    use axum::response::IntoResponse;
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Risk)?;
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let Some(r) = g.staff.reports.iter().find(|r| r.id == id) else {
+        drop(g);
+        log(&s, &who, Scope::Risk, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    let (Some(bytes), user) = (r.attachment.as_ref().map(|b| b.to_vec()), r.user.clone()) else {
+        drop(g);
+        log(&s, &who, Scope::Risk, None, StatusCode::NOT_FOUND);
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Risk, Some(&user), 200);
+    }
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "application/octet-stream"),
+            (axum::http::header::CONTENT_DISPOSITION, "attachment"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 /// `GET /v1/staff/report?periods=N` (scope `report`): aggregate counts per completed period

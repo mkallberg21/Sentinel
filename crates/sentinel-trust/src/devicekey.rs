@@ -101,6 +101,48 @@ pub enum RiskCategory {
     HelpdeskCheckFailed,
 }
 
+/// What an employee reports to security (design 6.7): one category from a closed list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReportCategory {
+    ImpersonationCall,
+    ImpersonationText,
+    ImpersonationEmail,
+    ImpersonationChat,
+    ScamLink,
+    RemoteAccessRequest,
+    PaymentRequest,
+    CodeRequest,
+    Other,
+}
+
+/// Sentinel's verdict on the item the employee is reporting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReportVerdict {
+    /// It claimed a directory contact or institution and the proof said otherwise.
+    Contradicted,
+    /// Nothing could be confirmed either way.
+    Unverified,
+    /// It was verified, and the employee is reporting it anyway.
+    Verified,
+}
+
+/// The employee's optional attachment, bound by hash: the content itself travels next to
+/// the statement only after a separate confirmation, and never inside it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttachmentRef {
+    /// SHA-256 of the attachment bytes, hex.
+    pub sha256: String,
+    pub bytes: u32,
+}
+
+/// Largest attachment an employee may send with a report.
+pub const MAX_ATTACHMENT_BYTES: u32 = 64 * 1024;
+/// How far back a reported item may be.
+pub const MAX_REPORT_AGE_SECS: u64 = 7 * 86_400;
+
 /// Fields every statement carries.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -161,6 +203,22 @@ pub enum Statement {
         level: RiskLevel,
         category: RiskCategory,
     },
+    /// "Report this to security" (design 6.7), sent only when the employee taps it after
+    /// seeing [`report_preview`].
+    Report {
+        #[serde(flatten)]
+        env: Envelope,
+        category: ReportCategory,
+        verdict: ReportVerdict,
+        /// When the item arrived, to the minute (Unix seconds, a multiple of 60).
+        seen_at: u64,
+        /// The directory contact it claimed to be (`<tenant>/<entry>`), if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        claimed: Option<String>,
+        /// The attachment the employee chose to add, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attachment: Option<AttachmentRef>,
+    },
 }
 
 impl Statement {
@@ -169,7 +227,8 @@ impl Statement {
             Statement::Registration { env, .. }
             | Statement::Approval { env, .. }
             | Statement::Payment { env, .. }
-            | Statement::Risk { env, .. } => env,
+            | Statement::Risk { env, .. }
+            | Statement::Report { env, .. } => env,
         }
     }
 }
@@ -314,7 +373,71 @@ fn well_formed(s: &Statement) -> bool {
             id_ok(case, 64) && entry.split_once('/').is_some_and(|(t, id)| t == e.tenant && id_ok(id, 64))
         }
         Statement::Risk { level, category, .. } => (*level == RiskLevel::None) == (*category == RiskCategory::None),
+        Statement::Report { seen_at, claimed, attachment, .. } => {
+            seen_at % 60 == 0
+                && *seen_at <= e.issued_at
+                && e.issued_at - seen_at <= MAX_REPORT_AGE_SECS
+                && claimed
+                    .as_deref()
+                    .is_none_or(|c| c.split_once('/').is_some_and(|(t, id)| t == e.tenant && id_ok(id, 64)))
+                && attachment
+                    .as_ref()
+                    .is_none_or(|a| hex_len(&a.sha256, 64) && a.bytes > 0 && a.bytes <= MAX_ATTACHMENT_BYTES)
+        }
     }
+}
+
+/// Exactly what a report will send, one line per field, for the screen the employee sees
+/// before tapping Send. Every field of the statement is listed (a test checks no field is
+/// left out), so nothing travels that the employee was not shown.
+pub fn report_preview(s: &Statement) -> Option<Vec<String>> {
+    let Statement::Report { env, category, verdict, seen_at, claimed, attachment } = s else {
+        return None;
+    };
+    let word = |v: &dyn erased::Named| v.name();
+    let mut v = vec![
+        format!("To: your company's security team ({})", env.tenant),
+        format!("From: you ({}), on this work phone", env.user),
+        format!("What: {}", word(category)),
+        format!("Sentinel's verdict: {}", word(verdict)),
+        format!("When it arrived: {} (to the minute, UTC)", crate::devicekey::utc_minute(*seen_at)),
+    ];
+    if let Some(c) = claimed {
+        v.push(format!("It claimed to be: {c}"));
+    }
+    v.push(match attachment {
+        Some(a) => format!("Attachment you chose to add: {} bytes", a.bytes),
+        None => "No message content, number, link or contact is sent".into(),
+    });
+    v.push("Also sent so the report cannot be forged or replayed: this phone's key id, a one-time number, the time and the receiver".into());
+    Some(v)
+}
+
+mod erased {
+    pub trait Named {
+        fn name(&self) -> String;
+    }
+    impl<T: serde::Serialize> Named for T {
+        fn name(&self) -> String {
+            serde_json::to_value(self).ok().and_then(|v| v.as_str().map(|s| s.replace('-', " "))).unwrap_or_default()
+        }
+    }
+}
+
+/// `YYYY-MM-DD HH:MM` for Unix seconds.
+pub fn utc_minute(t: u64) -> String {
+    let days = t / 86_400;
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    let sec = t % 86_400;
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", sec / 3600, sec % 3600 / 60)
 }
 
 /// Check a signed statement. `lookup` finds a registered key by id (for a registration it is
@@ -601,6 +724,103 @@ mod tests {
         }
         let mut n = NonceLog::default();
         assert_eq!(verify(&sign(&kp, st), &expect(), &|_| None, &mut n, NOW), Err(Refusal::Malformed));
+    }
+
+    fn report(kp: &KeyPair, nonce: u8, attachment: Option<AttachmentRef>) -> Statement {
+        Statement::Report {
+            env: env(kp, "00u1pat", nonce),
+            category: ReportCategory::ImpersonationCall,
+            verdict: ReportVerdict::Contradicted,
+            seen_at: NOW - 180,
+            claimed: Some("harbor-cu-staff/it-help-desk".into()),
+            attachment,
+        }
+    }
+
+    #[test]
+    fn report_to_security_is_closed_and_previewed_in_full() {
+        let kp = KeyPair::generate();
+        let pat = |id: &str| (id == kp.public.id).then(|| registered(&kp, "00u1pat", false));
+        let mut n = NonceLog::default();
+        assert!(verify(&sign(&kp, report(&kp, 1, None)), &expect(), &pat, &mut n, NOW).is_ok());
+        let att = AttachmentRef { sha256: "cd".repeat(32), bytes: 2_000 };
+        assert!(verify(&sign(&kp, report(&kp, 2, Some(att.clone()))), &expect(), &pat, &mut n, NOW).is_ok());
+        // refused forms: not on a minute, in the future, too old, another tenant's contact,
+        // an attachment too big
+        let bad = |f: &dyn Fn(&mut Statement)| {
+            let mut s = report(&kp, 9, None);
+            f(&mut s);
+            s
+        };
+        let cases: Vec<Statement> = vec![
+            bad(&|s| {
+                if let Statement::Report { seen_at, .. } = s {
+                    *seen_at += 7
+                }
+            }),
+            bad(&|s| {
+                if let Statement::Report { seen_at, .. } = s {
+                    *seen_at = NOW + 60
+                }
+            }),
+            bad(&|s| {
+                if let Statement::Report { seen_at, .. } = s {
+                    *seen_at = NOW - MAX_REPORT_AGE_SECS - 60
+                }
+            }),
+            bad(&|s| {
+                if let Statement::Report { claimed, .. } = s {
+                    *claimed = Some("other-co/ceo".into())
+                }
+            }),
+            bad(&|s| {
+                if let Statement::Report { attachment, .. } = s {
+                    *attachment = Some(AttachmentRef { sha256: "cd".repeat(32), bytes: MAX_ATTACHMENT_BYTES + 1 })
+                }
+            }),
+        ];
+        for (i, st) in cases.into_iter().enumerate() {
+            let mut fresh = NonceLog::default();
+            assert_eq!(verify(&sign(&kp, st), &expect(), &pat, &mut fresh, NOW), Err(Refusal::Malformed), "case {i}");
+        }
+        // no free text rides along
+        let mut v = serde_json::to_value(sign(&kp, report(&kp, 3, None))).unwrap();
+        v["statement"]["note"] = "the caller said his name was Dave".into();
+        assert!(serde_json::from_value::<Signed>(v).is_err());
+        // the preview names every field the statement carries
+        let st = report(&kp, 4, Some(att));
+        let lines = report_preview(&st).unwrap();
+        let text = lines.join("\n");
+        assert!(
+            text.contains("impersonation call")
+                && text.contains("contradicted")
+                && text.contains("harbor-cu-staff/it-help-desk"),
+            "{text}"
+        );
+        assert!(text.contains("2000 bytes") && text.contains("00u1pat") && text.contains("key id"), "{text}");
+        let fields: Vec<String> = serde_json::to_value(&st).unwrap().as_object().unwrap().keys().cloned().collect();
+        let shown = [
+            "kind",
+            "category",
+            "verdict",
+            "seen_at",
+            "claimed",
+            "attachment",
+            "tenant",
+            "user",
+            "device_key",
+            "nonce",
+            "issued_at",
+            "expires_at",
+            "audience",
+            "format",
+        ];
+        for f in &fields {
+            assert!(shown.contains(&f.as_str()), "field {f} is sent but not in the preview's list");
+        }
+        let plain = report_preview(&report(&kp, 5, None)).unwrap().join("\n");
+        assert!(plain.contains("No message content"), "{plain}");
+        assert!(report_preview(&approval(&kp, "00u1pat", 6, DeviceState::Ok)).is_none());
     }
 
     #[test]
