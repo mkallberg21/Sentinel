@@ -30,6 +30,7 @@ CI builds the APK (artifact `sentinel-debug-apk`) and runs the on-device tests o
 | Enrollment | Opens `sentinel://enroll?v=2&...` links (QR code or deep link) signed by the institution and still current (FINDINGS F-19) and stores the pairwise secret; the link is kept sealed by a Keystore key (docs/SECRETS-AT-REST.md). Unenroll from the home screen removes both | |
 | Contact beacon | Every minute, downloads the beacon of each enrolled institution and verifies it against the registry. With a service set, through it and the oblivious relay (`/v1/beacon/{id}`), so the institution never sees the phone | Without a service set, fetched directly (development) |
 | Reported numbers | "Report this number as a scam" on Verify caller; texts and calls from numbers reported by enough independent users are flagged | Same threshold and sybil limits as scam stores (docs/SHOP-CHECK.md) |
+| Reported senders | "Report a scam sender" card: a text short code or sender ID, or an email address (exact address, never a domain); texts and email from senders reported by enough independent users are flagged, never a proven sender | Same threshold and sybil limits (docs/SHOP-CHECK.md); on-device test `scamSenderReportThroughTheObliviousRelay` |
 | Worked example on the device | "Run the worked example" runs all checks through the bindings | |
 | History | Headline per item, held in memory only | No numbers, text or links are kept; nothing is backed up (`allowBackup=false`, data-extraction rules exclude everything) |
 

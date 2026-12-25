@@ -47,6 +47,108 @@ ADD = [
     ("synchrony", "Synchrony Bank", ["Synchrony"], "bank", ["synchrony.com"],
      "https://www.synchrony.com/contact-us",
      r"what can our Bankers help you accomplish today\? Start chat Call us 1-8\d\d-\d{3}-\d{4}"),
+    # added 21 December 2026: the largest US credit unions (the launch channel), each from a
+    # labelled general member-service number on its own contact page. Left out for a person:
+    # Alliant (number in the site header with no label), RBFCU (toll-free number labelled
+    # only for screen-reader help), Mountain America (no toll-free number on the page).
+    # Aliases are full names only: bare "SECU" also names Maryland's credit union, and
+    # "Suncoast", "Golden 1" and "First Tech" are ordinary words or phrases.
+    ("becu", "BECU", ["Boeing Employees' Credit Union", "Boeing Employees Credit Union"], "credit-union", ["becu.org"],
+     "https://www.becu.org/support/contact-us",
+     r"Contact, Hours & Phone Numbers Questions\? 8\d\d-\d{3}-\d{4}"),
+    ("schoolsfirst-fcu", "SchoolsFirst Federal Credit Union", ["SchoolsFirst FCU", "SchoolsFirst"], "credit-union",
+     ["schoolsfirstfcu.org"],
+     "https://www.schoolsfirstfcu.org/contact/get-in-touch/contact-us/",
+     r"Telephone Member Contact Center \(8\d\d\) \d{3}-\d{4}"),
+    ("ncsecu", "State Employees' Credit Union", ["State Employees Credit Union"], "credit-union", ["ncsecu.org"],
+     "https://www.ncsecu.org/contact-us",
+     r"please contact Member Services Support at \(8\d\d\) \d{3}-\d{4}"),
+    ("penfed", "PenFed Credit Union", ["PenFed", "Pentagon Federal Credit Union"], "credit-union", ["penfed.org"],
+     "render:https://www.penfed.org/contact-us",
+     r"General contact: Call us at 1-8\d\d-\d{3}-\d{4}"),
+    ("golden1", "Golden 1 Credit Union", ["The Golden 1 Credit Union"], "credit-union", ["golden1.com"],
+     "render:https://www.golden1.com/contact-us",
+     r"Our Member Service Contact Center is ready to assist\. Member Service Contact Center: 1 \(8\d\d\) \d{3}-\d{4}"),
+    ("first-tech-fcu", "First Tech Federal Credit Union", ["First Tech Federal"], "credit-union", ["firsttechfed.com"],
+     "render:https://www.firsttechfed.com/contact-us",
+     r"General inquiries 24-hour toll free number: 8\d\d\.\d{3}\.\d{4}"),
+    ("suncoast-cu", "Suncoast Credit Union", ["Suncoast Credit Union"], "credit-union", ["suncoastcreditunion.com"],
+     "render:https://www.suncoastcreditunion.com/contact-us",
+     r"Member Care Center \d{3}-\d{3}-\d{4} or 8\d\d-\d{3}-\d{4}"),
+    # the contact page fills numbers in by script; this help page states the general number
+    ("alliant-cu", "Alliant Credit Union", ["Alliant Credit Union"], "credit-union", ["alliantcreditunion.org"],
+     "https://www.alliantcreditunion.org/help",
+     r"If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at \d{3}-\d{3}-\d{4}"),
+    # added 24 December 2026: two more of the largest US credit unions, general member lines
+    ("lmcu", "Lake Michigan Credit Union", ["LMCU"], "credit-union", ["lmcu.org"],
+     "https://www.lmcu.org/contact-us/",
+     r"Account support, online and mobile banking access, and general inquiries: Call our Contact Center \(8\d\d\) \d{3}-\d{4}"),
+    ("ssfcu", "Security Service Federal Credit Union", ["Security Service FCU", "SSFCU"], "credit-union", ["ssfcu.org"],
+     "https://www.ssfcu.org/contact-us",
+     r"Toll-Free U\.S\. and International Support United States 1\.8\d\d\.\d{3}\.\d{4}"),
+    # formerly Bethpage Federal Credit Union (the old domain redirects to this page)
+    ("fourleaf-fcu", "FourLeaf Federal Credit Union", ["FourLeaf FCU", "Bethpage Federal Credit Union"], "credit-union",
+     ["fourleaffcu.com", "bethpagefcu.com"],
+     "https://www.fourleaffcu.com/contact-and-support/",
+     r"What is your phone number\? Phone : 1-8\d\d-\d{3}-\d{4}"),
+    # added 24 December 2026: three more large credit unions, general member lines
+    ("teachers-fcu", "Teachers Federal Credit Union", ["Teachers FCU"], "credit-union", ["teachersfcu.org"],
+     "https://www.teachersfcu.org/contact-us",
+     r"Contact Us We're available by phone: 1-8\d\d-\d{3}-\d{4}"),
+    ("wright-patt-cu", "Wright-Patt Credit Union", ["WPCU"], "credit-union", ["wpcu.coop"],
+     "https://www.wpcu.coop/contact-us",
+     r"Member Help Center Phone: \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
+    ("citadel-cu", "Citadel Credit Union", ["Citadel Federal Credit Union"], "credit-union", ["citadelbanking.com"],
+     "https://www.citadelbanking.com/about-citadel/customer-support",
+     r"Customer Service \(8\d\d\) \d{3}-\d{4}"),
+    # added 24 December 2026: four more credit unions, general member lines
+    ("global-cu", "Global Credit Union", ["Global Federal Credit Union", "Alaska USA Federal Credit Union"], "credit-union",
+     ["globalcu.org", "alaskausa.org"], "https://www.globalcu.org/support/",
+     r"We.re here to help Call 8\d\d-\d{3}-\d{4}"),
+    ("dfcu-financial", "DFCU Financial", ["DFCU Financial Credit Union"], "credit-union", ["dfcufinancial.com"],
+     "https://www.dfcufinancial.com/about/contact-us/",
+     r"Chat with Us Make an Appointment Call Us at 8\d\d\.\d{3}\.\d{4}"),
+    ("bellco-cu", "Bellco Credit Union", ["Bellco Federal Credit Union"], "credit-union", ["bellco.org"],
+     "https://www.bellco.org/contact-us/",
+     r"Contact Member Service 8\d\d-\d{3}-\d{4}"),
+    ("veridian-cu", "Veridian Credit Union", ["Veridian CU"], "credit-union", ["veridiancu.org"],
+     "https://www.veridiancu.org/contact-us",
+     r"For general questions, call our Member Support Center at \(8\d\d\) \d{3}-\d{4}"),
+    ("langley-fcu", "Langley Federal Credit Union", ["Langley FCU"], "credit-union", ["langleyfcu.org"],
+     "https://www.langleyfcu.org/contact-us",
+     r"For immediate assistance, please call 8\d\d-\d{3}-\d{4}"),
+    ("truliant-fcu", "Truliant Federal Credit Union", ["Truliant FCU"], "credit-union", ["truliantfcu.org"],
+     "https://www.truliantfcu.org/contact-us",
+     r"For general inquiries, account information or help with your accounts, call us at 8\d\d-\d{3}-\d{4}"),
+    ("members1st-fcu", "Members 1st Federal Credit Union", ["Members 1st FCU"], "credit-union", ["members1st.org"],
+     "https://www.members1st.org/contact-us",
+     r"Find an ATM or Branch Customer Service \(8\d\d\) \d{3}-\d{4}"),
+    ("georgias-own-cu", "Georgia's Own Credit Union", ["Georgia\u2019s Own Credit Union"], "credit-union", ["georgiasown.org"],
+     "https://www.georgiasown.org/contact-us",
+     r"Connect with us by phone or find mailing addresses for payments Member Services 8\d\d\.\d{3}\.\d{4}"),
+    ("cefcu", "CEFCU", ["Citizens Equity First Credit Union"], "credit-union", ["cefcu.com"],
+     "https://www.cefcu.com/contact-us.html",
+     r"Rates Contact Us 1\.8\d\d\.\d{3}\.\d{4}"),
+    ("summit-cu", "Summit Credit Union", ["Summit CU"], "credit-union", ["summitcreditunion.com"],
+     "https://www.summitcreditunion.com/contact-us/",
+     r"Via Voice \(Phone\) Call 8\d\d-\d{3}-\d{4}"),
+    # formerly Arizona Federal Credit Union (the old domain redirects to this page)
+    ("arizona-financial-cu", "Arizona Financial Credit Union", ["Arizona Federal Credit Union"], "credit-union",
+     ["arizonafinancial.org", "arizonafederal.org"], "https://www.arizonafinancial.org/contact-azfcu",
+     r"You can always hang up and call us directly for your safety\. Available 24/7, Year-Round 8\d\d-\d{3}-\d{4}"),
+    ("visions-fcu", "Visions Federal Credit Union", ["Visions FCU"], "credit-union", ["visionsfcu.org"],
+     "https://www.visionsfcu.org/contact-us",
+     r"Telephone Toll-Free: 8\d\d\.\d{3}\.\d{4}"),
+    ("idaho-central-cu", "Idaho Central Credit Union", ["ICCU"], "credit-union", ["iccu.com"],
+     "https://www.iccu.com/contact/",
+     r"Start VideoChat Now Call Now 1-8\d\d-\d{3}-\d{4}"),
+    # formerly Wings Financial Credit Union (the old domain redirects to this page)
+    ("wings-cu", "Wings Credit Union", ["Wings Financial Credit Union"], "credit-union", ["wingscu.com", "wingsfinancial.com"],
+     "https://www.wingscu.com/support",
+     r"Call Us Call us at \(8\d\d\) \d{3}-\d{4}"),
+    ("united-fcu", "United Federal Credit Union", ["United FCU"], "credit-union", ["unitedfcu.com"],
+     "https://unitedfcu.com/contact-us",
+     r"Member Service Center Hours: Monday - Friday: 8:00 am to 9:00 pm ET Saturday: 8:00 am to 4:00 pm ET \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
@@ -64,12 +166,16 @@ def main():
         if iid in have:
             print(f"{iid}: already present")
             continue
-        if page.startswith("render:"):
-            page = page[len("render:"):]
-            text = cn.text_of(rendered.render(page))
-        else:
-            req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
-            text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
+        try:
+            if page.startswith("render:"):
+                page = page[len("render:"):]
+                text = cn.text_of(rendered.render(page))
+            else:
+                req = urllib.request.Request(page, headers={"User-Agent": cn.UA, "Accept-Language": "en-US"})
+                text = cn.text_of(urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace"))
+        except Exception as ex:  # a page that does not load leaves the institution out this run
+            print(f"{iid}: page did not load ({type(ex).__name__}); left out")
+            continue
         m = re.search(pat, text)
         if not m:
             print(f"{iid}: label not found on {page}; left out")

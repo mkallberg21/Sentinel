@@ -47,6 +47,7 @@ fn main() {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

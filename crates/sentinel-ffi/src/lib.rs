@@ -415,6 +415,13 @@ impl SentinelEngine {
         ids
     }
 
+    /// True when the current verified registry asks this app to update: `platform` is
+    /// "android", "ios" or "desktop" and `build` the app's own build number. The app keeps
+    /// protecting either way; it only shows an update prompt (docs/REGISTRY-RELEASES.md).
+    pub fn update_required(&self, platform: String, build: u64) -> bool {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).registry().update_required(&platform, build)
+    }
+
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
     pub fn beacon_urls(&self) -> String {
         let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -701,6 +708,30 @@ pub fn number_report(number: String, list_json: String, reporter_secret: String)
     Ok(serde_json::to_string(&r).expect("serializable"))
 }
 
+/// A signed report that a sender texted or emailed as a scam, for `POST /v1/intel/report`.
+/// `channel` is `sms` (a phone number, short code or sender ID) or `email` (the exact
+/// address; never a domain). Same report format and threshold as stores and numbers.
+#[uniffi::export]
+pub fn sender_report(
+    channel: String,
+    sender: String,
+    list_json: String,
+    reporter_secret: String,
+) -> Result<String, SentinelError> {
+    let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
+    let key = intel_key(&l.key)?;
+    let fp = match channel.as_str() {
+        "sms" => sentinel_core::shop::sms_sender_fingerprint(&key, &sender).ok_or_else(|| bad("not a text sender"))?,
+        "email" => {
+            sentinel_core::shop::email_sender_fingerprint(&key, &sender).ok_or_else(|| bad("not an email address"))?
+        }
+        _ => return Err(bad("channel must be sms or email")),
+    };
+    let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
+    let r = sentinel_core::shop::IntelReport::sign(&who, &fp, now_secs());
+    Ok(serde_json::to_string(&r).expect("serializable"))
+}
+
 // ------------------------------------------------------------------ what apps show
 
 /// An engine outcome (item or action) reduced to what an app shows: `level` (verified, ok,
@@ -738,7 +769,12 @@ fn summary(o: &serde_json::Value) -> serde_json::Value {
         h.push_str(&format!(". {r}"));
     }
     if o["reported_sender"].as_bool() == Some(true) {
-        h.push_str(". Many people have reported this number as a scam");
+        let what = match o["channel"].as_str() {
+            Some("email") => "address",
+            Some("sms") => "sender",
+            _ => "number",
+        };
+        h.push_str(&format!(". Many people have reported this {what} as a scam"));
     }
     serde_json::json!({
         "level": level,

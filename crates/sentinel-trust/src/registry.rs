@@ -230,6 +230,24 @@ pub struct RegistryBody {
     /// institution (`stop.rs`), for when the institution cannot act in time. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub emergency_keys: Vec<PublicKey>,
+    /// The oldest app build each platform may still use, one entry per platform, sorted by
+    /// platform (docs/REGISTRY-RELEASES.md, "Minimum app versions"). An app older than its
+    /// entry keeps protecting but asks the member to update. Absent (and not part of the
+    /// signed form) when empty, so older registries verify unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub min_app_versions: Vec<MinAppVersion>,
+}
+
+/// Platforms an app minimum can name.
+pub const APP_PLATFORMS: &[&str] = &["android", "desktop", "ios"];
+
+/// The oldest build of one platform's app this registry still supports: the Android
+/// `versionCode`, the iPhone `CFBundleVersion`, the desktop build number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MinAppVersion {
+    pub platform: String,
+    pub build: u64,
 }
 
 /// A remote-access tool: something that lets another person see or control the device.
@@ -330,6 +348,12 @@ impl SignedRegistry {
         if b.remote_access.len() > MAX_REMOTE_TOOLS || !b.remote_access.iter().all(RemoteTool::well_formed) {
             return Err(Reason::Malformed);
         }
+        let mins = &b.min_app_versions;
+        if !mins.iter().all(|m| APP_PLATFORMS.contains(&m.platform.as_str()))
+            || !mins.windows(2).all(|w| w[0].platform < w[1].platform)
+        {
+            return Err(Reason::Malformed);
+        }
         Ok(Registry { body: b.clone() })
     }
 }
@@ -394,6 +418,11 @@ impl Registry {
         Ok(k)
     }
     /// The verified release.
+    /// True when this registry asks apps of `platform` older than its minimum to update.
+    /// An unknown platform, or no minimum for it, never asks.
+    pub fn update_required(&self, platform: &str, build: u64) -> bool {
+        self.body.min_app_versions.iter().any(|m| m.platform == platform && build < m.build)
+    }
     pub fn body(&self) -> &RegistryBody {
         &self.body
     }
@@ -478,10 +507,48 @@ pub(crate) mod tests {
             }],
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],
         }
+    }
+
+    #[test]
+    fn min_app_versions_are_signed_optional_and_shape_checked() {
+        let root = HybridKeyPair::generate();
+        let k = KeyPair::generate();
+        let min = |p: &str, b: u64| MinAppVersion { platform: p.into(), build: b };
+        // without the field the signed form is exactly what older devices sign and verify
+        assert!(!crate::canon(&sample(&k, 1)).contains("min_app_versions"));
+        let r = SignedRegistry::sign(&root, sample(&k, 1)).verify(&root.public(), 2_000, None).unwrap();
+        assert!(!r.update_required("android", 0), "no minimum never asks");
+        let mut body = sample(&k, 2);
+        body.min_app_versions = vec![min("android", 40), min("ios", 7)];
+        let s = SignedRegistry::sign(&root, body);
+        let r = s.verify(&root.public(), 2_000, None).unwrap();
+        assert!(r.update_required("android", 39));
+        assert!(!r.update_required("android", 40), "the minimum itself is supported");
+        assert!(!r.update_required("desktop", 1), "a platform without an entry is never asked");
+        assert!(!r.update_required("windows-phone", 0), "an unknown platform is never asked");
+        assert!(r.update_required("ios", 6));
+        // raised after signing: the signature breaks
+        let mut edited = s.clone();
+        edited.body.min_app_versions[0].build = 1_000;
+        assert_eq!(edited.verify(&root.public(), 2_000, None).unwrap_err(), Reason::BadSignature);
+        // unknown platforms, duplicates and unsorted entries are refused even when signed
+        for bad in
+            [vec![min("blackberry", 1)], vec![min("ios", 1), min("android", 1)], vec![min("ios", 1), min("ios", 2)]]
+        {
+            let mut b = sample(&k, 3);
+            b.min_app_versions = bad.clone();
+            assert_eq!(
+                SignedRegistry::sign(&root, b).verify(&root.public(), 2_000, None).unwrap_err(),
+                Reason::Malformed,
+                "{bad:?}"
+            );
+        }
+        assert!(serde_json::from_str::<MinAppVersion>(r#"{"platform":"ios","build":1,"note":"x"}"#).is_err());
     }
 
     #[test]

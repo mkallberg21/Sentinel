@@ -177,6 +177,7 @@ async fn a_utility_enrolls_itself_and_its_spoofs_are_not_confirmed() {
             institutions,
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

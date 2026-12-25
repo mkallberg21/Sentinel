@@ -20,6 +20,13 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(Sentinel.registryNotice(current, now: now))
     }
 
+    /// The sample registry names no minimum app version, so no build is asked to update.
+    func testNoUpdatePromptWithoutASignedMinimum() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        XCTAssertNil(Sentinel.updateNotice(e, build: 0))
+        XCTAssertFalse(e.updateRequired(platform: "ios", build: 0))
+    }
+
     func testErasureStatus() throws {
         let s = try JSONSerialization.jsonObject(with: Data(erasureStatus().utf8)) as! [String: Any]
         print("SENTINEL erasure status: \(erasureStatus())")

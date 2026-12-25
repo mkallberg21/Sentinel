@@ -31,10 +31,12 @@
       "crates/sentinel-core/tests/safe_code.rs",
       "crates/sentinel-core/tests/us_starter.rs",
       "crates/sentinel-ffi/src/lib.rs",
+      "crates/sentinel-ffi/tests/min_app_version.rs",
       "crates/sentinel-ffi/tests/shield_registry.rs",
       "crates/sentinel-relay-svc/src/main.rs",
       "crates/sentinel-relay-svc/tests/billing.rs",
       "crates/sentinel-relay-svc/tests/breach.rs",
+      "crates/sentinel-relay-svc/tests/intel_senders.rs",
       "crates/sentinel-relay-svc/tests/intel_threshold.rs",
       "crates/sentinel-relay-svc/tests/relay.rs",
       "crates/sentinel-relay-svc/tests/senders.rs",
@@ -45,6 +47,7 @@
       "crates/sentinel-trust/src/sig.rs",
       "crates/sentinel-trust/src/stop.rs",
       "crates/sentinel-trust/src/transparency.rs",
+      "crates/sentinel-trust/tests/wycheproof_p256.rs",
       "crates/sentinel-watchtower/src/lib.rs",
       "crates/sentinel-watchtower/src/main.rs",
       "crates/sentinel-watchtower/tests/watchtower.rs"
@@ -69,7 +72,8 @@
     "crate": "fips204",
     "purpose": "post-quantum half of the registry root signature",
     "used_in": [
-      "crates/sentinel-trust/src/pq.rs"
+      "crates/sentinel-trust/src/pq.rs",
+      "crates/sentinel-trust/tests/acvp_mldsa.rs"
     ],
     "versions": [
       "0.5.1"
@@ -149,7 +153,8 @@
     "purpose": "guardian alert and secret sealing",
     "used_in": [
       "crates/sentinel-beacon-svc/src/sealed_state.rs",
-      "crates/sentinel-core/src/guardian.rs"
+      "crates/sentinel-core/src/guardian.rs",
+      "crates/sentinel-core/tests/wycheproof_aes_gcm.rs"
     ],
     "versions": [
       "0.10.3",

@@ -606,6 +606,11 @@ struct ContentView: View {
                         Text(notice).foregroundStyle(.orange)
                     }
                 }
+                if let e = model.engine, let notice = Sentinel.updateNotice(e) {
+                    Section("Please update Sentinel") {
+                        Text(notice).foregroundStyle(.orange)
+                    }
+                }
                 Section {
                     Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
                     Text(model.status).font(.footnote)

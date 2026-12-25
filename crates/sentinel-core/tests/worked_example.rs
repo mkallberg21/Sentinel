@@ -65,6 +65,7 @@ fn restart_keeps_rollback_and_replay_protection() {
             institutions: demo::institutions(&f.harbor_key),
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

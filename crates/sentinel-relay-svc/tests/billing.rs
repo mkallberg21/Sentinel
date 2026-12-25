@@ -120,6 +120,7 @@ async fn desktop_subscription_end_to_end() {
             institutions: vec![],
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![billing_key.public.clone()],
             emergency_keys: vec![],
             remote_access: vec![],
