@@ -21,7 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.font.FontWeight
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -46,7 +46,7 @@ object SupportDetails {
     fun text(app: SentinelApp): String {
         val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "unknown"
         val s = JSONObject(settings(app) as Map<*, *>).toString()
-        return app.engine.supportDetails(version, "android", s, System.currentTimeMillis() / 1000)
+        return app.engine.supportDetails(version, "android", s, nowSecs())
     }
 }
 
