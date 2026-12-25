@@ -17,7 +17,7 @@ Every item here follows the same rules as the milestones: nothing about a member
 | CO-9 | Post-call review | built, in main (#85, #90); release switch off | answers join the chain (tested) | legal review before release | 29 Jan 2027 |
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
-| CO-12 | Small business edition | design approved 15 December 2026; signed company directory and staff contact check (branch `workforce-design`, #34) | | a small business pilot customer | 12 Feb 2027 |
+| CO-12 | Small business edition | design approved 15 December 2026; building: signed company directory and staff contact check (#34), device-bound key statements W3 (branch `workforce-w3-devicekey`) | | a small business pilot customer | 12 Feb 2027 |
 | CO-13 | Scam check inside the institution's own app | built, in main (#83, #84 sample bank) | yes-or-no answer tested; sample bank on-device test passes on an emulator | a pilot institution for its own app | 29 Jan 2027 |
 | CO-14 | Independent proof of privacy | built, in main (#88): engineering half | Android builds match on this PC (two runs) | the audit firm; a second machine for the independent build | 5 Feb 2027 |
 | CO-15 | Scam reimbursement and identity theft insurance (product side) | not started | | insurer contract and counsel review | 29 Jan 2027 |
@@ -143,4 +143,17 @@ After a call has ended, the member can answer three yes or no questions: were yo
 | Legal review completed before release | waiting | then turn on the release switches |
 
 Patent guardrail: nothing is analysed during the call (Gen Digital US10455085B1 analyses call contents during the call); the review happens only after the call and uses the member's taps, not the call.
+
+## CO-12 Small business edition (workforce Phase 1)
+
+Built on the workforce edition design (docs/workforce/PHASE0-DESIGN.md, decisions approved 15 December 2026) and its Phase 1 plan (docs/workforce/PHASE1-PLAN.md). Work items done so far, in the plan's order:
+
+| Item | State | Evidence |
+|---|---|---|
+| W1 Company directory format | built (#34) | `sentinel_trust::directory` tests; `sentinel directory keygen, sign, verify` |
+| W2 Engine with directories | partly built (#34): staff contact check | `sentinel_core::workforce` tests |
+| W3 Device-bound key, core side | built (branch `workforce-w3-devicekey`) | `sentinel_trust::devicekey`: 5 tests covering the help-desk acceptance cases of design 6.2 at the format level (SIM-swapped device with no key, wrong employee, revoked key, replay, expiry, lifetime over 5 minutes, wrong receiver, altered code, remote access reported), closed payment and risk forms, unknown fields refused on every statement, platform DER signatures |
+| W4 to W18 | not started | Android and Windows keys need a real phone and this PC's TPM; W13 needs Microsoft partner approval; the employee notice needs company counsel |
+
+Key attestation (proof a device key is in hardware) is carried and recorded, not checked against the platform roots: GAP. The help-desk flow stays pull only; an IP attorney reviews it before the pilot goes live (decision 2): building may start, shipping may not. GAP for the change order itself: a small business pilot customer.
 
