@@ -106,6 +106,7 @@
       "crates/sentinel-oblivious/src/lib.rs",
       "crates/sentinel-relay-svc/src/report.rs",
       "crates/sentinel-relay-svc/src/senders.rs",
+      "crates/sentinel-shield/src/exposure.rs",
       "crates/sentinel-trust/src/lib.rs",
       "crates/sentinel-trust/src/transparency.rs",
       "crates/sentinel-zk/src/lib.rs"
