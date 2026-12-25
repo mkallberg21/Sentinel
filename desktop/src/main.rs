@@ -200,6 +200,21 @@ async fn password_check(password: String) -> Result<Value, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Change order 3: email or phone breach check (hidden until released).
+#[tauri::command]
+async fn exposure_check(value: String) -> Result<Value, String> {
+    if !devicescan::EXPOSURE_CHECK_RELEASED {
+        return Err("not available yet".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || devicescan::exposure_check(value)).await.map_err(|e| e.to_string())?
+}
+
+/// Whether optional change-order features are switched on in this build.
+#[tauri::command]
+fn released_features() -> Value {
+    json!({"exposure_check": devicescan::EXPOSURE_CHECK_RELEASED})
+}
+
 /// Account security check answers (change order 4), kept beside the engine state on this
 /// computer only. Holds fixed question ids and yes, no or not-sure; nothing else.
 fn account_check_path() -> std::path::PathBuf {
@@ -1177,6 +1192,8 @@ fn main() {
             password_check,
             account_check,
             account_answer,
+            exposure_check,
+            released_features,
             account_clear,
             status,
             check,

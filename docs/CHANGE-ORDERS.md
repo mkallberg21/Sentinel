@@ -77,7 +77,7 @@ The member taps Check me with an email address or phone number. It is normalised
 
 - Shared rules: `crates/sentinel-shield/src/exposure.rs`; FFI `exposure_prefix`, `exposure_check`.
 - Service: `GET /v1/exposure/range/{prefix}` (`with_exposure_ranges`), enabled with `--exposure-test-file`. **Test data only** until a licensed source is signed; the hash format must then be matched to the provider's.
-- Android: "Has my email or phone number leaked?" in Device safety, hidden while `ReleaseSwitches.EXPOSURE_CHECK` is false. iPhone and desktop screens: still to do.
+- Android: "Has my email or phone number leaked?" in Device safety, hidden while `ReleaseSwitches.EXPOSURE_CHECK` is false. iPhone (Device safety section, `DeviceSafety.exposureCheckReleased`) and desktop (Device safety card, `EXPOSURE_CHECK_RELEASED`): built, hidden the same way.
 
 | Sign-off item | State | Evidence |
 |---|---|---|
@@ -135,7 +135,7 @@ After a call has ended, the member can answer three yes or no questions: were yo
 
 - FFI `post_call_review(number, {"money", "code", "secret"})`, answer `{"concern", "asked", "institution", "safe_route", "advice"}`; unknown answer fields are refused, so no free text can enter.
 - Android: Review a call card, hidden while `ReleaseSwitches.POST_CALL_REVIEW` is false.
-- iPhone: `PostCallReview.review` in SentinelKit (`released = false`); the app screen is still to do.
+- iPhone: `PostCallReview.review` in SentinelKit and a Review a call section in the app, hidden while `released` is false.
 
 | Sign-off item | State | Evidence |
 |---|---|---|

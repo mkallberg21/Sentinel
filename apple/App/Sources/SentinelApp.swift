@@ -100,6 +100,7 @@ final class Model: ObservableObject {
     @Published var callerAnswer: String = ""
     @Published var deviceNote: String = ""
     @Published var passwordNote: String = ""
+    @Published var exposureNote: String = ""
     @Published var mail: [[String: Any]] = []
     @Published var mailNote: String = ""
     @Published var watchingMail: Bool = false
@@ -296,6 +297,14 @@ final class Model: ObservableObject {
         passwordNote = "Checking..."
         Task {
             do { passwordNote = try await DeviceSafety.passwordCheck(password, service: svc) } catch { passwordNote = "Could not check: \(error)" }
+        }
+    }
+
+    func checkExposure(_ value: String) {
+        let svc = service
+        exposureNote = "Checking..."
+        Task {
+            do { exposureNote = try await DeviceSafety.emailOrPhoneCheck(value, service: svc) } catch { exposureNote = "Could not check: \(error)" }
         }
     }
 
@@ -595,6 +604,7 @@ struct ContentView: View {
     @State private var mailUser = ""
     @State private var mailPassword = ""
     @State private var leakPassword = ""
+    @State private var exposureValue = ""
     @State private var codeWord = ""
     @State private var heard = ""
 
@@ -700,8 +710,14 @@ struct ContentView: View {
                     Button("Check password") { let p = leakPassword; leakPassword = ""; model.checkPassword(p) }.disabled(leakPassword.isEmpty)
                     if !model.passwordNote.isEmpty { Text(model.passwordNote).bold() }
                     Text("Only the first 5 of 40 characters of a scrambled form of the password are sent; the match is made on this phone.").font(.footnote)
+                    if DeviceSafety.exposureCheckReleased {
+                        TextField("Email address or phone number", text: $exposureValue)
+                        Button("Check me") { model.checkExposure(exposureValue.trimmingCharacters(in: .whitespaces)) }.disabled(exposureValue.isEmpty)
+                        if !model.exposureNote.isEmpty { Text(model.exposureNote).bold() }
+                    }
                 }
                 AccountCheckSection()
+                if PostCallReview.released { PostCallReviewSection(engine: model.engine) }
                 if let link = CreditPartner.link {
                     Section("Credit monitoring and data removal") {
                         Text("Offered by \(CreditPartner.name), a separate company. You sign up with them directly; Sentinel does not see or keep your Social Security number, credit report or bank logins.").font(.footnote)
@@ -969,3 +985,36 @@ struct AccountCheckSection: View {
 
     private func refresh() { report = (try? check.report()) ?? [:] }
 }
+
+/// Change order 9: review a call after it has ended (three yes or no answers; Sentinel never
+/// listens to calls). Hidden until legal review (`PostCallReview.released`).
+struct PostCallReviewSection: View {
+    let engine: SentinelEngine?
+    @State private var number = ""
+    @State private var money = false
+    @State private var code = false
+    @State private var secret = false
+    @State private var result: [String: Any] = [:]
+
+    var body: some View {
+        Section("Review a call") {
+            Text("After a call that worried you, answer three questions. Sentinel never listens to calls; only your answers are used, and they stay on this iPhone.").font(.footnote)
+            TextField("The number that called", text: $number).keyboardType(.phonePad)
+            Toggle("Asked to move, send or pay money", isOn: $money)
+            Toggle("Asked to read out or share a code", isOn: $code)
+            Toggle("Told to keep it secret or not hang up", isOn: $secret)
+            Button("Review") {
+                guard let engine else { return }
+                result = (try? PostCallReview.review(engine: engine, number: number, money: money, code: code, secret: secret)) ?? [:]
+            }.disabled(number.isEmpty || engine == nil)
+            if let concern = result["concern"] as? Bool {
+                Text(concern ? "This call shows signs of a scam." : "No signs of a scam in your answers.").bold()
+                Text(result["advice"] as? String ?? "").font(.footnote)
+                if let route = result["safe_route"] as? [String: Any], let phone = route["phone"] as? String {
+                    Text("Real number for \(result["institution"] as? String ?? ""): \(phone)").bold()
+                }
+            }
+        }
+    }
+}
+
