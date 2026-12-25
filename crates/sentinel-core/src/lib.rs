@@ -37,6 +37,7 @@ pub mod shop;
 pub mod signal;
 pub mod stage;
 pub mod subscription;
+pub mod support;
 pub mod verify;
 pub mod voice;
 pub mod voice_cnn;

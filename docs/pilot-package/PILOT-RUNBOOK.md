@@ -56,7 +56,7 @@ Not measured: anything on a member's phone (what was checked, what was warned, w
 | A member asks whether a warning is real | Institution contact centre | Call back on the number in the app or on the card; never on a number from the message |
 | A member reports a call that showed NOT CONFIRMED but was really from the institution | Institution contact centre, then K6 Labs | Check whether the institution's dialer recorded the contact (its system must call `/v1/contacts` when it dials); a missing record is the usual cause |
 | A member says the app showed CONFIRMED for a scam | K6 Labs, at once | Treat as a security incident (docs/pilot-package/k6-policy-drafts/INCIDENT-RESPONSE.md); the kill switch stops all CONFIRMED results while it is looked at |
-| The app is not working | K6 Labs support **[pilot decision: channel and hours]** | |
+| The app is not working | K6 Labs support **[pilot decision: channel and hours]** | docs/SUPPORT.md: ask for the support details the person copies from the app; never for a code, a password or a message |
 | A security researcher reports a problem | K6 Labs | SECURITY.md |
 
 ## 6. End of the pilot

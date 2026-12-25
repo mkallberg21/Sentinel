@@ -584,6 +584,24 @@ impl SentinelEngine {
         Ok(n as u32)
     }
 
+    /// "Copy support details" (docs/SUPPORT.md): a closed list of facts, one per line, for
+    /// the person to see and copy. `settings_json` is `{"name": true|false}` with names of
+    /// lower-case letters, digits and underscores. Never includes messages, calls, numbers,
+    /// links or verdicts.
+    pub fn support_details(
+        &self,
+        app_version: String,
+        platform: String,
+        settings_json: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let settings: std::collections::BTreeMap<String, bool> = serde_json::from_str(&settings_json).map_err(bad)?;
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        sentinel_core::support::details(&g, &app_version, &platform, &settings, now)
+            .map(|l| l.join("\n"))
+            .map_err(|w| SentinelError::BadInput { detail: format!("support details: {w} not accepted") })
+    }
+
     /// Workforce edition: loaded company directories, JSON `[{"tenant", "company", "serial"}]`.
     pub fn directories(&self) -> String {
         let v: Vec<_> = self
@@ -1623,6 +1641,22 @@ mod tests {
         );
         let plain = summary(r#"{"channel":"sms","from":"+1 555 0123","body":"Saw Jane at lunch"}"#);
         assert_eq!(plain["level"], "ok");
+    }
+
+    #[test]
+    fn support_details_through_the_ffi_surface() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let _ = e.receive(
+            r#"{"channel":"sms","from":"+1 202 555 0177","body":"Your card is locked, call now"}"#.into(),
+            demo::T0,
+        );
+        let t =
+            e.support_details("0.1.0".into(), "windows".into(), r#"{"link_guard": true}"#.into(), demo::T0).unwrap();
+        assert!(t.starts_with("Sentinel 0.1.0 on windows\nProtection mode: balanced\n"), "{t}");
+        assert!(t.contains("Setting link guard: on") && !t.contains("0177") && !t.contains("locked"), "{t}");
+        assert!(e
+            .support_details("0.1.0".into(), "windows".into(), r#"{"Call +1 202": true}"#.into(), demo::T0)
+            .is_err());
     }
 
     #[test]

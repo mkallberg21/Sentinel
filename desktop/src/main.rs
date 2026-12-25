@@ -293,6 +293,21 @@ fn notices() -> &'static str {
     NOTICES
 }
 
+/// "Copy support details" (docs/SUPPORT.md): built by the shared core from a closed list
+/// of facts; shown to the person, who copies it. Nothing is sent.
+#[tauri::command]
+fn support_details(app: State<App>) -> Result<String, String> {
+    let platform = match std::env::consts::OS {
+        "windows" => "windows",
+        "macos" => "macos",
+        _ => "linux",
+    };
+    let settings = json!({"link_guard": app.guard.load(Ordering::Relaxed)}).to_string();
+    app.engine
+        .support_details(env!("CARGO_PKG_VERSION").into(), platform.into(), settings, now())
+        .map_err(|e| format!("{e:?}"))
+}
+
 #[tauri::command]
 fn status(app: State<App>) -> Value {
     let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
@@ -1194,6 +1209,7 @@ fn main() {
             account_answer,
             exposure_check,
             released_features,
+            support_details,
             account_clear,
             status,
             check,
