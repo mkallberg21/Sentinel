@@ -31,7 +31,7 @@ pub struct HybridKeyPair {
 /// kind is refused (docs/FORMATS.md, docs/FINDINGS.md F-5).
 /// `registry-quorum` is a federated release's per-signer signature (`transparency.rs`), kept
 /// apart from the single-root `registry` kind so one can never count as the other.
-pub const KINDS: &[&str] = &["registry", "registry-quorum"];
+pub const KINDS: &[&str] = &["registry", "registry-quorum", "directory"];
 
 fn ec_message(kind: &str, body: &str) -> String {
     format!("sentinel-{kind}/v1|{body}")

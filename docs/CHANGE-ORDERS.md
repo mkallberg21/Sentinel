@@ -1,25 +1,25 @@
 # Change orders
 
-Optional work added to the milestone plan by change orders 1 to 16 (the agreement revised 24 December 2026). Each change order is authorized separately; none changes a milestone or the percentages in docs/MILESTONE-STATUS.md. Status words: **not started**, **building** (on a branch), **built** (merged, sign-off items checked), **waiting** (code done, an outside party is needed).
+Optional work added to the milestone plan by change orders 1 to 16 (the agreement revised 24 December 2026). Each change order is authorized separately; none changes a milestone or the percentages in docs/MILESTONE-STATUS.md. Merged code is not an authorization: each change order is still authorized only on the signed Agreement page, and features waiting on an outside party stay behind release switches. Status words: **not started**, **building** (on a branch), **built** (merged, sign-off items checked), **waiting** (code done, an outside party is needed).
 
 Every item here follows the same rules as the milestones: nothing about a member's messages, calls or browsing leaves the device unless the member sends it; no background services, polling or wake locks; no access granted without the member's choice; insurance and reimbursement only through a licensed insurer.
 
 | # | Change order | Status | Sign-off items met | GAP (outside party) | Build date |
 |---|---|---|---|---|---|
 | CO-1 | New scam sites in minutes | not started | | phishing feed licences | 12 Feb 2027 |
-| CO-2 | Gmail and Outlook on Android | building (branch `co-2-android-mail`): IMAP accounts with an app password | scripted-server test | Microsoft and Google OAuth client ids; Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
-| CO-3 | Breach exposure check (email and phone) | building (branch `co-3-exposure-check`); release switch off | prefix-only lookup tested against test data | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
-| CO-4 | Account security check | building (branch `co-4-account-check`) | see below | none | 22 Jan 2027 |
-| CO-5 | Credit monitoring and data broker removal, by referral | building (branch `co-5-credit-referral`); hidden until a partner is set | | partner agreement | 15 Jan 2027 |
+| CO-2 | Gmail and Outlook on Android | built, in main (#89, #92): IMAP accounts with an app password; Outlook and Gmail sign-in in the core only | scripted-server tests (app password and XOAUTH2) | Microsoft and Google OAuth client ids; Google's Gmail security assessment (Gmail accounts only) | 5 Feb 2027 |
+| CO-3 | Breach exposure check (email and phone) | built, in main (#86, #90): Android, iPhone and desktop; release switch off | prefix-only lookup tested against test data | a breach data licence allowing partial-hash email and phone lookups | 22 Jan 2027 |
+| CO-4 | Account security check | built, in main (#81) | see below; Android on-device tests pass on an emulator | none | 22 Jan 2027 |
+| CO-5 | Credit monitoring and data broker removal, by referral | built, in main (#87); hidden until a partner is set | | partner agreement | 15 Jan 2027 |
 | CO-6 | Breach-aware protection | largely built before the change order: threat advisories (docs/ADVISORIES.md) | see below | production advisory key in a key store | 22 Jan 2027 |
-| CO-7 | Silence reported scam numbers | building (branch `co-7-silence-reported`); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
+| CO-7 | Silence reported scam numbers | built, in main (#82); release switch off | worked example N3 | IP attorney review before release | 15 Jan 2027 |
 | CO-8 | Live caller labels on iPhone | not started | | Apple's approval of the lookup service | 5 Feb 2027 |
-| CO-9 | Post-call review | building (branch `co-9-post-call-review`); release switch off | answers join the chain (tested) | legal review before release | 29 Jan 2027 |
+| CO-9 | Post-call review | built, in main (#85, #90); release switch off | answers join the chain (tested) | legal review before release | 29 Jan 2027 |
 | CO-10 | Free tier and family plans | not started | | milestone 6 billing, store accounts, prices | 12 Feb 2027 |
 | CO-11 | A person when it matters | partly built before the change order: panic help shows the institution's verified number from the signed registry (worked example SC2) | | support partner for direct customers | 15 Jan 2027 |
-| CO-12 | Small business edition | design only (branch `workforce-design`) | | a small business pilot customer | 12 Feb 2027 |
-| CO-13 | Scam check inside the institution's own app | building (branch `co-13-app-check`) | yes-or-no answer tested | a pilot institution for its own app | 29 Jan 2027 |
-| CO-14 | Independent proof of privacy | building (branch `co-14-repro-android`) | Android builds match on this PC (two runs) | the audit firm; a second machine for the independent build | 5 Feb 2027 |
+| CO-12 | Small business edition | design approved 15 December 2026; signed company directory and staff contact check (branch `workforce-design`, #34) | | a small business pilot customer | 12 Feb 2027 |
+| CO-13 | Scam check inside the institution's own app | built, in main (#83, #84 sample bank) | yes-or-no answer tested; sample bank on-device test passes on an emulator | a pilot institution for its own app | 29 Jan 2027 |
+| CO-14 | Independent proof of privacy | built, in main (#88): engineering half | Android builds match on this PC (two runs) | the audit firm; a second machine for the independent build | 5 Feb 2027 |
 | CO-15 | Scam reimbursement and identity theft insurance (product side) | not started | | insurer contract and counsel review | 29 Jan 2027 |
 | CO-16 | Verified contact guarantee (product side) | not started | | change order 15 insurer and counsel | 12 Feb 2027 |
 

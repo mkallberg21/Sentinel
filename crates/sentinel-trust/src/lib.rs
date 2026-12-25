@@ -12,6 +12,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod directory;
 pub mod hybrid;
 pub mod pass;
 pub mod pq;

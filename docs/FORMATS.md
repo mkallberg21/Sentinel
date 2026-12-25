@@ -97,6 +97,15 @@ Institution:
 
 Order of checks on a device: format, signature, time, serial, then structure. Verification is the only way to obtain a usable registry in the code (`Registry` has no public constructor).
 
+## 4a. Company directory (format 1, workforce edition)
+
+A company's own signed list of the contacts its staff must trust (`sentinel_trust::directory`; design in docs/workforce/PHASE0-DESIGN.md D1). Separate from the institution registry, whose format is unchanged.
+
+- Body: `format` 1, `tenant` (slug), `company`, `serial`, `issued_at`, `expires_at`, `entries[]`, `revoked` (sorted, unique), optional `emergency_keys`, `policy` (`payment_threshold_cents`, `hardware_key_required`, `fresh_claim_at_sign_in`, `report_period` `monthly` or `weekly`). Every object refuses unknown fields.
+- Entry: `id` (slug, unique), `name`, optional `aliases`, `role` (`help-desk`, `executive`, `finance`, `hr`, `security`, `vendor`, `other`), optional `numbers`, `addresses` (exact, stored lower case), `domains` (only for `vendor` and `help-desk`), `keys`, `may_ask` (`code`, `password`, `payment`, `remote-access`, `card-number`, `personal-id`, `bank-detail-change`), and `safe_route`. At least one of numbers, addresses, domains or keys.
+- Signature: hybrid, kind `directory` (`sentinel-directory/v1|<canonical body>` for the P-256 half), by the company's directory key. A directory signature never verifies as a registry signature or the reverse.
+- Device check: against a pin from device management (`tenant`, `key`, optional `institution`): bad signature `bad-signature`, other tenant `wrong-recipient`, times `not-yet-valid` and `expired`, lower serial `stale`, anything malformed `malformed`. Then each entry using a registry institution's name or alias, number, or a domain or address under its domains is left out (`claims-institution-name`, `claims-institution-number`, `claims-institution-domain`), except for the institution named in the pin.
+
 ## 5. Trusted Sender Pass (format 1)
 
 Attached by an institution to an email, an in-app message or a rich text message. Code: `sentinel_trust::pass`.
