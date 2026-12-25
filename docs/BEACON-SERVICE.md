@@ -4,7 +4,8 @@
 
 ```
 sentinel-beacon-svc --institution harbor-financial --key-file harbor.key --api-key-file api.key \
-                    --state state.json --listen 127.0.0.1:8787
+                    --state state.json --state-key-file /run/secrets/state.key \
+                    --listen 127.0.0.1:8787
 ```
 
 On first start it creates the signing key and prints the public key. That key must be listed for the institution in the signed registry, or every beacon and pass it signs is refused on devices (`unknown-signer`).
@@ -22,6 +23,10 @@ All `POST` routes need `Authorization: Bearer <api key>`. Authentication is chec
 | `POST /v1/safe-code` | `{"customer_ref"}` | `{"institution", "code", "valid_until"}`: six digits for the agent to read out on a live call; the member types them into Sentinel (docs/SAFE-CODE.md). Scope `safe_code`; counts against the member's contact limit |
 | `POST /v1/ask` | a member alert from the member's app (no API key; proved with the member's secret) | `{"received": true}`. "Is this really you?" or "I think I've been scammed" for the fraud team (docs/MEMBER-ALERTS.md) |
 | `GET /v1/alerts?after=N` | scope `alerts` | `{"alerts": [{"seq", "time", "customer_ref", "kind"}], "last"}`: the fraud desk's feed |
+| `POST /v1/member-key` | the member's app registers its device-bound key (no API key; proved with the member's secret) | `{"registered": true, "usable_from"}` (docs/CALLER-VERIFICATION.md) |
+| `POST /v1/member-verify` | scope `member_verify`, the agent's screen | `{"id", "status", "code"?, "expires_at"?, "reason"?}`: six digits to read to a caller who says they are the member |
+| `POST /v1/member-verify/answer` | the member's app (no API key; signed by the device key) | `{"received": true}` |
+| `GET /v1/member-verify/{id}` | scope `member_verify` | VERIFIED, NOT VERIFIED with a reason code, or pending |
 | `GET /v1/report?days=N&format=json\|ndjson\|cef\|hec` | scope `report` | Daily aggregate counts for the institution's SIEM: completed UTC days, counts of 1 to 4 suppressed, no member data (docs/INSTITUTION-EXPORT.md) |
 | `POST /v1/unenroll` | `{"customer_ref"}` | `{"removed": true}`, or `false` if there was nothing to forget. The customer's contacts stop appearing in the beacon |
 | `GET /v1/beacon` | | the latest signed beacon: 32-bit fingerprints of keyed tokens, sorted. No customer references, numbers or names |
@@ -87,7 +92,7 @@ Per-member and per-minute contact limits, a kill switch (`POST /v1/pause`, scope
 
 ## Several institutions in one service (tenants), and branding as configuration
 
-`--tenants-file` serves several institutions from one process, each under `/t/{tenant}/` with the routes above (`crates/sentinel-beacon-svc/src/tenants.rs`). Each tenant has its own signing key, API keys and rate limits, audit log and audit key, customer secrets, beacon and branding. An API key is checked only against its own tenant's keys, so another institution's key is unknown (401) and lands in that tenant's audit log only. Missing or unknown keys are limited to 30 a minute per tenant (then 429; valid keys keep working) and appear in the audit log as `(unknown key)` when the minute's first one arrives and when the limit is reached. Loading refuses an API key, signing key, key file, systems file, audit log, audit key or branding file shared by two tenants, two tenants claiming one institution, and invalid branding, before anything is served. Files are compared by normalised path even before they exist, and keys are compared once loaded, so two spellings of a path or a copied key file cannot share them. Production keeps each tenant's signing key in its own HSM key (not built).
+`--tenants-file` serves several institutions from one process, each under `/t/{tenant}/` with the routes above (`crates/sentinel-beacon-svc/src/tenants.rs`). Each tenant has its own signing key, API keys and rate limits, audit log and audit key, customer secrets, beacon and branding. An API key is checked only against its own tenant's keys, so another institution's key is unknown (401) and lands in that tenant's audit log only. Missing or unknown keys are limited to 30 a minute per tenant (then 429; valid keys keep working) and appear in the audit log as `(unknown key)` when the minute's first one arrives and when the limit is reached. Loading refuses an API key, signing key, key file, systems file, audit log, audit key or branding file shared by two tenants, two tenants claiming one institution, and invalid branding, before anything is served. Files are compared by normalised path even before they exist, and keys are compared once loaded, so two spellings of a path or a copied key file cannot share them. Each tenant's member secrets, device keys and keyed phone hashes are saved after every change to its own `state_file`, sealed under its own `state_key_file` (required with the state file; `previous_state_key_file` changes the key at the next start; docs/BREACH-CONTAINMENT.md section 3.3); a tenant without a state file is in memory only and a restart forgets its enrollments. Production keeps each tenant's signing key in its own HSM key (not built).
 
 Branding (`crates/sentinel-branding`): product name, company, logo, colours, font, support links, hosted-page domain, email sender name and the member-facing strings per language all come from the tenant's branding file, never from code. The default is Sentinel by K6 Labs, and `white_label_enabled` is off unless the file sets it. While it is off members see Sentinel's branding with "Offered by" the institution; when it is on, the tenant's branding replaces Sentinel's completely (the test checks that the words Sentinel and K6 appear nowhere in the response). `GET /t/{tenant}/v1/branding` reads the file on every request, so turning white label on or off needs no code change, release or restart; a broken edit, an empty or a missing file keeps the last valid branding in effect (never Sentinel's for a white-label tenant, and never a half-applied one). Branding is refused unless colours give at least 4.5:1 contrast (WCAG AA) for text, links are https, and every language has every required string. A white-label tenant must give its own support link.
 
@@ -115,8 +120,8 @@ Not built yet: the apps reading `/v1/branding` (today the phone and desktop scre
 
 | Item | This build | Production (milestone 3) |
 |---|---|---|
-| Signing key | Hex file on disk | HSM (the ROBZ PKCS#11 work can be reused) |
-| Customer secrets | Memory, plus an optional plain JSON state file | The institution's database, encrypted, with deletion when a customer leaves |
+| Signing key | Hex file on disk, or a key inside an HSM over PKCS#11 (`--pkcs11-key`, `pkcs11` feature; docs/BREACH-CONTAINMENT.md section 3.4), tested against SoftHSM only | An HSM at the host |
+| Customer secrets | Memory, plus an optional state file sealed under a key in its own file (`--state-key-file`; docs/BREACH-CONTAINMENT.md section 3.3). Plain JSON only without the key, for development | The institution's database, with the key in its key management, and deletion when a customer leaves |
 | Beacon downloads | Direct HTTPS | Through an oblivious relay run by a separate company, so neither the institution nor K6 learns which customer checked |
 | API keys | Per-system keys with routes and rate limits | Add rotation and mutual TLS |
 | Audit log | Hash-chained file, verified on start | Copy to the institution's log store (write once) |

@@ -11,7 +11,7 @@ Institutions are starting to contact members through automated assistants (AI ag
 | Agent beacon records | A contact the agent makes is recorded with its own token (`sentinel-beacon-agent/v1`, with the agent id), so a human contact and an agent contact never confirm each other. Verify caller and texts confirm it as the agent |
 | Revocation | The agent's key id in the registry's `revoked` list, or in an emergency stop notice signed with the institution's emergency key, refuses its passes and its beacon records on every device that has the release or the notice, offline and after restarts |
 
-The beacon service issues agent passes (`POST /v1/pass` with `agent`, key from `--agent-key ID=FILE`) and records agent contacts (`POST /v1/contacts` with `agent`); the Python and JavaScript clients take an `agent` argument.
+The beacon service issues agent passes (`POST /v1/pass` with `agent`, key from `--agent-key ID=FILE`, or inside an HSM with `--agent-pkcs11-key ID=LABEL`, docs/BREACH-CONTAINMENT.md section 3.4; an assistant key that is also the institution's or another assistant's stops the service at start) and records agent contacts (`POST /v1/contacts` with `agent`); the Python and JavaScript clients take an `agent` argument.
 
 ## What the member sees
 

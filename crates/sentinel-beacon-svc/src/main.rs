@@ -1,6 +1,7 @@
 use clap::Parser;
-use sentinel_beacon_svc::{now, router, AppState};
-use sentinel_trust::sig::KeyPair;
+use sentinel_beacon_svc::sealed_state::StateKey;
+use sentinel_beacon_svc::{now, router, AppState, StateFile};
+use sentinel_trust::sig::{KeyPair, KeySigner};
 
 #[derive(Parser)]
 #[command(name = "sentinel-beacon-svc", about = "Contact beacon and Sender Pass service for one institution")]
@@ -10,8 +11,19 @@ struct Args {
     institution: Option<String>,
     /// File with the signing key as hex (development). Created if missing; its public key
     /// must be listed for the institution in the registry.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "pkcs11_key")]
     key_file: Option<String>,
+    /// Sign with the key of this label in an HSM over PKCS#11 instead of a key file (build
+    /// with the `pkcs11` feature; token from SENTINEL_PKCS11_MODULE, SENTINEL_PKCS11_TOKEN and
+    /// SENTINEL_PKCS11_PIN_FILE or SENTINEL_PKCS11_PIN).
+    #[arg(long)]
+    pkcs11_key: Option<String>,
+    /// With --pkcs11-key: create the key inside the token (once), print its public key and
+    /// exit.
+    /// With --pkcs11-key or --agent-pkcs11-key: create those keys inside the token (once),
+    /// print their public keys and exit.
+    #[arg(long)]
+    pkcs11_provision: bool,
     /// File holding one API key for all routes (development). Use --systems-file instead
     /// to give each institution system its own key, routes and rate limit.
     #[arg(long)]
@@ -64,9 +76,23 @@ struct Args {
     /// created if missing). List each agent with its public key and scope in the registry.
     #[arg(long)]
     agent_key: Vec<String>,
-    /// Development state file (customer secrets). Omit to keep state in memory only.
+    /// An automated assistant's pass signing key inside the HSM, as AGENT_ID=LABEL
+    /// (repeatable; `pkcs11` feature, token as for --pkcs11-key).
+    #[arg(long)]
+    agent_pkcs11_key: Vec<String>,
+    /// State file (member secrets, device keys, keyed phone hashes). Omit to keep state in
+    /// memory only. Sealed when --state-key-file is given; plain JSON otherwise.
     #[arg(long)]
     state: Option<String>,
+    /// Key that seals the state file (hex; created if missing). Keep it on different storage
+    /// from the state file (a secrets mount or the institution's key management).
+    #[arg(long, requires = "state")]
+    state_key_file: Option<String>,
+    /// Key rotation: the key the state file is sealed under now. If the file names this key
+    /// it is opened with it and saved under --state-key-file at once. Destroy the previous
+    /// key file once the service has started.
+    #[arg(long, requires = "state_key_file")]
+    previous_state_key_file: Option<String>,
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: String,
 }
@@ -110,23 +136,36 @@ async fn main() {
         return;
     }
     let institution = a.institution.clone().expect("--institution");
-    let key_file = a.key_file.clone().expect("--key-file");
-    let key = match std::fs::read_to_string(&key_file) {
-        Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad key file"),
-        Err(_) => {
-            let k = KeyPair::generate();
-            std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write key file");
-            k
+    let key: std::sync::Arc<dyn KeySigner> = match &a.pkcs11_key {
+        Some(label) => hsm_signer(label, a.pkcs11_provision),
+        None => {
+            let key_file = a.key_file.clone().expect("--key-file or --pkcs11-key");
+            std::sync::Arc::new(match std::fs::read_to_string(&key_file) {
+                Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad key file"),
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(&key_file, k.secret_hex_dev_only()).expect("write key file");
+                    k
+                }
+            })
         }
     };
-    println!("institution {} signing key id {}", institution, key.public.id);
-    println!("public key (list it in the registry): {}", serde_json::to_string(&key.public).unwrap());
+    println!("institution {} signing key id {}", institution, key.key_id());
+    println!("public key (list it in the registry): {}", serde_json::to_string(key.public()).unwrap());
+    let agents = agent_signers(&a, key.key_id());
+    if a.pkcs11_provision {
+        if a.pkcs11_key.is_none() && a.agent_pkcs11_key.is_empty() {
+            eprintln!("--pkcs11-provision needs --pkcs11-key or --agent-pkcs11-key");
+            std::process::exit(1);
+        }
+        return;
+    }
     let api_key = match &a.api_key_file {
         Some(f) => std::fs::read_to_string(f).expect("read api key file").trim().to_string(),
         // no shared key: only the systems file's keys work
         None => hex::encode(random32()),
     };
-    let mut s = AppState::new(&institution, key, &api_key, now);
+    let mut s = AppState::with_signer(&institution, key, &api_key, now);
     if let Some(f) = &a.systems_file {
         let systems: Vec<sentinel_beacon_svc::System> =
             serde_json::from_str(&std::fs::read_to_string(f).expect("read systems file")).expect("systems file JSON");
@@ -182,21 +221,8 @@ async fn main() {
         };
         println!("connectors: {}", s.connector_names().join(", "));
     }
-    for spec in &a.agent_key {
-        let Some((id, file)) = spec.split_once('=') else {
-            eprintln!("--agent-key wants AGENT_ID=FILE, got {spec}");
-            std::process::exit(1);
-        };
-        let k = match std::fs::read_to_string(file) {
-            Ok(h) => KeyPair::from_secret_hex(h.trim()).expect("bad agent key file"),
-            Err(_) => {
-                let k = KeyPair::generate();
-                std::fs::write(file, k.secret_hex_dev_only()).expect("write agent key file");
-                k
-            }
-        };
-        println!("agent {id} key (list it in the registry): {}", serde_json::to_string(&k.public).unwrap());
-        s = s.with_agent(id, k);
+    for (id, k) in agents {
+        s = s.with_agent_signer(&id, k);
     }
     if let Some(f) = &a.alerts_file {
         s = s.with_alerts_file(f.into()).unwrap_or_else(|e| {
@@ -204,27 +230,127 @@ async fn main() {
             std::process::exit(1);
         });
     }
+    let state_key = a.state_key_file.as_ref().map(|f| {
+        StateKey::from_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        })
+    });
     if let Some(p) = &a.state {
-        if let Ok(t) = std::fs::read_to_string(p) {
-            s.import_state(serde_json::from_str(&t).expect("state file"));
+        let path = std::path::PathBuf::from(p);
+        // fail closed: a sealed file that does not open stops the service, and is left as
+        // it is, so no save can replace the members' secrets with an empty state
+        let previous = a.previous_state_key_file.as_ref().map(|f| {
+            StateKey::from_existing_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1);
+            })
+        });
+        let previous_id = previous.as_ref().map(|k| k.id());
+        let (st, found) = s.with_state_store_rotating(path.clone(), state_key, previous).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1);
+        });
+        s = st;
+        match (s.state_key_id(), found) {
+            (Some(id), StateFile::Plain) => {
+                eprintln!("state file {} was plain; it is now sealed (key {id})", path.display())
+            }
+            (Some(id), StateFile::Rotated) => eprintln!(
+                "state file {} resealed under key {id} (was {}); the previous key file can now be destroyed",
+                path.display(),
+                previous_id.unwrap_or_default()
+            ),
+            (None, _) => eprintln!(
+                "warning: state file {} holds member secrets in plain form; pass --state-key-file \
+                 (a key on different storage) to seal it",
+                path.display()
+            ),
+            _ => {}
         }
     }
-    // rebuild the beacon every minute and save state
+    // rebuild the beacon every minute (state is saved by each change, not on a timer)
     let bg = s.clone();
-    let state_path = a.state.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
         loop {
             tick.tick().await;
             bg.refresh();
-            if let Some(p) = &state_path {
-                let _ = std::fs::write(p, serde_json::to_string(&bg.export_state()).unwrap());
-            }
         }
     });
     let l = tokio::net::TcpListener::bind(&a.listen).await.expect("bind");
     println!("listening on {}", a.listen);
     axum::serve(l, router(s)).await.expect("serve");
+}
+
+/// The automated assistants' pass keys, from files (--agent-key) or the HSM
+/// (--agent-pkcs11-key). Exits on a malformed option, a repeated agent id, or a key that is
+/// also the institution's or another agent's: devices refuse an agent pass signed with the
+/// institution's own key, and one key for two agents would let either speak as the other.
+fn agent_signers(a: &Args, institution_key_id: &str) -> Vec<(String, std::sync::Arc<dyn KeySigner>)> {
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(1);
+    };
+    let mut out: Vec<(String, std::sync::Arc<dyn KeySigner>)> = Vec::new();
+    let mut ids = std::collections::HashSet::new();
+    let mut keys = std::collections::HashSet::from([institution_key_id.to_string()]);
+    let specs = a.agent_key.iter().map(|s| (s, false)).chain(a.agent_pkcs11_key.iter().map(|s| (s, true)));
+    for (spec, in_hsm) in specs {
+        let opt = if in_hsm { "--agent-pkcs11-key wants AGENT_ID=LABEL" } else { "--agent-key wants AGENT_ID=FILE" };
+        let Some((id, place)) = spec.split_once('=').filter(|(i, p)| !i.is_empty() && !p.is_empty()) else {
+            fail(format!("{opt}, got {spec}"));
+        };
+        if !ids.insert(id.to_string()) {
+            fail(format!("agent {id} is given more than once"));
+        }
+        let k: std::sync::Arc<dyn KeySigner> = if in_hsm {
+            hsm_signer(place, a.pkcs11_provision)
+        } else {
+            std::sync::Arc::new(match std::fs::read_to_string(place) {
+                Ok(h) => {
+                    KeyPair::from_secret_hex(h.trim()).unwrap_or_else(|| fail(format!("bad agent key file {place}")))
+                }
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(place, k.secret_hex_dev_only()).unwrap_or_else(|e| fail(format!("{place}: {e}")));
+                    k
+                }
+            })
+        };
+        if !keys.insert(k.key_id().to_string()) {
+            fail(format!("agent {id} uses a key that is already the institution's or another agent's"));
+        }
+        println!("agent {id} key (list it in the registry): {}", serde_json::to_string(k.public()).unwrap());
+        out.push((id.to_string(), k));
+    }
+    out
+}
+
+/// The signing key in the HSM (provisioned first if asked). Exits if it cannot be used.
+#[cfg(feature = "pkcs11")]
+fn hsm_signer(label: &str, provision: bool) -> std::sync::Arc<dyn KeySigner> {
+    use sentinel_beacon_svc::hsm::{Pkcs11Config, Pkcs11Signer};
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(1);
+    };
+    let cfg = Pkcs11Config::from_env().unwrap_or_else(|e| fail(e));
+    if provision {
+        Pkcs11Signer::provision(&cfg, label).unwrap_or_else(|e| fail(e));
+        eprintln!("created signing key '{label}' inside token '{}'", cfg.token_label);
+    }
+    let s = Pkcs11Signer::open(&cfg, label).unwrap_or_else(|e| fail(e));
+    eprintln!("signing with HSM key '{label}' on token '{}' (sensitive, never extractable)", cfg.token_label);
+    std::sync::Arc::new(s)
+}
+
+#[cfg(not(feature = "pkcs11"))]
+fn hsm_signer(_label: &str, _provision: bool) -> std::sync::Arc<dyn KeySigner> {
+    eprintln!(
+        "--pkcs11-key and --agent-pkcs11-key need a build with the pkcs11 feature (cargo build --features pkcs11)"
+    );
+    std::process::exit(1);
 }
 
 fn random32() -> [u8; 32] {

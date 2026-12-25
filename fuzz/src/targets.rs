@@ -226,3 +226,37 @@ pub fn ohttp(data: &[u8]) {
         }
     }
 }
+
+/// Whatever a hostile or broken IMAP server sends, through a whole Inbox Check session
+/// (greeting, sign-in, EXAMINE, UID FETCH, LOGOUT). It may fail; it must not panic, hang or
+/// hand back a message bigger than the response cap.
+pub fn imap_server(data: &[u8]) {
+    struct Server<'a>(&'a [u8]);
+    impl std::io::Read for Server<'_> {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            // a few bytes at a time, so responses split at every boundary
+            let n = out.len().min(self.0.len()).min(7);
+            out[..n].copy_from_slice(&self.0[..n]);
+            self.0 = &self.0[n..];
+            Ok(n)
+        }
+    }
+    impl std::io::Write for Server<'_> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let Ok(mut s) = sentinel_mail::imap::Session::new(Server(data)) else { return };
+    if s.login("pat@example.com", "p\u{e4}ssword \"quoted\"").is_err() {
+        return;
+    }
+    if s.examine("INBOX").is_err() {
+        return;
+    }
+    let _ = s.fetch_bodies("1:*", true, |_, body| assert!(body.len() <= sentinel_mail::imap::MAX_RESPONSE));
+    let _ = s.logout();
+}
+

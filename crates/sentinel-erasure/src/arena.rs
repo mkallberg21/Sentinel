@@ -67,7 +67,20 @@ fn in_arena(p: usize) -> bool {
 /// Global allocator: install with `#[global_allocator]` in any binary that runs domains.
 pub struct DomainAllocator;
 
+// The invariant the whole allocator relies on: a value allocated inside an inspection does
+// not outlive it (the Export contract in gate.rs deep-copies results out), so no arena
+// pointer is used after the arena is reset or released.
+//
+// SAFETY: every block fits its layout. Outside the domain, and for anything that does not
+// fit, the system allocator serves it. Arena blocks are a power of two of at least
+// max(size, align, 16) bytes aligned to min(block size, BLOCK_ALIGN) (stricter requests are
+// carved at their own alignment); FREE's mutex and the bump pointer's compare-and-swap keep
+// threads from receiving the same block.
 unsafe impl GlobalAlloc for DomainAllocator {
+    // SAFETY: `l` comes from the caller per the GlobalAlloc contract. A free-list head
+    // is an arena block at least 16 bytes long and 16-byte aligned, so reading the next-link
+    // usize stored in its first word is in bounds and aligned; the same holds for the upper
+    // halves written when a larger block is split.
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         if !in_domain() || BASE.load(Ordering::Acquire) == 0 {
             return System.alloc(l);
@@ -129,6 +142,10 @@ unsafe impl GlobalAlloc for DomainAllocator {
             }
         }
     }
+    // SAFETY: `p` was returned by this allocator with layout `l` (GlobalAlloc
+    // contract), so an arena pointer is a block of class_of(l) that is at least 16 bytes and
+    // may hold the free-list link; a system pointer is wiped over its own `l.size()` bytes and
+    // returned to the system allocator. A pointer into a retired arena is never passed on.
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         if in_arena(p as usize) {
             let c = class_of(&l);
@@ -146,6 +163,11 @@ unsafe impl GlobalAlloc for DomainAllocator {
             System.dealloc(p, l)
         }
     }
+    // SAFETY: the GlobalAlloc contract guarantees `new` is non-zero and, rounded up to
+    // `l.align()`, fits in isize, so `from_size_align_unchecked` is valid. Copies take
+    // min(old, new) bytes from a live block into a fresh one that cannot overlap it. A
+    // pointer into a retired arena would mean a value outlived its inspection, which the
+    // Export contract rules out.
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
         let from_arena = in_arena(p as usize);
         if !from_arena && !in_domain() {
@@ -186,6 +208,9 @@ static RETIRED: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
 static RET_LO: AtomicUsize = AtomicUsize::new(usize::MAX);
 static RET_HI: AtomicUsize = AtomicUsize::new(0);
 /// Zero `len` bytes with volatile writes, so the compiler cannot drop them before a free.
+///
+/// # Safety
+/// `p..p+len` must be one live allocation the caller owns and is about to free.
 unsafe fn wipe(p: *mut u8, len: usize) {
     for i in 0..len {
         p.add(i).write_volatile(0);
@@ -213,7 +238,11 @@ pub struct Arena {
     pub(crate) len: usize,
     pub lock: LockStatus,
 }
+// SAFETY: `base` is a process-wide mapping, not owned by a thread. All writes to it go
+// through the allocator (mutex and atomics) or the gate, which holds its mutex; reading it
+// as bytes is `unsafe` and documented on `bytes`.
 unsafe impl Send for Arena {}
+// SAFETY: as for Send; `&Arena` only exposes counters, the base pointer and the unsafe `bytes`.
 unsafe impl Sync for Arena {}
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq)]
@@ -271,7 +300,11 @@ impl Arena {
         self.base
     }
     pub fn nonzero_bytes(&self) -> u64 {
+        // SAFETY: called by the gate while it holds its mutex and no inspection is running.
+        // Only threads inside the domain allocate in the arena, and only the gate's own
+        // thread is, so nothing writes the arena while it is read.
         let s = unsafe { self.bytes() };
+        // SAFETY: every bit pattern is a valid u64; align_to only splits the slice.
         let (pre, mid, post) = unsafe { s.align_to::<u64>() };
         let mut n = pre.iter().filter(|b| **b != 0).count() as u64 + post.iter().filter(|b| **b != 0).count() as u64;
         for w in mid {
@@ -303,6 +336,8 @@ impl Arena {
         }
         RET_LO.fetch_min(self.base as usize, Ordering::AcqRel);
         RET_HI.fetch_max(self.base as usize + self.len, Ordering::AcqRel);
+        // SAFETY: `base..base+len` is the mapping `map_locked` returned for this arena; it is
+        // unregistered above, so the allocator no longer hands out or frees blocks in it.
         unsafe { os::retire(self.base, self.len) }
     }
     /// Retire: unregister, unlock and make inaccessible.
@@ -317,6 +352,7 @@ impl Arena {
         }
         RET_LO.fetch_min(self.base as usize, Ordering::AcqRel);
         RET_HI.fetch_max(self.base as usize + self.len, Ordering::AcqRel);
+        // SAFETY: as in `release`: this arena's own mapping, unregistered above.
         let ok = unsafe { os::retire(self.base, self.len) };
         std::mem::forget(self);
         ok
@@ -330,6 +366,8 @@ pub(crate) mod os {
     use windows_sys::Win32::System::Threading::*;
 
     pub fn map_locked(len: usize) -> Result<(*mut u8, LockStatus), String> {
+        // SAFETY: Win32 calls on a fresh mapping of `len` bytes that this function owns; every
+        // pointer passed is that mapping or a local, and a null mapping returns early.
         unsafe {
             let p = VirtualAlloc(std::ptr::null(), len, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) as *mut u8;
             if p.is_null() {
@@ -354,6 +392,8 @@ pub(crate) mod os {
             ))
         }
     }
+    /// # Safety
+    /// `p..p+len` must be a mapping from `map_locked` that nothing uses any more.
     pub unsafe fn retire(p: *mut u8, len: usize) -> bool {
         let _ = windows_sys::Win32::System::ErrorReporting::WerUnregisterExcludedMemoryBlock(p as _);
         VirtualUnlock(p as _, len);
@@ -365,6 +405,8 @@ pub(crate) mod os {
 pub(crate) mod os {
     use super::LockStatus;
     pub fn map_locked(len: usize) -> Result<(*mut u8, LockStatus), String> {
+        // SAFETY: libc calls on a fresh anonymous mapping of `len` bytes that this function
+        // owns; MAP_FAILED returns early, and the other calls take that mapping or constants.
         unsafe {
             let p = libc::mmap(
                 std::ptr::null_mut(),
@@ -398,6 +440,8 @@ pub(crate) mod os {
             ))
         }
     }
+    /// # Safety
+    /// `p..p+len` must be a mapping from `map_locked` that nothing uses any more.
     pub unsafe fn retire(p: *mut u8, len: usize) -> bool {
         libc::munlock(p as _, len);
         libc::madvise(p as _, len, libc::MADV_DONTNEED);

@@ -25,6 +25,8 @@
 //! Not built yet: per-sender rate limits, and running it behind the oblivious relay so the
 //! relay also cannot see IP addresses.
 
+#![forbid(unsafe_code)]
+
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
@@ -38,6 +40,7 @@ pub mod gateway;
 pub mod intel;
 pub mod proxy;
 pub mod report;
+pub mod senders;
 pub use intel::Intel;
 use std::sync::{Arc, Mutex};
 
@@ -225,12 +228,25 @@ pub fn with_beacon_proxy(app: Router, sources: HashMap<String, String>) -> Route
 /// [`with_beacon_proxy`], answering with the emergency stop notice in force for an
 /// institution ([`with_stops`]) instead of its beacon. The institution's own server is not
 /// asked at all then, so a breached beacon server cannot suppress the notice.
+/// One HTTP agent for every fetch from institutions' services, keeping connections open for
+/// reuse (`ureq::get` made a new agent, and so a new connection, per fetch).
+fn institution_agent() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| ureq::AgentBuilder::new().max_idle_connections(256).max_idle_connections_per_host(256).build())
+}
+
 pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>, stops: Option<Stops>) -> Router {
     let cache: BeaconCache = Arc::new(Mutex::new(HashMap::new()));
+    // One fetch per institution at a time: when the cache entry expires under load, the first
+    // request fetches and the rest wait for its answer instead of all asking the institution
+    // at once (0.04% of beacon requests failed with 502 at 64 and 256 simulated devices).
+    let fetching: HashMap<String, Arc<tokio::sync::Mutex<()>>> =
+        sources.keys().map(|k| (k.clone(), Arc::new(tokio::sync::Mutex::new(())))).collect();
+    let fetching = Arc::new(fetching);
     let sources = Arc::new(sources);
     let sources_for_ask = sources.clone();
     let serve = move |Path(id): Path<String>| {
-        let (cache, sources, stops) = (cache.clone(), sources.clone(), stops.clone());
+        let (cache, sources, stops, fetching) = (cache.clone(), sources.clone(), stops.clone(), fetching.clone());
         async move {
             if let Some(notice) =
                 stops.as_ref().and_then(|s| s.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned())
@@ -238,13 +254,29 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
                 return ([("content-type", "application/json")], notice).into_response();
             }
             let Some(url) = sources.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
-            if let Some((at, body)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
-                if at.elapsed() < std::time::Duration::from_secs(20) {
-                    return ([("content-type", "application/json")], body.clone()).into_response();
-                }
+            let fresh = |cache: &BeaconCache| {
+                cache
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(&id)
+                    .filter(|(at, _)| at.elapsed() < std::time::Duration::from_secs(20))
+                    .map(|(_, body)| body.clone())
+            };
+            if let Some(body) = fresh(&cache) {
+                return ([("content-type", "application/json")], body).into_response();
+            }
+            let Some(gate) = fetching.get(&id).cloned() else { return StatusCode::NOT_FOUND.into_response() };
+            let _one = gate.lock().await;
+            // another request may have fetched it while this one waited
+            if let Some(body) = fresh(&cache) {
+                return ([("content-type", "application/json")], body).into_response();
             }
             let fetched = tokio::task::spawn_blocking(move || -> Result<String, String> {
-                let r = ureq::get(&url).timeout(std::time::Duration::from_secs(5)).call().map_err(|e| e.to_string())?;
+                let r = institution_agent()
+                    .get(&url)
+                    .timeout(std::time::Duration::from_secs(5))
+                    .call()
+                    .map_err(|e| e.to_string())?;
                 let mut s = String::new();
                 use std::io::Read;
                 r.into_reader().take(8 << 20).read_to_string(&mut s).map_err(|e| e.to_string())?;
@@ -259,31 +291,43 @@ pub fn with_beacon_proxy_and_stops(app: Router, sources: HashMap<String, String>
                         .insert(id, (std::time::Instant::now(), body.clone()));
                     ([("content-type", "application/json")], body).into_response()
                 }
-                _ => StatusCode::BAD_GATEWAY.into_response(),
+                Ok(Err(e)) => {
+                    // the institution's server, never a member: safe to log
+                    eprintln!("beacon fetch for {id} failed: {e}");
+                    StatusCode::BAD_GATEWAY.into_response()
+                }
+                Err(_) => StatusCode::BAD_GATEWAY.into_response(),
             }
         }
     };
-    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve))).merge(ask_forwarder(sources_for_ask))
+    app.merge(Router::new().route("/v1/beacon/{institution}", get(serve)))
+        .merge(forwarder(sources_for_ask.clone(), "/v1/ask/{institution}", "/ask"))
+        .merge(forwarder(sources_for_ask.clone(), "/v1/member-key/{institution}", "/member-key"))
+        .merge(forwarder(sources_for_ask, "/v1/member-verify/answer/{institution}", "/member-verify/answer"))
 }
 
-/// `POST /v1/ask/{institution}`: a member alert for the institution's fraud team
-/// (docs/MEMBER-ALERTS.md), forwarded to the institution's service next to its beacon
-/// (`.../v1/beacon` becomes `.../v1/ask`). Reached through the oblivious relay, so the
-/// institution never sees the phone's address; this service sees a tag that changes every
-/// minute and cannot tell which member sent it. Still forwarded during an emergency stop:
-/// members reaching their institution matter most then.
-fn ask_forwarder(sources: Arc<HashMap<String, String>>) -> Router {
+/// Member requests forwarded to the institution's service next to its beacon
+/// (`.../v1/beacon` becomes `.../v1<suffix>`): `POST /v1/ask/{institution}`, a member alert
+/// for the fraud team (docs/MEMBER-ALERTS.md); `POST /v1/member-key/{institution}` and
+/// `POST /v1/member-verify/answer/{institution}`, caller verification
+/// (docs/CALLER-VERIFICATION.md). Reached through the oblivious relay, so the institution
+/// never sees the phone's address; this service sees a tag that changes every minute and
+/// cannot tell which member sent it. Still forwarded during an emergency stop: members
+/// reaching their institution matter most then.
+fn forwarder(sources: Arc<HashMap<String, String>>, route: &'static str, suffix: &'static str) -> Router {
     let forward = move |Path(id): Path<String>, body: axum::body::Bytes| {
         let sources = sources.clone();
         async move {
-            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}/ask")) else {
+            let Some(url) = sources.get(&id).and_then(|u| u.strip_suffix("/beacon")).map(|b| format!("{b}{suffix}"))
+            else {
                 return StatusCode::NOT_FOUND.into_response();
             };
             if serde_json::from_slice::<serde_json::Value>(&body).is_err() {
                 return StatusCode::BAD_REQUEST.into_response();
             }
             let sent = tokio::task::spawn_blocking(move || -> Result<(u16, String), String> {
-                let r = match ureq::post(&url)
+                let r = match institution_agent()
+                    .post(&url)
                     .set("content-type", "application/json")
                     .timeout(std::time::Duration::from_secs(8))
                     .send_bytes(&body)
@@ -305,7 +349,7 @@ fn ask_forwarder(sources: Arc<HashMap<String, String>>) -> Router {
             }
         }
     };
-    Router::new().route("/v1/ask/{institution}", post(forward)).layer(DefaultBodyLimit::max(4096))
+    Router::new().route(route, post(forward)).layer(DefaultBodyLimit::max(4096))
 }
 
 type RangeCache = Arc<Mutex<HashMap<String, (std::time::Instant, String)>>>;
@@ -360,6 +404,48 @@ pub fn with_breach_proxy(app: Router, upstream: String) -> Router {
         }
     };
     app.merge(Router::new().route("/v1/breach/range/{prefix}", get(serve)))
+}
+
+/// Range answers are padded to this many lines so their size reveals nothing.
+pub const EXPOSURE_RANGE_LINES: usize = 64;
+
+/// `GET /v1/exposure/range/{prefix}` (change order 3): breached email and phone hashes whose
+/// SHA-256 starts with the six-character prefix, as `SUFFIX:COUNT` lines padded with random
+/// count-0 lines to a fixed size. The device sent only the prefix and matches the rest itself.
+///
+/// `range_file` lines are `FULLHASH:COUNT`. TEST DATA ONLY until a breach data licence that
+/// allows partial-hash email and phone lookups is signed (GAP); then this route fetches from
+/// that provider the way `/v1/breach/range` does.
+pub fn with_exposure_ranges(app: Router, range_file: &str) -> Router {
+    let mut by_prefix: HashMap<String, Vec<String>> = HashMap::new();
+    for l in range_file.lines() {
+        let Some((h, c)) = l.trim().split_once(':') else { continue };
+        let h = h.trim().to_ascii_uppercase();
+        if h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) && c.trim().parse::<u64>().is_ok() {
+            let p = sentinel_shield::exposure::PREFIX_LEN;
+            by_prefix.entry(h[..p].to_string()).or_default().push(format!("{}:{}", &h[p..], c.trim()));
+        }
+    }
+    let by_prefix = Arc::new(by_prefix);
+    let serve = move |Path(prefix): Path<String>| {
+        let by_prefix = by_prefix.clone();
+        async move {
+            if !sentinel_shield::exposure::valid_prefix(&prefix) {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            let mut lines: Vec<String> = by_prefix.get(&prefix).cloned().unwrap_or_default();
+            lines.truncate(EXPOSURE_RANGE_LINES);
+            use rand::Rng;
+            let mut rng = rand::thread_rng();
+            while lines.len() < EXPOSURE_RANGE_LINES {
+                let pad: [u8; 29] = rng.gen();
+                lines.push(format!("{}:0", &hex::encode_upper(pad)[..58]));
+            }
+            lines.sort();
+            ([("content-type", "text/plain")], lines.join("\n")).into_response()
+        }
+    };
+    app.merge(Router::new().route("/v1/exposure/range/{prefix}", get(serve)))
 }
 
 pub fn router(r: Relay) -> Router {

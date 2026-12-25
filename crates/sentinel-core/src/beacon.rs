@@ -94,16 +94,20 @@ fn message(b: &BeaconBody) -> String {
 /// The institution side: records each outbound contact and publishes the filter.
 pub struct BeaconPublisher {
     institution: String,
-    key: KeyPair,
+    key: std::sync::Arc<dyn sentinel_trust::sig::KeySigner>,
     contacts: Vec<(u64, u32)>,
 }
 
 impl BeaconPublisher {
     pub fn new(institution: &str, key: KeyPair) -> Self {
+        Self::with_signer(institution, std::sync::Arc::new(key))
+    }
+    /// A publisher whose key may be in an HSM ([`sentinel_trust::sig::KeySigner`]).
+    pub fn with_signer(institution: &str, key: std::sync::Arc<dyn sentinel_trust::sig::KeySigner>) -> Self {
         Self { institution: institution.into(), key, contacts: Vec::new() }
     }
     pub fn key_id(&self) -> &str {
-        self.key.id()
+        self.key.key_id()
     }
     /// Called by the institution's dialer, texting platform or mail system.
     pub fn record(&mut self, customer_secret: &[u8; 32], channel: Channel, origin: &str, now: u64) {
@@ -115,7 +119,14 @@ impl BeaconPublisher {
         let m = minute(now);
         self.contacts.push((m, agent_token(customer_secret, m, channel, origin, agent)));
     }
+    /// Sign the beacon for this minute. Panics if the signer fails, which a key in memory
+    /// never does; a service with a key in an HSM uses [`Self::try_publish`].
     pub fn publish(&mut self, now: u64) -> SignedBeacon {
+        self.try_publish(now).expect("signing the beacon failed")
+    }
+
+    /// [`Self::publish`], with the signer's failure returned instead of a panic.
+    pub fn try_publish(&mut self, now: u64) -> Result<SignedBeacon, String> {
         let to = minute(now);
         let from = to.saturating_sub(LOOKBACK_MINUTES);
         self.contacts.retain(|(m, _)| *m >= from);
@@ -131,13 +142,13 @@ impl BeaconPublisher {
         let body = BeaconBody {
             format: FORMAT,
             institution: self.institution.clone(),
-            key_id: self.key.public.id.clone(),
+            key_id: self.key.key_id().to_string(),
             from_minute: from,
             to_minute: to,
             fingerprints,
         };
-        let sig = self.key.sign(message(&body));
-        SignedBeacon { body, sig }
+        let sig = self.key.try_sign(message(&body).as_bytes())?;
+        Ok(SignedBeacon { body, sig })
     }
 }
 
@@ -256,9 +267,20 @@ fn enroll_message(institution: &str, key_id: &str, expires_at: u64, secret: &[u8
 /// the key id, the expiry and a hash of the secret, so nobody else can make a link a phone
 /// accepts from outside the app.
 pub fn signed_enrollment_uri(institution: &str, secret: &[u8; 32], key: &KeyPair, now: u64) -> String {
+    try_signed_enrollment_uri(institution, secret, key, now).expect("a key in memory always signs")
+}
+
+/// [`signed_enrollment_uri`] with any signer, including a key in an HSM.
+pub fn try_signed_enrollment_uri(
+    institution: &str,
+    secret: &[u8; 32],
+    key: &dyn sentinel_trust::sig::KeySigner,
+    now: u64,
+) -> Result<String, String> {
     let x = now + ENROLL_LINK_SECS;
-    let s = key.sign(enroll_message(institution, &key.public.id, x, secret));
-    format!("sentinel://enroll?v=2&i={institution}&k={}&x={x}&key={}&s={s}", hex::encode(secret), key.public.id)
+    let id = key.key_id();
+    let s = key.try_sign(enroll_message(institution, id, x, secret).as_bytes())?;
+    Ok(format!("sentinel://enroll?v=2&i={institution}&k={}&x={x}&key={id}&s={s}", hex::encode(secret)))
 }
 
 struct Link<'a> {
@@ -384,6 +406,7 @@ mod tests {
             }],
             revoked: vec![],
             advisory_keys: vec![],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

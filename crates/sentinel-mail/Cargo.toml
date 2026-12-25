@@ -6,12 +6,20 @@ license.workspace = true
 publish.workspace = true
 description = "Inbox Check: read-only IMAP fetch and the email-to-item conversion, shared by the desktop app and the iPhone app"
 
+[features]
+# TLS through the platform library (desktop and Apple). Android brings its own TLS
+# connection and runs the same IMAP client over it (`scan_session`).
+default = ["tls"]
+tls = ["dep:native-tls"]
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 zeroize.workspace = true
-imap = "2.4"
-native-tls = "0.2"
+# IMAP responses are parsed by imap-proto (the parser the imap and async-imap clients use);
+# the client around it is our own, read-only and synchronous (src/imap.rs)
+imap-proto = "0.17"
+native-tls = { version = "0.2", optional = true }
 mail-parser = "0.11"
 base64 = "0.22"
 

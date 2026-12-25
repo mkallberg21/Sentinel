@@ -78,6 +78,7 @@ Signed by the registry root (hybrid). The root public key is pinned in the app. 
 | `institutions` | array of Institution | Identifiers unique (`malformed` otherwise) |
 | `revoked` | array of key ids | Sorted and unique (`malformed` otherwise). A key listed here is refused for passes, beacons and advisories (`revoked-key`), including on a device that was offline when it was revoked, once that device has this registry |
 | `advisory_keys` | array of P-256 keys, optional | Keys that sign threat advisories. Omitted from the body (and so from the signed form) when empty, so registries without it verify unchanged |
+| `min_app_versions` | array of `{"platform", "build"}`, optional | The oldest app build each platform should still use; platform is `android`, `desktop` or `ios`, at most one entry each, sorted by platform (`malformed` otherwise). An older app asks the member to update and keeps working. Omitted when empty (docs/REGISTRY-RELEASES.md) |
 
 Institution:
 

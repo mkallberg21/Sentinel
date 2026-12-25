@@ -9,6 +9,9 @@
 //!   institution is unknown (401) on another's routes and is logged in that tenant's
 //!   audit log only;
 //! - customer secrets, contacts, beacons and rate counters live in the tenant's state;
+//!   with `state_file` and `state_key_file` the secrets are saved after every change,
+//!   sealed under the tenant's own key ([`crate::sealed_state`]), and a tenant whose file
+//!   does not open stops the whole service at start;
 //! - loading refuses an API key, signing key, signing key file, audit log, audit key,
 //!   systems file or branding file shared by two tenants, two tenants claiming one
 //!   institution, and invalid branding, before anything is served. Files are compared by
@@ -20,7 +23,7 @@
 
 use crate::{audit, AppState, System};
 use axum::Router;
-use sentinel_trust::sig::KeyPair;
+use sentinel_trust::sig::{KeyPair, KeySigner};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -32,8 +35,11 @@ pub struct TenantConfig {
     pub id: String,
     /// Registry id of the institution, for example harbor-financial.
     pub institution: String,
-    /// Signing key as hex (development; created if missing). Production: an HSM per tenant.
-    pub key_file: String,
+    /// Signing key as hex (development; created if missing). Give this or `pkcs11_key`.
+    pub key_file: Option<String>,
+    /// Label of the tenant's signing key in the HSM (build with the `pkcs11` feature; the
+    /// token comes from SENTINEL_PKCS11_* as for one institution). Give this or `key_file`.
+    pub pkcs11_key: Option<String>,
     pub systems_file: String,
     pub audit_log: Option<String>,
     pub audit_key_file: Option<String>,
@@ -49,6 +55,16 @@ pub struct TenantConfig {
     pub max_contacts_per_minute: Option<u32>,
     /// Member alerts for the fraud desk ([`crate::alerts`]).
     pub alerts_file: Option<String>,
+    /// State file for this tenant's member secrets, device keys and keyed phone hashes,
+    /// saved after every change. Without it the tenant's state is in memory only and a
+    /// restart forgets every enrollment.
+    pub state_file: Option<String>,
+    /// Key sealing the state file (hex; created if missing). Required with `state_file`:
+    /// a hosted service never keeps member secrets in plain form. One key per tenant.
+    pub state_key_file: Option<String>,
+    /// Key rotation: the tenant's previous state key; a file sealed under it is saved under
+    /// `state_key_file` at start. Remove it from the file once the service has started.
+    pub previous_state_key_file: Option<String>,
 }
 
 pub struct Tenant {
@@ -104,6 +120,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
     }
     let (mut ids, mut api_keys, mut files) = (HashSet::new(), HashSet::new(), HashSet::new());
     let (mut institutions, mut key_ids, mut audit_keys) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut state_keys = HashSet::new();
     let mut out = Vec::new();
     for c in configs {
         let fail = |m: String| format!("tenant {}: {m}", c.id);
@@ -114,7 +131,7 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             return Err(fail(format!("institution {} is already served by another tenant", c.institution)));
         }
         let shared = [
-            Some(&c.key_file),
+            c.key_file.as_ref(),
             Some(&c.systems_file),
             c.audit_log.as_ref(),
             c.audit_key_file.as_ref(),
@@ -124,21 +141,27 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
             c.security_log.as_ref(),
             c.lookup_key_file.as_ref(),
             c.alerts_file.as_ref(),
+            c.state_file.as_ref(),
+            c.state_key_file.as_ref(),
+            c.previous_state_key_file.as_ref(),
         ];
         for f in shared.into_iter().flatten() {
             if !files.insert(normalise(&at(f))) {
                 return Err(fail(format!("{f} is used by another tenant")));
             }
         }
-        let key = match std::fs::read_to_string(at(&c.key_file)) {
-            Ok(h) => {
-                KeyPair::from_secret_hex(h.trim()).ok_or_else(|| fail("key file does not hold a valid key".into()))?
-            }
-            Err(_) => {
-                let k = KeyPair::generate();
-                std::fs::write(at(&c.key_file), k.secret_hex_dev_only()).map_err(|e| fail(e.to_string()))?;
-                k
-            }
+        let key: std::sync::Arc<dyn KeySigner> = match (&c.key_file, &c.pkcs11_key) {
+            (Some(kf), None) => std::sync::Arc::new(match std::fs::read_to_string(at(kf)) {
+                Ok(h) => KeyPair::from_secret_hex(h.trim())
+                    .ok_or_else(|| fail("key file does not hold a valid key".into()))?,
+                Err(_) => {
+                    let k = KeyPair::generate();
+                    std::fs::write(at(kf), k.secret_hex_dev_only()).map_err(|e| fail(e.to_string()))?;
+                    k
+                }
+            }),
+            (None, Some(label)) => hsm_key(label).map_err(fail)?,
+            _ => return Err(fail("give exactly one of key_file and pkcs11_key".into())),
         };
         let systems: Vec<System> = serde_json::from_str(
             &std::fs::read_to_string(at(&c.systems_file)).map_err(|e| fail(format!("systems file: {e}")))?,
@@ -152,11 +175,11 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
                 return Err(fail(format!("API key of system {} is also used elsewhere", s.name)));
             }
         }
-        if !key_ids.insert(key.id().to_string()) {
+        if !key_ids.insert(key.key_id().to_string()) {
             return Err(fail("signing key is the same as another tenant's".into()));
         }
         // no shared key: only the systems file's keys work
-        let mut st = AppState::new(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
+        let mut st = AppState::with_signer(&c.institution, key, &hex::encode(random32()), clock).with_systems(systems);
         if let Some(log) = &c.audit_log {
             let kf = c.audit_key_file.as_ref().ok_or_else(|| fail("audit_log needs audit_key_file".into()))?;
             let k = match std::fs::read_to_string(at(kf)) {
@@ -200,9 +223,47 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         if let Some(f) = &c.alerts_file {
             st = st.with_alerts_file(at(f)).map_err(fail)?;
         }
+        match (&c.state_file, &c.state_key_file) {
+            (Some(f), Some(kf)) => {
+                let k = crate::sealed_state::StateKey::from_file(&at(kf)).map_err(fail)?;
+                if !state_keys.insert(k.id()) {
+                    return Err(fail("state key is the same as another tenant's".into()));
+                }
+                let previous = match &c.previous_state_key_file {
+                    Some(pf) => {
+                        let p = crate::sealed_state::StateKey::from_existing_file(&at(pf)).map_err(fail)?;
+                        if p.id() != k.id() && !state_keys.insert(p.id()) {
+                            return Err(fail("previous state key is the same as another tenant's".into()));
+                        }
+                        Some(p)
+                    }
+                    None => None,
+                };
+                st = st.with_state_store_rotating(at(f), Some(k), previous).map_err(fail)?.0;
+            }
+            (Some(_), None) => {
+                return Err(fail("state_file needs state_key_file: member secrets are kept sealed".into()))
+            }
+            (None, Some(_)) => return Err(fail("state_key_file without state_file".into())),
+            _ if c.previous_state_key_file.is_some() && c.state_file.is_none() => {
+                return Err(fail("previous_state_key_file without state_file".into()))
+            }
+            (None, None) => {}
+        }
         out.push(Tenant { id: c.id, institution: c.institution, state: st });
     }
     Ok(out)
+}
+
+#[cfg(feature = "pkcs11")]
+fn hsm_key(label: &str) -> Result<std::sync::Arc<dyn KeySigner>, String> {
+    let cfg = crate::hsm::Pkcs11Config::from_env()?;
+    Ok(std::sync::Arc::new(crate::hsm::Pkcs11Signer::open(&cfg, label)?))
+}
+
+#[cfg(not(feature = "pkcs11"))]
+fn hsm_key(_label: &str) -> Result<std::sync::Arc<dyn KeySigner>, String> {
+    Err("pkcs11_key needs a build with the pkcs11 feature".into())
 }
 
 /// Every tenant's routes under `/t/{tenant}/`, plus `/healthz`.

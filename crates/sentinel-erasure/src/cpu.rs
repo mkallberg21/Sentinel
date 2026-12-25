@@ -66,6 +66,11 @@ mod x86 {
 
     /// Zero `[ptr, ptr+len)` with streaming stores. Head and tail bytes that are not
     /// 16-byte aligned use volatile byte writes.
+    ///
+    /// # Safety
+    /// `ptr..ptr+len` must be valid, writable memory not concurrently accessed. SSE2 (for
+    /// `MOVNTDQ`) is part of every x86-64 processor; stores are only issued at 16-byte
+    /// aligned addresses inside the range.
     pub unsafe fn nt_zero(ptr: *mut u8, len: usize) {
         let mut p = ptr;
         let end = ptr.add(len);
@@ -94,6 +99,11 @@ mod x86 {
 
     /// Write back and invalidate every cache line in the range, then fence.
     /// Returns the instruction used.
+    ///
+    /// # Safety
+    /// `ptr..ptr+len` must be mapped. The first line flushed is rounded down to 64 bytes,
+    /// which stays in the same page. `CLFLUSHOPT` is used only when CPUID reports it;
+    /// `CLFLUSH` is part of SSE2. Neither changes memory contents.
     pub unsafe fn flush(ptr: *const u8, len: usize, pf: &Platform) -> &'static str {
         let start = (ptr as usize) & !63;
         let end = ptr as usize + len;
@@ -121,6 +131,9 @@ mod x86 {
     /// Zero the GPRs not reserved by the compiler.
     #[inline(never)]
     pub fn clear_gprs() {
+        // SAFETY: only registers declared as outputs are written (rbx, rbp and rsp are
+        // reserved by the compiler and left alone); no memory or stack is touched. Flags
+        // change, which is allowed because `preserves_flags` is not given.
         unsafe {
             asm!(
                 "xor eax, eax", "xor ecx, ecx", "xor edx, edx", "xor esi, esi", "xor edi, edi",
@@ -134,6 +147,9 @@ mod x86 {
         }
     }
 
+    /// # Safety
+    /// The processor must support AVX (checked by the caller through `Platform::avx`).
+    /// Every register VZEROALL overwrites is declared, so the compiler keeps nothing in them.
     #[target_feature(enable = "avx")]
     unsafe fn vzeroall() {
         // Declare every register VZEROALL overwrites. Without this the compiler assumes
@@ -151,6 +167,12 @@ mod x86 {
 
     /// Clear zmm0..31 and k0..k7, then, in the same asm block so no compiler-generated
     /// code can run in between, store zmm0..31 and k0..k7 to `out` for the residue check.
+    ///
+    /// # Safety
+    /// The processor must support AVX-512F (checked by the caller through
+    /// `Platform::avx512f`), and `out` must be writable for READBACK bytes. Every register
+    /// written is declared as an output, k0 included (it was missing, so the compiler could
+    /// have kept a mask value in k0 across this block; same class of defect as F-8).
     #[target_feature(enable = "avx512f")]
     unsafe fn clear_avx512(out: *mut u8) {
         asm!(
@@ -179,7 +201,7 @@ mod x86 {
             out("zmm8") _, out("zmm9") _, out("zmm10") _, out("zmm11") _, out("zmm12") _, out("zmm13") _, out("zmm14") _, out("zmm15") _,
             out("zmm16") _, out("zmm17") _, out("zmm18") _, out("zmm19") _, out("zmm20") _, out("zmm21") _, out("zmm22") _, out("zmm23") _,
             out("zmm24") _, out("zmm25") _, out("zmm26") _, out("zmm27") _, out("zmm28") _, out("zmm29") _, out("zmm30") _, out("zmm31") _,
-            out("k1") _, out("k2") _, out("k3") _, out("k4") _, out("k5") _, out("k6") _, out("k7") _,
+            out("k0") _, out("k1") _, out("k2") _, out("k3") _, out("k4") _, out("k5") _, out("k6") _, out("k7") _,
             options(nostack, preserves_flags)
         );
     }
@@ -189,9 +211,13 @@ mod x86 {
 
     /// Clear and read back in one step. Returns the number of non-zero bytes found in
     /// the registers immediately after clearing.
+    /// # Safety
+    /// The processor must support AVX-512F (checked by the caller).
     #[target_feature(enable = "avx512f")]
     unsafe fn clear_and_check_avx512() -> u64 {
         let mut buf = [0u8; READBACK];
+        // SAFETY: `buf` is exactly READBACK bytes, the size the block stores; AVX-512F as
+        // required by this function's own contract.
         clear_avx512(buf.as_mut_ptr());
         let n = buf.iter().filter(|b| **b != 0).count() as u64;
         // the read-back holds only zeros when clean; overwrite anyway so it never holds data
@@ -203,6 +229,10 @@ mod x86 {
 
     /// VERW with a valid data-segment selector: on processors that report MD_CLEAR this
     /// overwrites the store, fill and load buffers.
+    ///
+    /// # Safety
+    /// Reads the current DS selector into a local and passes its address; VERW only reads
+    /// that word and sets ZF (flags are not declared preserved). Allowed in user mode.
     unsafe fn verw() {
         let mut sel: u16 = 0;
         asm!("mov {0:x}, ds", out(reg) sel, options(nomem, nostack, preserves_flags));
@@ -214,6 +244,8 @@ mod x86 {
     pub fn clear_registers(pf: &Platform) -> u64 {
         clear_gprs();
         let mut residue = 0;
+        // SAFETY: each path runs only when `pf` (from CPUID, or narrowed for testing) says
+        // the processor has the instructions it uses: AVX-512F, AVX, MD_CLEAR.
         unsafe {
             if pf.avx512f {
                 residue = clear_and_check_avx512();
@@ -253,6 +285,9 @@ mod arm {
         }
     }
 
+    /// # Safety
+    /// `ptr..ptr+len` must be valid, writable memory not concurrently accessed. `STNP` is
+    /// only issued at 16-byte aligned addresses with 16 or 64 bytes left in the range.
     pub unsafe fn nt_zero(ptr: *mut u8, len: usize) {
         let mut p = ptr;
         let end = ptr.add(len);
@@ -284,6 +319,10 @@ mod arm {
         fn sys_dcache_flush(start: *mut core::ffi::c_void, len: usize);
     }
 
+    /// # Safety
+    /// `ptr..ptr+len` must be mapped. `DC CIVAC` is allowed from user space on Linux and
+    /// Android; on Apple platforms the libSystem call is used instead. Neither changes
+    /// memory contents.
     pub unsafe fn flush(ptr: *const u8, len: usize) -> &'static str {
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         {
@@ -314,6 +353,8 @@ mod arm {
 
     #[inline(never)]
     pub fn clear_gprs() {
+        // SAFETY: only registers declared as outputs are written; x18 (platform register),
+        // x19, x29 and x30 are left alone, and no memory, stack or flags are touched.
         unsafe {
             asm!(
                 "mov x0, xzr", "mov x1, xzr", "mov x2, xzr", "mov x3, xzr", "mov x4, xzr", "mov x5, xzr",
@@ -334,6 +375,10 @@ mod arm {
     const READBACK: usize = 16 * 32;
 
     /// Clear v0..v31 and store them to `out` in the same block.
+    ///
+    /// # Safety
+    /// `out` must be writable for READBACK (512) bytes. Every vector register written is
+    /// declared as an output; NEON is part of every ARM64 processor.
     unsafe fn clear_vectors(out: *mut u8) {
         asm!(
             "movi v0.16b, #0", "movi v1.16b, #0", "movi v2.16b, #0", "movi v3.16b, #0",
@@ -361,9 +406,11 @@ mod arm {
     pub fn clear_registers() -> u64 {
         clear_gprs();
         let mut buf = [0u8; READBACK];
+        // SAFETY: `buf` is exactly READBACK bytes, the size the block stores.
         unsafe { clear_vectors(buf.as_mut_ptr()) };
         let n = buf.iter().filter(|b| **b != 0).count() as u64;
         for b in buf.iter_mut() {
+            // SAFETY: `b` is a valid, exclusive reference into `buf`.
             unsafe { std::ptr::write_volatile(b, 0) };
         }
         n
@@ -455,6 +502,7 @@ pub fn scrub_stack(bytes: usize) -> usize {
     fn one(depth: usize) {
         let mut buf = [0u8; CHUNK];
         for b in buf.iter_mut() {
+            // SAFETY: `b` is a valid, exclusive reference into `buf`.
             unsafe { std::ptr::write_volatile(b, 0) };
         }
         std::hint::black_box(&buf);
@@ -474,6 +522,7 @@ mod tests {
     fn primitives_run() {
         let pf = detect();
         let mut v = vec![0xAAu8; 10_000 + 7];
+        // SAFETY: both ranges lie inside `v`, which nothing else touches.
         unsafe {
             zero_nontemporal(v.as_mut_ptr().add(3), v.len() - 3);
             let _ = flush_and_fence(v.as_ptr(), v.len(), &pf);

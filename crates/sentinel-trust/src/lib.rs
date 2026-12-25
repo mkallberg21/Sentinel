@@ -10,6 +10,8 @@
 //! * [`transparency`]: federated registry releases: k-of-n signers, an RFC 9162 transparency
 //!   log with witness cosigning, checked offline.
 
+#![forbid(unsafe_code)]
+
 pub mod directory;
 pub mod hybrid;
 pub mod pass;
@@ -65,6 +67,15 @@ pub fn hmac256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
         m.update(&(p.len() as u64).to_be_bytes());
         m.update(p);
     }
+    m.finalize().into_bytes().into()
+}
+
+/// Plain HMAC-SHA-256 of one message, for formats defined by others (Stripe's webhook
+/// signature is HMAC over `{timestamp}.{body}` with no length prefixes). Use `hmac256` for
+/// anything Sentinel defines itself.
+pub fn hmac256_plain(key: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("any key length");
+    m.update(message);
     m.finalize().into_bytes().into()
 }
 

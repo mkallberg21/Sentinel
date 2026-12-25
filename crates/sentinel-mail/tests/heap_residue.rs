@@ -16,10 +16,15 @@ static HITS: AtomicUsize = AtomicUsize::new(0);
 static MARKER: std::sync::Mutex<[u8; 16]> = std::sync::Mutex::new([0; 16]);
 static MARKER_LEN: AtomicUsize = AtomicUsize::new(0);
 
+// SAFETY: a test wrapper that forwards every call to DomainAllocator unchanged; it only
+// reads blocks the caller still owns before forwarding.
 unsafe impl GlobalAlloc for Spy {
+    // SAFETY: forwarded with the caller's layout.
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         sentinel_erasure::DomainAllocator.alloc(l)
     }
+    // SAFETY: `p` is a live block of `l.size()` bytes until the forwarded dealloc, so
+    // reading it first is in bounds.
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         if ARMED.load(Ordering::Relaxed) && !sentinel_erasure::arena::in_domain() {
             let n = MARKER_LEN.load(Ordering::Relaxed);
@@ -34,6 +39,7 @@ unsafe impl GlobalAlloc for Spy {
         }
         sentinel_erasure::DomainAllocator.dealloc(p, l)
     }
+    // SAFETY: the old block is read while still live, then the call is forwarded.
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
         // A growing buffer that moves leaves its old block freed inside realloc, never seen
         // by dealloc above. Check the old block first; count it if the block moved.

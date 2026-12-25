@@ -15,6 +15,8 @@
 //! 4. **Publish** what passed, signed with the advisory key the registry lists; write the
 //!    rest to the report for a person.
 
+#![forbid(unsafe_code)]
+
 use sentinel_core::advisory::{Advisory, SignedAdvisories};
 use sentinel_core::eval;
 use sentinel_core::{Decision, Mode, Sentinel};
@@ -165,6 +167,7 @@ fn test_registry(institutions: &[Institution], now: u64) -> (HybridKeyPair, KeyP
             institutions: institutions.to_vec(),
             revoked: vec![],
             advisory_keys: vec![key.public.clone()],
+            min_app_versions: vec![],
             billing_keys: vec![],
             emergency_keys: vec![],
             remote_access: vec![],

@@ -63,6 +63,20 @@ export class Client {
     return this.#post("/v1/safe-code", { customer_ref: customerRef });
   }
 
+  /** Start caller verification: { id, status, code?, expires_at?, reason? }. Read the code to the caller. */
+  async verifyMember(customerRef) {
+    return this.#post("/v1/member-verify", { customer_ref: customerRef });
+  }
+
+  /** The result of a caller verification: status pending, verified or not-verified (with a reason). */
+  async memberVerifyStatus(id) {
+    const r = await fetch(this.base + "/v1/member-verify/" + encodeURIComponent(id), {
+      headers: { authorization: "Bearer " + this.key },
+    });
+    if (!r.ok) throw new SentinelError(r.status, REASON[r.status] || r.statusText);
+    return r.json();
+  }
+
   /** Daily aggregate counts for the institution's monitoring (GET /v1/report): completed UTC
    * days, no member data. format: "json" (returns an object), "ndjson", "cef" or "hec" (text). */
   async report(days = 7, format = "json") {

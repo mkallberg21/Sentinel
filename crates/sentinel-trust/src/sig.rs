@@ -24,6 +24,46 @@ impl PublicKey {
     pub fn from_sec1(bytes: &[u8]) -> Self {
         Self { sec1: hex::encode(bytes), id: crate::h256(bytes) }
     }
+
+    /// A P-256 key from SEC1 bytes made elsewhere (a phone's key store): `None` unless the
+    /// bytes are a valid compressed point (33 bytes).
+    pub fn parse_sec1(bytes: &[u8]) -> Option<Self> {
+        (bytes.len() == 33 && VerifyingKey::from_sec1_bytes(bytes).is_ok()).then(|| Self::from_sec1(bytes))
+    }
+}
+
+/// An ECDSA signature in the DER form phone key stores produce, as the 64-byte `r || s`
+/// that [`verify`] reads. `None` for anything that is not a canonical two-integer sequence.
+pub fn der_to_raw(der: &[u8]) -> Option<[u8; 64]> {
+    fn int(b: &[u8]) -> Option<(&[u8], &[u8])> {
+        let (&tag, rest) = b.split_first()?;
+        let (&len, rest) = rest.split_first()?;
+        let len = len as usize;
+        if tag != 0x02 || len == 0 || len > 33 || rest.len() < len {
+            return None;
+        }
+        let (v, rest) = rest.split_at(len);
+        // minimal encoding: a leading zero only before a high bit
+        if v.len() > 1 && v[0] == 0 && v[1] & 0x80 == 0 {
+            return None;
+        }
+        let v = if v[0] == 0 { &v[1..] } else { v };
+        (v.len() <= 32).then_some((v, rest))
+    }
+    let (&tag, rest) = der.split_first()?;
+    let (&len, body) = rest.split_first()?;
+    if tag != 0x30 || len as usize != body.len() {
+        return None;
+    }
+    let (r, rest) = int(body)?;
+    let (s, rest) = int(rest)?;
+    if !rest.is_empty() {
+        return None;
+    }
+    let mut out = [0u8; 64];
+    out[32 - r.len()..32].copy_from_slice(r);
+    out[64 - s.len()..].copy_from_slice(s);
+    Some(out)
 }
 
 /// Strict verification: canonical hex everywhere, the identifier must be the hash of the
@@ -89,9 +129,68 @@ impl KeyPair {
     }
 }
 
+/// Something that signs with an institution's P-256 key: a key in memory ([`KeyPair`]) or a
+/// key that never leaves a hardware security module. Signatures are ECDSA P-256 over
+/// SHA-256 of the message, as hex r || s with low s, exactly as [`KeyPair::sign`] makes them.
+pub trait KeySigner: Send + Sync {
+    fn public(&self) -> &PublicKey;
+    /// Fails only when the device holding the key does (an HSM that is unreachable or
+    /// refuses); a [`KeyPair`] never fails.
+    fn try_sign(&self, msg: &[u8]) -> Result<String, String>;
+    fn key_id(&self) -> &str {
+        &self.public().id
+    }
+}
+
+impl KeySigner for KeyPair {
+    fn public(&self) -> &PublicKey {
+        &self.public
+    }
+    fn try_sign(&self, msg: &[u8]) -> Result<String, String> {
+        Ok(self.sign(msg))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// DER as Android Keystore and Apple's Security framework write it.
+    fn to_der(raw: &[u8]) -> Vec<u8> {
+        let int = |v: &[u8]| {
+            let mut v: Vec<u8> = v.iter().copied().skip_while(|b| *b == 0).collect();
+            if v.is_empty() || v[0] & 0x80 != 0 {
+                v.insert(0, 0);
+            }
+            let mut out = vec![0x02, v.len() as u8];
+            out.extend(v);
+            out
+        };
+        let (r, s) = (int(&raw[..32]), int(&raw[32..]));
+        let mut out = vec![0x30, (r.len() + s.len()) as u8];
+        out.extend(r);
+        out.extend(s);
+        out
+    }
+
+    #[test]
+    fn der_signatures_from_phone_key_stores_are_read() {
+        let k = KeyPair::generate();
+        for i in 0..40u8 {
+            let msg = [i; 7];
+            let raw = hex::decode(k.sign(msg)).unwrap();
+            let back = der_to_raw(&to_der(&raw)).expect("valid DER");
+            assert_eq!(back.as_slice(), raw.as_slice());
+            assert!(verify(&k.public, msg, &hex::encode(back)));
+        }
+        assert!(der_to_raw(&[0x30, 0x00]).is_none());
+        assert!(der_to_raw(&[0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]).is_none(), "trailing byte");
+        assert!(der_to_raw(&[0x30, 0x07, 0x02, 0x02, 0x00, 0x01, 0x02, 0x01, 0x01]).is_none(), "non-minimal");
+        let sec1 = hex::decode(&k.public.sec1).unwrap();
+        assert_eq!(PublicKey::parse_sec1(&sec1), Some(k.public.clone()));
+        assert!(PublicKey::parse_sec1(&sec1[..32]).is_none());
+        assert!(PublicKey::parse_sec1(&[0x04; 33]).is_none());
+    }
+
     #[test]
     fn sign_verify_and_reject() {
         let k = KeyPair::generate();

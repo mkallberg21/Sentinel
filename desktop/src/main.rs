@@ -6,6 +6,7 @@
 //! leaves the computer. Optional Link Guard watches the clipboard for links and checks
 //! each new one; it reports a verdict, never the copied text.
 
+mod billing;
 mod devicescan;
 mod guardian;
 mod keystore;
@@ -13,6 +14,7 @@ mod mailwatch;
 use sentinel_mail as mail;
 mod native_host;
 mod net;
+mod oauth_mail;
 mod screenqr;
 mod screentext;
 mod shopcheck;
@@ -26,6 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -64,7 +67,12 @@ pub fn headline(o: &Value) -> String {
         h.push_str(&format!(". {r}"));
     }
     if o["reported_sender"].as_bool() == Some(true) {
-        h.push_str(". Many people have reported this number as a scam");
+        let what = match o["channel"].as_str() {
+            Some("email") => "address",
+            Some("sms") => "sender",
+            _ => "number",
+        };
+        h.push_str(&format!(". Many people have reported this {what} as a scam"));
     }
     h
 }
@@ -192,6 +200,99 @@ async fn password_check(password: String) -> Result<Value, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Change order 3: email or phone breach check (hidden until released).
+#[tauri::command]
+async fn exposure_check(value: String) -> Result<Value, String> {
+    if !devicescan::EXPOSURE_CHECK_RELEASED {
+        return Err("not available yet".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || devicescan::exposure_check(value)).await.map_err(|e| e.to_string())?
+}
+
+/// Whether optional change-order features are switched on in this build.
+#[tauri::command]
+fn released_features() -> Value {
+    json!({"exposure_check": devicescan::EXPOSURE_CHECK_RELEASED})
+}
+
+/// Account security check answers (change order 4), kept beside the engine state on this
+/// computer only. Holds fixed question ids and yes, no or not-sure; nothing else.
+fn account_check_path() -> std::path::PathBuf {
+    state_path().with_file_name("account-check.json")
+}
+
+fn account_check_load() -> serde_json::Map<String, Value> {
+    std::fs::read_to_string(account_check_path())
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("answers").and_then(|a| a.as_object()).cloned())
+        .unwrap_or_default()
+}
+
+fn account_check_report(answers: &serde_json::Map<String, Value>) -> Result<Value, String> {
+    let body = json!({"format": 1, "answers": answers}).to_string();
+    let r = sentinel_ffi::account_check_report(body).map_err(|e| e.to_string())?;
+    serde_json::from_str(&r).map_err(|e| e.to_string())
+}
+
+/// The account security report for the stored answers.
+#[tauri::command]
+fn account_check() -> Result<Value, String> {
+    account_check_report(&account_check_load())
+}
+
+/// Record one answer, then return the new report. The answer is checked against the fixed
+/// list before it is saved, so an unknown id or value is refused and nothing is written.
+#[tauri::command]
+fn account_answer(id: String, value: String) -> Result<Value, String> {
+    let mut a = account_check_load();
+    a.insert(id, Value::String(value));
+    let r = account_check_report(&a)?;
+    let p = account_check_path();
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, json!({"format": 1, "answers": a}).to_string()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    Ok(r)
+}
+
+/// Forget every answer.
+#[tauri::command]
+fn account_clear() -> Result<Value, String> {
+    let _ = std::fs::remove_file(account_check_path());
+    account_check_report(&serde_json::Map::new())
+}
+
+/// Shown while the registry has expired and no newer one could be downloaded
+/// (docs/RESILIENCE.md): protection keeps running, nothing is shown as verified.
+const REGISTRY_OUT_OF_DATE: &str = "Sentinel's list of institutions is out of date. Scam checks still run, but no call, text or email can be shown as verified until a newer list downloads. Connect to the internet and open Sentinel to update it.";
+
+fn registry_notice(engine: &SentinelEngine, now: u64) -> Option<&'static str> {
+    engine.registry_expired(now).then_some(REGISTRY_OUT_OF_DATE)
+}
+
+/// This app's build number: raise it with every release. A signed registry can name a
+/// minimum desktop build (docs/REGISTRY-RELEASES.md, "Minimum app versions").
+const DESKTOP_BUILD: u64 = 1;
+
+/// Shown when the registry's minimum desktop build is above this one. Same words on every app.
+const UPDATE_NEEDED: &str = "This version of Sentinel is out of date. Checks still run, but some protections need the newest version. Download the newest Sentinel for this computer.";
+
+fn update_notice(engine: &SentinelEngine) -> Option<&'static str> {
+    engine.update_required("desktop".into(), DESKTOP_BUILD).then_some(UPDATE_NEEDED)
+}
+
+/// Open-source notices for the third-party software built into this app
+/// (scripts/notices/generate.py; the scan fails when they are out of date).
+const NOTICES: &str = include_str!("../third-party-notices.txt");
+
+#[tauri::command]
+fn notices() -> &'static str {
+    NOTICES
+}
+
 #[tauri::command]
 fn status(app: State<App>) -> Value {
     let s: Value = serde_json::from_str(&erasure_status()).unwrap_or(Value::Null);
@@ -205,6 +306,8 @@ fn status(app: State<App>) -> Value {
         "enrolled": *app.enrolled.lock().unwrap(),
         "guard": app.guard.load(Ordering::Relaxed),
         "institutions": serde_json::from_str::<Value>(&app.engine.institutions()).unwrap_or(Value::Null),
+        "registry_notice": registry_notice(&app.engine, now()),
+        "update_notice": update_notice(&app.engine),
     })
 }
 
@@ -469,10 +572,76 @@ async fn number_report(number: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || shopcheck::report_number(&number)).await.map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn sender_report(channel: String, sender: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || shopcheck::report_sender(&channel, &sender))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// This week so far, and the weekly email address if subscribed.
 #[tauri::command]
 fn weekly_status() -> Value {
     weekly::status()
+}
+
+// MARK: Billing (docs/BILLING.md)
+
+#[tauri::command]
+fn billing_status() -> Value {
+    billing::status()
+}
+
+#[tauri::command]
+async fn billing_checkout(plan: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || billing::checkout(&plan)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn billing_portal() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(billing::portal).await.map_err(|e| e.to_string())?
+}
+
+/// Open a URL in the default browser (free function so other modules can call it).
+pub fn launch_browser(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://127.0.0.1") {
+        return Err("Only https:// or localhost OAuth URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Open a URL in the default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    // Validate that this is an https:// URL before opening.
+    if !url.starts_with("https://") {
+        return Err("Only https:// URLs can be opened.".into());
+    }
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd").args(["/c", "start", &url]).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn mail_oauth_connect(provider: String) -> Result<String, String> {
+    let p = match provider.to_lowercase().as_str() {
+        "gmail" => oauth_mail::Provider::Gmail,
+        "outlook" => oauth_mail::Provider::Outlook,
+        _ => return Err(format!("Unknown provider: {provider}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || oauth_mail::sign_in(p).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -487,11 +656,14 @@ async fn weekly_unsubscribe() -> Result<String, String> {
 
 #[tauri::command]
 fn set_relay(relay: String) -> Result<(), String> {
+    // Update billing route whenever the relay changes.
+    billing::set_route(Some(relay.clone()), None);
     guardian::set_relay(&relay)
 }
 
 #[tauri::command]
 fn set_oblivious(relay: String) -> Result<(), String> {
+    billing::set_route(None, Some(relay.clone()));
     guardian::set_oblivious(&relay)
 }
 
@@ -513,8 +685,24 @@ fn guardian_create(relay: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn guardian_collect() -> Result<Vec<Value>, String> {
-    tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())?
+async fn guardian_collect(handle: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    let alerts = tauri::async_runtime::spawn_blocking(guardian::collect).await.map_err(|e| e.to_string())??;
+    // Show a desktop notification when new non-refused alerts arrive.
+    // Privacy: the notification body names no sender, number, message or institution.
+    let new_real: Vec<_> = alerts.iter().filter(|a| a["kind"].as_str() != Some("refused")).collect();
+    if !new_real.is_empty() {
+        let _ = handle
+            .notification()
+            .builder()
+            .title("Sentinel: Family Guardian alert")
+            .body(if new_real.len() == 1 {
+                "A family member may have encountered a suspicious contact. Open Sentinel to see the alert."
+            } else {
+                "New Family Guardian alerts. Open Sentinel to review them."
+            })
+            .show();
+    }
+    Ok(alerts)
 }
 
 #[tauri::command]
@@ -999,8 +1187,14 @@ fn main() {
             voice: Arc::new(AtomicBool::new(false)),
         })
         .invoke_handler(tauri::generate_handler![
+            notices,
             device_scan,
             password_check,
+            account_check,
+            account_answer,
+            exposure_check,
+            released_features,
+            account_clear,
             status,
             check,
             run_demo,
@@ -1021,6 +1215,7 @@ fn main() {
             guardian_unpair,
             shop_report,
             number_report,
+            sender_report,
             scan_screen_qr,
             check_screenshot,
             set_relay,
@@ -1038,7 +1233,12 @@ fn main() {
             code_word_check,
             weekly_status,
             weekly_subscribe,
-            weekly_unsubscribe
+            weekly_unsubscribe,
+            billing_status,
+            billing_checkout,
+            billing_portal,
+            open_url,
+            mail_oauth_connect
         ])
         .setup(move |app| {
             spawn_guard(app.handle().clone(), engine.clone(), guard);
@@ -1073,6 +1273,43 @@ mod tests {
         let v = check_text(&e, secret.into()).unwrap();
         assert!(!v["headline"].as_str().unwrap().contains("991827"));
         assert_eq!(v["level"], "danger");
+    }
+
+    #[test]
+    fn the_notices_list_every_component_with_its_licence_text() {
+        assert!(NOTICES.starts_with("Sentinel for desktop"));
+        assert!(!NOTICES.contains("sentinel-mail"), "our own crates are not third-party");
+        for c in ["tauri ", "serde ", "zeroize "] {
+            assert!(NOTICES.contains(&format!("\n{c}")), "{c} missing");
+        }
+        assert!(NOTICES.contains("Apache License") && NOTICES.contains("Permission is hereby granted"));
+    }
+
+    #[test]
+    fn an_out_of_date_registry_is_shown_and_a_current_one_is_not() {
+        // a registry issued 60 days ago has passed its 30-day life
+        let old = SentinelEngine::sample("balanced".into(), now() - 60 * 86_400).unwrap();
+        assert_eq!(registry_notice(&old, now()), Some(REGISTRY_OUT_OF_DATE));
+        let current = SentinelEngine::sample("balanced".into(), now()).unwrap();
+        assert_eq!(registry_notice(&current, now()), None);
+        assert!(!REGISTRY_OUT_OF_DATE.contains('\u{2014}') && REGISTRY_OUT_OF_DATE.contains("out of date"));
+        // the sample registry names no minimum build, so no update is asked for
+        assert_eq!(update_notice(&current), None);
+        assert!(!UPDATE_NEEDED.contains('\u{2014}') && UPDATE_NEEDED.contains("out of date"));
+    }
+
+    #[test]
+    fn account_check_refuses_unknown_answers_before_saving() {
+        let mut a = serde_json::Map::new();
+        a.insert("bank-two-step".into(), Value::String("yes".into()));
+        let r = account_check_report(&a).unwrap();
+        assert_eq!(r["done"], 1);
+        a.insert("not-a-question".into(), Value::String("yes".into()));
+        assert!(account_check_report(&a).is_err());
+        let mut b = serde_json::Map::new();
+        b.insert("bank-two-step".into(), Value::String("maybe".into()));
+        assert!(account_check_report(&b).is_err());
+        assert!(account_check_path().ends_with("Sentinel/account-check.json"));
     }
 
     #[test]

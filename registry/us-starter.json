@@ -433,6 +433,758 @@
         "page": "https://www.synchrony.com/contact-us",
         "label": "what can our Bankers help you accomplish today? Start chat Call us 1-866-226-5638"
       }
+    },
+    {
+      "id": "usaa",
+      "name": "USAA",
+      "aliases": [
+        "USAA Bank",
+        "USAA Federal Savings Bank"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usaa.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 531 8722",
+        "url": "https://www.usaa.com/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usaa.com/support/",
+        "label": "Phone number 800-531-USAA (8722) You can reach any department through our main number.",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "american-express",
+      "name": "American Express",
+      "aliases": [
+        "Amex",
+        "AmEx"
+      ],
+      "kind": "bank",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "americanexpress.com",
+        "aexp.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 528 4800",
+        "url": "https://www.americanexpress.com/en-us/support/contacts/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.americanexpress.com/en-us/support/contacts/",
+        "label": "Personal Cards Phone Get help with your existing account. 1-800-528-4800 24/7",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "venmo",
+      "name": "Venmo",
+      "aliases": [
+        "Venmo by PayPal"
+      ],
+      "kind": "payment",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "venmo.com"
+      ],
+      "safe_route": {
+        "phone": "+1 855 812 4430",
+        "url": "https://help.venmo.com/cs/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://help.venmo.com/cs/contact-us",
+        "label": "(855) 812-4430 Every day from 8 AM - 8 PM CT Call for help with payments to friends, transfers, and more",
+        "fetched": "2026-12-21"
+      }
+    },
+    {
+      "id": "becu",
+      "name": "BECU",
+      "aliases": [
+        "Boeing Employees' Credit Union",
+        "Boeing Employees Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "becu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 233 2328",
+        "url": "https://www.becu.org/support/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.becu.org/support/contact-us",
+        "label": "Contact, Hours & Phone Numbers Questions? 800-233-2328"
+      }
+    },
+    {
+      "id": "schoolsfirst-fcu",
+      "name": "SchoolsFirst Federal Credit Union",
+      "aliases": [
+        "SchoolsFirst FCU",
+        "SchoolsFirst"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "schoolsfirstfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 462 8328",
+        "url": "https://www.schoolsfirstfcu.org/contact/get-in-touch/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.schoolsfirstfcu.org/contact/get-in-touch/contact-us/",
+        "label": "Telephone Member Contact Center (800) 462-8328"
+      }
+    },
+    {
+      "id": "ncsecu",
+      "name": "State Employees' Credit Union",
+      "aliases": [
+        "State Employees Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ncsecu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 732 8562",
+        "url": "https://www.ncsecu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ncsecu.org/contact-us",
+        "label": "please contact Member Services Support at (888) 732-8562"
+      }
+    },
+    {
+      "id": "penfed",
+      "name": "PenFed Credit Union",
+      "aliases": [
+        "PenFed",
+        "Pentagon Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "penfed.org"
+      ],
+      "safe_route": {
+        "phone": "+1 877 856 9690",
+        "url": "https://www.penfed.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.penfed.org/contact-us",
+        "label": "General contact: Call us at 1-877-856-9690"
+      }
+    },
+    {
+      "id": "golden1",
+      "name": "Golden 1 Credit Union",
+      "aliases": [
+        "The Golden 1 Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "golden1.com"
+      ],
+      "safe_route": {
+        "phone": "+1 877 465 3361",
+        "url": "https://www.golden1.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.golden1.com/contact-us",
+        "label": "Our Member Service Contact Center is ready to assist. Member Service Contact Center: 1 (877) 465-3361"
+      }
+    },
+    {
+      "id": "first-tech-fcu",
+      "name": "First Tech Federal Credit Union",
+      "aliases": [
+        "First Tech Federal"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "firsttechfed.com"
+      ],
+      "safe_route": {
+        "phone": "+1 855 855 8805",
+        "url": "https://www.firsttechfed.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.firsttechfed.com/contact-us",
+        "label": "General inquiries 24-hour toll free number: 855.855.8805"
+      }
+    },
+    {
+      "id": "suncoast-cu",
+      "name": "Suncoast Credit Union",
+      "aliases": [
+        "Suncoast Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "suncoastcreditunion.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 999 5887",
+        "url": "https://www.suncoastcreditunion.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.suncoastcreditunion.com/contact-us",
+        "label": "Member Care Center 813-621-7511 or 800-999-5887"
+      }
+    },
+    {
+      "id": "alliant-cu",
+      "name": "Alliant Credit Union",
+      "aliases": [
+        "Alliant Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "alliantcreditunion.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 328 1935",
+        "url": "https://www.alliantcreditunion.org/help"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.alliantcreditunion.org/help",
+        "label": "If you need to talk to a human, chat with us in the Alliant mobile app or online banking , or give us a call at 800-328-1935"
+      }
+    },
+    {
+      "id": "lmcu",
+      "name": "Lake Michigan Credit Union",
+      "aliases": [
+        "LMCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "lmcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 242 9790",
+        "url": "https://www.lmcu.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.lmcu.org/contact-us/",
+        "label": "Account support, online and mobile banking access, and general inquiries: Call our Contact Center (800) 242-9790"
+      }
+    },
+    {
+      "id": "ssfcu",
+      "name": "Security Service Federal Credit Union",
+      "aliases": [
+        "Security Service FCU",
+        "SSFCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ssfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 415 7878",
+        "url": "https://www.ssfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ssfcu.org/contact-us",
+        "label": "Toll-Free U.S. and International Support United States 1.888.415.7878"
+      }
+    },
+    {
+      "id": "fourleaf-fcu",
+      "name": "FourLeaf Federal Credit Union",
+      "aliases": [
+        "FourLeaf FCU",
+        "Bethpage Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "fourleaffcu.com",
+        "bethpagefcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 628 7070",
+        "url": "https://www.fourleaffcu.com/contact-and-support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.fourleaffcu.com/contact-and-support/",
+        "label": "What is your phone number? Phone : 1-800-628-7070"
+      }
+    },
+    {
+      "id": "teachers-fcu",
+      "name": "Teachers Federal Credit Union",
+      "aliases": [
+        "Teachers FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "teachersfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 341 4333",
+        "url": "https://www.teachersfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.teachersfcu.org/contact-us",
+        "label": "Contact Us We're available by phone: 1-800-341-4333"
+      }
+    },
+    {
+      "id": "wright-patt-cu",
+      "name": "Wright-Patt Credit Union",
+      "aliases": [
+        "WPCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "wpcu.coop"
+      ],
+      "safe_route": {
+        "phone": "+1 800 762 0047",
+        "url": "https://www.wpcu.coop/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.wpcu.coop/contact-us",
+        "label": "Member Help Center Phone: (937) 912-7000 or (800) 762-0047"
+      }
+    },
+    {
+      "id": "citadel-cu",
+      "name": "Citadel Credit Union",
+      "aliases": [
+        "Citadel Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "citadelbanking.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 666 0191",
+        "url": "https://www.citadelbanking.com/about-citadel/customer-support"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.citadelbanking.com/about-citadel/customer-support",
+        "label": "Customer Service (800) 666-0191"
+      }
+    },
+    {
+      "id": "global-cu",
+      "name": "Global Credit Union",
+      "aliases": [
+        "Global Federal Credit Union",
+        "Alaska USA Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "globalcu.org",
+        "alaskausa.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 525 9094",
+        "url": "https://www.globalcu.org/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.globalcu.org/support/",
+        "label": "We’re here to help Call 800-525-9094"
+      }
+    },
+    {
+      "id": "dfcu-financial",
+      "name": "DFCU Financial",
+      "aliases": [
+        "DFCU Financial Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "dfcufinancial.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 336 2700",
+        "url": "https://www.dfcufinancial.com/about/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.dfcufinancial.com/about/contact-us/",
+        "label": "Chat with Us Make an Appointment Call Us at 888.336.2700"
+      }
+    },
+    {
+      "id": "bellco-cu",
+      "name": "Bellco Credit Union",
+      "aliases": [
+        "Bellco Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "bellco.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 235 5261",
+        "url": "https://www.bellco.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.bellco.org/contact-us/",
+        "label": "Contact Member Service 800-235-5261"
+      }
+    },
+    {
+      "id": "veridian-cu",
+      "name": "Veridian Credit Union",
+      "aliases": [
+        "Veridian CU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "veridiancu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 235 3228",
+        "url": "https://www.veridiancu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.veridiancu.org/contact-us",
+        "label": "For general questions, call our Member Support Center at (800) 235-3228"
+      }
+    },
+    {
+      "id": "langley-fcu",
+      "name": "Langley Federal Credit Union",
+      "aliases": [
+        "Langley FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "langleyfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 826 7490",
+        "url": "https://www.langleyfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.langleyfcu.org/contact-us",
+        "label": "For immediate assistance, please call 800-826-7490"
+      }
+    },
+    {
+      "id": "truliant-fcu",
+      "name": "Truliant Federal Credit Union",
+      "aliases": [
+        "Truliant FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "truliantfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 822 0382",
+        "url": "https://www.truliantfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.truliantfcu.org/contact-us",
+        "label": "For general inquiries, account information or help with your accounts, call us at 800-822-0382"
+      }
+    },
+    {
+      "id": "members1st-fcu",
+      "name": "Members 1st Federal Credit Union",
+      "aliases": [
+        "Members 1st FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "members1st.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 237 7288",
+        "url": "https://www.members1st.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.members1st.org/contact-us",
+        "label": "Find an ATM or Branch Customer Service (800) 237-7288"
+      }
+    },
+    {
+      "id": "georgias-own-cu",
+      "name": "Georgia's Own Credit Union",
+      "aliases": [
+        "Georgia’s Own Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "georgiasown.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 533 2062",
+        "url": "https://www.georgiasown.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.georgiasown.org/contact-us",
+        "label": "Connect with us by phone or find mailing addresses for payments Member Services 800.533.2062"
+      }
+    },
+    {
+      "id": "cefcu",
+      "name": "CEFCU",
+      "aliases": [
+        "Citizens Equity First Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "cefcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 542 3328",
+        "url": "https://www.cefcu.com/contact-us.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.cefcu.com/contact-us.html",
+        "label": "Rates Contact Us 1.800.542.3328"
+      }
+    },
+    {
+      "id": "summit-cu",
+      "name": "Summit Credit Union",
+      "aliases": [
+        "Summit CU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "summitcreditunion.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 236 5560",
+        "url": "https://www.summitcreditunion.com/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.summitcreditunion.com/contact-us/",
+        "label": "Via Voice (Phone) Call 800-236-5560"
+      }
+    },
+    {
+      "id": "arizona-financial-cu",
+      "name": "Arizona Financial Credit Union",
+      "aliases": [
+        "Arizona Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "arizonafinancial.org",
+        "arizonafederal.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 523 4603",
+        "url": "https://www.arizonafinancial.org/contact-azfcu"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.arizonafinancial.org/contact-azfcu",
+        "label": "You can always hang up and call us directly for your safety. Available 24/7, Year-Round 800-523-4603"
+      }
+    },
+    {
+      "id": "visions-fcu",
+      "name": "Visions Federal Credit Union",
+      "aliases": [
+        "Visions FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "visionsfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 242 2120",
+        "url": "https://www.visionsfcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.visionsfcu.org/contact-us",
+        "label": "Telephone Toll-Free: 800.242.2120"
+      }
+    },
+    {
+      "id": "idaho-central-cu",
+      "name": "Idaho Central Credit Union",
+      "aliases": [
+        "ICCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "iccu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 456 5067",
+        "url": "https://www.iccu.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.iccu.com/contact/",
+        "label": "Start VideoChat Now Call Now 1-800-456-5067"
+      }
+    },
+    {
+      "id": "wings-cu",
+      "name": "Wings Credit Union",
+      "aliases": [
+        "Wings Financial Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "wingscu.com",
+        "wingsfinancial.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 692 2274",
+        "url": "https://www.wingscu.com/support"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.wingscu.com/support",
+        "label": "Call Us Call us at (800) 692-2274"
+      }
+    },
+    {
+      "id": "united-fcu",
+      "name": "United Federal Credit Union",
+      "aliases": [
+        "United FCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "unitedfcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 982 1400",
+        "url": "https://unitedfcu.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://unitedfcu.com/contact-us",
+        "label": "Member Service Center Hours: Monday - Friday: 8:00 am to 9:00 pm ET Saturday: 8:00 am to 4:00 pm ET (888) 982-1400"
+      }
     }
   ]
 }

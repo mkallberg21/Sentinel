@@ -10,6 +10,8 @@
 //!
 //! This library installs the domain allocator for all Rust code in the process.
 
+#![forbid(unsafe_code)]
+
 /// For the desktop app (Rust, not exported to Kotlin or Swift): the call-level voice rule.
 pub use sentinel_core::voice::CallMonitor as VoiceCallMonitor;
 use sentinel_core::{demo, Action, Mode, Sentinel};
@@ -217,6 +219,95 @@ impl SentinelEngine {
         })
     }
 
+    /// Change order 13: the question an institution's own app asks before it sends money.
+    /// Answers `{"caution": bool, "signals": [...]}` and nothing else: no content, number,
+    /// name, time or payee leaves this call. Signals come from a fixed list:
+    /// `payee-flagged` (the payee appeared in a recent message or call Sentinel warned about
+    /// or held, or itself poses as an institution, such as a lookalike link), `call-in-progress` (a yes or no from the platform), and
+    /// `remote-control-active` (a remote-access or screen-sharing tool in control, from the
+    /// device safety scan). `device_snapshot_json` is the platform's device safety snapshot,
+    /// or "" when the host app does not collect one.
+    pub fn transfer_check(
+        &self,
+        payee: String,
+        device_snapshot_json: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let mut signals: Vec<&'static str> = Vec::new();
+        let action = Action { kind: sentinel_core::engine::ActionKind::Payment, target: payee };
+        let linked = {
+            let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            s.check_action(&action, now).map_err(engine_err)?.intervention != sentinel_core::engine::Intervention::Allow
+        };
+        drop(action);
+        if linked {
+            signals.push("payee-flagged");
+        }
+        if !device_snapshot_json.trim().is_empty() {
+            let snap: serde_json::Value = serde_json::from_str(&device_snapshot_json).map_err(bad)?;
+            let report: serde_json::Value =
+                serde_json::from_str(&self.shield_scan(device_snapshot_json)?).map_err(bad)?;
+            if snap["call_active"].as_bool().unwrap_or(false) {
+                signals.push("call-in-progress");
+            }
+            if report["scam_in_progress"].as_bool().unwrap_or(false) {
+                signals.push("remote-control-active");
+            }
+        }
+        Ok(serde_json::json!({"caution": !signals.is_empty(), "signals": signals}).to_string())
+    }
+
+    /// Change order 9: a review the member taps through after a call has ended. No audio, no
+    /// transcript and nothing during the call: the member answers three yes or no questions
+    /// (`{"money": bool, "code": bool, "secret": bool}`: were you asked to move money, to
+    /// read out a code, to keep it secret). The answers join the scam chain as a call event
+    /// from `number`, written as fixed phrases this code chooses (never the member's words),
+    /// so a later text, link or payment from the same scam links to it. Answers
+    /// `{"concern": bool, "asked": [...], "institution": name or null, "safe_route": ... or
+    /// null, "advice": "..."}`.
+    pub fn post_call_review(&self, number: String, answers_json: String, now: u64) -> Result<String, SentinelError> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Answers {
+            money: bool,
+            code: bool,
+            secret: bool,
+        }
+        let a: Answers = serde_json::from_str(&answers_json).map_err(bad)?;
+        let mut asked: Vec<&'static str> = Vec::new();
+        let mut body = String::new();
+        if a.money {
+            asked.push("money");
+            body.push_str("asked to pay by wire transfer. ");
+        }
+        if a.code {
+            asked.push("code");
+            body.push_str("asked to read me the verification code. ");
+        }
+        if a.secret {
+            asked.push("secret");
+            body.push_str("told do not tell anyone. ");
+        }
+        let item = serde_json::json!({"channel": "call", "from": number, "body": body});
+        let o: serde_json::Value = serde_json::from_str(&self.receive(item.to_string(), now)?).map_err(bad)?;
+        let concern = !asked.is_empty();
+        let advice = if !concern {
+            "Nothing in this call matches how scams work. If anything still feels wrong, call the company back on a number you look up yourself."
+        } else if o["safe_route"].is_object() {
+            "Do not send money or read out any code. Call the real number below yourself and tell them what happened."
+        } else {
+            "Do not send money or read out any code. Real banks and agencies do not ask for these on a call. Call the company back on a number you look up yourself, such as the one on your card."
+        };
+        Ok(serde_json::json!({
+            "concern": concern,
+            "asked": asked,
+            "institution": o["institution"],
+            "safe_route": o["safe_route"],
+            "advice": advice,
+        })
+        .to_string())
+    }
+
     /// S7 for an action the user is about to take. Returns the outcome as JSON.
     pub fn check_action(&self, mut action_json: String, now: u64) -> Result<String, SentinelError> {
         let a = serde_json::from_str::<Action>(&action_json);
@@ -241,6 +332,12 @@ impl SentinelEngine {
     /// are refused as held (56 KB arena on Android: about 4.4 KB; 4 MB on computers).
     pub fn max_item_bytes(&self) -> u64 {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).max_item_bytes() as u64
+    }
+
+    /// Change order 7 option: silence (never reject) calls from numbers on the published
+    /// reported-scam list. Off by default; a proven caller is never affected.
+    pub fn set_silence_reported_calls(&self, on: bool) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).silence_reported_calls = on;
     }
 
     pub fn set_mode(&self, mode_name: String) -> Result<(), SentinelError> {
@@ -302,9 +399,90 @@ impl SentinelEngine {
     /// `/v1/ask/{institution}`; it carries no message, number or name (docs/MEMBER-ALERTS.md).
     pub fn ask_request(&self, institution: String, kind: String, now: u64) -> Result<String, SentinelError> {
         let k = sentinel_core::ask::AskKind::parse(&kind).ok_or_else(|| bad("unknown alert kind"))?;
-        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let r = s.ask_request(&institution, k, now).ok_or_else(|| bad("not enrolled with this institution"))?;
+        s.note_member_alert(now);
         Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
+    /// Sentinel Signal (docs/SENTINEL-SIGNAL.md): the signed statement for an enrolled
+    /// institution's payment request. `request_nonce` is the hex nonce from that request.
+    /// Returns the JSON to send with the request.
+    pub fn signal(&self, institution: String, request_nonce: String, now: u64) -> Result<String, SentinelError> {
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let sig = s
+            .signal(&institution, &request_nonce, now)
+            .ok_or_else(|| bad("not enrolled with this institution, or the nonce is not 8 to 64 bytes of hex"))?;
+        Ok(serde_json::to_string(&sig).expect("serializable"))
+    }
+
+    /// The platform saw a remote-access tool running during a call (a yes or no; nothing
+    /// about the call). Raises the Sentinel Signal for 30 minutes.
+    pub fn note_remote_access_during_call(&self, now: u64) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).note_remote_access_during_call(now);
+    }
+
+    /// Caller verification (docs/CALLER-VERIFICATION.md): the registration of the phone's
+    /// device-bound key with an enrolled institution. `sec1_hex` is the compressed P-256
+    /// public key from the platform key store; `hardware` whether the key store reports it in
+    /// secure hardware. Returns the JSON to POST to `/v1/member-key/{institution}` on the
+    /// Sentinel service.
+    pub fn member_key_request(
+        &self,
+        institution: String,
+        sec1_hex: String,
+        hardware: bool,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let b = hex::decode(&sec1_hex).map_err(bad)?;
+        let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or_else(|| bad("not a compressed P-256 key"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let r = s
+            .member_key_request(&institution, &key, hardware, now)
+            .ok_or_else(|| bad("not enrolled with this institution"))?;
+        Ok(serde_json::to_string(&r).expect("serializable"))
+    }
+
+    /// Caller verification: the answer to the code the agent read out. `decision` is
+    /// `approve`, `deny` or `they-called-me`; `sec1_hex` the device key. Returns JSON
+    /// `{"body": ..., "signing_bytes": hex}`: sign `signing_bytes` with the device key (after
+    /// the biometric or PIN) and pass the body and the DER signature to
+    /// [`Self::member_answer_seal`].
+    pub fn member_answer_body(
+        &self,
+        institution: String,
+        code: String,
+        decision: String,
+        sec1_hex: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        use sentinel_core::member_verify::{signing_bytes, Decision};
+        let d = match decision.as_str() {
+            "approve" => Decision::Approve,
+            "deny" => Decision::Deny,
+            "they-called-me" => Decision::TheyCalledMe,
+            _ => return Err(bad("unknown decision")),
+        };
+        let b = hex::decode(&sec1_hex).map_err(bad)?;
+        let key = sentinel_trust::sig::PublicKey::parse_sec1(&b).ok_or_else(|| bad("not a compressed P-256 key"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let body = s
+            .member_answer_body(&institution, code.trim(), d, &key.id, now)
+            .ok_or_else(|| bad("not enrolled with this institution, or not a six-digit code"))?;
+        let bytes = hex::encode(signing_bytes(&body));
+        Ok(serde_json::json!({"body": body, "signing_bytes": bytes}).to_string())
+    }
+
+    /// Caller verification: the answer to POST to `/v1/member-verify/answer/{institution}`,
+    /// from the body of [`Self::member_answer_body`] and the device key's DER signature.
+    pub fn member_answer_seal(&self, body_json: String, der_sig_hex: String) -> Result<String, SentinelError> {
+        let body: sentinel_core::member_verify::AnswerBody = serde_json::from_str(&body_json).map_err(bad)?;
+        let der = hex::decode(&der_sig_hex).map_err(bad)?;
+        let raw = sentinel_trust::sig::der_to_raw(&der).ok_or_else(|| bad("not a DER ECDSA signature"))?;
+        let s = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let a =
+            s.member_answer_seal(body, hex::encode(raw)).ok_or_else(|| bad("not enrolled with this institution"))?;
+        Ok(serde_json::to_string(&a).expect("serializable"))
     }
 
     /// Panic help: hang up and call the verified number. JSON array of
@@ -330,6 +508,13 @@ impl SentinelEngine {
         ids.sort();
         ids.dedup();
         ids
+    }
+
+    /// True when the current verified registry asks this app to update: `platform` is
+    /// "android", "ios" or "desktop" and `build` the app's own build number. The app keeps
+    /// protecting either way; it only shows an update prompt (docs/REGISTRY-RELEASES.md).
+    pub fn update_required(&self, platform: String, build: u64) -> bool {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).registry().update_required(&platform, build)
     }
 
     /// Beacon addresses of the registry institutions that publish one (JSON object id -> url).
@@ -586,6 +771,48 @@ pub fn breach_check(password: String, range: String) -> String {
     serde_json::json!({"times": times, "verdict": sentinel_shield::breach::verdict(times)}).to_string()
 }
 
+/// The account security checklist (change order 4) as JSON: id, question, why, fix, weight.
+/// Answered by the member on the device; nothing is read from their accounts.
+#[uniffi::export]
+pub fn account_check_items() -> String {
+    sentinel_shield::accounts::items_json()
+}
+
+/// The account security report for the member's stored answers
+/// (`{"format": 1, "answers": {"<id>": "yes" | "no" | "not-sure"}}`, or "" for none).
+/// Pure function: no network, no storage; the app keeps the answers on the device.
+#[uniffi::export]
+pub fn account_check_report(answers_json: String) -> Result<String, SentinelError> {
+    sentinel_shield::accounts::report_json(&answers_json).map_err(|detail| SentinelError::BadInput { detail })
+}
+
+/// Change order 3: the six hash characters an email or phone breach check sends
+/// (`GET /v1/exposure/range/{prefix}`, through the oblivious relay). `kind` is "email" or
+/// "phone". The identifier itself never leaves the device.
+#[uniffi::export]
+pub fn exposure_prefix(kind: String, value: String) -> Result<String, SentinelError> {
+    let mut value = value;
+    let k = sentinel_shield::exposure::Kind::parse(&kind)
+        .ok_or_else(|| SentinelError::BadInput { detail: "kind is email or phone".into() })?;
+    let q = sentinel_shield::exposure::ExposureQuery::new(k, &value);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut value);
+    q.map(|q| q.prefix).ok_or_else(|| SentinelError::BadInput { detail: format!("not a valid {kind}") })
+}
+
+/// In how many known breaches the email or phone number appears, matched on the device
+/// against the range the service returned: `{"breaches": n, "verdict": "..."}`.
+#[uniffi::export]
+pub fn exposure_check(kind: String, value: String, range: String) -> Result<String, SentinelError> {
+    let mut value = value;
+    let k = sentinel_shield::exposure::Kind::parse(&kind)
+        .ok_or_else(|| SentinelError::BadInput { detail: "kind is email or phone".into() })?;
+    let q = sentinel_shield::exposure::ExposureQuery::new(k, &value);
+    sentinel_shield::zeroize::Zeroize::zeroize(&mut value);
+    let q = q.ok_or_else(|| SentinelError::BadInput { detail: format!("not a valid {kind}") })?;
+    let n = q.breaches(&range);
+    Ok(serde_json::json!({"breaches": n, "verdict": sentinel_shield::exposure::verdict(k, n)}).to_string())
+}
+
 /// The registrable domain of a web address (what domain-age lookups and reports use).
 #[uniffi::export]
 pub fn site_of(url: String) -> Option<String> {
@@ -613,6 +840,30 @@ pub fn number_report(number: String, list_json: String, reporter_secret: String)
     let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
     let key = intel_key(&l.key)?;
     let fp = sentinel_core::shop::number_fingerprint(&key, &number).ok_or_else(|| bad("not a phone number"))?;
+    let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
+    let r = sentinel_core::shop::IntelReport::sign(&who, &fp, now_secs());
+    Ok(serde_json::to_string(&r).expect("serializable"))
+}
+
+/// A signed report that a sender texted or emailed as a scam, for `POST /v1/intel/report`.
+/// `channel` is `sms` (a phone number, short code or sender ID) or `email` (the exact
+/// address; never a domain). Same report format and threshold as stores and numbers.
+#[uniffi::export]
+pub fn sender_report(
+    channel: String,
+    sender: String,
+    list_json: String,
+    reporter_secret: String,
+) -> Result<String, SentinelError> {
+    let l: sentinel_core::shop::IntelList = serde_json::from_str(&list_json).map_err(bad)?;
+    let key = intel_key(&l.key)?;
+    let fp = match channel.as_str() {
+        "sms" => sentinel_core::shop::sms_sender_fingerprint(&key, &sender).ok_or_else(|| bad("not a text sender"))?,
+        "email" => {
+            sentinel_core::shop::email_sender_fingerprint(&key, &sender).ok_or_else(|| bad("not an email address"))?
+        }
+        _ => return Err(bad("channel must be sms or email")),
+    };
     let who = sentinel_trust::sig::KeyPair::from_secret_hex(&reporter_secret).ok_or_else(|| bad("reporter key"))?;
     let r = sentinel_core::shop::IntelReport::sign(&who, &fp, now_secs());
     Ok(serde_json::to_string(&r).expect("serializable"))
@@ -655,7 +906,12 @@ fn summary(o: &serde_json::Value) -> serde_json::Value {
         h.push_str(&format!(". {r}"));
     }
     if o["reported_sender"].as_bool() == Some(true) {
-        h.push_str(". Many people have reported this number as a scam");
+        let what = match o["channel"].as_str() {
+            Some("email") => "address",
+            Some("sms") => "sender",
+            _ => "number",
+        };
+        h.push_str(&format!(". Many people have reported this {what} as a scam"));
     }
     serde_json::json!({
         "level": level,
@@ -682,6 +938,81 @@ impl SentinelEngine {
         }
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let r = sentinel_mail::scan(&acct, &|item| {
+            let o = self.receive(item, now).map_err(|e| e.to_string())?;
+            Ok(summary(&serde_json::from_str(&o).map_err(|e| e.to_string())?))
+        });
+        drop(acct);
+        let v = r.map_err(|reason| SentinelError::Refused { reason })?;
+        Ok(serde_json::to_string(&v).expect("serializable"))
+    }
+}
+
+// ------------------------------------------------------------- Inbox Check (Android)
+
+/// A connection to the member's mail server that the platform opened (Android: an
+/// `SSLSocket` with host name checking on). Sentinel only reads and writes bytes on it; the
+/// IMAP protocol, the parsers and the checks run in the shared core.
+#[cfg(feature = "mail-stream")]
+#[uniffi::export(with_foreign)]
+pub trait MailConnection: Send + Sync {
+    /// Up to `max` bytes; an empty answer means the server closed the connection.
+    fn read(&self, max: u32) -> Result<Vec<u8>, SentinelError>;
+    fn write(&self, data: Vec<u8>) -> Result<(), SentinelError>;
+}
+
+#[cfg(feature = "mail-stream")]
+impl From<uniffi::UnexpectedUniFFICallbackError> for SentinelError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        SentinelError::BadInput { detail: e.reason }
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+struct ForeignStream(std::sync::Arc<dyn MailConnection>);
+
+#[cfg(feature = "mail-stream")]
+impl std::io::Read for ForeignStream {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        let got = self.0.read(out.len().min(64 * 1024) as u32).map_err(|e| std::io::Error::other(e.to_string()))?;
+        let n = got.len().min(out.len());
+        out[..n].copy_from_slice(&got[..n]);
+        let mut got = got;
+        zeroize::Zeroize::zeroize(&mut got);
+        Ok(n)
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+impl std::io::Write for ForeignStream {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.write(b.to_vec()).map_err(|e| std::io::Error::other(e.to_string()))?;
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "mail-stream")]
+#[uniffi::export]
+impl SentinelEngine {
+    /// Inbox Check over a connection the app opened (change order 2): read the newest
+    /// messages of INBOX read-only and check each. `account_json` as for Apple's
+    /// `mail_scan` (host, user, password, limit); host and port are only used to name the
+    /// provider, the app has already connected. Returns the same list of {uid, from, date,
+    /// level, headline, erased}: never the subject or body. Blocking: call off the main
+    /// thread.
+    pub fn mail_scan_connection(
+        &self,
+        conn: std::sync::Arc<dyn MailConnection>,
+        account_json: String,
+    ) -> Result<String, SentinelError> {
+        let mut account_json = account_json;
+        let acct: Result<sentinel_mail::Account, _> = serde_json::from_str(&account_json);
+        zeroize::Zeroize::zeroize(&mut account_json);
+        let acct = acct.map_err(bad)?;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let r = sentinel_mail::scan_stream(ForeignStream(conn), &acct, &|item| {
             let o = self.receive(item, now).map_err(|e| e.to_string())?;
             Ok(summary(&serde_json::from_str(&o).map_err(|e| e.to_string())?))
         });
@@ -1082,6 +1413,87 @@ mod tests {
         let got: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
         assert_eq!(got, ["danger", "danger", "verified", "danger", "ok"], "{out}");
         assert!(!out.contains("Verify your account") && !out.contains("board games"));
+    }
+
+    /// Change order 13: an institution's own app asks before a transfer and learns only a yes
+    /// or no and fixed signal names.
+    #[test]
+    fn transfer_check_answers_yes_or_no_with_fixed_signals() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let now = demo::T0 + 60;
+        let quiet = |r: &str| -> serde_json::Value { serde_json::from_str(r).unwrap() };
+        // an ordinary payee, nothing seen yet: no caution
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), String::new(), now).unwrap());
+        assert_eq!(r, serde_json::json!({"caution": false, "signals": []}));
+        // a payee that is itself a lookalike of a registry institution is flagged on its own
+        let r = quiet(&e.transfer_check("https://harbor-secure-login.example/pay".into(), String::new(), now).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["payee-flagged"]));
+        // a payee that only appears in a scam text: flagged once the text was seen
+        let fresh = "+1 202 555 0123";
+        let r = quiet(&e.transfer_check(fresh.into(), String::new(), now).unwrap());
+        assert_eq!(r["caution"], false, "{r}");
+        // a scam text with a link, then the member is about to pay that same link
+        let scam = serde_json::json!({"channel": "sms", "from": "+1 555 0199",
+            "body": "Harbor Financial: unusual sign-in. To release your account send the fee by Zelle to +1 202 555 0123 now"});
+        e.receive(scam.to_string(), now).unwrap();
+        let out = e.transfer_check(fresh.into(), String::new(), now + 30).unwrap();
+        let r = quiet(&out);
+        assert_eq!(r["caution"], true, "{out}");
+        assert_eq!(r["signals"], serde_json::json!(["payee-flagged"]));
+        // the whole answer, byte for byte: nothing from the message, sender or payee
+        assert_eq!(out, r#"{"caution":true,"signals":["payee-flagged"]}"#);
+        // control: a payee never mentioned is not linked
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), String::new(), now + 40).unwrap());
+        assert_eq!(r["caution"], false);
+        // a call in progress, from the platform's yes or no
+        let call = r#"{"platform":"android","call_active":true}"#;
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), call.into(), now + 50).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["call-in-progress"]));
+        // a remote-access tool in control during the call: the remote-access scam
+        let remote = r#"{"platform":"android","call_active":true,"apps":[{"id":"com.anydesk.anydeskandroid","label":"AnyDesk","running":true}]}"#;
+        let r = quiet(&e.transfer_check("Alex's landlord".into(), remote.into(), now + 60).unwrap());
+        assert_eq!(r["signals"], serde_json::json!(["call-in-progress", "remote-control-active"]));
+        // a snapshot with a field the scanner does not know is refused, not ignored
+        assert!(e.transfer_check("x".into(), r#"{"platform":"android","sms_body":"hi"}"#.into(), now + 70).is_err());
+    }
+
+    /// Change order 9: answers only, after the call; they join the chain so a follow-up is linked.
+    #[test]
+    fn post_call_review_joins_the_chain_without_the_members_words() {
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        let now = demo::T0 + 120;
+        let quiet = |r: String| -> serde_json::Value { serde_json::from_str(&r).unwrap() };
+        // a call claiming Harbor by its real number, then the review: asked for a code and secrecy
+        let r = quiet(
+            e.post_call_review("+1 800 555 0142".into(), r#"{"money":false,"code":true,"secret":true}"#.into(), now)
+                .unwrap(),
+        );
+        assert_eq!(r["concern"], true);
+        assert_eq!(r["asked"], serde_json::json!(["code", "secret"]));
+        assert_eq!(r["institution"], "Harbor Financial");
+        assert_eq!(r["safe_route"]["phone"], "+1 800 555 0142");
+        assert!(r["advice"].as_str().unwrap().starts_with("Do not send money"));
+        // a payment to the scam's number afterwards links to the reviewed call
+        let scammer = "+1 202 555 0123";
+        e.post_call_review(scammer.into(), r#"{"money":true,"code":false,"secret":false}"#.into(), now + 10).unwrap();
+        let t = quiet(e.transfer_check(scammer.into(), String::new(), now + 60).unwrap());
+        assert_eq!(t["signals"], serde_json::json!(["payee-flagged"]), "{t}");
+        // control: all no is no concern, and nothing links to a number never reviewed
+        let r = quiet(
+            e.post_call_review(
+                "+1 202 555 0188".into(),
+                r#"{"money":false,"code":false,"secret":false}"#.into(),
+                now + 70,
+            )
+            .unwrap(),
+        );
+        assert_eq!(r["concern"], false);
+        assert_eq!(r["asked"], serde_json::json!([]));
+        // the answer has exactly these keys; an unknown answer field is refused
+        assert_eq!(r.as_object().unwrap().len(), 5);
+        assert!(e
+            .post_call_review("x".into(), r#"{"money":true,"code":false,"secret":false,"notes":"he said"}"#.into(), now)
+            .is_err());
     }
 
     #[test]

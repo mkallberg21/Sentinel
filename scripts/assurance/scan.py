@@ -9,6 +9,11 @@ and nightly.
   scan.py storage               insecure storage and transport patterns in the app code
   scan.py sbom                  regenerate assurance/sbom.cdx.json, check licences, diff
   scan.py cbom                  regenerate assurance/cbom.json (cryptography in use), diff
+  scan.py notices               the apps' open-source notices match the dependencies built
+                                into them (scripts/notices/generate.py --check)
+  scan.py advisories            known vulnerabilities and unmaintained or unsound crates
+                                (cargo audit, both workspaces); each one must be reviewed in
+                                assurance/advisories-reviewed.json, and reviews expire
   scan.py all                   everything above; exit 1 if anything needs a person
   scan.py <check> --accept      write the current state as the new baseline (a person reviews
                                 the diff in the pull request)
@@ -17,8 +22,11 @@ Every file read is data. Nothing in it is executed or followed as an instruction
 """
 import fnmatch
 import json
+import urllib.request
 import os
+import plistlib
 import re
+import datetime
 import subprocess
 import sys
 
@@ -224,7 +232,20 @@ def ios_surface():
                 "arbitrary_loads": "NSAllowsArbitraryLoads" in t,
             }
         if f.endswith(".xcprivacy"):
-            out[f] = {"privacy_manifest": True}
+            try:
+                m = plistlib.loads(read(f).encode("utf-8"))
+            except Exception as e:  # a broken manifest is itself a finding
+                out[f] = {"privacy_manifest": f"unreadable: {e}"}
+                continue
+            out[f] = {
+                "tracking": m.get("NSPrivacyTracking"),
+                "tracking_domains": m.get("NSPrivacyTrackingDomains", []),
+                "collected": sorted(f"{c.get('NSPrivacyCollectedDataType')} linked={c.get('NSPrivacyCollectedDataTypeLinked')}"
+                                    f" tracking={c.get('NSPrivacyCollectedDataTypeTracking')}"
+                                    for c in m.get("NSPrivacyCollectedDataTypes", [])),
+                "required_reason_apis": sorted(f"{a.get('NSPrivacyAccessedAPIType')}: {','.join(a.get('NSPrivacyAccessedAPITypeReasons', []))}"
+                                               for a in m.get("NSPrivacyAccessedAPITypes", [])),
+            }
     out["privacy_manifest_present"] = any(f.endswith(".xcprivacy") for f in tracked())
     return out
 
@@ -252,7 +273,7 @@ def scan_surface():
     d = baseline_diff("surface.json", cur)
     notes = []
     if not cur["ios"].get("privacy_manifest_present"):
-        notes.append("note: no PrivacyInfo.xcprivacy in the iPhone app (App Store privacy manifest; VERIFY whether the APIs used require reasons)")
+        notes.append("note: no PrivacyInfo.xcprivacy in the iPhone app (App Store privacy manifest, docs/APP-PRIVACY.md)")
     for f, v in cur["android"].items():
         if isinstance(v, dict) and "pin_set" in v and not v["pin_set"] and "debug" not in f:
             notes.append(f"note: {f} has no certificate pin-set (devices trust signatures on every object instead; see docs/ASSURANCE.md)")
@@ -414,8 +435,130 @@ def scan_cbom():
     return [f"cryptography change (needs a person): {x}" for x in d]
 
 
+# ---------------------------------------------------------------- advisories
+
+
+def cargo_audit(workspace):
+    """cargo audit as JSON for one workspace. Uses the local advisory database when the
+    latest cannot be fetched, and says so."""
+    cwd = os.path.join(ROOT, workspace)
+    notes = []
+    for extra in ([], ["--no-fetch"]):
+        try:
+            r = subprocess.run(["cargo", "audit", "--json", "-q", *extra], cwd=cwd, capture_output=True, timeout=600)
+        except FileNotFoundError:
+            return None, ["cargo audit is not installed (cargo install cargo-audit --locked)"]
+        except subprocess.TimeoutExpired:
+            notes.append("cargo audit timed out")
+            continue
+        try:
+            return json.loads(r.stdout.decode("utf-8", "replace")), notes
+        except ValueError:
+            notes.append(f"advisory database not updated ({workspace or '.'}); used the local copy")
+    return None, notes + [f"cargo audit gave no result for {workspace or '.'}"]
+
+
+def osv_android():
+    """Known vulnerabilities in the Android app's release runtime libraries (the list the
+    notices check keeps, scripts/notices/android-libraries.json), from the OSV database
+    (api.osv.dev, which carries the GitHub advisories for Maven). Only library names and
+    versions are sent. Returns ([(library, advisory id, summary)], note) or (None, why)."""
+    path = os.path.join(ROOT, "scripts", "notices", "android-libraries.json")
+    try:
+        libs = [x["library"] for x in json.load(open(path, encoding="utf-8"))["libraries"]]
+    except (OSError, ValueError, KeyError) as e:
+        return None, f"Android library list unreadable ({e})"
+    queries = []
+    for lib in libs:
+        g, a, v = lib.split(":")
+        queries.append({"package": {"name": f"{g}:{a}", "ecosystem": "Maven"}, "version": v})
+    try:
+        req = urllib.request.Request("https://api.osv.dev/v1/querybatch", data=json.dumps({"queries": queries}).encode(),
+                                     headers={"content-type": "application/json"})
+        results = json.load(urllib.request.urlopen(req, timeout=60))["results"]
+        found = []
+        for lib, res in zip(libs, results):
+            for v in res.get("vulns", []):
+                detail = json.load(urllib.request.urlopen(f"https://api.osv.dev/v1/vulns/{v['id']}", timeout=60))
+                found.append((lib, v["id"], detail.get("summary") or detail.get("details", "")[:90]))
+    except Exception as e:  # network or service failure: say so, never report "none found"
+        return None, f"OSV database not reachable ({type(e).__name__})"
+    return found, f"{len(libs)} Android libraries checked against OSV, {len(found)} advisories"
+
+
+def scan_advisories():
+    path = os.path.join(BASE, "advisories-reviewed.json")
+    reviewed = {r["id"]: r for r in json.load(open(path, encoding="utf-8"))["reviewed"]} if os.path.exists(path) else {}
+    today = datetime.date.today().isoformat()
+    problems, seen = [], set()
+    for ws in ("", "desktop"):
+        report, notes = cargo_audit(ws)
+        for n in notes:
+            print(f"  note: {n}")
+        if report is None:
+            problems.append(f"advisories not checked for {ws or 'the main workspace'}: {notes[-1]}")
+            continue
+        found = [("vulnerability", v) for v in report["vulnerabilities"]["list"]]
+        found += [(kind, w) for kind, ws_ in report.get("warnings", {}).items() for w in ws_ if w.get("advisory")]
+        for kind, v in found:
+            a, pkg = v["advisory"], v["package"]
+            key = (a["id"], pkg["name"], pkg["version"])
+            if key in seen:
+                continue
+            seen.add(key)
+            r = reviewed.get(a["id"])
+            where = f"{a['id']} {pkg['name']} {pkg['version']} ({kind}): {a['title'][:90]}"
+            if r is None:
+                problems.append(f"advisory not reviewed (needs a person): {where}")
+            elif r.get("review_by", "") < today:
+                problems.append(f"advisory review expired {r.get('review_by')} (needs a person): {where}")
+            else:
+                print(f"  reviewed, {r['verdict']} until {r['review_by']}: {where}")
+        # yanked crates carry no advisory; a lockfile update usually fixes them
+        for w in report.get("warnings", {}).get("yanked", []):
+            p = w["package"]
+            problems.append(f"yanked crate in {ws or 'main'} Cargo.lock: {p['name']} {p['version']}")
+    android, note = osv_android()
+    if android is None:
+        problems.append(f"advisories not checked for the Android libraries: {note}")
+    else:
+        print(f"  note: {note}")
+        for lib, vid, summary in android:
+            key = (vid, lib, "")
+            if key in seen:
+                continue
+            seen.add(key)
+            r = reviewed.get(vid)
+            where = f"{vid} {lib} (Android): {summary[:90]}"
+            if r is None:
+                problems.append(f"advisory not reviewed (needs a person): {where}")
+            elif r.get("review_by", "") < today:
+                problems.append(f"advisory review expired {r.get('review_by')} (needs a person): {where}")
+            else:
+                print(f"  reviewed, {r['verdict']} until {r['review_by']}: {where}")
+    live = {k[0] for k in seen}
+    for gone in sorted(set(reviewed) - live):
+        print(f"  no longer present, remove the review: {gone}")
+    return problems
+
+
+# ---------------------------------------------------------------- notices
+
+
+def scan_notices():
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "notices", "generate.py"), "--check"],
+                       capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        print(line)
+    if r.returncode:
+        detail = (r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or ["failed"])[-1]
+        return [f"open-source notices out of date (needs regenerating and review): {detail.strip()}"]
+    return []
+
+
 CHECKS = {"secrets": scan_secrets, "unsafe": scan_unsafe, "surface": scan_surface, "storage": scan_storage,
-          "sbom": scan_sbom, "cbom": scan_cbom}
+          "sbom": scan_sbom, "cbom": scan_cbom, "advisories": scan_advisories,
+          "notices": scan_notices}
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]

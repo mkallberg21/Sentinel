@@ -117,10 +117,10 @@ A spoofed call from the institution's real number shows NOT CONFIRMED because th
 
 | Data | Where | How long | Protection |
 |---|---|---|---|
-| Customer reference to K | Memory; optional development state file | Until unenroll | `Zeroizing` buffers in memory. The plain JSON state file is for development only; production keeps K in the institution's database, encrypted (**Not built**) |
-| Member phone hashes (only when the institution gives numbers at enrollment, for connectors) | Memory; optional development state file | Until unenroll | HMAC-SHA256 of the digits under a random per-institution lookup key; the number itself is never stored. Production: with K in the institution's database (**Not built**) |
+| Customer reference to K | Memory; optional state file | Until unenroll | `Zeroizing` buffers in memory. The state file is sealed with AES-256-GCM under a key kept in its own file and bound to the institution; a file that does not open stops the service (docs/BREACH-CONTAINMENT.md section 3.3). Storage in the institution's own database with the key in its key management: **Not built** |
+| Member phone hashes (only when the institution gives numbers at enrollment, for connectors) | Memory; optional state file (sealed, as above) | Until unenroll | HMAC-SHA256 of the digits under a random per-institution lookup key; the number itself is never stored. Production: with K in the institution's database (**Not built**) |
 | Contact tokens | Memory | 5 minutes | 32-bit, keyed per customer; no number, no reference |
-| Signing key (P-256) | Key file | Until rotated | Production: HSM (**Not built**; the PKCS#11 code from Project ROBZ can be reused) |
+| Signing key (P-256) | Key file, or inside an HSM over PKCS#11 | Until rotated | With an HSM the key is made in the token, sensitive and never extractable, and signs there; tested against SoftHSM only. An HSM at the host: **Not in place** |
 | API keys | Configuration holds only their SHA-256 | Until rotated | Compared without an early exit; each system limited to its routes and a per-minute rate |
 | Audit log | Append-only file | Institution's retention policy | One line per call: time, system, route, result and a keyed hash of the customer reference. Never K, a number or a link. Hash-chained; the chain is verified at start and an edited line is detected |
 

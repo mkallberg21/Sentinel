@@ -1,0 +1,44 @@
+# Rehearsal of docs/KEY-CEREMONY.md on SoftHSM (software), run with scripts/key-ceremony-rehearsal.sh in the Linux build container.
+# Not the key ceremony: every key below was destroyed when the rehearsal ended. A real HSM at the host is still needed.
+
+[2026-12-20T01:38:53Z] REHEARSAL on SoftHSM, not the key ceremony. Keys made here are destroyed at the end.
+
+[2026-12-20T01:38:53Z] Step 1: tools
+softhsm2 2.6.1
+cargo 1.100.0 (3acc79c0c 2026-11-05)
+commit bff726ef2a5223e1487d229d46a2796b0921e07b
+95858c07390a4e206e2271c3cec2df0bea5fb4e6a30c30be410368cc6b20673b  sentinel
+f43626c913669edf1ffec381a03e7948d864f2f11fa41884d93d67ee47f9c9da  sentinel-beacon-svc
+
+[2026-12-20T01:42:24Z] Step 2: token initialised (PINs random, not shown)
+The token has been initialized and is reassigned to slot 283694460
+
+[2026-12-20T01:42:24Z] Step 3: institution and assistant keys created inside the token
+created signing key 'harbor-financial-signing-rehearsal' inside token 'ceremony-rehearsal'
+signing with HSM key 'harbor-financial-signing-rehearsal' on token 'ceremony-rehearsal' (sensitive, never extractable)
+institution harbor-financial signing key id fbc9bf3318c4f1c1722b8384e40334c66669f93d02bb4694959f405fe9f4df8d
+public key (list it in the registry): {"sec1":"03cc0c43709362d4e7002d91074dc9a9349ffcaef5a06e2bf677371d0fc74abbf6","id":"fbc9bf3318c4f1c1722b8384e40334c66669f93d02bb4694959f405fe9f4df8d"}
+created signing key 'harbor-assistant-rehearsal' inside token 'ceremony-rehearsal'
+signing with HSM key 'harbor-assistant-rehearsal' on token 'ceremony-rehearsal' (sensitive, never extractable)
+agent harbor-assistant key (list it in the registry): {"sec1":"02d8a4f85a7479bad8a42cddc84ad564ce602b6e692671f2fae5091e40bd7de13e","id":"ba30db7b0ef9d028dea034fa8f09419130dcf028648d9be21e9c806e0047322f"}
+
+[2026-12-20T01:42:24Z] Step 4: provisioning again must be refused
+a key labelled 'harbor-financial-signing-rehearsal' already exists
+
+[2026-12-20T01:42:24Z] Step 5: the service opens the keys and reports them never extractable
+signing with HSM key 'harbor-financial-signing-rehearsal' on token 'ceremony-rehearsal' (sensitive, never extractable)
+signing with HSM key 'harbor-assistant-rehearsal' on token 'ceremony-rehearsal' (sensitive, never extractable)
+listening on 127.0.0.1:0
+
+[2026-12-20T01:42:24Z] Step 6: registry root key (offline machine in the real ceremony; a file here)
+root key written to /tmp/tmp.OMtaHxJKkH/root.key (secret: keep offline) and /tmp/tmp.OMtaHxJKkH/root.key.pub.json (build into the apps)
+root public key (P-256 part) "id": "9ca933a44609a73382868e3b8a3f46bedd072f8e1ef5a47c34fdad83b5a40718"
+/tmp/tmp.OMtaHxJKkH/root.key exists; not overwriting a root key
+
+[2026-12-20T01:42:24Z] Step 8: SHA-256 of the public key file
+2d9228bd1217405b691d1008fb3c7cae557db61bcf7834e7662d3febe2edda95  root.key.pub.json
+
+[2026-12-20T01:42:24Z] Step 10: rehearsal keys destroyed
+The token (/tmp/tmp.OMtaHxJKkH/tokens/bf69380f-023a-e5ea-8d46-f6fb90e8d57c) has been deleted.
+
+[2026-12-20T01:42:24Z] Rehearsal complete: every step behaved as docs/KEY-CEREMONY.md expects.

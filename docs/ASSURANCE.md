@@ -15,7 +15,7 @@ with what closes it).
 
 | Item | Status |
 |---|---|
-| libFuzzer targets for every parser that reads outside bytes | **Built**: 14 targets in `fuzz/` (table below) |
+| libFuzzer targets for every parser that reads outside bytes | **Built**: 15 targets in `fuzz/` (table below) |
 | Seed corpus from real formats and edge cases | **Built**: `fuzz-seeds corpus`, from the fixture's signed objects, real email header shapes (multipart, quoted-printable, base64, nested messages, forged `Authentication-Results`), IDN and userinfo URLs, real QR codes, a binary HTTP request and a real oblivious request |
 | Crashes deduplicated | **Built**: `fuzz/assurance.py triage` buckets by failure kind, location and the first frames in our crates |
 | Every crash becomes a regression test | **Built**: the minimized input goes to `fuzz/regressions/<target>/<signature>`; `cargo test` in `fuzz/` (stable compiler, no libFuzzer) replays all of them |
@@ -30,6 +30,7 @@ Targets and what each one asserts beyond "no panic":
 | `engine_text` | free text on every channel (texts, chat, email, links, QR payloads, pasted and screenshot text) | same |
 | `engine_surfaces` | actions, store pages, caller checks, safe codes, alert kinds, call audio | same |
 | `mail_raw` | raw RFC 5322 and MIME through the patched mail parser, then the engine | same |
+| `imap_server` | whatever an IMAP server replies, through a whole Inbox Check session (`sentinel_mail::imap`) | no message handed back is larger than the response cap |
 | `links` | URLs, domains, numbers, enrollment and guardian pairing links | a signed enrollment link is accepted only for Harbor with the exact signed secret |
 | `qr_image` | greyscale images through the QR decoder the desktop uses | |
 | `registry` | signed registry releases | accepted only if the signed content is exactly what the root signed |
@@ -66,12 +67,13 @@ part of the pull request, so a person sees and approves it.
 | Check | What it does | Status |
 |---|---|---|
 | `secrets` | private key blocks, cloud, GitHub, Stripe, Slack, Google and Twilio tokens, secret-looking assignments, key files; `--history` scans all of git history | **Built**. Allowlist `assurance/secrets-allowlist.txt`, one reason per line |
-| `unsafe` | every `unsafe` in our Rust needs a `SAFETY` comment; new undocumented ones fail; lists crates that could `forbid(unsafe_code)` | **Built**. 55 existing undocumented sites tracked (section 7) |
+| `unsafe` | every `unsafe` in our Rust needs a `SAFETY` comment; new undocumented ones fail; lists crates that could `forbid(unsafe_code)` | **Built**. All 55 sites documented (F-20, fixed; the review found F-24); the baseline is empty, so any new undocumented one fails |
 | `surface` | Android permissions, exported components, intent filters, backup and cleartext settings, network security config; iPhone entitlements, extension points, usage descriptions, privacy manifest; browser extension permissions and CSP; desktop CSP and capabilities | **Built**. Any drift fails until a person updates the baseline |
 | `storage` | world-readable files, WebView bridges, trust-all certificate code, backups, secrets in plain preferences or `UserDefaults`, disabled App Transport Security, `eval` in the extension, disabled TLS checks | **Built**, rule-based |
 | `sbom` | CycloneDX 1.5 SBOM of the Rust workspaces and Android libraries (`assurance/sbom.cdx.json`), licence policy, dependency diff | **Built**. Android licences come from their POMs: GAP |
 | `cbom` | which cryptography is used where, with crate versions (`assurance/cbom.json`), diffed | **Built** |
-| Known vulnerabilities in dependencies (RustSec) | | GAP: `cargo-deny` or `cargo-audit` in the scan image through the egress proxy (section 5); not installed yet |
+| `advisories` | known vulnerabilities, unsound and unmaintained crates and yanked versions in both Rust workspaces (`cargo audit` against the RustSec database; the local copy when the latest cannot be fetched, with a note). Each one present must be reviewed in `assurance/advisories-reviewed.json` with a reason, an action and a review-by date; an unreviewed or expired one fails | **Built** on this PC (cargo-audit installed). First run: FINDINGS F-23. The Android app's release runtime libraries (the 84 in `scripts/notices/android-libraries.json`) are checked against the OSV database (`api.osv.dev`; only names and versions are sent; an unreachable database is reported as not checked, never as clean). GAP: cargo-audit in the scan image through the egress proxy (section 5); the browser extension's test-only npm packages |
+| `notices` | each app's open-source notices (`android/app/src/main/assets/third-party-notices.txt`, `apple/App/Notices/`, `desktop/third-party-notices.txt`) match the third-party code built into it: Rust crates for every target the app ships to, from `cargo metadata`, with each crate's own licence and notice files (the standard SPDX text where a crate ships none), and on Android the release runtime libraries with licences from their Maven POMs. Shown in each app under "Open-source licences" | **Built** (`scripts/notices/generate.py`; `--android-libraries` refreshes the Android list from Gradle, and the check fails when the Android build files changed since). The iPhone screen is not yet run (CI) |
 | Strict lints | `clippy -D warnings` in the gate | **Built** (existing gate); a stricter pedantic set is GAP |
 | Mobile analyzers | Android lint in the gate | **Built** for Android; iPhone static analysis needs Xcode, so CI (paused until 2027-01-01) |
 
@@ -151,9 +153,11 @@ protected path.
    scans; or the CI runners once Actions return on 2027-01-01 (nightly only, not 24/7).
 2. **Which model the fix agent uses**, and that the egress allowlist gets its API host.
 3. **A repository token for the publisher** and a ruleset on `main` (section 5).
-4. **Licence review** of the MPL-2.0 dependencies (UniFFI and the CSS parser pulled in by the
-   desktop app): file-level copyleft, normally fine for unmodified use, but counsel should
-   confirm how the apps' notices point to the source.
+4. **Licence review** of the MPL-2.0 dependencies (UniFFI, and the CSS parser and `option-ext`
+   pulled in by the desktop app): file-level copyleft, normally fine for unmodified use. The
+   apps now carry open-source notices that list each MPL-2.0 component with its source address
+   and say it is used unmodified (`notices` check); counsel should confirm that wording
+   satisfies MPL-2.0 section 3.2 before launch.
 
 ## 7. First results (16 December 2026)
 
@@ -178,11 +182,13 @@ after a speed fix. 854,608 inputs in all; 2 distinct crashes.
 | `range_proof` | 226 | 3,513 | 628 |
 | `ohttp` | 230 | 1,893 | 188 |
 | `ffi_boundary` | 24 | 11,435 | 730 |
+| `imap_server` (17 December, two 15-minute runs) | 24 | 1,594 | 516 |
 
 | Crash | Triage said | What it was | Now |
 |---|---|---|---|
 | `qr_image` d2692931204c | medium: panic on outside input | A real defect in the QR decoder the desktop uses (rqrr 0.11.0): a crafted 37 by 37 image panics it | **Fixed**, F-22: the desktop catches it and still zeroes the screenshot; input stored as a regression |
 | `guardian` b0a445fdbb53 | **critical**: an envelope the device never sent was accepted | A mistake in the fuzz target, not in Sentinel: the fuzzer changed one hex digit to upper case, which decodes to the same ciphertext, and the target compared text instead of bytes | Target fixed to compare bytes; input stored as a regression |
+| `imap_server` 6c9830ebefd0 (17 December) | medium: panic on outside input | A real defect in the IMAP response parser the new Inbox Check client uses (imap-proto 0.17.0): an 8-bit byte after a response code panics it | **Fixed** before merge, F-25: the client masks 8-bit bytes outside literals; second run of 22,160 inputs found nothing; input stored as a regression |
 | `engine_surfaces` (timeout) | not reproduced | 2 seconds of call audio took over 10 s under the sanitizer and 0.63 s without it | Target limited to half a second of audio; triage now times every hang without the sanitizer before calling it a product hang |
 
 The second row is why severity from fixed rules is only a starting point: a person read the
@@ -202,7 +208,7 @@ survivor was a real gap and is closed (F-21): the classical half of a hybrid sig
 have stopped binding the body without any test noticing.
 
 **Scans.** No secrets in tracked files (two allowlisted test fixtures). 55 `unsafe` sites with
-no `SAFETY` comment (F-20, open). No insecure storage or transport pattern. App surfaces,
+no `SAFETY` comment (F-20; since documented, and F-24 fixed). No insecure storage or transport pattern. App surfaces,
 749 dependencies and 9 cryptographic assets recorded as baselines. 14 MPL-2.0 dependencies
-await licence review (section 6). The iPhone app has no privacy manifest (VERIFY whether it
-needs one).
+await licence review (section 6). The iPhone app had no privacy manifest; it now has two (docs/APP-PRIVACY.md), and
+`surface` records what each declares.

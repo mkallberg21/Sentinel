@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use zeroize::Zeroize;
 
+pub mod imap;
+
 /// Header an institution adds to carry a Sentinel Sender Pass: base64url (no padding)
 /// of the pass JSON.
 pub const PASS_HEADER: &str = "Sentinel-Pass";
@@ -27,7 +29,12 @@ pub struct Account {
     #[serde(default = "default_port")]
     pub port: u16,
     pub user: String,
+    #[serde(default)]
     pub password: String,
+    /// An OAuth access token (Outlook or Gmail sign-in); when set it is used with
+    /// AUTHENTICATE XOAUTH2 instead of the password.
+    #[serde(default)]
+    pub access_token: Option<String>,
     /// Plain IMAP (no TLS). Only accepted for localhost, for testing.
     #[serde(default)]
     pub plain: bool,
@@ -58,6 +65,9 @@ impl Account {
 impl Drop for Account {
     fn drop(&mut self) {
         self.password.zeroize();
+        if let Some(t) = self.access_token.as_mut() {
+            t.zeroize();
+        }
     }
 }
 
@@ -103,22 +113,39 @@ pub fn auth_results_from(header: &str, authserv: Option<&str>) -> (Option<String
             return (None, Dmarc::Unknown);
         }
     }
-    let mut dkim = None;
+    let clean = |d: &str| d.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-').to_string();
+    // every signature that passed: a message sent through a mailing service often carries the
+    // service's own signature as well as the sender's, in either order
+    let mut passed: Vec<String> = vec![];
     let mut dmarc = Dmarc::Unknown;
+    let mut from = None;
     for part in h.split(';').map(str::trim) {
-        if part.starts_with("dkim=pass") && dkim.is_none() {
-            dkim = part
+        if part.starts_with("dkim=pass") {
+            if let Some(d) = part
                 .split_whitespace()
                 .find_map(|t| t.strip_prefix("header.d=").or_else(|| t.strip_prefix("header.i=@")))
-                .map(|d| d.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-').to_string());
+                .map(clean)
+                .filter(|d| !d.is_empty())
+            {
+                passed.push(d);
+            }
         }
-        if part.starts_with("dmarc=pass") {
-            dmarc = Dmarc::Pass;
-        } else if part.starts_with("dmarc=fail") {
-            dmarc = Dmarc::Fail;
+        if part.starts_with("dmarc=") {
+            if part.starts_with("dmarc=pass") {
+                dmarc = Dmarc::Pass;
+            } else if part.starts_with("dmarc=fail") {
+                dmarc = Dmarc::Fail;
+            }
+            from = part.split_whitespace().find_map(|t| t.strip_prefix("header.from=")).map(clean);
         }
     }
-    (dkim.filter(|d| !d.is_empty()), dmarc)
+    // Prefer the signature aligned with the visible From domain (the one DMARC judged); it is
+    // still only a signature that passed, so this can confirm a genuine sender that the first
+    // signature (the mailing service's) hid, and cannot make a failed one count.
+    let aligned = from.as_deref().and_then(|f| {
+        passed.iter().find(|d| d.as_str() == f || f.ends_with(&format!(".{d}")) || d.ends_with(&format!(".{f}")))
+    });
+    (aligned.or(passed.first()).cloned(), dmarc)
 }
 
 /// The value of the first (topmost) header named `name` in a raw message, unfolded.
@@ -421,49 +448,86 @@ pub fn check_raw_with(
 }
 
 /// Fetch the newest `limit` messages from INBOX (read-only) and check each.
+#[cfg(feature = "tls")]
 pub fn scan(acct: &Account, check: &dyn Fn(String) -> Result<Value, String>) -> Result<Vec<MailVerdict>, String> {
     let local = matches!(acct.host.as_str(), "localhost" | "127.0.0.1" | "::1");
     if acct.plain && !local {
         return Err("plain IMAP is only allowed to this computer; use TLS (port 993)".into());
     }
     let addr = (acct.host.as_str(), acct.port);
+    scan_session(open(acct, addr)?, acct, check)
+}
+
+/// [`scan`] over a connection the platform opened (Android: its own TLS socket, with the
+/// greeting not yet read). The IMAP protocol and every parser stay in this crate.
+pub fn scan_stream<S: imap::Stream>(
+    stream: S,
+    acct: &Account,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Result<Vec<MailVerdict>, String> {
+    scan_session(imap::Session::new(stream)?, acct, check)
+}
+
+fn sign_in<S: imap::Stream>(s: &mut imap::Session<S>, acct: &Account) -> Result<(), String> {
+    match acct.access_token.as_deref() {
+        Some(t) if !t.is_empty() => s.authenticate_xoauth2(&acct.user, t),
+        _ => s.login(&acct.user, &acct.password),
+    }
+}
+
+fn scan_session<S: imap::Stream>(
+    mut s: imap::Session<S>,
+    acct: &Account,
+    check: &dyn Fn(String) -> Result<Value, String>,
+) -> Result<Vec<MailVerdict>, String> {
     let mut out = Vec::new();
-    macro_rules! run {
-        ($client:expr) => {{
-            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
-            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
-            if mb.exists > 0 {
-                let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
-                let msgs = s.fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
-                for f in msgs.iter() {
-                    if let Some(body) = f.body() {
-                        if let Some(v) = check_raw_with(
-                            body.to_vec(),
-                            f.uid.unwrap_or(0),
-                            &acct.user,
-                            acct.authserv().as_deref(),
-                            check,
-                        ) {
-                            out.push(v);
-                        }
-                    }
-                }
+    sign_in(&mut s, acct)?;
+    let mb = s.examine("INBOX")?;
+    if mb.exists > 0 {
+        let first = mb.exists.saturating_sub(acct.limit.max(1) - 1).max(1);
+        s.fetch_bodies(&format!("{first}:*"), false, |uid, body| {
+            if let Some(v) =
+                check_raw_with(body.to_vec(), uid.unwrap_or(0), &acct.user, acct.authserv().as_deref(), check)
+            {
+                out.push(v);
             }
-            let _ = s.logout();
-        }};
+        })?;
     }
-    if acct.plain {
-        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
-        let mut c = imap::Client::new(tcp);
-        c.read_greeting().map_err(|e| e.to_string())?;
-        run!(c);
-    } else {
-        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
-        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
-        run!(c);
-    }
+    let _ = s.logout();
     out.reverse(); // newest first
     Ok(out)
+}
+
+/// How long a mail server may take to answer before Inbox Check gives up.
+#[cfg(feature = "tls")]
+const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Connects (TLS unless `plain`, which the callers allow only to this computer) and reads
+/// the greeting.
+#[cfg(feature = "tls")]
+fn open(acct: &Account, addr: (&str, u16)) -> Result<imap::Session<Box<dyn imap::Stream>>, String> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let mut last = String::from("the mail server's address did not resolve");
+    let mut tcp = None;
+    for a in addr.to_socket_addrs().map_err(|e| e.to_string())? {
+        match TcpStream::connect_timeout(&a, IO_TIMEOUT) {
+            Ok(t) => {
+                tcp = Some(t);
+                break;
+            }
+            Err(e) => last = e.to_string(),
+        }
+    }
+    let tcp = tcp.ok_or(last)?;
+    tcp.set_read_timeout(Some(IO_TIMEOUT)).map_err(|e| e.to_string())?;
+    tcp.set_write_timeout(Some(IO_TIMEOUT)).map_err(|e| e.to_string())?;
+    let stream: Box<dyn imap::Stream> = if acct.plain {
+        Box::new(tcp)
+    } else {
+        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
+        Box::new(tls.connect(acct.host.as_str(), tcp).map_err(|e| e.to_string())?)
+    };
+    imap::Session::new(stream)
 }
 
 /// Where new-mail watching left off: the mailbox's UIDVALIDITY and the next UID expected.
@@ -479,6 +543,7 @@ pub struct Cursor {
 /// the server renumbered the mailbox (UIDVALIDITY changed) only set the cursor: mail that
 /// was already there is for [`scan`], not for new-mail alerts. At most `limit` messages
 /// are checked per poll; older ones in a burst are skipped, not queued.
+#[cfg(feature = "tls")]
 pub fn scan_new(
     acct: &Account,
     since: Option<Cursor>,
@@ -490,50 +555,31 @@ pub fn scan_new(
     }
     let addr = (acct.host.as_str(), acct.port);
     let mut out = Vec::new();
-    let cursor;
-    macro_rules! run {
-        ($client:expr) => {{
-            let mut s = $client.login(&acct.user, &acct.password).map_err(|e| format!("sign-in failed: {}", e.0))?;
-            let mb = s.examine("INBOX").map_err(|e| e.to_string())?;
-            let now = Cursor {
-                uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
-                uid_next: mb.uid_next.ok_or("the server gave no UIDNEXT")?,
-            };
-            match since {
-                Some(c) if c.uid_validity == now.uid_validity && now.uid_next > c.uid_next => {
-                    let first = c.uid_next.max(now.uid_next.saturating_sub(acct.limit.max(1)));
-                    let msgs = s.uid_fetch(format!("{first}:*"), "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
-                    for f in msgs.iter() {
-                        // "n:*" also returns the newest message when n is past the end
-                        let uid = f.uid.unwrap_or(0);
-                        if uid < first {
-                            continue;
-                        }
-                        if let Some(body) = f.body() {
-                            if let Some(v) =
-                                check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check)
-                            {
-                                out.push(v);
-                            }
-                        }
-                    }
+    let mut s = open(acct, addr)?;
+    sign_in(&mut s, acct)?;
+    let mb = s.examine("INBOX")?;
+    let now = Cursor {
+        uid_validity: mb.uid_validity.ok_or("the server gave no UIDVALIDITY")?,
+        uid_next: mb.uid_next.ok_or("the server gave no UIDNEXT")?,
+    };
+    match since {
+        Some(c) if c.uid_validity == now.uid_validity && now.uid_next > c.uid_next => {
+            let first = c.uid_next.max(now.uid_next.saturating_sub(acct.limit.max(1)));
+            s.fetch_bodies(&format!("{first}:*"), true, |uid, body| {
+                // "n:*" also returns the newest message when n is past the end
+                let uid = uid.unwrap_or(0);
+                if uid < first {
+                    return;
                 }
-                _ => {}
-            }
-            cursor = now;
-            let _ = s.logout();
-        }};
+                if let Some(v) = check_raw_with(body.to_vec(), uid, &acct.user, acct.authserv().as_deref(), check) {
+                    out.push(v);
+                }
+            })?;
+        }
+        _ => {}
     }
-    if acct.plain {
-        let tcp = std::net::TcpStream::connect(addr).map_err(|e| e.to_string())?;
-        let mut c = imap::Client::new(tcp);
-        c.read_greeting().map_err(|e| e.to_string())?;
-        run!(c);
-    } else {
-        let tls = native_tls::TlsConnector::builder().build().map_err(|e| e.to_string())?;
-        let c = imap::connect(addr, acct.host.as_str(), &tls).map_err(|e| e.to_string())?;
-        run!(c);
-    }
+    let cursor = now;
+    let _ = s.logout();
     out.sort_by_key(|v| std::cmp::Reverse(v.uid));
     Ok((out, cursor))
 }
@@ -553,6 +599,63 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
 --b1\r\nContent-Type: text/plain\r\n\r\nWe noticed unusual activity. Verify within 24 hours.\r\n\
 --b1\r\nContent-Type: text/html\r\n\r\n<p>We noticed unusual activity.</p><a href=\"https://harborfinancial-secure.example/verify\">Verify now</a><img src=\"https://t.example/p.gif\">\r\n--b1--\r\n";
 
+    /// A scripted IMAP server over an in-memory stream, as Android hands in its own TLS
+    /// socket (change order 2): the whole read-only session runs here and each message is
+    /// checked; the reply never carries the subject or body.
+    struct Scripted {
+        reply: Vec<u8>,
+        at: usize,
+        sent: Vec<u8>,
+    }
+
+    impl std::io::Read for Scripted {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            let n = 7.min(out.len()).min(self.reply.len() - self.at);
+            out[..n].copy_from_slice(&self.reply[self.at..self.at + n]);
+            self.at += n;
+            Ok(n)
+        }
+    }
+
+    impl std::io::Write for Scripted {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.sent.extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn scan_over_a_stream_the_platform_opened() {
+        let mut reply = b"* OK ready\r\ns1 OK LOGIN completed\r\n* 1 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT 6] ok\r\ns2 OK [READ-ONLY] EXAMINE completed\r\n".to_vec();
+        reply.extend_from_slice(format!("* 1 FETCH (UID 5 BODY[] {{{}}}\r\n", PHISH.len()).as_bytes());
+        reply.extend_from_slice(PHISH);
+        reply.extend_from_slice(b")\r\ns3 OK Fetch completed\r\n* BYE\r\ns4 OK LOGOUT completed\r\n");
+        let acct: Account = serde_json::from_value(serde_json::json!({
+            "host": "imap.mail.example", "user": "alex@harbortest.local", "password": "app-password", "limit": 5
+        }))
+        .unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        let check = |item: String| -> Result<Value, String> {
+            seen.borrow_mut().push(item);
+            Ok(serde_json::json!({"level": "danger", "headline": "Not from Harbor Financial", "erased": true}))
+        };
+        let mut stream = Scripted { reply, at: 0, sent: Vec::new() };
+        let v = scan_stream(&mut stream, &acct, &check).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!((v[0].uid, v[0].level.as_str(), v[0].erased), (5, "danger", true));
+        assert!(v[0].from.contains("harborfinancial-secure.example"));
+        // the engine saw the message; the verdict carries neither subject nor body
+        assert!(seen.borrow()[0].contains("unusual activity"));
+        let out = serde_json::to_string(&v).unwrap();
+        assert!(!out.contains("verify your account") && !out.contains("unusual activity"), "{out}");
+        // read-only: EXAMINE and BODY.PEEK, never SELECT or a STORE
+        let sent = String::from_utf8_lossy(&stream.sent).to_string();
+        assert!(sent.contains("EXAMINE") && !sent.contains("SELECT") && !sent.contains("STORE"), "{sent}");
+    }
+
     #[test]
     fn authentication_results() {
         assert_eq!(
@@ -563,6 +666,39 @@ Content-Type: multipart/alternative; boundary=b1\r\n\r\n\
         assert_eq!(auth_results("mx; dkim=pass header.i=@b.example"), (Some("b.example".into()), Dmarc::Unknown));
         assert_eq!(auth_results("mx; dmarc=temperror"), (None, Dmarc::Unknown));
         assert_eq!(auth_results(""), (None, Dmarc::Unknown));
+    }
+
+    /// Real header layouts (domains changed): Gmail lists one dkim result per signature, and a
+    /// bank's mail sent through a mailing service carries the service's signature too, first
+    /// or second. Microsoft writes no authserv-id, comments in parentheses and no space after
+    /// some semicolons.
+    #[test]
+    fn the_signature_aligned_with_the_from_domain_is_used() {
+        let gmail = "mx.google.com;\tdkim=pass header.i=@sendgrid.example header.s=smtpapi header.b=AbC12;\t\
+                     dkim=pass header.i=@bank.example header.s=s1 header.b=XyZ9;\t\
+                     spf=pass (google.com: domain of bounces@sendgrid.example designates 1.2.3.4 as permitted sender) smtp.mailfrom=bounces@sendgrid.example;\t\
+                     dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=bank.example";
+        assert_eq!(auth_results(gmail), (Some("bank.example".into()), Dmarc::Pass));
+        let microsoft = "spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=mail.bank.example; dkim=pass (signature was verified) \
+                         header.d=esp.example;dkim=pass (signature was verified) header.d=mail.bank.example;dmarc=pass action=none \
+                         header.from=bank.example;compauth=pass reason=100";
+        assert_eq!(auth_results(microsoft), (Some("mail.bank.example".into()), Dmarc::Pass));
+        // no aligned signature: the first one that passed, as before (the engine then finds it
+        // is not the institution's)
+        assert_eq!(
+            auth_results("mx; dkim=pass header.d=esp.example; dmarc=pass header.from=bank.example"),
+            (Some("esp.example".into()), Dmarc::Pass)
+        );
+        // a failed signature for the From domain never counts, even listed first
+        assert_eq!(
+            auth_results("mx; dkim=fail header.d=bank.example; dkim=pass header.d=attacker.example; dmarc=fail header.from=bank.example"),
+            (Some("attacker.example".into()), Dmarc::Fail)
+        );
+        // a lookalike that only ends with the same letters is not aligned
+        assert_eq!(
+            auth_results("mx; dkim=pass header.d=esp.example; dkim=pass header.d=evilbank.example; dmarc=pass header.from=bank.example"),
+            (Some("esp.example".into()), Dmarc::Pass)
+        );
     }
 
     #[test]
@@ -650,6 +786,7 @@ Authentication-Results: body",
             plain: true,
             limit: 5,
             authserv_id: None,
+            access_token: None,
         };
         let check = |_: String| -> Result<Value, String> { unreachable!() };
         assert!(scan(&a, &check).unwrap_err().contains("only allowed"));

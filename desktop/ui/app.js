@@ -31,6 +31,9 @@ function show(el, v, url) {
 
 async function refresh() {
   const s = await invoke("status");
+  const notice = $("registry-notice");
+  notice.hidden = !(s.registry_notice || s.update_notice);
+  notice.textContent = [s.registry_notice, s.update_notice].filter(Boolean).join(" ");
   $("lock").textContent = s.locked
     ? `Protected memory: locked in RAM (${s.arch}).`
     : `Protected memory: not locked (${s.lock_detail}).`;
@@ -125,6 +128,74 @@ $("pw-go").addEventListener("click", async () => {
   try {
     const r = await invoke("password_check", { password: pw });
     out.className = "result " + (r.times > 0 ? "danger" : "verified");
+    out.textContent = r.verdict;
+  } catch (e) { out.className = "result caution"; out.textContent = String(e); }
+});
+// Account security check (change order 4): answers stay on this computer.
+const ACCT_CHOICES = [["yes", "Yes"], ["no", "No"], ["not-sure", "Not sure"]];
+function acctDraw(r) {
+  const sum = $("acct-summary");
+  sum.className = "result " + (r.urgent > 0 ? "danger" : r.done === r.total ? "verified" : "caution");
+  sum.textContent = r.summary;
+  const list = $("acct-list");
+  list.replaceChildren();
+  for (const l of r.lines) {
+    const box = document.createElement("div");
+    box.className = "acct-q";
+    const q = document.createElement("p");
+    q.textContent = l.question;
+    const row = document.createElement("div");
+    row.className = "row";
+    for (const [value, label] of ACCT_CHOICES) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.className = l.answer === value ? "" : "secondary";
+      b.addEventListener("click", async () => {
+        try {
+          acctDraw(await invoke("account_answer", { id: l.id, value }));
+        } catch (e) { sum.className = "result caution"; sum.textContent = String(e); }
+      });
+      row.append(b);
+    }
+    box.append(q, row);
+    if (l.status === "to-do" && l.fix) {
+      const f = document.createElement("p");
+      f.className = "small";
+      f.textContent = l.why + " What to do: " + l.fix;
+      box.append(f);
+    }
+    list.append(box);
+  }
+  const clear = document.createElement("button");
+  clear.className = "secondary";
+  clear.textContent = "Clear my answers";
+  clear.addEventListener("click", async () => {
+    try { acctDraw(await invoke("account_clear")); } catch (e) { sum.textContent = String(e); }
+  });
+  list.append(clear);
+}
+(async () => {
+  try {
+    acctDraw(await invoke("account_check"));
+  } catch (e) { $("acct-summary").textContent = String(e); }
+})();
+$("acct-open").addEventListener("click", () => $("acct-list").classList.toggle("hidden"));
+// Change order 3: shown only when this build switches it on.
+(async () => {
+  try {
+    const f = await invoke("released_features");
+    if (f.exposure_check) $("ex-box").classList.remove("hidden");
+  } catch (e) { /* older build: leave hidden */ }
+})();
+$("ex-go").addEventListener("click", async () => {
+  const out = $("ex-out");
+  const v = $("ex-in").value.trim();
+  if (!v) return;
+  out.className = "result";
+  out.textContent = "Checking...";
+  try {
+    const r = await invoke("exposure_check", { value: v });
+    out.className = "result " + (r.breaches > 0 ? "danger" : "verified");
     out.textContent = r.verdict;
   } catch (e) { out.className = "result caution"; out.textContent = String(e); }
 });
@@ -243,6 +314,12 @@ $("vc-report").addEventListener("click", async () => {
   const out = $("vc-out");
   out.className = "result";
   try { await invoke("number_report", { number: $("vc-number").value }); out.textContent = "Reported. Thank you: once enough people report it, Sentinel warns everyone it calls."; }
+  catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
+});
+$("rs-go").addEventListener("click", async () => {
+  const out = $("rs-out");
+  out.className = "result";
+  try { await invoke("sender_report", { channel: $("rs-channel").value, sender: $("rs-sender").value }); out.textContent = "Reported. Thank you: once enough people report this sender, Sentinel warns everyone it writes to."; }
   catch (e) { out.className = "result caution"; out.textContent = "Not reported: " + e; }
 });
 $("qr-go").addEventListener("click", async () => {
@@ -423,6 +500,26 @@ $("m-watch").addEventListener("click", async () => {
   catch (e) { $("m-watch-out").textContent = "Could not start: " + e; }
   finally { $("m-watch").disabled = false; }
 });
+
+// OAuth sign-in for Gmail / Outlook (opens browser, exchanges code, stores token)
+async function oauthConnect(provider) {
+  const btn = $("m-oauth-" + provider);
+  const out = $("m-oauth-out");
+  if (!btn) return;
+  btn.disabled = true;
+  out.textContent = "Opening browser for " + (provider === "gmail" ? "Gmail" : "Outlook") + "…";
+  try {
+    const email = await invoke("mail_oauth_connect", { provider });
+    out.textContent = "✓ Connected as " + email + ". You can now start inbox watching.";
+    // Pre-fill the IMAP host
+    if ($("m-host")) $("m-host").value = provider === "gmail" ? "imap.gmail.com" : "outlook.office365.com";
+    if ($("m-user")) $("m-user").value = email;
+  } catch (e) {
+    out.textContent = e + "";
+  } finally {
+    btn.disabled = false;
+  }
+}
 listen("mail-new", (ev) => {
   const list = ev.payload || [];
   $("m-list").prepend(...list.map(mailItem));
@@ -432,3 +529,43 @@ listen("mail-new", (ev) => {
 });
 listen("mail-watch-error", (ev) => { $("m-watch-out").textContent = "Last check failed: " + ev.payload; });
 invoke("mail_watch_status").then(watchShow);
+
+// Open-source notices: loaded the first time the section is opened.
+$("notices").addEventListener("toggle", async () => {
+  const pre = $("notices-text");
+  if ($("notices").open && !pre.textContent) pre.textContent = await invoke("notices");
+});
+
+// Billing (docs/BILLING.md): subscribe / status / manage via Stripe Checkout.
+async function billingRefresh() {
+  const s = await invoke("billing_status");
+  const active = !!s.active;
+  $("b-active").classList.toggle("hidden", !active);
+  $("b-inactive").classList.toggle("hidden", active);
+  $("b-status").textContent = s.note || (active ? "Sentinel+ is active." : "Subscribe to unlock all features.");
+}
+async function billingOpen(url) {
+  // Open the Stripe URL in the default browser.
+  await invoke("open_url", { url }).catch(() => {
+    // Fallback: show the URL for manual opening.
+    $("b-out").textContent = "Open this URL in your browser: " + url;
+  });
+}
+$("b-monthly").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening checkout...";
+  try { await billingOpen(await invoke("billing_checkout", { plan: "sentinel-monthly" })); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+  billingRefresh();
+});
+$("b-yearly").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening checkout...";
+  try { await billingOpen(await invoke("billing_checkout", { plan: "sentinel-yearly" })); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+  billingRefresh();
+});
+$("b-manage").addEventListener("click", async () => {
+  $("b-out").textContent = "Opening portal...";
+  try { await billingOpen(await invoke("billing_portal")); $("b-out").textContent = ""; }
+  catch (e) { $("b-out").textContent = String(e); }
+});
+billingRefresh();

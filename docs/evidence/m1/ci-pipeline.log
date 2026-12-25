@@ -1,0 +1,407 @@
+# Milestone 1, sign-off item 5: every app builds and passes its tests automatically on each change,
+# and the reused Project ROBZ code passes its existing tests in the new code base.
+# Source: GitHub Actions workflow "ci" run https://github.com/mkallberg21/Sentinel/actions/runs/49456719644
+# commit 6df9f1e496fb2b385e995f80751c59c0023a5d90 on main, 2026-12-15 03:39 UTC, event push.
+# The workflow runs on every push and pull request (.github/workflows/ci.yml). Every job below concluded "success".
+# Only summary lines are kept from each job log (test binaries, results, device and image lines).
+# Reused ROBZ code (docs/PROVENANCE.md): crates sentinel-trust (registry, signatures) and sentinel-erasure
+# (erasure), whose test binaries appear in each "test" job.
+# GitHub Actions are paused on this repository until 2027-01-01 to save cost; changes since are verified locally.
+
+## test (ubuntu-latest): job 152243474909, conclusion success
+  Sum of 'test result' lines in this job log: 176 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: ubuntu-26.04
+  Running unittests src/lib.rs (target/debug/build/sentinel-beacon-svc/e43eb179ea5f3667/out/sentinel_beacon_svc-e43eb179ea5f3667)
+  Running unittests src/main.rs (target/debug/build/sentinel-beacon-svc/406dd7c5e5f16b32/out/sentinel_beacon_svc-406dd7c5e5f16b32)
+  Running tests/connectors.rs (target/debug/build/sentinel-beacon-svc/e098a0be57d2ae52/out/connectors-e098a0be57d2ae52)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+  Running tests/openapi.rs (target/debug/build/sentinel-beacon-svc/9d30b6a77962f706/out/openapi-9d30b6a77962f706)
+  test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+  Running tests/service.rs (target/debug/build/sentinel-beacon-svc/733136c7620596b2/out/service-733136c7620596b2)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+  Running tests/tenants.rs (target/debug/build/sentinel-beacon-svc/c4b327b097c72c34/out/tenants-c4b327b097c72c34)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src/lib.rs (target/debug/build/sentinel-branding/01728f14ce11270b/out/sentinel_branding-01728f14ce11270b)
+  Running unittests src/main.rs (target/debug/build/sentinel-cli/801befedf6c17c37/out/sentinel-801befedf6c17c37)
+  Running tests/registry_release.rs (target/debug/build/sentinel-cli/21d8261beaa13756/out/registry_release-21d8261beaa13756)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+  Running unittests src/lib.rs (target/debug/build/sentinel-core/55d017b6315751a4/out/sentinel_core-55d017b6315751a4)
+  test result: ok. 44 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 17.88s
+  Running tests/format_vectors.rs (target/debug/build/sentinel-core/c920f11122971fba/out/format_vectors-c920f11122971fba)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+  Running tests/too_large.rs (target/debug/build/sentinel-core/6c209e43a967e2df/out/too_large-6c209e43a967e2df)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.65s
+  Running tests/us_starter.rs (target/debug/build/sentinel-core/560a41974bd40c10/out/us_starter-560a41974bd40c10)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+  Running tests/voice_gate.rs (target/debug/build/sentinel-core/7ac259d887d76ecb/out/voice_gate-7ac259d887d76ecb)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.26s
+  Running tests/voice_parity.rs (target/debug/build/sentinel-core/462b61296ec9f2a8/out/voice_parity-462b61296ec9f2a8)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+  Running tests/worked_example.rs (target/debug/build/sentinel-core/5e9b9cba570f5ff7/out/worked_example-5e9b9cba570f5ff7)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.54s
+  Running unittests src/lib.rs (target/debug/build/sentinel-erasure/7c2f14af8734b32b/out/sentinel_erasure-7c2f14af8734b32b)
+  Running tests/gate.rs (target/debug/build/sentinel-erasure/e2d66a491c1b00e9/out/gate-e2d66a491c1b00e9)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/debug/build/sentinel-ffi/fcf8a1f037dcec49/out/sentinel_ffi-fcf8a1f037dcec49)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running tests/shield_registry.rs (target/debug/build/sentinel-ffi/95d84922b99289c0/out/shield_registry-95d84922b99289c0)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+  Running unittests src/lib.rs (target/debug/build/sentinel-mail/f39ed30c25d7af7d/out/sentinel_mail-f39ed30c25d7af7d)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+  Running tests/auth_results_spoof.rs (target/debug/build/sentinel-mail/9992f8006909cab0/out/auth_results_spoof-9992f8006909cab0)
+  test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/heap_residue.rs (target/debug/build/sentinel-mail/fea59bde6ceb806b/out/heap_residue-fea59bde6ceb806b)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+  Running unittests src/lib.rs (target/debug/build/sentinel-oblivious/93646e7c5fe2c846/out/sentinel_oblivious-93646e7c5fe2c846)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+  Running unittests src/lib.rs (target/debug/build/sentinel-relay-svc/6a385e47a1229cf3/out/sentinel_relay_svc-6a385e47a1229cf3)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/bin/sentinel-oblivious-relay.rs (target/debug/build/sentinel-relay-svc/5abe381076396371/out/sentinel_oblivious_relay-5abe381076396371)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-relay-svc/2e3fbe17ce5fc8ef/out/sentinel_relay_svc-2e3fbe17ce5fc8ef)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/bin/sentinel-watch.rs (target/debug/build/sentinel-relay-svc/6d9ff43d5c7ea1b5/out/sentinel_watch-6d9ff43d5c7ea1b5)
+  Running tests/billing.rs (target/debug/build/sentinel-relay-svc/ea01823079d0cc9d/out/billing-ea01823079d0cc9d)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/relay.rs (target/debug/build/sentinel-relay-svc/0d366673b0348abb/out/relay-0d366673b0348abb)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+  Running tests/report.rs (target/debug/build/sentinel-relay-svc/cbd91276d92c189b/out/report-cbd91276d92c189b)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+  Running unittests src/lib.rs (target/debug/build/sentinel-shield/6b3774dbe531200d/out/sentinel_shield-6b3774dbe531200d)
+  Running tests/shield.rs (target/debug/build/sentinel-shield/0475aeac0ea5d94a/out/shield-0475aeac0ea5d94a)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+  Running unittests src/lib.rs (target/debug/build/sentinel-trust/46b437d69b76de5f/out/sentinel_trust-46b437d69b76de5f)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.52s
+  Running unittests src/lib.rs (target/debug/build/sentinel-watchtower/4fb6edb4ad4d2985/out/sentinel_watchtower-4fb6edb4ad4d2985)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-watchtower/ff62cde3f2f2d6db/out/sentinel_watchtower-ff62cde3f2f2d6db)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/watchtower.rs (target/debug/build/sentinel-watchtower/091cd521b5938b35/out/watchtower-091cd521b5938b35)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.08s
+  Running unittests src/lib.rs (target/debug/build/sentinel-zk/b84f8de4561ba61e/out/sentinel_zk-b84f8de4561ba61e)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/debug/build/sentinel-erasure/1f0d898ac2665ef1/out/sentinel_erasure-1f0d898ac2665ef1)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/gate.rs (target/debug/build/sentinel-erasure/568d767085bfd3b8/out/gate-568d767085bfd3b8)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/release/build/sentinel-erasure/4421dfbc5b88a0d0/out/sentinel_erasure-4421dfbc5b88a0d0)
+  Running tests/gate.rs (target/release/build/sentinel-erasure/0e69c803511ce371/out/gate-0e69c803511ce371)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running `target/release/sentinel demo`
+  70 of 70 checks passed
+  Running unittests src/lib.rs (target/release/build/sentinel-erasure/f09e4ecb02fb72b9/out/sentinel_erasure-f09e4ecb02fb72b9)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+  Running `target/release/sentinel faults`
+  PASS SkipZero: refused, 99992 residue bytes found by read-back
+  PASS PartialZero: refused, 34496 residue bytes found by read-back
+  Running `target/release/sentinel faults`
+  PASS SkipZero: refused, 99992 residue bytes found by read-back
+  PASS PartialZero: refused, 34496 residue bytes found by read-back
+  format vectors: 29 checks passed (independent implementation of docs/FORMATS.md)
+  javascript client: 8 checks passed
+  institution clients: 13 checks passed (15 audit entries)
+  11 of 11 checks passed
+
+## test (windows-latest): job 152243474852, conclusion success
+  Sum of 'test result' lines in this job log: 176 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: windows-2025-vs2026
+  Running unittests src\lib.rs (target\debug\build\sentinel-beacon-svc/b02e17b1195e2a93\out\sentinel_beacon_svc-b02e17b1195e2a93.exe)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\main.rs (target\debug\build\sentinel-beacon-svc/ab40acea884835c5\out\sentinel_beacon_svc-ab40acea884835c5.exe)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\connectors.rs (target\debug\build\sentinel-beacon-svc/8e83967c5bbfa8c7\out\connectors-8e83967c5bbfa8c7.exe)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+  Running tests\openapi.rs (target\debug\build\sentinel-beacon-svc/6ec19c568d2f0a85\out\openapi-6ec19c568d2f0a85.exe)
+  test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+  Running tests\service.rs (target\debug\build\sentinel-beacon-svc/7156b7d1a0d90cf4\out\service-7156b7d1a0d90cf4.exe)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+  Running tests\tenants.rs (target\debug\build\sentinel-beacon-svc/78afd7c935624df8\out\tenants-78afd7c935624df8.exe)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+  Running unittests src\lib.rs (target\debug\build\sentinel-branding/41ab0c0757ba4931\out\sentinel_branding-41ab0c0757ba4931.exe)
+  Running unittests src\main.rs (target\debug\build\sentinel-cli/eca47214e0b93e73\out\sentinel-eca47214e0b93e73.exe)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\registry_release.rs (target\debug\build\sentinel-cli/2d170893cb6927c2\out\registry_release-2d170893cb6927c2.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+  Running unittests src\lib.rs (target\debug\build\sentinel-core/bbf65ad2c7af624c\out\sentinel_core-bbf65ad2c7af624c.exe)
+  Running tests\format_vectors.rs (target\debug\build\sentinel-core/482783d5e8002e15\out\format_vectors-482783d5e8002e15.exe)
+  Running tests\too_large.rs (target\debug\build\sentinel-core/af9b732d58c05d6a\out\too_large-af9b732d58c05d6a.exe)
+  test result: ok. 44 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 17.74s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.46s
+  Running tests\us_starter.rs (target\debug\build\sentinel-core/5ece600037833da1\out\us_starter-5ece600037833da1.exe)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+  Running tests\voice_gate.rs (target\debug\build\sentinel-core/9812f83d51b8d7a6\out\voice_gate-9812f83d51b8d7a6.exe)
+  Running tests\voice_parity.rs (target\debug\build\sentinel-core/c344eb23b2a959ff\out\voice_parity-c344eb23b2a959ff.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.56s
+  Running tests\worked_example.rs (target\debug\build\sentinel-core/7bb89714a5223291\out\worked_example-7bb89714a5223291.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.69s
+  Running unittests src\lib.rs (target\debug\build\sentinel-erasure/2e75bb3e3d9e904a\out\sentinel_erasure-2e75bb3e3d9e904a.exe)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\gate.rs (target\debug\build\sentinel-erasure/d46a367475c3b024\out\gate-d46a367475c3b024.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src\lib.rs (target\debug\build\sentinel-ffi/6a176dc18656cfd3\out\sentinel_ffi-6a176dc18656cfd3.exe)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+  Running tests\shield_registry.rs (target\debug\build\sentinel-ffi/26d1daee9f28366d\out\shield_registry-26d1daee9f28366d.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+  Running unittests src\lib.rs (target\debug\build\sentinel-mail/fb3a0f31bcd9ce96\out\sentinel_mail-fb3a0f31bcd9ce96.exe)
+  test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\auth_results_spoof.rs (target\debug\build\sentinel-mail/ffea21ccd69c9ed0\out\auth_results_spoof-ffea21ccd69c9ed0.exe)
+  Running tests\heap_residue.rs (target\debug\build\sentinel-mail/64d7e434b347b6b5\out\heap_residue-64d7e434b347b6b5.exe)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+  Running unittests src\lib.rs (target\debug\build\sentinel-oblivious/bd531391b5a7d96b\out\sentinel_oblivious-bd531391b5a7d96b.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\lib.rs (target\debug\build\sentinel-relay-svc/c5dbb2291590815f\out\sentinel_relay_svc-c5dbb2291590815f.exe)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\bin\sentinel-oblivious-relay.rs (target\debug\build\sentinel-relay-svc/619a6734a2a96e49\out\sentinel_oblivious_relay-619a6734a2a96e49.exe)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\main.rs (target\debug\build\sentinel-relay-svc/60b8f8c41a4b5582\out\sentinel_relay_svc-60b8f8c41a4b5582.exe)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\bin\sentinel-watch.rs (target\debug\build\sentinel-relay-svc/2d8f7878062c33ee\out\sentinel_watch-2d8f7878062c33ee.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\billing.rs (target\debug\build\sentinel-relay-svc/752a47ff0a816edf\out\billing-752a47ff0a816edf.exe)
+  Running tests\relay.rs (target\debug\build\sentinel-relay-svc/70f262e71f6cf07e\out\relay-70f262e71f6cf07e.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running tests\report.rs (target\debug\build\sentinel-relay-svc/98b545421dd9da73\out\report-98b545421dd9da73.exe)
+  Running unittests src\lib.rs (target\debug\build\sentinel-shield/069dbc9c470d348b\out\sentinel_shield-069dbc9c470d348b.exe)
+  Running tests\shield.rs (target\debug\build\sentinel-shield/77106c6e0c0ea8ae\out\shield-77106c6e0c0ea8ae.exe)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\lib.rs (target\debug\build\sentinel-trust/31bec77a536dc3e0\out\sentinel_trust-31bec77a536dc3e0.exe)
+  test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\lib.rs (target\debug\build\sentinel-watchtower/9dfa822881f84f6c\out\sentinel_watchtower-9dfa822881f84f6c.exe)
+  test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s
+  Running unittests src\main.rs (target\debug\build\sentinel-watchtower/62a32ac835491889\out\sentinel_watchtower-62a32ac835491889.exe)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\watchtower.rs (target\debug\build\sentinel-watchtower/de191d163502f5d8\out\watchtower-de191d163502f5d8.exe)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.25s
+  Running unittests src\lib.rs (target\debug\build\sentinel-zk/70cabaaf593c8d04\out\sentinel_zk-70cabaaf593c8d04.exe)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\lib.rs (target\debug\build\sentinel-erasure/4479b66ecb9b1663\out\sentinel_erasure-4479b66ecb9b1663.exe)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\gate.rs (target\debug\build\sentinel-erasure/2779e894bc311195\out\gate-2779e894bc311195.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src\lib.rs (target\release\build\sentinel-erasure/ed321473cbca60b0\out\sentinel_erasure-ed321473cbca60b0.exe)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests\gate.rs (target\release\build\sentinel-erasure/8ad6e7cfa9029d9b\out\gate-8ad6e7cfa9029d9b.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running `target\release\sentinel.exe demo`
+  70 of 70 checks passed
+  Running unittests src\lib.rs (target\release\build\sentinel-erasure/3b7fc86ff1b15492\out\sentinel_erasure-3b7fc86ff1b15492.exe)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+  Running `target\release\sentinel.exe faults`
+  PASS SkipZero: refused, 99992 residue bytes found by read-back
+  PASS PartialZero: refused, 34496 residue bytes found by read-back
+  Running `target\release\sentinel.exe faults`
+  PASS SkipZero: refused, 99992 residue bytes found by read-back
+  PASS PartialZero: refused, 34496 residue bytes found by read-back
+
+## test (macos-latest, Apple Silicon): job 152243474830, conclusion success
+  Sum of 'test result' lines in this job log: 175 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: macos-26-arm64
+  Running unittests src/lib.rs (target/debug/build/sentinel-beacon-svc/2faf2bae54f90024/out/sentinel_beacon_svc-2faf2bae54f90024)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-beacon-svc/f4e6d400296a1c12/out/sentinel_beacon_svc-f4e6d400296a1c12)
+  Running tests/connectors.rs (target/debug/build/sentinel-beacon-svc/d078d0c8e732da53/out/connectors-d078d0c8e732da53)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+  Running tests/openapi.rs (target/debug/build/sentinel-beacon-svc/d1be0dc177759e4f/out/openapi-d1be0dc177759e4f)
+  test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+  Running tests/service.rs (target/debug/build/sentinel-beacon-svc/8dd2ca5a9bc9b321/out/service-8dd2ca5a9bc9b321)
+  Running tests/tenants.rs (target/debug/build/sentinel-beacon-svc/985d1610d6e9a78b/out/tenants-985d1610d6e9a78b)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src/lib.rs (target/debug/build/sentinel-branding/c0cedf8fcf7d4a93/out/sentinel_branding-c0cedf8fcf7d4a93)
+  test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-cli/ccfe50efa57b295b/out/sentinel-ccfe50efa57b295b)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/registry_release.rs (target/debug/build/sentinel-cli/7150ac4de038d02e/out/registry_release-7150ac4de038d02e)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+  Running unittests src/lib.rs (target/debug/build/sentinel-core/c7168768d328c73b/out/sentinel_core-c7168768d328c73b)
+  test result: ok. 44 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 14.71s
+  Running tests/format_vectors.rs (target/debug/build/sentinel-core/909fc72018489ea8/out/format_vectors-909fc72018489ea8)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+  Running tests/too_large.rs (target/debug/build/sentinel-core/fb57adc975111bd3/out/too_large-fb57adc975111bd3)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.69s
+  Running tests/us_starter.rs (target/debug/build/sentinel-core/345b6613e48b8529/out/us_starter-345b6613e48b8529)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+  Running tests/voice_gate.rs (target/debug/build/sentinel-core/13e3985683852125/out/voice_gate-13e3985683852125)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.79s
+  Running tests/voice_parity.rs (target/debug/build/sentinel-core/98cd856e74589859/out/voice_parity-98cd856e74589859)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+  Running tests/worked_example.rs (target/debug/build/sentinel-core/9fcb467b2039b1da/out/worked_example-9fcb467b2039b1da)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+  Running unittests src/lib.rs (target/debug/build/sentinel-erasure/4da121044a0c5bb8/out/sentinel_erasure-4da121044a0c5bb8)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/gate.rs (target/debug/build/sentinel-erasure/a735f4e25fd615fd/out/gate-a735f4e25fd615fd)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+  Running unittests src/lib.rs (target/debug/build/sentinel-ffi/00edb4852374b178/out/sentinel_ffi-00edb4852374b178)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+  Running tests/shield_registry.rs (target/debug/build/sentinel-ffi/b225a57a3d695397/out/shield_registry-b225a57a3d695397)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src/lib.rs (target/debug/build/sentinel-mail/b1457bc49e658986/out/sentinel_mail-b1457bc49e658986)
+  test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/auth_results_spoof.rs (target/debug/build/sentinel-mail/a7d5115c70bbcdf2/out/auth_results_spoof-a7d5115c70bbcdf2)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+  Running tests/heap_residue.rs (target/debug/build/sentinel-mail/c7e6122bbc07c26e/out/heap_residue-c7e6122bbc07c26e)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src/lib.rs (target/debug/build/sentinel-oblivious/13e96a446ebd5078/out/sentinel_oblivious-13e96a446ebd5078)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/debug/build/sentinel-relay-svc/8e726722f227f66a/out/sentinel_relay_svc-8e726722f227f66a)
+  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/bin/sentinel-oblivious-relay.rs (target/debug/build/sentinel-relay-svc/6dba3a5237bac0f7/out/sentinel_oblivious_relay-6dba3a5237bac0f7)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-relay-svc/bd1a5bbc716f9a2f/out/sentinel_relay_svc-bd1a5bbc716f9a2f)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/bin/sentinel-watch.rs (target/debug/build/sentinel-relay-svc/824e91e06a71461d/out/sentinel_watch-824e91e06a71461d)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/billing.rs (target/debug/build/sentinel-relay-svc/454a21840c446a35/out/billing-454a21840c446a35)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+  Running tests/relay.rs (target/debug/build/sentinel-relay-svc/5c4f10a4dce1d105/out/relay-5c4f10a4dce1d105)
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+  Running tests/report.rs (target/debug/build/sentinel-relay-svc/fd9f4e5ddd4b6670/out/report-fd9f4e5ddd4b6670)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+  Running unittests src/lib.rs (target/debug/build/sentinel-shield/5c34b2d34a0b28ed/out/sentinel_shield-5c34b2d34a0b28ed)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/shield.rs (target/debug/build/sentinel-shield/5572e58b050fde51/out/shield-5572e58b050fde51)
+  test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/debug/build/sentinel-trust/78d28137c300ffe9/out/sentinel_trust-78d28137c300ffe9)
+  test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+  Running unittests src/lib.rs (target/debug/build/sentinel-watchtower/f4af412cf41b9680/out/sentinel_watchtower-f4af412cf41b9680)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/main.rs (target/debug/build/sentinel-watchtower/67b76157c53aa2b0/out/sentinel_watchtower-67b76157c53aa2b0)
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/watchtower.rs (target/debug/build/sentinel-watchtower/dc90c618bcf98607/out/watchtower-dc90c618bcf98607)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.96s
+  Running unittests src/lib.rs (target/debug/build/sentinel-zk/f053b2befabb0cde/out/sentinel_zk-f053b2befabb0cde)
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/debug/build/sentinel-erasure/bd3646f67ecb2308/out/sentinel_erasure-bd3646f67ecb2308)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/gate.rs (target/debug/build/sentinel-erasure/b94b8ea1b6e18961/out/gate-b94b8ea1b6e18961)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running unittests src/lib.rs (target/release/build/sentinel-erasure/8a455b8bcdac9f01/out/sentinel_erasure-8a455b8bcdac9f01)
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running tests/gate.rs (target/release/build/sentinel-erasure/0f45f8a7928b0eeb/out/gate-0f45f8a7928b0eeb)
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  Running `target/release/sentinel demo`
+  70 of 70 checks passed
+  Running `target/release/sentinel faults`
+  PASS SkipZero: refused, 99992 residue bytes found by read-back
+  PASS PartialZero: refused, 34496 residue bytes found by read-back
+
+## android: job 152243474865, conclusion success
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: ubuntu-26.04
+  BUILD SUCCESSFUL in 4m 8s
+  script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -14; exit $code
+  ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -14; exit $code
+  [command]/usr/bin/sh -c ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.sentinelRelay=http://10.0.2.2:8791 -Pandroid.testInstrumentationRunnerArguments.sentinelOblivious=http://10.0.2.2:8792 -Pandroid.testInstrumentationRunnerArguments.pilotEnv=http://10.0.2.2:8797; code=$?; adb logcat -d -s SentinelTest:I SentinelTiming:I | tail -14; exit $code
+  > Task :app:connectedDebugAndroidTest
+  Starting 35 tests on emulator-5554 - 14
+  Finished 35 tests on emulator-5554 - 14
+  BUILD SUCCESSFUL in 3m 54s
+
+## apple (iOS and macOS): job 152243474731, conclusion success
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: macos-26-arm64
+  Executed 10 tests, with 0 failures (0 unexpected) in 0.077 (0.080) seconds
+  Executed 2 tests, with 0 failures (0 unexpected) in 1.880 (1.880) seconds
+  Executed 9 tests, with 0 failures (0 unexpected) in 0.941 (0.943) seconds
+  Executed 22 tests, with 0 failures (0 unexpected) in 2.900 (2.905) seconds
+  Test Suite 'All tests' passed at 2026-12-15 03:43:03.455.
+  Executed 22 tests, with 0 failures (0 unexpected) in 2.900 (2.909) seconds
+  ** TEST SUCCEEDED **
+
+## desktop (ubuntu-22.04): job 152243474864, conclusion success
+  Sum of 'test result' lines in this job log: 16 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: ubuntu-22.04
+  Running unittests src/main.rs (target/debug/build/sentinel-desktop/e1f5174e5f6e4dc1/out/sentinel_desktop-e1f5174e5f6e4dc1)
+  test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+  worked example: 70 of 70 checks passed
+  erasure: arch "x86_64" locked true ("mmap 4194304 B; mlock ok; MADV_DONTDUMP ok; PR_SET_DUMPABLE=0 ok")
+
+## desktop (windows-latest): job 152243474617, conclusion success
+  Sum of 'test result' lines in this job log: 18 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: windows-2025-vs2026
+  Running unittests src\main.rs (target\debug\build\sentinel-desktop/d740337eb1e5b296\out\sentinel_desktop-d740337eb1e5b296.exe)
+  test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.29s
+  Running makensis to produce D:\a\Sentinel\Sentinel\desktop\target\release\bundle\nsis\Sentinel_0.1.0_x64-setup.exe
+  worked example: 70 of 70 checks passed
+  erasure: arch "x86_64" locked true ("VirtualAlloc 4194304 B; VirtualLock ok; WerRegisterExcludedMemoryBlock ok")
+
+## desktop (macos-latest): job 152243474878, conclusion success
+  Sum of 'test result' lines in this job log: 16 passed, 0 failed
+  ##[group]Runner Image Provisioner
+  ##[group]Runner Image
+  Image: macos-26-arm64
+  Running unittests src/main.rs (target/debug/build/sentinel-desktop/bc646f802be5dce7/out/sentinel_desktop-bc646f802be5dce7)
+  test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+  worked example: 70 of 70 checks passed
+  erasure: arch "aarch64" locked true ("mmap 4194304 B; mlock ok; MADV_DONTDUMP n/a; PR_SET_DUMPABLE=0 n/a")
+

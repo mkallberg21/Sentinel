@@ -14,7 +14,7 @@ sentinel-trust = { path = "crates/sentinel-trust" }
 sentinel-erasure = { path = "crates/sentinel-erasure" }
 sentinel-core = { path = "crates/sentinel-core" }
 sentinel-oblivious = { path = "crates/sentinel-oblivious" }
-sentinel-mail = { path = "crates/sentinel-mail" }
+sentinel-mail = { path = "crates/sentinel-mail", default-features = false }
 sentinel-zk = { path = "crates/sentinel-zk" }
 sentinel-shield = { path = "crates/sentinel-shield" }
 sentinel-branding = { path = "crates/sentinel-branding" }

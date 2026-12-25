@@ -17,6 +17,7 @@ const TARGETS: &[(&str, Target)] = &[
     ("engine_text", targets::engine_text),
     ("engine_surfaces", targets::engine_surfaces),
     ("mail_raw", targets::mail_raw),
+    ("imap_server", targets::imap_server),
     ("links", targets::links),
     ("qr_image", targets::qr_image),
     ("registry", targets::registry),

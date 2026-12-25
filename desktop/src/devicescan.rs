@@ -148,6 +148,26 @@ fn report(engine: &SentinelEngine, snapshot: Value) -> Result<Value, String> {
 
 /// Password breach check through the Sentinel service (and the oblivious relay when set):
 /// only the five-character prefix is sent; the password is overwritten after use.
+/// Change order 3: shown only once a licensed breach data source serves the route.
+pub const EXPOSURE_CHECK_RELEASED: bool = false;
+
+/// Has this email address or phone number been in a data breach? Only 6 of 64 hash
+/// characters are sent through the service; the match is made here.
+pub fn exposure_check(value: String) -> Result<Value, String> {
+    let kind = if value.contains('@') { "email" } else { "phone" };
+    let prefix = sentinel_ffi::exposure_prefix(kind.into(), value.clone()).map_err(|e| e.to_string())?;
+    let range = crate::net::ok(&crate::guardian::route(), "GET", &format!("/v1/exposure/range/{prefix}"), None, None)
+        .map_err(|e| {
+        if e.contains("no relay address") {
+            "Set your Sentinel service address first (Family Guardian or Settings).".to_string()
+        } else {
+            e
+        }
+    })?;
+    let out = sentinel_ffi::exposure_check(kind.into(), value, range).map_err(|e| e.to_string())?;
+    serde_json::from_str(&out).map_err(|e| e.to_string())
+}
+
 pub fn password_check(password: String) -> Result<Value, String> {
     let prefix = sentinel_ffi::breach_prefix(password.clone());
     let range = crate::net::ok(&crate::guardian::route(), "GET", &format!("/v1/breach/range/{prefix}"), None, None)

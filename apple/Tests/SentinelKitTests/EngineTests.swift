@@ -11,6 +11,22 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(checks.count, 29)
     }
 
+    /// The sample registry lives 30 days; one issued 60 days ago has expired.
+    func testOutOfDateRegistryIsShownAndACurrentOneIsNot() throws {
+        let now = Sentinel.now()
+        let old = try SentinelEngine.sample(modeName: "balanced", now: now - 60 * 86_400)
+        XCTAssertEqual(Sentinel.registryNotice(old, now: now), Sentinel.registryOutOfDate)
+        let current = try SentinelEngine.sample(modeName: "balanced", now: now)
+        XCTAssertNil(Sentinel.registryNotice(current, now: now))
+    }
+
+    /// The sample registry names no minimum app version, so no build is asked to update.
+    func testNoUpdatePromptWithoutASignedMinimum() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        XCTAssertNil(Sentinel.updateNotice(e, build: 0))
+        XCTAssertFalse(e.updateRequired(platform: "ios", build: 0))
+    }
+
     func testErasureStatus() throws {
         let s = try JSONSerialization.jsonObject(with: Data(erasureStatus().utf8)) as! [String: Any]
         print("SENTINEL erasure status: \(erasureStatus())")
@@ -113,5 +129,83 @@ final class EngineTests: XCTestCase {
         let k = String(repeating: "ab", count: 32)
         XCTAssertEqual(try e.enrollFromUri(uri: "sentinel://enroll?v=1&i=harbor-financial&k=\(k)"), "harbor-financial")
         XCTAssertThrowsError(try e.enrollFromUri(uri: "sentinel://enroll?v=1&i=nobody&k=\(k)"))
+    }
+
+    // MARK: - New tests added for milestone 4
+
+    /// SharedState blocking numbers: write three numbers, read back, convert, verify they
+    /// are all positive Int64 and in ascending order after sort.
+    func testCallDirectoryBlockingNumbersFromSharedState() throws {
+        guard SharedState.store != nil else { throw XCTSkip("no App Group in this environment") }
+        let numbers = ["+1 800 555 0101", "+1 202 555 0167", "+1 415 555 0144"]
+        SharedState.writeBlockingNumbers(numbers)
+        let back = SharedState.readBlockingNumbers()
+        XCTAssertEqual(back, numbers)
+        let converted = back.compactMap { SharedState.blockingNumber(from: $0) }.sorted()
+        XCTAssertEqual(converted.count, 3)
+        XCTAssertTrue(converted.allSatisfy { $0 > 0 }, "all Int64 phone numbers must be positive")
+        XCTAssertTrue(zip(converted, converted.dropFirst()).allSatisfy { $0 < $1 }, "must be ascending after sort")
+    }
+
+    /// Link verdict must not leak the URL hostname into the returned headline or institution.
+    func testLinkVerdictNeverLeaksTheURL() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let url = "https://harbor-secure-login.example/verify"
+        let v = Sentinel.linkVerdict(engine: e, url: url)
+        let headline = v["headline"] as? String ?? ""
+        let institution = v["institution"] as? String ?? ""
+        XCTAssertFalse(headline.contains("harbor-secure-login"),
+            "headline must not contain the URL hostname, got: \(headline)")
+        XCTAssertFalse(institution.contains("harbor-secure-login"),
+            "institution must not contain the URL hostname, got: \(institution)")
+    }
+
+    /// A message claiming to be from a bank's automated agent without proof is flagged.
+    /// An agent claim from the institution's known number without a Sender Pass is at minimum
+    /// held or warned, it must not be treated as a verified transaction.
+    func testAgentContactVerdictOnIphone() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let body = "This is Harbor Financial's automated assistant. Your account has been flagged. Reply CONFIRM."
+        // An unproven agent claim from a non-institution sender should not be verified.
+        let cat = Sentinel.filterCategory(engine: e, sender: "+1 555 0199", body: body)
+        XCTAssertNotEqual(cat, .transaction,
+            "unproven agent claim must never be classified as a proven transaction")
+        // Check via the full verdict: an agent claim with no proof should not deliver-verified
+        let out = try e.receive(
+            itemJson: Sentinel.message(channel: "sms", from: "+1 555 0199", body: body),
+            now: Sentinel.now())
+        let v = try Sentinel.Verdict(json: out)
+        XCTAssertNotEqual(v.decision, "deliver-verified",
+            "unproven agent claim from wrong sender must not be deliver-verified; got \(v.decision)")
+    }
+
+    /// Shop check on a fake URL returns erased: true (erasure gate closed).
+    func testShopCheckReturnsErasedReceipt() throws {
+        let e = try SentinelEngine.sample(modeName: "balanced", now: Sentinel.now())
+        let v = Sentinel.shopVerdict(engine: e, page: ["url": "https://yeti-clearance.shop/p"])
+        XCTAssertEqual(v["erased"] as? Bool, true, "shop check receipt must be erased")
+    }
+
+    /// The registry-out-of-date notice text matches the cross-platform wording.
+    func testRegistryNoticeWordsMatchAcrossPlatforms() {
+        XCTAssertTrue(Sentinel.registryOutOfDate.lowercased().contains("out of date"),
+            "notice text must contain 'out of date' to match Android and desktop wording")
+    }
+
+    /// All Sentinel.* functions that accept an optional engine must not crash with nil.
+    func testNilEngineHandledGracefully() {
+        // filterCategory → .none
+        XCTAssertEqual(Sentinel.filterCategory(engine: nil, sender: "x", body: "y"), .none)
+        // callDirectoryEntries → []
+        XCTAssertTrue(Sentinel.callDirectoryEntries(engine: nil).isEmpty)
+        // linkVerdict → error dict
+        XCTAssertNotNil(Sentinel.linkVerdict(engine: nil, url: "https://a.example")["error"])
+        // sharedTextVerdict → caution dict (not a crash)
+        let v = Sentinel.sharedTextVerdict(engine: nil, text: "some text")
+        XCTAssertNotNil(v["level"])
+        // shopVerdict → error dict
+        XCTAssertNotNil(Sentinel.shopVerdict(engine: nil, page: ["url": "https://a.example"])["error"])
+        // registryNotice → nil (no engine, no notice)
+        // (can't call registryNotice without an engine, handled by optional binding in the app)
     }
 }

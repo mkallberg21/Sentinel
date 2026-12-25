@@ -79,20 +79,42 @@ fn message(b: &PassBody) -> String {
 
 impl SenderPass {
     pub fn issue(key: &KeyPair, institution: &str, recipient: &RecipientBinding, channel: &str, now: u64) -> Self {
+        Self::try_issue(key, institution, recipient, channel, now).expect("a key in memory always signs")
+    }
+
+    /// [`Self::issue`] with any signer, including a key in an HSM; fails only if it does.
+    pub fn try_issue(
+        key: &dyn crate::sig::KeySigner,
+        institution: &str,
+        recipient: &RecipientBinding,
+        channel: &str,
+        now: u64,
+    ) -> Result<Self, String> {
+        Self::try_issue_as(key, institution, None, recipient, channel, now)
+    }
+
+    fn try_issue_as(
+        key: &dyn crate::sig::KeySigner,
+        institution: &str,
+        agent: Option<&str>,
+        recipient: &RecipientBinding,
+        channel: &str,
+        now: u64,
+    ) -> Result<Self, String> {
         let mut n = [0u8; 16];
         rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut n);
         let body = PassBody {
-            format: FORMAT,
+            format: if agent.is_some() { FORMAT_AGENT } else { FORMAT },
             institution: institution.into(),
-            key_id: key.public.id.clone(),
+            key_id: key.key_id().to_string(),
             epoch: epoch_of(now),
             recipient: recipient_commitment(institution, recipient),
             channel: channel.into(),
             nonce: hex::encode(n),
-            agent: None,
+            agent: agent.map(Into::into),
         };
-        let sig = key.sign(message(&body));
-        Self { body, sig }
+        let sig = key.try_sign(message(&body).as_bytes())?;
+        Ok(Self { body, sig })
     }
 
     /// A pass from one of the institution's agents, signed with that agent's key.
@@ -104,11 +126,19 @@ impl SenderPass {
         channel: &str,
         now: u64,
     ) -> Self {
-        let mut p = Self::issue(key, institution, recipient, channel, now);
-        p.body.format = FORMAT_AGENT;
-        p.body.agent = Some(agent.into());
-        p.sig = key.sign(message(&p.body));
-        p
+        Self::try_issue_agent(key, institution, agent, recipient, channel, now).expect("a key in memory always signs")
+    }
+
+    /// [`Self::issue_agent`] with any signer, including a key in an HSM; fails only if it does.
+    pub fn try_issue_agent(
+        key: &dyn crate::sig::KeySigner,
+        institution: &str,
+        agent: &str,
+        recipient: &RecipientBinding,
+        channel: &str,
+        now: u64,
+    ) -> Result<Self, String> {
+        Self::try_issue_as(key, institution, Some(agent), recipient, channel, now)
     }
 
     /// Verify on the device. `bindings` are every way this device could be the recipient

@@ -25,6 +25,8 @@
 //! Soundness of each product relation over the integers relies on both inputs being
 //! range bounded; every statement in [`statements`] bounds them explicitly.
 
+#![forbid(unsafe_code)]
+
 use bulletproofs::{BulletproofGens, PedersenGens, RangeProof};
 use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::Scalar;

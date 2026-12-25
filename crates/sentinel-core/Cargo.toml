@@ -8,6 +8,9 @@ description = "The verified-origin process: claim, proof, delta, contact beacon,
 
 [features]
 fault-injection = ["sentinel-erasure/fault-injection"]
+# Test builds only: lets the memory-dump check (examples/chain_memory.rs) read the chain tokens it then
+# looks for. Never enabled in an app build.
+reviewer-test = []
 
 [dependencies]
 sentinel-trust.workspace = true
@@ -23,3 +26,7 @@ aes-gcm = "0.10"
 
 [dev-dependencies]
 sha2.workspace = true
+
+[[example]]
+name = "chain_memory"
+required-features = ["reviewer-test"]

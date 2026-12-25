@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md).",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md).",
     "contact": {
       "name": "K6 Labs"
     }
@@ -598,6 +598,225 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/member-key": {
+      "post": {
+        "operationId": "registerMemberKey",
+        "tags": [
+          "Caller verification"
+        ],
+        "summary": "Register the member's device-bound key",
+        "description": "Sent once by the member's Sentinel app after enrollment, normally through the Sentinel service and the oblivious relay. No API key: proved with the member's enrollment secret; the member is found by a tag that changes every minute. A different key for a member replaces the old one and, like every new key, cannot verify calls until the cooling period has passed (72 hours by default). Re-enrolling or unenrolling the member forgets the key.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Not proved by any enrolled member, too old, or for another institution. No body."
+          }
+        }
+      }
+    },
+    "/v1/member-verify": {
+      "post": {
+        "operationId": "startMemberVerify",
+        "tags": [
+          "Caller verification"
+        ],
+        "summary": "Verify a caller who says they are a member",
+        "description": "The agent's screen starts a challenge and reads the six digits to the caller, who enters them in the member's Sentinel app and approves with the device's biometric or PIN. If the member has no registered device key the answer is NOT VERIFIED `no-device` at once and no code is issued. The code can be answered for 120 seconds. At most 10 challenges per member an hour. Scope: `member_verify`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberVerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "`customer_ref` is not enrolled. No body."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/member-verify/answer": {
+      "post": {
+        "operationId": "answerMemberVerify",
+        "tags": [
+          "Caller verification"
+        ],
+        "summary": "The member's signed answer to a challenge",
+        "description": "From the member's Sentinel app. No API key: signed by the registered device key and proved with the enrollment secret. The decision is one of approve, deny, or they-called-me (the member reports that someone claiming to be the institution called them and asked them to enter the code). A code answered from another member's enrolled device marks the challenge NOT VERIFIED `wrong-member`. A repeated answer (same nonce) is accepted once.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAnswerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Not proved by an enrolled member with a registered key, or too old. No body."
+          },
+          "404": {
+            "description": "No open challenge has this code. No body."
+          },
+          "429": {
+            "description": "Too many wrong answers from this member's device this hour. No body."
+          }
+        }
+      }
+    },
+    "/v1/member-verify/{id}": {
+      "get": {
+        "operationId": "memberVerifyStatus",
+        "tags": [
+          "Caller verification"
+        ],
+        "summary": "The result of a challenge",
+        "description": "VERIFIED, NOT VERIFIED with one reason code, or pending (with the code and its expiry). A pending challenge whose code has expired becomes NOT VERIFIED `no-answer`. Scope: `member_verify`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Hex"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberVerifyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such challenge. No body."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/signal/check": {
+      "post": {
+        "operationId": "checkSignal",
+        "tags": [
+          "Sentinel Signal"
+        ],
+        "summary": "Check the Sentinel Signal sent with a payment request",
+        "description": "The fraud engine passes the member reference, the nonce of the payment request and the signal the member's app attached. The answer is the level (none, elevated, high) and one category, or `unknown` with the reason (`missing`, `not-enrolled`, `malformed`, `wrong-audience`, `wrong-request`, `expired`, `not-yet-valid`, `bad-proof`, `replayed`). Unknown is never none: apply the institution's own rules. Each signal is accepted once. Scope: `signal`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalCheckResponse"
                 }
               }
             }
@@ -1317,6 +1536,337 @@
             "items": {
               "$ref": "#/components/schemas/ReportDay"
             }
+          }
+        }
+      },
+      "PublicKey": {
+        "type": "object",
+        "required": [
+          "sec1",
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sec1": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "MemberKeyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Made by the member's app (sentinel_core::member_verify::register).",
+        "required": [
+          "format",
+          "institution",
+          "minute",
+          "tag",
+          "nonce",
+          "key",
+          "hardware",
+          "proof"
+        ],
+        "properties": {
+          "format": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "institution": {
+            "type": "string"
+          },
+          "minute": {
+            "type": "integer"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "key": {
+            "$ref": "#/components/schemas/PublicKey"
+          },
+          "hardware": {
+            "type": "boolean"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "MemberKeyResponse": {
+        "type": "object",
+        "required": [
+          "registered",
+          "usable_from"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "registered": {
+            "type": "boolean"
+          },
+          "usable_from": {
+            "type": "integer",
+            "description": "Unix seconds from which the key can verify calls (after the cooling period)."
+          }
+        }
+      },
+      "MemberVerifyRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          }
+        }
+      },
+      "MemberVerifyStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "verified",
+          "not-verified"
+        ]
+      },
+      "MemberVerifyReason": {
+        "type": "string",
+        "enum": [
+          "no-device",
+          "no-answer",
+          "member-denied",
+          "member-reports-inbound-call",
+          "wrong-member",
+          "bad-signature",
+          "device-too-new",
+          "key-not-hardware"
+        ]
+      },
+      "MemberVerifyResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemberVerifyStatus"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "Read this to the caller. Present only while pending."
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/MemberVerifyReason"
+          },
+          "answered_after_secs": {
+            "type": "integer"
+          }
+        }
+      },
+      "MemberAnswerBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "institution",
+          "code",
+          "decision",
+          "minute",
+          "tag",
+          "nonce",
+          "key_id"
+        ],
+        "properties": {
+          "format": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "institution": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "deny",
+              "they-called-me"
+            ]
+          },
+          "minute": {
+            "type": "integer"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "key_id": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "MemberAnswer": {
+        "type": "object",
+        "required": [
+          "body",
+          "proof",
+          "sig"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/MemberAnswerBody"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "sig": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "MemberAnswerResponse": {
+        "type": "object",
+        "required": [
+          "received"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "received": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SignalCategory": {
+        "type": "string",
+        "enum": [
+          "impersonation-contact",
+          "scam-contact",
+          "action-continues-scam",
+          "remote-access-during-call",
+          "member-alert"
+        ]
+      },
+      "SignalBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "audience",
+          "level",
+          "issued_at",
+          "expires_at",
+          "request_nonce",
+          "tag"
+        ],
+        "properties": {
+          "format": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "audience": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "elevated",
+              "high"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/SignalCategory"
+          },
+          "issued_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "request_nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "Signal": {
+        "type": "object",
+        "required": [
+          "body",
+          "proof"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/SignalBody"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "SignalCheckRequest": {
+        "type": "object",
+        "required": [
+          "customer_ref",
+          "request_nonce"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "customer_ref": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "request_nonce": {
+            "$ref": "#/components/schemas/Hex"
+          },
+          "signal": {
+            "$ref": "#/components/schemas/Signal"
+          }
+        }
+      },
+      "SignalCheckResponse": {
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "elevated",
+              "high",
+              "unknown"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/SignalCategory"
+          },
+          "refusal": {
+            "type": "string"
           }
         }
       }

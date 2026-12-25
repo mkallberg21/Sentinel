@@ -29,6 +29,7 @@
 
 <section class="card" id="status-card">
   <h2>Protection</h2>
+  <p id="registry-notice" class="caution notice" role="status" hidden></p>
   <p id="lock">Checking protected memory...</p>
   <p id="receipts" class="muted"></p>
   <label class="row"><input type="checkbox" id="guard"> Link Guard: check every link I copy</label>
@@ -49,6 +50,20 @@
   <p class="muted">Checks known data breaches without revealing the password: only the first 5 of 40 characters of a scrambled form of it are sent, through your Sentinel service, and the match is made here.</p>
   <div class="row"><input id="pw-in" type="password" autocomplete="off" placeholder="Password to check"><button id="pw-go">Check</button></div>
   <div id="pw-out" class="result hidden"></div>
+  <div id="ex-box" class="hidden">
+    <h3>Has my email or phone number leaked?</h3>
+    <p class="muted">Checks known data breaches without revealing it: only 6 of 64 characters of a scrambled form are sent, through your Sentinel service, and the match is made here.</p>
+    <div class="row"><input id="ex-in" autocomplete="off" placeholder="Email address or phone number"><button id="ex-go">Check me</button></div>
+    <div id="ex-out" class="result hidden"></div>
+  </div>
+</section>
+
+<section class="card" id="acct-card">
+  <h2>Account security check</h2>
+  <p class="muted">A few questions about your bank and email settings, the ones that stop scammers taking over an account. You answer; nothing is read from your accounts and your answers stay on this computer.</p>
+  <div id="acct-summary" class="result"></div>
+  <div class="row"><button id="acct-open" class="secondary">Answer or review</button></div>
+  <div id="acct-list" class="hidden"></div>
 </section>
 
 <div id="guard-banner" class="banner hidden"></div>
@@ -56,6 +71,13 @@
 <section class="card">
   <h2>Inbox Check</h2>
   <p class="muted">Checks your newest emails for messages that impersonate an institution. Read-only: nothing is marked read, moved or deleted. Messages are checked on this computer; only the sender, date and verdict are shown, and your password is used for this check only.</p>
+  <div class="row" style="gap:.5rem;margin-bottom:.75rem;">
+    <span class="muted" style="font-size:.85rem;align-self:center;">Sign in with:</span>
+    <button id="m-oauth-gmail" onclick="oauthConnect('gmail')" class="secondary">Gmail</button>
+    <button id="m-oauth-outlook" onclick="oauthConnect('outlook')" class="secondary">Outlook</button>
+    <span id="m-oauth-out" class="muted" style="font-size:.85rem;"></span>
+  </div>
+  <p class="muted" style="font-size:.8rem;margin-bottom:.5rem;">Or sign in manually with an IMAP app password below:</p>
   <div class="grid">
     <input id="m-host" list="providers" placeholder="Mail server, e.g. imap.gmail.com">
     <datalist id="providers">
@@ -112,6 +134,22 @@
   <p id="w-out" class="muted"></p>
 </section>
 
+<section class="card" id="billing-card">
+  <h2>Sentinel+</h2>
+  <p id="b-status" class="muted">Subscribe to unlock all features across all your devices.</p>
+  <div id="b-active" class="hidden">
+    <p class="muted">✓ Your subscription is active.</p>
+    <div class="row"><button id="b-manage" class="secondary">Manage subscription</button></div>
+  </div>
+  <div id="b-inactive">
+    <div class="row">
+      <button id="b-monthly">Subscribe monthly</button>
+      <button id="b-yearly" class="secondary">Subscribe yearly</button>
+    </div>
+  </div>
+  <p id="b-out" class="muted"></p>
+</section>
+
 <section class="card">
   <h2>Browser protection</h2>
   <p class="muted">The Sentinel Link Guard extension sends each page you open to this app to be checked, and shows a warning instead of a page that impersonates an institution. Addresses are checked here and not sent anywhere.</p>
@@ -145,6 +183,8 @@
   <div class="row"><input id="vc-number" placeholder="Number that called, e.g. +1 800 555 0142"><input id="vc-name" placeholder="Who they said they were (optional)"><button id="vc-go">Verify</button></div>
   <div id="vc-out" class="result hidden"></div>
   <div class="row"><button id="vc-report">Report this number as a scam</button></div>
+  <div class="row"><select id="rs-channel"><option value="email">Email address</option><option value="sms">Text sender (short code or name)</option></select><input id="rs-sender" placeholder="e.g. refunds@mail.example or USPS-Alert"><button id="rs-go">Report this sender as a scam</button></div>
+  <div id="rs-out" class="result hidden"></div>
 </section>
 
 <section class="card" id="safe-code-card">
@@ -186,6 +226,11 @@
   <h2>Self check</h2>
   <div class="row"><button id="demo">Run the worked example</button><span id="demo-out"></span></div>
 </section>
+
+<details class="card" id="notices">
+  <summary>Open-source licences</summary>
+  <pre id="notices-text" class="notices"></pre>
+</details>
 
 <script src="app.js"></script>
 </body>

@@ -38,6 +38,8 @@ fun DeviceSafetyCard(app: SentinelApp) {
     var busy by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var pwAnswer by remember { mutableStateOf("") }
+    var ident by remember { mutableStateOf("") }
+    var exAnswer by remember { mutableStateOf("") }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Device safety", fontWeight = FontWeight.Bold)
@@ -87,6 +89,24 @@ fun DeviceSafetyCard(app: SentinelApp) {
                 kotlin.concurrent.thread { pwAnswer = try { DeviceScan.passwordCheck(app, p) } catch (e: Exception) { "Could not check: ${e.message}" } }
             }, enabled = password.isNotEmpty()) { Text("Check password") }
             if (pwAnswer.isNotEmpty()) Text(pwAnswer, fontWeight = FontWeight.Bold)
+            if (ReleaseSwitches.EXPOSURE_CHECK) {
+                Text("Has my email or phone number leaked?", fontWeight = FontWeight.Bold)
+                Text(
+                    "Checks known data breaches without revealing it: only 6 of 64 characters of a scrambled form are sent, through your Sentinel service, and the match is made on this phone.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = ident, onValueChange = { ident = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Email address or phone number") },
+                )
+                Button(onClick = {
+                    val v = ident.trim()
+                    val kind = if (v.contains('@')) "email" else "phone"
+                    exAnswer = "Checking..."
+                    kotlin.concurrent.thread { exAnswer = try { DeviceScan.exposureCheckOf(app, kind, v) } catch (e: Exception) { "Could not check: ${e.message}" } }
+                }, enabled = ident.isNotBlank()) { Text("Check me") }
+                if (exAnswer.isNotEmpty()) Text(exAnswer, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

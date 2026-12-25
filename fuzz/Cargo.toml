@@ -84,6 +84,14 @@ doc = false
 bench = false
 
 [[bin]]
+name = "imap_server"
+path = "fuzz_targets/imap_server.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "links"
 path = "fuzz_targets/links.rs"
 required-features = ["libfuzzer"]

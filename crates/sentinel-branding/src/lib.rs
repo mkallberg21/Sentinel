@@ -14,6 +14,8 @@
 //! and on the primary colour, links must be https, and every locale must have every
 //! required string.
 
+#![forbid(unsafe_code)]
+
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

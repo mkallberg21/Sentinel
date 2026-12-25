@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -144,6 +145,7 @@ class MainActivity : ComponentActivity() {
                         onPermissions = {
                             permissions.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.POST_NOTIFICATIONS))
                         },
+                        onNotices = { NoticesActivity.open(this@MainActivity) },
                     )
                     }
                 }
@@ -153,7 +155,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, onLinkGuard: (Boolean) -> Unit, onPermissions: () -> Unit) {
+private fun Home(
+    app: SentinelApp,
+    onScreening: () -> Unit,
+    onScan: () -> Unit,
+    onLinkGuard: (Boolean) -> Unit,
+    onPermissions: () -> Unit,
+    onNotices: () -> Unit,
+) {
     var mode by remember { mutableStateOf("balanced") }
     var input by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<Verdict?>(null) }
@@ -167,6 +176,10 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
     Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Sentinel", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Checks calls, texts and links against the institutions they claim to be. Everything is checked on this phone and erased from memory before you are alerted.")
+
+        RegistryNoticeCard(app)
+
+        UpdateNoticeCard(app)
 
         PanicCard(app)
 
@@ -190,6 +203,20 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (m in listOf("balanced", "fortress")) {
                 FilterChip(selected = mode == m, onClick = { mode = m; app.engine.setMode(m) }, label = { Text(m.replaceFirstChar { it.uppercase() }) })
+            }
+        }
+
+        if (ReleaseSwitches.SILENCE_REPORTED_CALLS) {
+            var silence by remember { mutableStateOf(CallOptions.silenceReported(app)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Silence reported scam numbers", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Calls from numbers many Sentinel users reported as scams ring silently. They still appear in your call log and can leave voicemail. Your bank's verified number is never silenced.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = silence, onCheckedChange = { silence = it; CallOptions.setSilenceReported(app, it) })
             }
         }
 
@@ -278,11 +305,21 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
 
         DeviceSafetyCard(app)
 
+        AccountCheckCard(app)
+
+        InboxCheckCard(app)
+
+        CreditPartnerCard()
+
         VerifyCallerCard(app)
+        ReportSenderCard(app)
 
         SafeCodeCard(app)
+        CallerVerificationCard(app)
 
         CallerChallengeCard(app)
+
+        if (ReleaseSwitches.POST_CALL_REVIEW) PostCallReviewCard(app)
 
         GuardianCard(app)
 
@@ -300,5 +337,7 @@ private fun Home(app: SentinelApp, onScreening: () -> Unit, onScan: () -> Unit, 
         for (e in app.history.reversed().take(20)) {
             Text("${e.channel}: ${e.verdict.headline}", style = MaterialTheme.typography.bodySmall)
         }
+
+        TextButton(onClick = onNotices) { Text("Open-source licences") }
     }
 }

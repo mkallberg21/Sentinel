@@ -5,6 +5,8 @@
 //!                   enrollment link, the beacon fetched through the service (and the oblivious
 //!                   relay when given), as a phone does it (docs/pilot-package/TEST-ENVIRONMENT.md).
 
+#![forbid(unsafe_code)]
+
 use clap::{Parser, Subcommand};
 use sentinel_core::{demo, Channel, Communication, Evidence, Mode, Sentinel};
 
@@ -302,6 +304,17 @@ fn directory_cmd(c: DirectoryCmd) -> Result<String, String> {
     }
 }
 
+/// Optional in a registry source: the oldest app build each platform may still use
+/// (docs/REGISTRY-RELEASES.md, "Minimum app versions"), sorted by platform as devices require.
+fn min_app_versions(src: &serde_json::Value) -> Result<Vec<sentinel_trust::registry::MinAppVersion>, String> {
+    let mut v: Vec<sentinel_trust::registry::MinAppVersion> = match src.get("min_app_versions") {
+        Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("min_app_versions: {e}"))?,
+        None => vec![],
+    };
+    v.sort_by(|a, b| a.platform.cmp(&b.platform));
+    Ok(v)
+}
+
 fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
     use sentinel_trust::hybrid::{HybridKeyPair, HybridPublic};
     use sentinel_trust::registry::{Institution, RegistryBody, SignedRegistry, FORMAT};
@@ -339,6 +352,7 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("remote_access: {e}"))?,
                 None => vec![],
             };
+            let min_app_versions = min_app_versions(&src)?;
             let mut revoked = revoke;
             revoked.sort();
             revoked.dedup();
@@ -351,6 +365,7 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 institutions,
                 revoked,
                 advisory_keys,
+                min_app_versions,
                 remote_access,
                 billing_keys,
                 emergency_keys,
@@ -383,6 +398,7 @@ fn registry_cmd(c: RegistryCmd) -> Result<String, String> {
                 institutions,
                 revoked: revoke,
                 advisory_keys: vec![],
+                min_app_versions: min_app_versions(&src)?,
                 remote_access,
                 billing_keys: vec![],
                 emergency_keys: vec![],

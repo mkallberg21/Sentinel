@@ -30,6 +30,26 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun anOutOfDateRegistryIsShownAndACurrentOneIsNot() {
+        // the sample registry lives 30 days; one issued 60 days ago has expired
+        val old = SentinelEngine.sample("balanced", nowSecs() - 60u * 86_400u)
+        assertEquals(RegistryNotice.TEXT, RegistryNotice.text(old, nowSecs()))
+        val current = SentinelEngine.sample("balanced", nowSecs())
+        assertEquals(null, RegistryNotice.text(current, nowSecs()))
+    }
+
+    @Test
+    fun noUpdatePromptWithoutASignedMinimum() {
+        // the sample registry names no minimum app version, so no build is asked to update;
+        // releases that do are tested in crates/sentinel-ffi/tests/min_app_version.rs
+        val e = SentinelEngine.sample("balanced", nowSecs())
+        val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(UpdateNotice.build(app) >= 1u)
+        assertEquals(null, UpdateNotice.text(e, UpdateNotice.build(app)))
+        assertEquals(null, UpdateNotice.text(e, 0u))
+    }
+
+    @Test
     fun savedStateRestoresOnTheDevice() {
         val e = SentinelEngine.sample("balanced", nowSecs())
         val saved = e.durableState()
