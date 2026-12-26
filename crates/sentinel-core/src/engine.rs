@@ -307,6 +307,8 @@ pub struct Sentinel {
     directory_serials: std::collections::BTreeMap<String, u64>,
     /// Directory key ids revoked by directory emergency stops, kept for good.
     directory_stopped: Vec<String>,
+    /// Workforce risk signals (W11), kept with the durable state.
+    staff_risk: crate::staff_risk::StaffRisk,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -351,6 +353,10 @@ pub struct Durable {
     /// Workforce edition: key ids revoked by directory emergency stops.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directory_stopped: Vec<String>,
+    /// Workforce edition: the risk signal state (kinds and times only, no content), so a
+    /// restart of the app does not clear a high signal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staff_risk: Option<crate::staff_risk::StaffRisk>,
 }
 
 /// A tag for an enrollment secret that reveals nothing about it: HMAC of a fixed label
@@ -497,6 +503,7 @@ impl Sentinel {
         s.stopped_secrets = saved.stopped_secrets.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
         s.directory_serials = saved.directory_serials.clone();
         s.directory_stopped = saved.directory_stopped.iter().take(STOPPED_KEYS_KEPT).cloned().collect();
+        s.staff_risk = saved.staff_risk.clone().unwrap_or_default();
         s.pass_seen = saved.pass_seen.iter().filter(|(_, e)| **e + 1 >= epoch).map(|(n, e)| (n.clone(), *e)).collect();
         if s.checkpoint.is_none() {
             s.checkpoint = saved.checkpoint.clone();
@@ -515,6 +522,7 @@ impl Sentinel {
             stopped_secrets: self.stopped_secrets.clone(),
             directory_serials: self.directory_serials.clone(),
             directory_stopped: self.directory_stopped.clone(),
+            staff_risk: (self.staff_risk != Default::default()).then(|| self.staff_risk.clone()),
             pass_seen: self.pass_seen.iter().map(|(n, e)| (n.clone(), *e)).collect(),
         }
     }
@@ -543,6 +551,7 @@ impl Sentinel {
             directories: Vec::new(),
             directory_serials: Default::default(),
             directory_stopped: Vec::new(),
+            staff_risk: Default::default(),
         })
     }
 
@@ -1003,6 +1012,14 @@ impl Sentinel {
                 decision = Decision::Quarantine;
             }
         }
+        // Workforce edition (W11): a contradicted item raises the staff risk signal. Only on
+        // a phone with a company directory; nothing about the item is kept, only the time.
+        if !self.directories.is_empty()
+            && (delta.tier == Tier::Contradicted
+                || staff.as_ref().is_some_and(|sc| sc.tier == crate::workforce::StaffTier::Contradicted))
+        {
+            self.staff_risk.on(crate::staff_risk::Event::Contradicted, now);
+        }
         let out = Outcome {
             decision,
             tier: delta.tier,
@@ -1097,6 +1114,30 @@ impl Sentinel {
     /// The platform saw a remote-access tool running during a call (raises the Signal).
     pub fn note_remote_access_during_call(&mut self, now: u64) {
         self.signals.on_remote_access_during_call(now);
+        self.staff_risk.on(crate::staff_risk::Event::RemoteAccessActive, now);
+    }
+
+    /// Workforce edition (W11): report an event to the staff risk signal.
+    pub fn staff_risk_event(&mut self, e: crate::staff_risk::Event, now: u64) {
+        self.staff_risk.on(e, now);
+    }
+
+    /// Workforce edition (W11): the staff risk signal (level and category only).
+    pub fn staff_risk(&self) -> &crate::staff_risk::StaffRisk {
+        &self.staff_risk
+    }
+
+    /// Workforce edition (W11): build the next risk claim for the device key to sign.
+    pub fn staff_risk_claim(
+        &mut self,
+        tenant: &str,
+        user: &str,
+        device_key: &str,
+        audience: &str,
+        nonce_hex: &str,
+        now: u64,
+    ) -> sentinel_trust::devicekey::Statement {
+        self.staff_risk.claim(tenant, user, device_key, audience, nonce_hex, now)
     }
 
     /// Which registry institution's token appears in the events linked to these tokens.

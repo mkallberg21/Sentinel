@@ -602,6 +602,60 @@ impl SentinelEngine {
             .map_err(|w| SentinelError::BadInput { detail: format!("support details: {w} not accepted") })
     }
 
+    /// Workforce edition (W11): report an event to the staff risk signal. `event_json` is one
+    /// of the closed events in `sentinel_core::staff_risk::Event`, for example
+    /// `{"event": "call-started", "unverified_directory_role": true, "verified": false}`.
+    /// Call it from the platform's callbacks (call state, scan, link check); never from a timer.
+    pub fn staff_risk_event(&self, event_json: String, now: u64) -> Result<(), SentinelError> {
+        let e: sentinel_core::staff_risk::Event = serde_json::from_str(&event_json).map_err(bad)?;
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).staff_risk_event(e, now);
+        Ok(())
+    }
+
+    /// Workforce edition (W11): `{"level", "category", "changed"}` now; `changed` says a new
+    /// claim should be minted.
+    pub fn staff_risk_current(&self, now: u64) -> String {
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let (level, category) = g.staff_risk().current(now);
+        serde_json::json!({"level": level, "category": category, "changed": g.staff_risk().changed(now)}).to_string()
+    }
+
+    /// Workforce edition (W11): the next risk claim, `{"statement", "signing_bytes"}` (hex),
+    /// for the platform key store to sign with the registered device key; then turn the DER
+    /// signature into the posted form with [`Self::staff_statement_seal`] and post it to
+    /// `/v1/staff/risk`.
+    pub fn staff_risk_claim(
+        &self,
+        tenant: String,
+        user: String,
+        device_key: String,
+        audience: String,
+        now: u64,
+    ) -> String {
+        let mut nonce = [0u8; 16];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut nonce);
+        let st = self.inner.lock().unwrap_or_else(|e| e.into_inner()).staff_risk_claim(
+            &tenant,
+            &user,
+            &device_key,
+            &audience,
+            &hex::encode(nonce),
+            now,
+        );
+        let bytes = sentinel_trust::devicekey::signing_bytes(&st);
+        serde_json::json!({"statement": st, "signing_bytes": hex::encode(bytes)}).to_string()
+    }
+
+    /// Workforce edition: a staff statement signed by the platform key store (DER, hex) as
+    /// the `{"statement", "sig"}` the staff service takes.
+    pub fn staff_statement_seal(&self, statement_json: String, der_sig_hex: String) -> Result<String, SentinelError> {
+        let st: sentinel_trust::devicekey::Statement = serde_json::from_str(&statement_json).map_err(bad)?;
+        let der = hex::decode(der_sig_hex.trim()).map_err(bad)?;
+        let signed = sentinel_trust::devicekey::seal(st, &der)
+            .ok_or_else(|| SentinelError::BadInput { detail: "not a DER P-256 signature".into() })?;
+        Ok(serde_json::to_string(&signed).expect("serializable"))
+    }
+
     /// Workforce edition: loaded company directories, JSON `[{"tenant", "company", "serial"}]`.
     pub fn directories(&self) -> String {
         let v: Vec<_> = self
@@ -1657,6 +1711,58 @@ mod tests {
         assert!(e
             .support_details("0.1.0".into(), "windows".into(), r#"{"Call +1 202": true}"#.into(), demo::T0)
             .is_err());
+    }
+
+    #[test]
+    fn staff_risk_through_the_ffi_surface() {
+        use p256::ecdsa::signature::Signer;
+        let e = SentinelEngine::sample("balanced".into(), demo::T0).unwrap();
+        e.staff_risk_event(
+            r#"{"event": "call-started", "unverified_directory_role": true, "verified": false}"#.into(),
+            demo::T0,
+        )
+        .unwrap();
+        e.staff_risk_event(r#"{"event": "screen-share-active"}"#.into(), demo::T0 + 5).unwrap();
+        let cur: serde_json::Value = serde_json::from_str(&e.staff_risk_current(demo::T0 + 6)).unwrap();
+        assert_eq!(
+            (cur["level"].as_str(), cur["category"].as_str(), cur["changed"].as_bool()),
+            (Some("high"), Some("screen-share-during-call"), Some(true))
+        );
+        assert!(e
+            .staff_risk_event(r#"{"event": "call-started", "number": "+1 202 555 0177"}"#.into(), demo::T0)
+            .is_err());
+        // a claim signed the way a platform key store signs (DER), sealed, and checked by the
+        // staff service's rules
+        let kp = sentinel_trust::sig::KeyPair::generate();
+        let sk = p256::ecdsa::SigningKey::from_slice(&hex::decode(kp.secret_hex_dev_only()).unwrap()).unwrap();
+        let c: serde_json::Value = serde_json::from_str(&e.staff_risk_claim(
+            "acme-staff".into(),
+            "00u1pat".into(),
+            kp.public.id.clone(),
+            "acme-svc".into(),
+            demo::T0 + 7,
+        ))
+        .unwrap();
+        let der: p256::ecdsa::DerSignature = sk.sign(&hex::decode(c["signing_bytes"].as_str().unwrap()).unwrap());
+        let signed = e.staff_statement_seal(c["statement"].to_string(), hex::encode(der.as_bytes())).unwrap();
+        let signed: sentinel_trust::devicekey::Signed = serde_json::from_str(&signed).unwrap();
+        let reg = sentinel_trust::devicekey::Registered {
+            key: kp.public.clone(),
+            user: "00u1pat".into(),
+            store: sentinel_trust::devicekey::KeyStore::Strongbox,
+            revoked: false,
+        };
+        let ex = sentinel_trust::devicekey::Expect { tenant: "acme-staff", audience: "acme-svc", hardware_only: true };
+        let ok = sentinel_trust::devicekey::verify(
+            &signed,
+            &ex,
+            &|id| (id == kp.public.id).then(|| reg.clone()),
+            &mut Default::default(),
+            demo::T0 + 8,
+        );
+        assert!(ok.is_ok(), "{ok:?}");
+        let cur: serde_json::Value = serde_json::from_str(&e.staff_risk_current(demo::T0 + 9)).unwrap();
+        assert_eq!(cur["changed"], false);
     }
 
     #[test]

@@ -189,3 +189,30 @@ fn older_saved_state_without_directories_still_loads() {
     assert!(saved.directory_serials.is_empty());
     assert!(Sentinel::resume(w.f.root.public(), &w.f.registry, &saved, T, Mode::Balanced).is_ok());
 }
+
+#[test]
+fn a_contradicted_item_raises_the_staff_risk_and_a_restart_keeps_it() {
+    use sentinel_core::staff_risk::Event;
+    use sentinel_trust::devicekey::{RiskCategory, RiskLevel};
+    let w = World::new();
+    let mut s = w.phone(Mode::Balanced);
+    // without a company directory, a consumer phone keeps no staff risk at all
+    let fake = item(Channel::Sms, "+1 555 0199", "This is the IT Service Desk. Install this tool: AnyDesk", json!({}));
+    send(&mut s, &fake);
+    assert_eq!(s.staff_risk().current(T + 60).0, RiskLevel::None);
+    s.load_directory(&w.signed(1), &w.pin(), T).unwrap();
+    send(&mut s, &fake);
+    assert_eq!(s.staff_risk().current(T + 61), (RiskLevel::Elevated, RiskCategory::UnverifiedContact));
+    // the scam call that follows, with remote access during it: high
+    s.staff_risk_event(Event::CallStarted { unverified_directory_role: true, verified: false }, T + 120);
+    s.note_remote_access_during_call(T + 130);
+    assert_eq!(s.staff_risk().current(T + 131), (RiskLevel::High, RiskCategory::RemoteAccessDuringCall));
+    // an app restart does not clear it
+    let saved: sentinel_core::engine::Durable =
+        serde_json::from_str(&serde_json::to_string(&s.durable()).unwrap()).unwrap();
+    let s2 = Sentinel::resume(w.f.root.public(), &w.f.registry, &saved, T, Mode::Balanced).unwrap();
+    assert_eq!(s2.staff_risk().current(T + 140).0, RiskLevel::High);
+    // and nothing from the message is in the saved state's risk part
+    let risk = serde_json::to_string(&saved.staff_risk).unwrap();
+    assert!(!risk.contains("0199") && !risk.contains("AnyDesk") && !risk.contains("Service Desk"), "{risk}");
+}
