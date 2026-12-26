@@ -13,6 +13,7 @@ toward a milestone until the run passes; until then it is written, not compiled.
 | Verify caller against the K6-hosted test institution: the real call CONFIRMED, a spoofed call from the same number NOT CONFIRMED, the institution sees no phone or customer | `apple` job: `PilotInstitutionTests` in `swift test` (macOS, Apple Silicon) and in the iPhone Simulator; CI fails if it was skipped | Milestone 3 item 1 on iPhone code; milestone 4A (Verify caller) |
 | iOS app, extensions and SentinelKit build and test in the Simulator | `apple` job, every step | Milestone 1 item 5 (CI on every change), milestone 4A |
 | The iPhone screens of PR #103 (report a scam sender, support details) build | `apple` job on PR #103 | Milestone 5 (threshold intel), milestone 6 |
+| The macOS desktop app builds with the screenshot reader, and `screentext::tests` reads the drawn text on macOS | `desktop` job (macOS) on PR #115 | Milestone 2 (share-to-check) |
 
 ## Steps
 
