@@ -12,13 +12,27 @@
 //! minted only when the level or category changed since the last one, or when a sign-in
 //! asks.
 
-use sentinel_trust::devicekey::{Envelope, RiskCategory, RiskLevel, Statement, FORMAT, MAX_LIFETIME_SECS};
+use sentinel_trust::devicekey::{
+    AppealReason, Envelope, RiskCategory, RiskLevel, Statement, FORMAT, MAX_LIFETIME_SECS,
+};
 use serde::{Deserialize, Serialize};
 
 /// How long a contradicted item or an opened scam link keeps the level raised (N in 9.2).
 pub const RECENT_SECS: u64 = 15 * 60;
 /// A remote-access tool installed within this long after an unverified call is high.
 pub const INSTALL_AFTER_CALL_SECS: u64 = 15 * 60;
+/// The employee's own record: at most this many claims, at most this old.
+pub const HISTORY_MAX: usize = 50;
+pub const HISTORY_SECS: u64 = 30 * 86_400;
+
+/// One line of the employee's own record of what this device told the company.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Sent {
+    pub issued_at: u64,
+    pub level: RiskLevel,
+    pub category: RiskCategory,
+}
 
 /// What the app reports. Closed: none of these carries content, a number or a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +89,10 @@ pub struct StaffRisk {
     helpdesk_failed: bool,
     /// What the last minted claim said.
     last_claim: Option<(RiskLevel, RiskCategory)>,
+    /// The employee's own record of level changes this device sent (design 4.2, "your own
+    /// record"). Level, category and time only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    history: Vec<Sent>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -188,7 +206,15 @@ impl StaffRisk {
         now: u64,
     ) -> Statement {
         let (level, category) = self.current(now);
+        let changed = self.last_claim != Some((level, category));
         self.last_claim = Some((level, category));
+        if changed && !(self.history.is_empty() && level == RiskLevel::None) {
+            self.history.retain(|h| h.issued_at + HISTORY_SECS > now);
+            if self.history.len() >= HISTORY_MAX {
+                self.history.remove(0);
+            }
+            self.history.push(Sent { issued_at: now, level, category });
+        }
         Statement::Risk {
             env: Envelope {
                 format: FORMAT,
@@ -206,6 +232,45 @@ impl StaffRisk {
     }
 }
 
+impl StaffRisk {
+    /// The employee's own record, newest first, within [`HISTORY_SECS`].
+    pub fn history(&self, now: u64) -> Vec<Sent> {
+        self.history.iter().rev().filter(|h| h.issued_at + HISTORY_SECS > now).copied().collect()
+    }
+
+    /// The unsigned appeal of one alert from the record, for the device key to sign. Only an
+    /// alert this device sent can be appealed, so the category and time come from the record.
+    #[allow(clippy::too_many_arguments)]
+    pub fn appeal(
+        &self,
+        about_issued_at: u64,
+        reason: AppealReason,
+        tenant: &str,
+        user: &str,
+        device_key: &str,
+        audience: &str,
+        nonce_hex: &str,
+        now: u64,
+    ) -> Option<Statement> {
+        let sent = self.history.iter().find(|h| h.issued_at == about_issued_at && h.level != RiskLevel::None)?;
+        Some(Statement::Appeal {
+            env: Envelope {
+                format: FORMAT,
+                tenant: tenant.into(),
+                user: user.into(),
+                device_key: device_key.into(),
+                issued_at: now,
+                expires_at: now + MAX_LIFETIME_SECS,
+                nonce: nonce_hex.into(),
+                audience: audience.into(),
+            },
+            about_issued_at,
+            category: sent.category,
+            reason,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +278,38 @@ mod tests {
     use RiskLevel as L;
 
     const T: u64 = 1_800_000_000;
+
+    #[test]
+    fn the_employee_record_and_appeals() {
+        let mut r = StaffRisk::default();
+        let id = |n: u8| format!("{n:02x}").repeat(16);
+        r.claim("acme-staff", "00u1pat", "ab", "svc", &id(1), T); // first "none": not recorded
+        assert!(r.history(T).is_empty());
+        r.on(Event::HelpdeskCheckFailed, T + 10);
+        r.claim("acme-staff", "00u1pat", "ab", "svc", &id(2), T + 11);
+        r.claim("acme-staff", "00u1pat", "ab", "svc", &id(3), T + 12); // unchanged: not recorded
+        r.on(Event::HelpdeskVerified, T + 20);
+        r.claim("acme-staff", "00u1pat", "ab", "svc", &id(4), T + 21);
+        let h = r.history(T + 30);
+        assert_eq!(h.len(), 2);
+        assert_eq!((h[0].level, h[1].level, h[1].category), (L::None, L::High, C::HelpdeskCheckFailed));
+        // an appeal names an alert from the record; a made-up time or a "none" line cannot be appealed
+        let a = r.appeal(T + 11, AppealReason::RealCall, "acme-staff", "00u1pat", "ab", "svc", &id(5), T + 40).unwrap();
+        match a {
+            Statement::Appeal { category, about_issued_at, .. } => {
+                assert_eq!((category, about_issued_at), (C::HelpdeskCheckFailed, T + 11))
+            }
+            _ => panic!("appeal"),
+        }
+        assert!(r
+            .appeal(T + 15, AppealReason::RealCall, "acme-staff", "00u1pat", "ab", "svc", &id(6), T + 40)
+            .is_none());
+        assert!(r
+            .appeal(T + 21, AppealReason::RealCall, "acme-staff", "00u1pat", "ab", "svc", &id(7), T + 40)
+            .is_none());
+        // the record forgets after 30 days
+        assert!(r.history(T + HISTORY_SECS + 30).is_empty());
+    }
 
     #[test]
     fn signals_follow_the_design_table() {

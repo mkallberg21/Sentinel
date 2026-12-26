@@ -39,6 +39,8 @@ pub const COUNTERS: &[&str] = &[
     "risk_claims_high",
     "statements_refused",
     "security_reports_received",
+    "appeals_received",
+    "appeals_resolved",
 ];
 
 /// Periods kept in memory.

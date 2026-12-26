@@ -699,3 +699,72 @@ async fn risk_level_changes_reach_a_shared_signals_receiver() {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[tokio::test]
+async fn an_appeal_goes_to_the_help_desk_and_a_verified_check_clears_the_risk() {
+    use sentinel_trust::devicekey::AppealReason;
+    let _g = SERIAL.lock().await;
+    let tx = sentinel_beacon_svc::ssf::Transmitter {
+        issuer: "https://staff.harbor.example".into(),
+        audience: "https://idp.harbor.example".into(),
+        subject_issuer: "https://harbor.okta.example".into(),
+        key: std::sync::Arc::new(KeyPair::generate()),
+    };
+    let app = router(state(true).with_ssf(tx));
+    let (_, pat) = enroll(&app, "00u9lee", KeyStore::Strongbox).await;
+    let high = Statement::Risk {
+        env: env(&pat, "00u9lee"),
+        level: RiskLevel::High,
+        category: RiskCategory::RemoteAccessDuringCall,
+    };
+    let issued = match &high {
+        Statement::Risk { env, .. } => env.issued_at,
+        _ => unreachable!(),
+    };
+    assert_eq!(send(&app, "POST", "/v1/staff/risk", None, signed(&pat, high)).await.0, StatusCode::OK);
+    // "this was a mistake": the help desk sees it, with no content
+    let appeal = Statement::Appeal {
+        env: env(&pat, "00u9lee"),
+        about_issued_at: issued,
+        category: RiskCategory::RemoteAccessDuringCall,
+        reason: AppealReason::MyOwnAction,
+    };
+    let (st, r) = send(&app, "POST", "/v1/staff/appeal", None, signed(&pat, appeal)).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(r["next"].as_str().unwrap().contains("approve it on this device"));
+    let (_, q) = send(&app, "GET", "/v1/staff/appeals", Some("hd-key"), Value::Null).await;
+    assert_eq!(
+        (q["appeals"][0]["state"].as_str(), q["appeals"][0]["reason"].as_str()),
+        (Some("open"), Some("my-own-action"))
+    );
+    assert_eq!(send(&app, "GET", "/v1/staff/appeals", Some("soc-key"), Value::Null).await.0, StatusCode::FORBIDDEN);
+    // another device cannot appeal for Lee
+    let thief = KeyPair::generate();
+    let fake = Statement::Appeal {
+        env: env(&thief, "00u9lee"),
+        about_issued_at: issued,
+        category: RiskCategory::ScamLink,
+        reason: AppealReason::Other,
+    };
+    assert_eq!(send(&app, "POST", "/v1/staff/appeal", None, signed(&thief, fake)).await.0, StatusCode::FORBIDDEN);
+    // a declined check does not clear; a verified one does
+    let c = challenge(&app, "00u9lee").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    answer(&app, &pat, "00u9lee", &c, &code, ApprovalDecision::Decline, DeviceState::Ok).await;
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u9lee", Some("soc-key"), Value::Null).await;
+    assert_eq!(r["level"].as_str(), Some("high"));
+    let c = challenge(&app, "00u9lee").await;
+    let code = c["code"].as_str().unwrap().to_string();
+    answer(&app, &pat, "00u9lee", &c, &code, ApprovalDecision::Approve, DeviceState::Ok).await;
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u9lee", Some("soc-key"), Value::Null).await;
+    assert_eq!((r["claim"].as_str(), r["level"].as_str()), (Some("cleared-by-help-desk"), Some("none")));
+    let (_, q) = send(&app, "GET", "/v1/staff/appeals", Some("hd-key"), Value::Null).await;
+    assert_eq!(q["appeals"][0]["state"].as_str(), Some("resolved"));
+    // the sign-in system hears HIGH then LOW
+    let (_, p) = send(&app, "POST", "/v1/staff/ssf/poll", Some("soc-key"), json!({})).await;
+    assert_eq!(p["sets"].as_object().unwrap().len(), 2);
+    // and the clear lasts only until the device's next claim (at most 5 minutes)
+    advance(301);
+    let (_, r) = send(&app, "GET", "/v1/staff/risk/00u9lee", Some("soc-key"), Value::Null).await;
+    assert_eq!(r["claim"].as_str(), Some("expired"));
+}

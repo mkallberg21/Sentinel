@@ -646,6 +646,51 @@ impl SentinelEngine {
         serde_json::json!({"statement": st, "signing_bytes": hex::encode(bytes)}).to_string()
     }
 
+    /// Workforce edition (W9): the employee's own record of the risk alerts this device sent,
+    /// newest first: `[{"issued_at", "level", "category"}]`. Nothing else is kept.
+    pub fn staff_risk_history(&self, now: u64) -> String {
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_string(&g.staff_risk().history(now)).expect("serializable")
+    }
+
+    /// Workforce edition (W9): appeal one alert from the record (`about_issued_at` from
+    /// `staff_risk_history`; `reason` is `real-call`, `my-own-action` or `other`). Returns
+    /// `{"statement", "signing_bytes"}` for the device key, as `staff_risk_claim`; post the
+    /// sealed result to `/v1/staff/appeal`. Refused for a time not in the record.
+    #[allow(clippy::too_many_arguments)]
+    pub fn staff_risk_appeal(
+        &self,
+        about_issued_at: u64,
+        reason: String,
+        tenant: String,
+        user: String,
+        device_key: String,
+        audience: String,
+        now: u64,
+    ) -> Result<String, SentinelError> {
+        let reason: sentinel_trust::devicekey::AppealReason =
+            serde_json::from_value(serde_json::Value::String(reason)).map_err(bad)?;
+        let mut nonce = [0u8; 16];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut nonce);
+        let st = self
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .staff_risk_appeal(
+                about_issued_at,
+                reason,
+                &tenant,
+                &user,
+                &device_key,
+                &audience,
+                &hex::encode(nonce),
+                now,
+            )
+            .ok_or_else(|| SentinelError::BadInput { detail: "no such alert in this device's record".into() })?;
+        let bytes = sentinel_trust::devicekey::signing_bytes(&st);
+        Ok(serde_json::json!({"statement": st, "signing_bytes": hex::encode(bytes)}).to_string())
+    }
+
     /// Workforce edition: a staff statement signed by the platform key store (DER, hex) as
     /// the `{"statement", "sig"}` the staff service takes.
     pub fn staff_statement_seal(&self, statement_json: String, der_sig_hex: String) -> Result<String, SentinelError> {

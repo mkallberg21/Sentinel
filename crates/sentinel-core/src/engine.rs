@@ -1127,6 +1127,22 @@ impl Sentinel {
         &self.staff_risk
     }
 
+    /// Workforce edition (W9): an appeal of one alert from the employee's own record.
+    #[allow(clippy::too_many_arguments)]
+    pub fn staff_risk_appeal(
+        &self,
+        about_issued_at: u64,
+        reason: sentinel_trust::devicekey::AppealReason,
+        tenant: &str,
+        user: &str,
+        device_key: &str,
+        audience: &str,
+        nonce_hex: &str,
+        now: u64,
+    ) -> Option<sentinel_trust::devicekey::Statement> {
+        self.staff_risk.appeal(about_issued_at, reason, tenant, user, device_key, audience, nonce_hex, now)
+    }
+
     /// Workforce edition (W11): build the next risk claim for the device key to sign.
     pub fn staff_risk_claim(
         &mut self,
