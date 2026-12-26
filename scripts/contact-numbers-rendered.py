@@ -30,17 +30,23 @@ def render(url):
     return out.stdout.decode("utf-8", "replace")
 
 
-for u in sys.argv[1:]:
-    try:
-        t = cn.text_of(render(u))
-    except Exception as e:
-        print(f"=== {u} -> {e}")
-        continue
-    print(f"=== {u} -> rendered {len(t)} chars")
-    seen = {}
-    for m in cn.NUM.finditer(t):
-        n = "+1" + "".join(m.groups())
-        if n not in seen:
-            seen[n] = t[max(0, m.start() - 110): m.end() + 30].strip()
-    for n, ctx in list(seen.items())[:10]:
-        print(f"  {n}  ...{ctx}")
+def main(urls):
+    for u in urls:
+        try:
+            t = cn.text_of(render(u))
+        except Exception as e:
+            print(f"=== {u} -> {e}")
+            continue
+        print(f"=== {u} -> rendered {len(t)} chars")
+        seen = {}
+        for m in cn.NUM.finditer(t):
+            n = "+1" + "".join(m.groups())
+            if n not in seen:
+                seen[n] = t[max(0, m.start() - 110): m.end() + 30].strip()
+        for n, ctx in list(seen.items())[:10]:
+            print(f"  {n}  ...{ctx}")
+
+
+# only when run as a command: registry-add.py imports render() from this file
+if __name__ == "__main__":
+    main(sys.argv[1:])

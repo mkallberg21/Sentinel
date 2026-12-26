@@ -1558,6 +1558,264 @@
         "page": "https://www.safecu.org/contact-us",
         "label": "Outside of normal business hours, please call (800) 252-2273"
       }
+    },
+    {
+      "id": "space-coast-cu",
+      "name": "Space Coast Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "sccu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 447 7228",
+        "url": "https://www.sccu.com/who-we-are/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.sccu.com/who-we-are/contact-us/",
+        "label": "Member Service representative. Brevard 321-752-2222 Broward 954-704-5000 Miami-Dade 305-882-5000 All Other Areas 800-447-7228"
+      }
+    },
+    {
+      "id": "vystar-cu",
+      "name": "VyStar Credit Union",
+      "aliases": [
+        "VyStar"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "vystarcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 445 6289",
+        "url": "https://vystarcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://vystarcu.org/contact-us",
+        "label": "Contact Us Contact Center 904-777-6000 or 800-445-6289"
+      }
+    },
+    {
+      "id": "delta-community-cu",
+      "name": "Delta Community Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "deltacommunitycu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 544 3328",
+        "url": "https://www.deltacommunitycu.com/home/contact-us.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.deltacommunitycu.com/home/contact-us.html",
+        "label": "You can call us at any time via our toll-free number at 800-544-3328"
+      }
+    },
+    {
+      "id": "coastal-fcu",
+      "name": "Coastal Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "coastal24.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 868 4262",
+        "url": "https://www.coastal24.com/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.coastal24.com/contact-us/",
+        "label": "We are available 24/7 for account inquiries, fund transfers, payments, and more. Call us at 919-420-8000 or 800-868-4262"
+      }
+    },
+    {
+      "id": "uw-cu",
+      "name": "UW Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "uwcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 533 6773",
+        "url": "https://www.uwcu.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.uwcu.org/contact-us/",
+        "label": "Member Service Local: 608-232-5000 Toll Free: 800-533-6773"
+      }
+    },
+    {
+      "id": "hudson-valley-cu",
+      "name": "Hudson Valley Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "hvcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 468 3011",
+        "url": "https://www.hvcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.hvcu.org/contact-us",
+        "label": "Call Us Main Number: 845.463.3011 / 800.468.3011"
+      }
+    },
+    {
+      "id": "logix-fcu",
+      "name": "Logix Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "logixbanking.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 328 5328",
+        "url": "https://www.logixbanking.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.logixbanking.com/contact-us",
+        "label": "Sunday: Closed See Holiday Hours Call (800) 328-5328"
+      }
+    },
+    {
+      "id": "tdecu",
+      "name": "TDECU",
+      "aliases": [
+        "Texas Dow Employees Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "tdecu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 839 1154",
+        "url": "https://www.tdecu.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.tdecu.org/contact-us/",
+        "label": "Member Care Call (800) 839-1154"
+      }
+    },
+    {
+      "id": "amplify-cu",
+      "name": "Amplify Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "goamplify.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 237 5087",
+        "url": "https://www.goamplify.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.goamplify.com/contact/",
+        "label": "For General Questions: Call us at (512) 836-5901 or (800) 237-5087"
+      }
+    },
+    {
+      "id": "redwood-cu",
+      "name": "Redwood Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "redwoodcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 479 7928",
+        "url": "https://www.redwoodcu.org/about/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.redwoodcu.org/about/contact/",
+        "label": "Contact Us Send a Message Call us 24/7 at 1 (800) 479-7928"
+      }
+    },
+    {
+      "id": "wescom",
+      "name": "Wescom Financial",
+      "aliases": [
+        "Wescom Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "wescom.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 493 7266",
+        "url": "https://www.wescom.org/about-us/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.wescom.org/about-us/contact",
+        "label": "Phone Credit Union: 1-888-4WESCOM (1-888-493-7266"
+      }
+    },
+    {
+      "id": "sharonview-fcu",
+      "name": "Sharonview Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "sharonview.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 462 4421",
+        "url": "https://www.sharonview.org/about/get-in-touch/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.sharonview.org/about/get-in-touch/contact-us",
+        "label": "Member Experience Center Available weekdays from 9:00 am - 5:00 pm EST 704.969.6700 800.462.4421"
+      }
     }
   ]
 }

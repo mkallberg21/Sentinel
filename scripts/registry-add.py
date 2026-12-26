@@ -213,6 +213,52 @@ ADD = [
     ("safe-cu", "SAFE Credit Union", [], "credit-union", ["safecu.org"],
      "https://www.safecu.org/contact-us",
      r"Outside of normal business hours, please call \(8\d\d\) \d{3}-\d{4}"),
+    # third batch, 26 December 2026, from pages read in a headless browser (their sites refuse
+    # plain scripts or show a bot check). Left out for a person: GreenState (number only under
+    # the page heading), Gesa (number after the address, no label), Bank-Fund Staff FCU (the
+    # general-questions number is for gift cards), Apple FCU, Dupaco and Oregon Community CU
+    # (no number in the rendered page). No short aliases: "Delta", "Coastal", "Logix", "HVCU"
+    # and "UW" name other things.
+    ("space-coast-cu", "Space Coast Credit Union", [], "credit-union", ["sccu.com"],
+     "render:https://www.sccu.com/who-we-are/contact-us/",
+     r"Member Service representative\. Brevard \d{3}-\d{3}-\d{4} Broward \d{3}-\d{3}-\d{4} Miami-Dade \d{3}-\d{3}-\d{4} All Other Areas 8\d\d-\d{3}-\d{4}"),
+    ("vystar-cu", "VyStar Credit Union", ["VyStar"], "credit-union", ["vystarcu.org"],
+     "render:https://vystarcu.org/contact-us",
+     r"Contact Us Contact Center \d{3}-\d{3}-\d{4} or 8\d\d-\d{3}-\d{4}"),
+    ("delta-community-cu", "Delta Community Credit Union", [], "credit-union", ["deltacommunitycu.com"],
+     "render:https://www.deltacommunitycu.com/home/contact-us.html",
+     r"You can call us at any time via our toll-free number at 8\d\d-\d{3}-\d{4}"),
+    ("coastal-fcu", "Coastal Federal Credit Union", [], "credit-union", ["coastal24.com"],
+     "render:https://www.coastal24.com/contact-us/",
+     r"We are available 24/7 for account inquiries, fund transfers, payments, and more\. Call us at \d{3}-\d{3}-\d{4} or 8\d\d-\d{3}-\d{4}"),
+    ("uw-cu", "UW Credit Union", [], "credit-union", ["uwcu.org"],
+     "render:https://www.uwcu.org/contact-us/",
+     r"Member Service Local: \d{3}-\d{3}-\d{4} Toll Free: 8\d\d-\d{3}-\d{4}"),
+    ("hudson-valley-cu", "Hudson Valley Credit Union", [], "credit-union", ["hvcu.org"],
+     "render:https://www.hvcu.org/contact-us",
+     r"Call Us Main Number: \d{3}\.\d{3}\.\d{4} / 8\d\d\.\d{3}\.\d{4}"),
+    ("logix-fcu", "Logix Federal Credit Union", [], "credit-union", ["logixbanking.com"],
+     "render:https://www.logixbanking.com/contact-us",
+     r"Sunday: Closed See Holiday Hours Call \(8\d\d\) \d{3}-\d{4}"),
+    # fourth batch, 26 December 2026. Left out for a person: Cal Coast CU (the label before the
+    # number is only opening hours), University CU (number given as letters, 800.UCU.4510),
+    # First Financial FCU (a New Jersey credit union has the same name), First Community CU
+    # and Connexus CU (number only in the site header), Elevations CU (refuses scripts).
+    ("tdecu", "TDECU", ["Texas Dow Employees Credit Union"], "credit-union", ["tdecu.org"],
+     "https://www.tdecu.org/contact-us/",
+     r"Member Care Call \(8\d\d\) \d{3}-\d{4}"),
+    ("amplify-cu", "Amplify Credit Union", [], "credit-union", ["goamplify.com"],
+     "https://www.goamplify.com/contact/",
+     r"For General Questions: Call us at \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
+    ("redwood-cu", "Redwood Credit Union", [], "credit-union", ["redwoodcu.org"],
+     "https://www.redwoodcu.org/about/contact/",
+     r"Contact Us Send a Message Call us 24/7 at 1 \(8\d\d\) \d{3}-\d{4}"),
+    ("wescom", "Wescom Financial", ["Wescom Credit Union"], "credit-union", ["wescom.org"],
+     "https://www.wescom.org/about-us/contact",
+     r"Phone Credit Union: 1-888-4WESCOM \(1-8\d\d-\d{3}-\d{4}"),
+    ("sharonview-fcu", "Sharonview Federal Credit Union", [], "credit-union", ["sharonview.org"],
+     "https://www.sharonview.org/about/get-in-touch/contact-us",
+     r"Member Experience Center Available weekdays from 9:00 am - 5:00 pm EST \d{3}\.\d{3}\.\d{4} 8\d\d\.\d{3}\.\d{4}"),
 ]
 
 
