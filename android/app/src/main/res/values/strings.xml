@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Managed configuration (res/xml/app_restrictions.xml), shown to the company's admin. -->
+    <string name="restriction_directory_title">Company directory</string>
+    <string name="restriction_directory_description">The signed company directory (JSON from sentinel directory sign).</string>
+    <string name="restriction_pin_title">Directory pin</string>
+    <string name="restriction_pin_description">The tenant and the directory public key the directory must be signed with (JSON).</string>
+    <string name="restriction_stop_title">Directory emergency stop</string>
+    <string name="restriction_stop_description">Optional: a signed stop that revokes keys (JSON from sentinel directory stop).</string>
+</resources>

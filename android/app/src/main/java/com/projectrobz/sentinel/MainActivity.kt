@@ -196,6 +196,7 @@ private fun Home(
                     TextButton(onClick = { app.unenroll(id) }) { Text("Unenroll from $id") }
                 }
                 Text(BeaconFetcher.lastResult, style = MaterialTheme.typography.bodySmall)
+                Text(ManagedConfig.status, style = MaterialTheme.typography.bodySmall)
                 Text("Sample registry (fictional institutions)", style = MaterialTheme.typography.bodySmall)
             }
         }

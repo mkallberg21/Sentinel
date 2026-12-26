@@ -17,7 +17,8 @@ is a separate tenant with its own keys on the beacon service the institution alr
 | Directory contacts checked on every item on the phone | Built in the engine and the app connection layer | W2, `tests/workforce_engine.rs` |
 | Help-desk verification (pull approval), payment checks, risk claims, reports to security, monthly reports | Built in the staff service | `sentinel-beacon-svc/src/staff.rs`, `tests/staff.rs` |
 | Risk signals on the phone; Shared Signals to the sign-in system | Built in the core and the service | W11, W12 |
-| Employee app screens, device key in secure hardware, managed configuration, work profile | **Not built** | W4, W5, W9, W10: need a real phone (and the Mac build for iPhone) |
+| Company directory from managed configuration (Android) | Built; tested on the emulator with a configuration Bundle, not yet under a device management product | W10, `ManagedConfig.kt`, `ManagedConfigOnDeviceTest` |
+| Employee app screens, device key in secure hardware, work profile | **Not built** | W4, W5, W9, W10's work-profile part: need a real phone (and the Mac build for iPhone) |
 | Microsoft Entra conditional access | **Not built** | W13: Microsoft partner approval |
 | Windows install through Intune | **Not built** | W17: code-signing certificate |
 

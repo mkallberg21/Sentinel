@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed configuration for the workforce edition (docs/workforce/STAFF-PILOT.md): set by the
+     company's device management. Consumers never see these. No secret goes here: the directory
+     is signed and public to employees, the pin is a public key, a stop is signed. -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction
+        android:key="company_directory"
+        android:restrictionType="string"
+        android:title="@string/restriction_directory_title"
+        android:description="@string/restriction_directory_description" />
+    <restriction
+        android:key="directory_pin"
+        android:restrictionType="string"
+        android:title="@string/restriction_pin_title"
+        android:description="@string/restriction_pin_description" />
+    <restriction
+        android:key="directory_stop"
+        android:restrictionType="string"
+        android:title="@string/restriction_stop_title"
+        android:description="@string/restriction_stop_description" />
+</restrictions>
