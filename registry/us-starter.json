@@ -2175,6 +2175,197 @@
         "page": "https://www.bayportcu.org/contact/",
         "label": "Call Our Contact Center can be reached at (757) 928-8850 or (800) 928-8801"
       }
+    },
+    {
+      "id": "stcu",
+      "name": "STCU",
+      "aliases": [
+        "Spokane Teachers Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "stcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 858 3750",
+        "url": "https://stcu.org/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://stcu.org/contact",
+        "label": "OR: (541) 278.9000 Toll-free: (800) 858.3750"
+      }
+    },
+    {
+      "id": "numerica-cu",
+      "name": "Numerica Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "numericacu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 433 1837",
+        "url": "https://www.numericacu.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.numericacu.com/contact",
+        "label": "Call us Member Service Center: 800.433.1837"
+      }
+    },
+    {
+      "id": "sound-cu",
+      "name": "Sound Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "soundcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 562 8130",
+        "url": "https://www.soundcu.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.soundcu.com/contact/",
+        "label": "Call Sound Contact Center 253.383.2016 800.562.8130"
+      }
+    },
+    {
+      "id": "kitsap-cu",
+      "name": "Kitsap Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "kitsapcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 422 5852",
+        "url": "https://kitsapcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://kitsapcu.org/contact-us",
+        "label": "To speak with a Member Specialist please call 800-422-5852"
+      }
+    },
+    {
+      "id": "mountain-america-cu",
+      "name": "Mountain America Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "macu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 748 4302",
+        "url": "https://www.macu.com/help/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.macu.com/help/contact",
+        "label": "Service center Call the service center at 1-800-748-4302"
+      }
+    },
+    {
+      "id": "baxter-cu",
+      "name": "Baxter Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "bcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 388 7000",
+        "url": "https://www.bcu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.bcu.org/contact-us",
+        "label": "Our Help Center is here to assist you with any questions you may have. phone 800-388-7000"
+      }
+    },
+    {
+      "id": "michigan-first-cu",
+      "name": "Michigan First Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "michiganfirst.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 664 3828",
+        "url": "https://www.michiganfirst.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.michiganfirst.com/contact-us",
+        "label": "365 Live Contact Center 800.664.3828"
+      }
+    },
+    {
+      "id": "eastman-cu",
+      "name": "Eastman Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ecu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 999 2328",
+        "url": "https://www.ecu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ecu.org/contact-us",
+        "label": "Phone Member Contact Center Toll Free: 800-999-2328"
+      }
+    },
+    {
+      "id": "iq-cu",
+      "name": "iQ Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "iqcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 247 4364",
+        "url": "https://www.iqcu.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.iqcu.com/contact-us",
+        "label": "Support Hours Phone: 1-800-247-4364"
+      }
     }
   ]
 }
