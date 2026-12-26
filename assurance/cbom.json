@@ -11,6 +11,7 @@
    "used_in": [
     "crates/sentinel-beacon-svc/src/hsm.rs",
     "crates/sentinel-beacon-svc/src/main.rs",
+    "crates/sentinel-beacon-svc/src/ssf.rs",
     "crates/sentinel-beacon-svc/src/tenants.rs",
     "crates/sentinel-beacon-svc/tests/common/mod.rs",
     "crates/sentinel-beacon-svc/tests/hsm.rs",
