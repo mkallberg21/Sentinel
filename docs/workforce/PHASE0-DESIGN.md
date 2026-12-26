@@ -149,6 +149,8 @@ This is the core promise. It must be written into the product, the contract and 
 
 ### 4.2 Draft plain-language notice for employees (P1, to be reviewed by the company's counsel)
 
+**Superseded by docs/workforce/EMPLOYEE-NOTICE.md**, written from the built code: it drops the in-app record and one-tap appeal below until they are built (W9) and says monthly, not daily, totals.
+
 > **What Sentinel does on your work device.** Sentinel checks whether calls, texts, emails and chats that claim to come from our help desk, our executives, our finance team or our vendors really do. It checks on your device. Your messages, calls, browsing and personal apps are never sent to us or to anyone else.
 >
 > **What we, your employer, can see.**
