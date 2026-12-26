@@ -598,3 +598,104 @@ async fn report_to_security_with_and_without_an_attachment() {
     );
     assert_eq!(send(&app, "GET", &path, Some("fin-key"), Value::Null).await.0, StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn risk_level_changes_reach_a_shared_signals_receiver() {
+    use base64::Engine as _;
+    use p256::ecdsa::signature::Verifier;
+    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let _g = SERIAL.lock().await;
+    // without a transmitter the routes do not exist
+    let plain = router(state(true));
+    assert_eq!(send(&plain, "GET", "/.well-known/ssf-configuration", None, Value::Null).await.0, StatusCode::NOT_FOUND);
+    let tx = sentinel_beacon_svc::ssf::Transmitter {
+        issuer: "https://staff.harbor.example".into(),
+        audience: "https://idp.harbor.example".into(),
+        subject_issuer: "https://harbor.okta.example".into(),
+        key: std::sync::Arc::new(KeyPair::generate()),
+    };
+    let app = router(state(true).with_ssf(tx));
+    let (st, meta) = send(&app, "GET", "/.well-known/ssf-configuration", None, Value::Null).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(meta["delivery_methods_supported"], json!(["urn:ietf:rfc:8936"]));
+    let (_, jwks) = send(&app, "GET", "/v1/staff/ssf/jwks", None, Value::Null).await;
+    let k = &jwks["keys"][0];
+    let mut sec1 = vec![4u8];
+    sec1.extend(b64.decode(k["x"].as_str().unwrap()).unwrap());
+    sec1.extend(b64.decode(k["y"].as_str().unwrap()).unwrap());
+    let vk = p256::ecdsa::VerifyingKey::from_sec1_bytes(&sec1).unwrap();
+
+    let (_, pat) = enroll(&app, "00u8sam", KeyStore::Strongbox).await;
+    let risk = |level, category| Statement::Risk { env: env(&pat, "00u8sam"), level, category };
+    // a first "none" is not a change; high is; the same high again is not; back to none is
+    for (lv, cat) in [
+        (RiskLevel::None, RiskCategory::None),
+        (RiskLevel::High, RiskCategory::RemoteAccessDuringCall),
+        (RiskLevel::High, RiskCategory::RemoteAccessDuringCall),
+        (RiskLevel::None, RiskCategory::None),
+    ] {
+        assert_eq!(send(&app, "POST", "/v1/staff/risk", None, signed(&pat, risk(lv, cat))).await.0, StatusCode::OK);
+    }
+    // the reference receiver: poll, verify each token with the published key, read it
+    let (st, r) =
+        send(&app, "POST", "/v1/staff/ssf/poll", Some("soc-key"), json!({"maxEvents": 10, "returnImmediately": true}))
+            .await;
+    assert_eq!(st, StatusCode::OK);
+    let sets = r["sets"].as_object().unwrap();
+    assert_eq!(sets.len(), 2, "{r}");
+    let mut seen = vec![];
+    for (jti, set) in sets {
+        let set = set.as_str().unwrap();
+        let parts: Vec<&str> = set.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        let sig = p256::ecdsa::Signature::from_slice(&b64.decode(parts[2]).unwrap()).unwrap();
+        vk.verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &sig).expect("ES256 signature");
+        let header: Value = serde_json::from_slice(&b64.decode(parts[0]).unwrap()).unwrap();
+        assert_eq!((header["alg"].as_str(), header["typ"].as_str()), (Some("ES256"), Some("secevent+jwt")));
+        let body: Value = serde_json::from_slice(&b64.decode(parts[1]).unwrap()).unwrap();
+        assert_eq!(body["jti"].as_str(), Some(jti.as_str()));
+        assert_eq!(
+            (body["iss"].as_str(), body["aud"].as_str()),
+            (Some("https://staff.harbor.example"), Some("https://idp.harbor.example"))
+        );
+        assert_eq!(
+            body["sub_id"],
+            json!({"format": "iss_sub", "iss": "https://harbor.okta.example", "sub": "00u8sam"})
+        );
+        let ev = &body["events"]["https://schemas.openid.net/secevent/caep/event-type/risk-level-change"];
+        seen.push((
+            ev["current_level"].as_str().unwrap().to_string(),
+            ev["previous_level"].as_str().map(str::to_string),
+            ev["risk_reason"].as_str().unwrap().to_string(),
+        ));
+        // nothing about the device, a call or a message
+        assert!(!set.contains(&pat.public.id));
+        assert!(body
+            .as_object()
+            .unwrap()
+            .keys()
+            .all(|k| ["iss", "aud", "jti", "iat", "sub_id", "events"].contains(&k.as_str())));
+    }
+    seen.sort();
+    assert_eq!(
+        seen,
+        vec![
+            ("HIGH".to_string(), Some("LOW".to_string()), "remote-access-during-call".to_string()),
+            ("LOW".to_string(), Some("HIGH".to_string()), "none".to_string()),
+        ]
+    );
+    // acknowledged tokens are gone; others stay until acknowledged
+    let acks: Vec<String> = sets.keys().take(1).cloned().collect();
+    let (_, r2) = send(&app, "POST", "/v1/staff/ssf/poll", Some("soc-key"), json!({"ack": acks})).await;
+    assert_eq!(r2["sets"].as_object().unwrap().len(), 1);
+    // scope, and malformed acks
+    assert_eq!(send(&app, "POST", "/v1/staff/ssf/poll", Some("hd-key"), json!({})).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        send(&app, "POST", "/v1/staff/ssf/poll", Some("soc-key"), json!({"ack": ["not-a-jti"]})).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(&app, "POST", "/v1/staff/ssf/poll", Some("soc-key"), json!({"subscribe": true})).await.0,
+        StatusCode::BAD_REQUEST
+    );
+}

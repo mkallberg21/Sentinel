@@ -20,6 +20,9 @@
 //! * `POST /v1/staff/security-report` (device-signed) and `GET /v1/staff/security-reports`
 //!   (scope `risk`): "Report this to security" (W16): category, verdict, minute and claimed
 //!   contact, plus an attachment only if the employee confirmed it separately.
+//! * `GET /.well-known/ssf-configuration`, `GET /v1/staff/ssf/jwks` (public) and
+//!   `POST /v1/staff/ssf/poll` (scope `risk`): risk-level changes as Shared Signals (W12,
+//!   [`crate::ssf`]).
 //! * `GET /v1/staff/report` (scope `report`): monthly aggregate counts (W15,
 //!   [`crate::staff_report`]).
 //! * `GET /v1/staff/console` (no API key): the help desk page (W8), which asks the agent for
@@ -184,6 +187,8 @@ pub struct Staff {
     reports: VecDeque<SecurityReport>,
     next_report: u64,
     pub(crate) stats: crate::staff_report::StaffStats,
+    pub(crate) ssf: Option<crate::ssf::Transmitter>,
+    ssf_queue: crate::ssf::Queue,
 }
 
 fn within_hour(v: &mut Vec<u64>, t: u64) -> usize {
@@ -637,6 +642,15 @@ pub async fn post_risk(State(s): State<AppState>, body: axum::body::Bytes) -> Re
             RiskLevel::High => "risk_claims_high",
         },
     );
+    // W12: a change of the verified level becomes one Security Event Token for the receiver
+    let previous = g.staff.risk.get(&env.user).and_then(|v| v.level);
+    if previous != Some(level) && !(previous.is_none() && level == RiskLevel::None) {
+        if let Some(tx) = g.staff.ssf.clone() {
+            let jti = random_hex16();
+            let set = tx.risk_level_change(&env.user, previous, level, category, &jti, t);
+            g.staff.ssf_queue.push(jti, set, t);
+        }
+    }
     g.staff.risk.insert(
         env.user.clone(),
         RiskView {
@@ -679,6 +693,61 @@ pub async fn get_risk(
     drop(g);
     log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
     Ok(Json(v))
+}
+
+fn random_hex16() -> String {
+    let mut b = [0u8; 16];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+    hex::encode(b)
+}
+
+fn transmitter(s: &AppState) -> Result<crate::ssf::Transmitter, StatusCode> {
+    config(s)?;
+    s.lock().staff.ssf.clone().ok_or(StatusCode::NOT_FOUND)
+}
+
+/// `GET /.well-known/ssf-configuration` (public): Shared Signals transmitter metadata.
+pub async fn ssf_metadata(State(s): State<AppState>) -> Result<Json<serde_json::Value>, StatusCode> {
+    let t = transmitter(&s)?;
+    let base = t.issuer.trim_end_matches('/').to_string();
+    Ok(Json(t.metadata(&format!("{base}/v1/staff/ssf/jwks"), &format!("{base}/v1/staff/ssf/poll"))))
+}
+
+/// `GET /v1/staff/ssf/jwks` (public): the transmitter's public key.
+pub async fn ssf_jwks(State(s): State<AppState>) -> Result<Json<serde_json::Value>, StatusCode> {
+    Ok(Json(transmitter(&s)?.jwks()))
+}
+
+/// `POST /v1/staff/ssf/poll` (scope `risk`): RFC 8936 poll. Acknowledged tokens are dropped,
+/// up to 100 others returned at once; never held open.
+pub async fn ssf_poll(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<crate::ssf::PollResponse>, StatusCode> {
+    transmitter(&s)?;
+    let who = authorize(&s, &h, Scope::Risk)?;
+    let req: crate::ssf::PollRequest = if body.is_empty() {
+        serde_json::from_str("{}").expect("empty poll")
+    } else {
+        serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?
+    };
+    if req.ack.len() > 1_000 || req.ack.iter().any(|j| j.len() != 32 || !j.bytes().all(|c| c.is_ascii_hexdigit())) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let mut g = s.lock();
+    let t = (g.clock)();
+    let (sets, more) = g.staff.ssf_queue.poll(&req.ack, req.max_events.unwrap_or(crate::ssf::MAX_EVENTS_PER_POLL), t);
+    if req.set_errs.as_ref().is_some_and(|e| !e.is_empty()) {
+        security_event(&g, "staff_ssf_receiver_errors", &who, Scope::Risk, StatusCode::OK);
+    }
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, &who, Scope::Risk, None, 200);
+    }
+    Ok(Json(crate::ssf::PollResponse {
+        sets: sets.into_iter().map(|(j, set)| (j, serde_json::Value::String(set))).collect(),
+        more_available: more,
+    }))
 }
 
 /// Reports kept for the security team (oldest dropped first), and how long.
