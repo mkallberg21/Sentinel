@@ -17,9 +17,9 @@ Sentinel fails safe: with any service down, phones keep checking texts, calls, l
 
 | Service | Recovery time target | Data loss target |
 |---|---|---|
-| Sentinel service and oblivious relay | **[K6 decision]**, suggested 4 hours | **[K6 decision]**; the service holds little state (section 3) |
-| Hosted beacon service | **[K6 decision]**, suggested 4 hours | **[K6 decision]**, suggested none for member secrets (backed up on every change, section 3) |
-| Registry release before expiry | Releases last 30 days; sign the next one at least **[K6 decision]**, suggested 7 days, before expiry | Not applicable |
+| Sentinel service and oblivious relay | **4 hours** (suggested value, adopted when K6 Labs merges) | **Up to 5 seconds of relay state** (suggested value, adopted when K6 Labs merges) (relay state is written at most every 5 seconds and on shutdown, `crates/sentinel-relay-svc/tests/restart.rs`); the service holds little state (section 3) |
+| Hosted beacon service | **4 hours** (suggested value, adopted when K6 Labs merges) | **None for member secrets** (suggested value, adopted when K6 Labs merges) (saved on every change, section 3) |
+| Registry release before expiry | Releases last 30 days; sign the next one at least **7 days** (suggested value, adopted when K6 Labs merges) before expiry | Not applicable |
 
 ## 3. What to back up
 
@@ -43,4 +43,4 @@ From `docs/OPERATIONS.md` (Backups), which lists what each loss costs:
 
 ## 5. Testing
 
-A restore test of a hosted beacon service into an empty host **[K6 decision]**, suggested before the pilot and then once a year, timed against the targets in section 2.
+A restore test of a hosted beacon service into an empty host **before the pilot and then once a year** (suggested value, adopted when K6 Labs merges), timed against the targets in section 2.

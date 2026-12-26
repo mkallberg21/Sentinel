@@ -12,4 +12,4 @@ What each would process is fixed by the architecture (`../ARCHITECTURE.md`), who
 | Email sending (weekly reports) | **[K6 decision]**, Postmark is what the code supports today | **[K6 decision]** | Subscribers' email addresses and weekly counts | Anything about the member's messages or calls |
 | Store payments (desktop subscriptions) | Stripe, if subscriptions launch (`docs/BILLING.md`) | Stripe's | Payment details, held by Stripe | Which device or member a subscription belongs to: the token carries no email or Stripe id |
 
-Changes to this list: K6 Labs tells each institution **[K6 decision]**, suggested 30 days, before adding a subprocessor that can see institution or member data.
+Changes to this list: K6 Labs tells each institution **30 days** (suggested value, adopted when K6 Labs merges) before adding a subprocessor that can see institution or member data.

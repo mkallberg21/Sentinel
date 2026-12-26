@@ -15,7 +15,7 @@
 
 - Multi-factor authentication on every account that can change production: host provider console, identity provider, source repository, domain registrar.
 - Least privilege: access is granted for a named role and removed the day it ends.
-- Access review **[K6 decision]**, suggested every quarter: list who holds each access above and remove what is not needed.
+- Access review **every quarter** (suggested value, adopted when K6 Labs merges): list who holds each access above and remove what is not needed.
 - Institutions' API keys are created by the institution; the beacon service stores only their hashes (`--systems-file`), so K6 Labs staff cannot read them back.
 - No member content reaches K6 Labs systems: phones send no message, call audio or browsing data, and what they do send goes through the oblivious relay (`docs/OBLIVIOUS-RELAY.md`). Staff access to production therefore never includes member content.
 - Logging: the beacon service's audit log is hash-chained (`--verify-audit`); host logins are logged by **[K6 decision]**. The oblivious relay keeps no request log, on purpose.
