@@ -18,6 +18,11 @@
 //!
 //! Ported from Project ROBZ's `robz-node` signer (the same token handling, one context per
 //! module for the whole process); tested against SoftHSM (`tests/hsm.rs`).
+//!
+//! The key that seals the state file can be kept wrapped by the HSM as well
+//! ([`Pkcs11Wrapper`]): an AES-256 key made inside the token encrypts it with AES-256-GCM,
+//! and the service asks the token to decrypt it at start. The key file on disk is then of
+//! no use without the HSM (docs/BREACH-CONTAINMENT.md section 3.3).
 
 use cryptoki::context::{CInitializeArgs, CInitializeFlags, Pkcs11};
 use cryptoki::mechanism::Mechanism;
@@ -183,6 +188,111 @@ impl Pkcs11Signer {
 
     pub fn label(&self) -> &str {
         &self.label
+    }
+}
+
+/// An AES-256 key inside the token that wraps the state-sealing key with AES-256-GCM.
+/// Like the signing key it is sensitive and never extractable, and it can only encrypt and
+/// decrypt; [`Pkcs11Wrapper::open`] refuses one that is not.
+pub struct Pkcs11Wrapper {
+    _ctx: Pkcs11,
+    session: Mutex<Session>,
+    key: ObjectHandle,
+}
+
+impl Pkcs11Wrapper {
+    /// Create the wrapping key labelled `label` inside the token (operator action, once).
+    /// Refuses if a secret key with that label exists.
+    pub fn provision(cfg: &Pkcs11Config, label: &str) -> Result<(), String> {
+        let (_ctx, s) = session(cfg)?;
+        if find(&s, ObjectClass::SECRET_KEY, label)?.is_some() {
+            return Err(format!("a wrapping key labelled '{label}' already exists"));
+        }
+        let t = [
+            Attribute::Token(true),
+            Attribute::Private(true),
+            Attribute::Sensitive(true),
+            Attribute::Extractable(false),
+            Attribute::Encrypt(true),
+            Attribute::Decrypt(true),
+            Attribute::ValueLen(32.into()),
+            Attribute::Label(label.as_bytes().to_vec()),
+        ];
+        s.generate_key(&Mechanism::AesKeyGen, &t).map_err(e("C_GenerateKey"))?;
+        Ok(())
+    }
+
+    /// Use the wrapping key labelled `label`. Refuses one that could leave the token, or
+    /// ever could, and one that is not a 256-bit AES key.
+    pub fn open(cfg: &Pkcs11Config, label: &str) -> Result<Self, String> {
+        let (ctx, s) = session(cfg)?;
+        let key = find(&s, ObjectClass::SECRET_KEY, label)?
+            .ok_or_else(|| format!("no wrapping key labelled '{label}' on token '{}'", cfg.token_label))?;
+        let (mut sensitive, mut extractable, mut always, mut never) = (None, None, None, None);
+        let (mut aes, mut len) = (false, None);
+        for a in s
+            .get_attributes(
+                key,
+                &[
+                    AttributeType::Sensitive,
+                    AttributeType::Extractable,
+                    AttributeType::AlwaysSensitive,
+                    AttributeType::NeverExtractable,
+                    AttributeType::KeyType,
+                    AttributeType::ValueLen,
+                ],
+            )
+            .map_err(e("C_GetAttributeValue"))?
+        {
+            match a {
+                Attribute::Sensitive(v) => sensitive = Some(v),
+                Attribute::Extractable(v) => extractable = Some(v),
+                Attribute::AlwaysSensitive(v) => always = Some(v),
+                Attribute::NeverExtractable(v) => never = Some(v),
+                Attribute::KeyType(k) => aes = k == cryptoki::object::KeyType::AES,
+                Attribute::ValueLen(n) => len = Some(usize::from(n)),
+                _ => {}
+            }
+        }
+        if let Some(why) = weak_key(sensitive, extractable, always, never) {
+            return Err(format!("wrapping key '{label}' {why}; refusing to use it"));
+        }
+        if !aes || len != Some(32) {
+            return Err(format!("wrapping key '{label}' is not a 256-bit AES key; refusing to use it"));
+        }
+        Ok(Self { _ctx: ctx, session: Mutex::new(s), key })
+    }
+
+    /// Encrypt `plain` inside the token (AES-256-GCM, 128-bit tag, a fresh random 96-bit
+    /// IV, `aad` bound in). Returns the IV and the ciphertext with its tag.
+    pub fn wrap(&self, plain: &[u8], aad: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+        let mut iv = [0u8; 12];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut iv);
+        let out = {
+            let mut iv_buf = iv;
+            let params =
+                cryptoki::mechanism::aead::GcmParams::new(&mut iv_buf, aad, 128.into()).map_err(e("GCM parameters"))?;
+            self.session
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .encrypt(&Mechanism::AesGcm(params), self.key, plain)
+                .map_err(e("C_Encrypt"))?
+        };
+        Ok((iv.to_vec(), out))
+    }
+
+    /// Decrypt inside the token what [`Pkcs11Wrapper::wrap`] made. Fails on any change to
+    /// the IV, ciphertext or `aad`, or under another key.
+    pub fn unwrap(&self, iv: &[u8], ciphertext: &[u8], aad: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+        let mut iv_buf = iv.to_vec();
+        let params =
+            cryptoki::mechanism::aead::GcmParams::new(&mut iv_buf, aad, 128.into()).map_err(e("GCM parameters"))?;
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .decrypt(&Mechanism::AesGcm(params), self.key, ciphertext)
+            .map(zeroize::Zeroizing::new)
+            .map_err(|_| "the wrapped state key does not open: it was changed, or wrapped by another key".to_string())
     }
 }
 

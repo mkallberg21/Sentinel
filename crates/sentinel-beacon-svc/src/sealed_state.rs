@@ -12,6 +12,12 @@
 //! bytes in hex, in a file of its own (created if missing), which belongs on different
 //! storage from the state file: a secrets mount, or the institution's key management.
 //!
+//! The key file can instead hold the key wrapped by an HSM (`pkcs11` feature,
+//! [`crate::hsm::Pkcs11Wrapper`]): AES-256-GCM inside the token, under a key that never
+//! leaves it ([`WRAPPED_FORMAT`]). The service asks the token to unwrap it at start, so a
+//! copy of the key file and the state file together still gives nothing without the HSM.
+//! Any key file is read either way: a wrapped one is recognised by its format.
+//!
 //! Fail closed: a sealed file that does not open (wrong key, another institution's file,
 //! altered bytes) stops the service at start, and the file is left as it was, so nothing
 //! overwrites the members' secrets with an empty state.
@@ -33,9 +39,64 @@ impl StateKey {
         Self(Zeroizing::new(b))
     }
 
-    /// Read the key from its file (64 hex characters), or create the file with a random key
-    /// if it does not exist.
+    /// Read the key from its file (64 hex characters, or wrapped by an HSM), or create the
+    /// file with a random key if it does not exist.
     pub fn from_file(f: &Path) -> Result<Self, String> {
+        Self::from_file_with(f, None)
+    }
+
+    /// As [`StateKey::from_file`], with the key wrapped by the HSM key labelled `wrap`
+    /// (token from SENTINEL_PKCS11_MODULE, SENTINEL_PKCS11_TOKEN and the PIN, as for the
+    /// signing key): a missing file is created wrapped, a plain file is wrapped in place
+    /// (and read back through the HSM before it replaces the plain one), and a wrapped file
+    /// must name that label.
+    pub fn from_file_with(f: &Path, wrap: Option<&str>) -> Result<Self, String> {
+        let needs_hsm = wrap.is_some()
+            || std::fs::read_to_string(f).map(|t| Zeroizing::new(t).trim_start().starts_with('{')).unwrap_or(false);
+        if needs_hsm {
+            #[cfg(feature = "pkcs11")]
+            {
+                let cfg = crate::hsm::Pkcs11Config::from_env()?;
+                return Self::from_file_in(f, &cfg, wrap);
+            }
+            #[cfg(not(feature = "pkcs11"))]
+            return Err(format!(
+                "{}: a state key wrapped by an HSM needs a build with the pkcs11 feature",
+                f.display()
+            ));
+        }
+        Self::from_plain_file(f)
+    }
+
+    /// As [`StateKey::from_file_with`], with the token given (for tests and tools).
+    #[cfg(feature = "pkcs11")]
+    pub fn from_file_in(f: &Path, cfg: &crate::hsm::Pkcs11Config, wrap: Option<&str>) -> Result<Self, String> {
+        let text = match std::fs::read_to_string(f) {
+            Ok(t) => Some(Zeroizing::new(t)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(format!("{}: {e}", f.display())),
+        };
+        match (text, wrap) {
+            (Some(t), _) if t.trim_start().starts_with('{') => unwrap_file(f, &t, cfg, wrap),
+            (Some(_), None) => Self::from_plain_file(f),
+            (Some(_), Some(label)) => {
+                let key = Self::from_plain_file(f)?;
+                write_wrapped(f, &key, cfg, label)?;
+                Ok(key)
+            }
+            (None, None) => Self::from_plain_file(f),
+            (None, Some(label)) => {
+                let mut k = [0u8; 32];
+                rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+                let key = Self::from_bytes(k);
+                k.zeroize();
+                write_wrapped(f, &key, cfg, label)?;
+                Ok(key)
+            }
+        }
+    }
+
+    fn from_plain_file(f: &Path) -> Result<Self, String> {
         match std::fs::read_to_string(f) {
             Ok(h) => {
                 let h = Zeroizing::new(h);
@@ -77,6 +138,68 @@ impl StateKey {
     fn cipher(&self) -> Aes256Gcm {
         Aes256Gcm::new_from_slice(self.0.as_ref()).expect("32-byte key")
     }
+}
+
+/// Format of a key file that holds the state key wrapped by an HSM.
+pub const WRAPPED_FORMAT: &str = "sentinel-beacon-state-key/pkcs11-wrapped-v1";
+
+/// Associated data for wrapping: the format and the wrapping key's label, so a wrapped key
+/// cannot be presented as wrapped by another key.
+#[cfg(feature = "pkcs11")]
+fn wrap_aad(label: &str) -> Vec<u8> {
+    let mut a = Vec::with_capacity(WRAPPED_FORMAT.len() + 1 + label.len());
+    a.extend_from_slice(WRAPPED_FORMAT.as_bytes());
+    a.push(0);
+    a.extend_from_slice(label.as_bytes());
+    a
+}
+
+/// Wrap `key` with the HSM key `label` and write the key file atomically, then read it back
+/// through the HSM: the file is only left in place if it opens to the same key.
+#[cfg(feature = "pkcs11")]
+fn write_wrapped(f: &Path, key: &StateKey, cfg: &crate::hsm::Pkcs11Config, label: &str) -> Result<(), String> {
+    let w = crate::hsm::Pkcs11Wrapper::open(cfg, label)?;
+    let (iv, ct) = w.wrap(key.0.as_ref(), &wrap_aad(label))?;
+    let text = serde_json::json!({
+        "format": WRAPPED_FORMAT,
+        "wrapping_key": label,
+        "key_id": key.id(),
+        "iv": hex::encode(iv),
+        "ciphertext": hex::encode(ct),
+    })
+    .to_string();
+    let back = Zeroizing::new(text.clone());
+    let again = unwrap_file(f, &back, cfg, Some(label))?;
+    if again.id() != key.id() {
+        return Err(format!("{}: the HSM did not give back the same key; nothing written", f.display()));
+    }
+    write_atomic(f, text.as_bytes())
+}
+
+#[cfg(feature = "pkcs11")]
+fn unwrap_file(f: &Path, text: &str, cfg: &crate::hsm::Pkcs11Config, wrap: Option<&str>) -> Result<StateKey, String> {
+    let bad = |what: &str| format!("{}: {what}", f.display());
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|_| bad("not a key file"))?;
+    if v.get("format").and_then(|x| x.as_str()) != Some(WRAPPED_FORMAT) {
+        return Err(bad("not a wrapped state key file"));
+    }
+    let field = |k: &str| v.get(k).and_then(|x| x.as_str()).ok_or_else(|| bad(&format!("wrapped key file has no {k}")));
+    let label = field("wrapping_key")?;
+    if let Some(want) = wrap {
+        if want != label {
+            return Err(bad(&format!("the key is wrapped by HSM key '{label}', not '{want}'")));
+        }
+    }
+    let iv = hex::decode(field("iv")?).ok().filter(|n| n.len() == 12).ok_or_else(|| bad("bad iv"))?;
+    let ct = hex::decode(field("ciphertext")?).map_err(|_| bad("bad ciphertext"))?;
+    let w = crate::hsm::Pkcs11Wrapper::open(cfg, label)?;
+    let plain = w.unwrap(&iv, &ct, &wrap_aad(label)).map_err(|e| bad(&e))?;
+    let k = <[u8; 32]>::try_from(plain.as_slice()).map_err(|_| bad("the wrapped key is not 32 bytes"))?;
+    let key = StateKey::from_bytes(k);
+    if field("key_id")? != key.id() {
+        return Err(bad("the unwrapped key does not match the key id in the file"));
+    }
+    Ok(key)
 }
 
 fn aad(institution: &str) -> Vec<u8> {
