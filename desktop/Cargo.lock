@@ -4842,6 +4842,7 @@ name = "sentinel-ffi"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "rand 0.8.8",
  "sentinel-core",
  "sentinel-erasure",
  "sentinel-oblivious",
