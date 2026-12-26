@@ -1,0 +1,12 @@
+{
+  "stop": {
+    "format": 1,
+    "tenant": "acme",
+    "revoke": [
+      "abababababababababababababababababababababababababababababababab"
+    ],
+    "issued_at": 1798250024,
+    "key_id": "7147a51e1b65f17708eb6ebf877e1baee25f14b8273f5d8b123cbc884dea6110"
+  },
+  "sig": "da16bc4a654a5ddbba5bea91edfe1e8f61c03bcc5dcd5b1d39e45e56368336447e7667e338c66af048155e586a80ec45ac30b28e77f391ad23bfa89a2f1b4986"
+}

@@ -26,6 +26,8 @@ class SentinelApp : Application() {
         engine = startEngine()
         CallOptions.apply(this)
         restoreEnrollments()
+        ManagedConfig.load(this)
+        ManagedConfig.watch(this)
         Notifier.createChannel(this)
         Guardian.load(this)
         WeeklyReports.load(this)
