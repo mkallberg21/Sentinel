@@ -2366,6 +2366,50 @@
         "page": "https://www.iqcu.com/contact-us",
         "label": "Support Hours Phone: 1-800-247-4364"
       }
+    },
+    {
+      "id": "eastrise-fcu",
+      "name": "Eastrise Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "eastrise.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 400 8790",
+        "url": "https://www.eastrise.com/help/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.eastrise.com/help/contact/",
+        "label": "Our team will be happy to help you with any account questions or needs you may have. 800.400.8790"
+      }
+    },
+    {
+      "id": "usalliance",
+      "name": "USALLIANCE Financial",
+      "aliases": [
+        "USALLIANCE Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "usalliance.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 431 2754",
+        "url": "https://www.usalliance.org/about-us/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.usalliance.org/about-us/contact-us",
+        "label": "Main Member Service Center Number: +1 (800) 431-2754"
+      }
     }
   ]
 }

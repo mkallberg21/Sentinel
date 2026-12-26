@@ -354,6 +354,16 @@ ADD = [
     ("iq-cu", "iQ Credit Union", [], "credit-union", ["iqcu.com"],
      "render:https://www.iqcu.com/contact-us",
      r"Support Hours Phone: 1-8\d\d-\d{3}-\d{4}"),
+    # eighth batch, 26 December 2026. Left out for a person: Quorum FCU (only opening hours with
+    # dashes before the number), BrightBridge CU (number in the header), UNFCU (international
+    # lines only), Hanscom FCU (no general label), Navigant CU (no number on the page),
+    # TruMark (refuses scripts).
+    ("eastrise-fcu", "Eastrise Federal Credit Union", [], "credit-union", ["eastrise.com"],
+     "https://www.eastrise.com/help/contact/",
+     r"Our team will be happy to help you with any account questions or needs you may have\. 8\d\d\.\d{3}\.\d{4}"),
+    ("usalliance", "USALLIANCE Financial", ["USALLIANCE Federal Credit Union"], "credit-union", ["usalliance.org"],
+     "https://www.usalliance.org/about-us/contact-us",
+     r"Main Member Service Center Number: \+1 \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
