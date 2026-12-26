@@ -2,7 +2,7 @@
 
 **Status: DRAFT, not adopted.** These are drafts for K6 Labs to review, change and adopt. Until K6 Labs signs a document here, the matching answers in `../SECURITY-QUESTIONNAIRE.md` stay "K6 Labs to supply", and nothing in this folder may be given to an institution as K6 Labs' policy.
 
-Every control a draft describes points at code, a test or a runbook that exists in this repository. Choices only K6 Labs can make (names, notification times, recovery targets, providers) are marked **[K6 decision]** with options; none is filled in on K6 Labs' behalf. Regulatory statements are marked **VERIFY** until K6 Labs' counsel confirms them.
+Every control a draft describes points at code, a test or a runbook that exists in this repository. Choices only K6 Labs can make (names, notification times, recovery targets, providers) are marked **[K6 decision]** with options. Where the drafts gave a suggestion, the suggested value is now written in and marked "suggested value, adopted when K6 Labs merges": proposed, not decided, until K6 Labs merges the change that wrote it. Names and providers are still blank. Regulatory statements are marked **VERIFY** until K6 Labs' counsel confirms them.
 
 | Draft | Answers, once adopted | Decisions it needs |
 |---|---|---|
