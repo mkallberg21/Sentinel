@@ -35,6 +35,7 @@ pub mod report;
 pub mod safecode;
 pub mod shop;
 pub mod signal;
+pub mod staff_risk;
 pub mod stage;
 pub mod subscription;
 pub mod support;

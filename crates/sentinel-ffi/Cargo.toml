@@ -35,4 +35,8 @@ sentinel-shield.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 hex.workspace = true
+rand.workspace = true
 uniffi = "0.33"
+
+[dev-dependencies]
+p256.workspace = true
