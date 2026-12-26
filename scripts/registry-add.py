@@ -149,6 +149,70 @@ ADD = [
     ("united-fcu", "United Federal Credit Union", ["United FCU"], "credit-union", ["unitedfcu.com"],
      "https://unitedfcu.com/contact-us",
      r"Member Service Center Hours: Monday - Friday: 8:00 am to 9:00 pm ET Saturday: 8:00 am to 4:00 pm ET \(8\d\d\) \d{3}-\d{4}"),
+    # added 26 December 2026: more large credit unions, each from a labelled general number on
+    # its own contact page. Left out for a person: Patelco (the only label before its number
+    # is its virtual assistant), Delta Community (the page text arrives as escaped markup),
+    # Educational Employees Credit Union (EECU also names a Texas credit union), Tinker FCU
+    # and Rally CU (no general label before the number), and those whose pages name only card
+    # or loan lines (America First, Desert Financial, DCU, Redstone, Mission Fed, Andrews).
+    # No short aliases: "Ent" and "Star One" are ordinary words.
+    ("kinecta-fcu", "Kinecta Federal Credit Union", ["Kinecta"], "credit-union", ["kinecta.org"],
+     "https://www.kinecta.org/contact-us",
+     r"Member Contact Center United States 8\d\d\.\d{3}\.\d{4}"),
+    ("ent-cu", "Ent Credit Union", ["Ent Federal Credit Union"], "credit-union", ["ent.com"],
+     "https://www.ent.com/support/",
+     r"Phone numbers Main number: 8\d\d-\d{3}-\d{4}"),
+    ("star-one-cu", "Star One Credit Union", [], "credit-union", ["starone.org"],
+     "https://www.starone.org/contact-us/",
+     r"can assist you with general questions and basic transactions\. Call us Toll-free at \(8\d\d\) \d{3}-\d{4}"),
+    ("psecu", "PSECU", ["Pennsylvania State Employees Credit Union"], "credit-union", ["psecu.com"],
+     "https://www.psecu.com/contact",
+     r"Member Service Phone Numbers Nationwide: \(8\d\d\) \d{3}-\d{4}"),
+    ("msufcu", "MSU Federal Credit Union", ["Michigan State University Federal Credit Union", "MSUFCU"], "credit-union",
+     ["msufcu.org"],
+     "https://www.msufcu.org/contact/",
+     r"If you receive an unsolicited contact from the Credit Union, please contact us at 8\d\d-\d{3}-\d{4}"),
+    ("affinity-plus-fcu", "Affinity Plus Federal Credit Union", ["Affinity Plus"], "credit-union", ["affinityplus.org"],
+     "https://www.affinityplus.org/contact-us",
+     r"Call \(8\d\d\) \d{3}-\d{4}"),
+    ("onpoint-ccu", "OnPoint Community Credit Union", [], "credit-union", ["onpointcu.com"],
+     "https://www.onpointcu.com/contact/",
+     r"give us a call at \d{3}\.\d{3}\.\d{4} or call 8\d\d\.\d{3}\.\d{4}"),
+    # second batch, 26 December 2026. Left out for a person: Broadview FCU and Consumers CU (number
+    # only in the site header), Liberty Savings FCU (local number only), and sites that refuse
+    # scripts (Apple FCU, Dupaco, UW Credit Union, Bank-Fund Staff FCU, Coastal FCU, Logix,
+    # GreenState, Gesa; Space Coast and VyStar answer with a bot check). Names only, no short
+    # aliases: "American Airlines", "Northwest", "Landmark", "Altura" and "MCU" name other things.
+    ("aa-fcu", "American Airlines Federal Credit Union", [], "credit-union", ["aacreditunion.org"],
+     "https://www.aacreditunion.org/contact-us/",
+     r"Member Advocacy Center \(MAC\) speak with a representative: \(8\d\d\) \d{3}-\d{4}"),
+    ("northwest-fcu", "Northwest Federal Credit Union", [], "credit-union", ["nwfcu.org"],
+     "https://www.nwfcu.org/contact/",
+     r"Phone Member Service Center M-F: 7:00 am-7:00 pm; Sat: 8:00 am-1:00 pm \d{3}-\d{3}-\d{4} 8\d\d-\d{3}-\d{4}"),
+    ("municipal-cu", "Municipal Credit Union", [], "credit-union", ["nymcu.org"],
+     "https://www.nymcu.org/contact",
+     r"Phone Number General Information: 1-844-MCU-NYNY \( 1-8\d\d-\d{3}-\d{4}"),
+    ("chartway-fcu", "Chartway Federal Credit Union", ["Chartway Credit Union"], "credit-union", ["chartway.com"],
+     "https://www.chartway.com/help.html",
+     r"If you are contacted unprompted, please call us at \(8\d\d\) \d{3}-\d{4}"),
+    ("altura-cu", "Altura Credit Union", [], "credit-union", ["alturacu.com"],
+     "https://www.alturacu.com/contactus/",
+     r"a Member Services Representative during regular business hours \(8am-6pm Monday-Friday, 9am-1pm Saturdays\) at 8\d\d-\d{3}-\d{4}"),
+    ("communityamerica-cu", "CommunityAmerica Credit Union", ["CommunityAmerica"], "credit-union", ["communityamerica.com"],
+     "https://www.communityamerica.com/contact",
+     r"Give us a call\. We.ll be happy to chat with you! Toll-Free: 8\d\d\.\d{3}\.\d{4}"),
+    ("travis-cu", "Travis Credit Union", [], "credit-union", ["traviscu.org"],
+     "https://www.traviscu.org/about-us/contact-us/",
+     r"Phone Numbers Member Service Center \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
+    ("landmark-cu", "Landmark Credit Union", [], "credit-union", ["landmarkcu.com"],
+     "https://landmarkcu.com/contact-us",
+     r"Phone: \d{3}-\d{3}-\d{4} Toll-Free: 8\d\d-\d{3}-\d{4}"),
+    ("hawaii-state-fcu", "Hawaii State Federal Credit Union", [], "credit-union", ["hawaiistatefcu.com", "hsfcu.com"],
+     "https://hawaiistatefcu.com/contact-us/",
+     r"General inquiries Member Service Call Center Oahu: \(\d{3}\) \d{3}-\d{4} Toll-free: 1 \(8\d\d\) \d{3}-\d{4}"),
+    ("safe-cu", "SAFE Credit Union", [], "credit-union", ["safecu.org"],
+     "https://www.safecu.org/contact-us",
+     r"Outside of normal business hours, please call \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 

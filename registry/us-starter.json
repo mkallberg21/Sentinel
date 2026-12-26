@@ -1185,6 +1185,379 @@
         "page": "https://unitedfcu.com/contact-us",
         "label": "Member Service Center Hours: Monday - Friday: 8:00 am to 9:00 pm ET Saturday: 8:00 am to 4:00 pm ET (888) 982-1400"
       }
+    },
+    {
+      "id": "kinecta-fcu",
+      "name": "Kinecta Federal Credit Union",
+      "aliases": [
+        "Kinecta"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "kinecta.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 854 9846",
+        "url": "https://www.kinecta.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.kinecta.org/contact-us",
+        "label": "Member Contact Center United States 800.854.9846"
+      }
+    },
+    {
+      "id": "ent-cu",
+      "name": "Ent Credit Union",
+      "aliases": [
+        "Ent Federal Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ent.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 525 9623",
+        "url": "https://www.ent.com/support/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.ent.com/support/",
+        "label": "Phone numbers Main number: 800-525-9623"
+      }
+    },
+    {
+      "id": "star-one-cu",
+      "name": "Star One Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "starone.org"
+      ],
+      "safe_route": {
+        "phone": "+1 866 543 5202",
+        "url": "https://www.starone.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.starone.org/contact-us/",
+        "label": "can assist you with general questions and basic transactions. Call us Toll-free at (866) 543-5202"
+      }
+    },
+    {
+      "id": "psecu",
+      "name": "PSECU",
+      "aliases": [
+        "Pennsylvania State Employees Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "psecu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 237 7328",
+        "url": "https://www.psecu.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.psecu.com/contact",
+        "label": "Member Service Phone Numbers Nationwide: (800) 237-7328"
+      }
+    },
+    {
+      "id": "msufcu",
+      "name": "MSU Federal Credit Union",
+      "aliases": [
+        "Michigan State University Federal Credit Union",
+        "MSUFCU"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "msufcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 678 4968",
+        "url": "https://www.msufcu.org/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.msufcu.org/contact/",
+        "label": "If you receive an unsolicited contact from the Credit Union, please contact us at 800-678-4968"
+      }
+    },
+    {
+      "id": "affinity-plus-fcu",
+      "name": "Affinity Plus Federal Credit Union",
+      "aliases": [
+        "Affinity Plus"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "affinityplus.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 322 7228",
+        "url": "https://www.affinityplus.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.affinityplus.org/contact-us",
+        "label": "Call (800) 322-7228"
+      }
+    },
+    {
+      "id": "onpoint-ccu",
+      "name": "OnPoint Community Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "onpointcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 527 3932",
+        "url": "https://www.onpointcu.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.onpointcu.com/contact/",
+        "label": "give us a call at 503.228.7077 or call 800.527.3932"
+      }
+    },
+    {
+      "id": "aa-fcu",
+      "name": "American Airlines Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "aacreditunion.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 533 0035",
+        "url": "https://www.aacreditunion.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.aacreditunion.org/contact-us/",
+        "label": "Member Advocacy Center (MAC) speak with a representative: (800) 533-0035"
+      }
+    },
+    {
+      "id": "northwest-fcu",
+      "name": "Northwest Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "nwfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 844 709 8900",
+        "url": "https://www.nwfcu.org/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.nwfcu.org/contact/",
+        "label": "Phone Member Service Center M-F: 7:00 am-7:00 pm; Sat: 8:00 am-1:00 pm 703-709-8900 844-709-8900"
+      }
+    },
+    {
+      "id": "municipal-cu",
+      "name": "Municipal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "nymcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 844 628 6969",
+        "url": "https://www.nymcu.org/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.nymcu.org/contact",
+        "label": "Phone Number General Information: 1-844-MCU-NYNY ( 1-844-628-6969"
+      }
+    },
+    {
+      "id": "chartway-fcu",
+      "name": "Chartway Federal Credit Union",
+      "aliases": [
+        "Chartway Credit Union"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "chartway.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 678 8765",
+        "url": "https://www.chartway.com/help.html"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.chartway.com/help.html",
+        "label": "If you are contacted unprompted, please call us at (800) 678-8765"
+      }
+    },
+    {
+      "id": "altura-cu",
+      "name": "Altura Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "alturacu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 883 7228",
+        "url": "https://www.alturacu.com/contactus/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.alturacu.com/contactus/",
+        "label": "a Member Services Representative during regular business hours (8am-6pm Monday-Friday, 9am-1pm Saturdays) at 888-883-7228"
+      }
+    },
+    {
+      "id": "communityamerica-cu",
+      "name": "CommunityAmerica Credit Union",
+      "aliases": [
+        "CommunityAmerica"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "communityamerica.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 892 7957",
+        "url": "https://www.communityamerica.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.communityamerica.com/contact",
+        "label": "Give us a call. We’ll be happy to chat with you! Toll-Free: 800.892.7957"
+      }
+    },
+    {
+      "id": "travis-cu",
+      "name": "Travis Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "traviscu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 877 8328",
+        "url": "https://www.traviscu.org/about-us/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.traviscu.org/about-us/contact-us/",
+        "label": "Phone Numbers Member Service Center (707) 449-4000 or (800) 877-8328"
+      }
+    },
+    {
+      "id": "landmark-cu",
+      "name": "Landmark Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "landmarkcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 871 2110",
+        "url": "https://landmarkcu.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://landmarkcu.com/contact-us",
+        "label": "Phone: 262-796-4500 Toll-Free: 800-871-2110"
+      }
+    },
+    {
+      "id": "hawaii-state-fcu",
+      "name": "Hawaii State Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "hawaiistatefcu.com",
+        "hsfcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 888 586 1056",
+        "url": "https://hawaiistatefcu.com/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://hawaiistatefcu.com/contact-us/",
+        "label": "General inquiries Member Service Call Center Oahu: (808) 587-2700 Toll-free: 1 (888) 586-1056"
+      }
+    },
+    {
+      "id": "safe-cu",
+      "name": "SAFE Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "safecu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 252 2273",
+        "url": "https://www.safecu.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.safecu.org/contact-us",
+        "label": "Outside of normal business hours, please call (800) 252-2273"
+      }
     }
   ]
 }
