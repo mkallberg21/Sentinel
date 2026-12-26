@@ -1816,6 +1816,365 @@
         "page": "https://www.sharonview.org/about/get-in-touch/contact-us",
         "label": "Member Experience Center Available weekdays from 9:00 am - 5:00 pm EST 704.969.6700 800.462.4421"
       }
+    },
+    {
+      "id": "arkansas-fcu",
+      "name": "Arkansas Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "afcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 456 3000",
+        "url": "https://www.afcu.org/contact-us/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.afcu.org/contact-us/",
+        "label": "Phone Central Arkansas: 501.982.1000 Toll-Free: 800.456.3000"
+      }
+    },
+    {
+      "id": "grow-financial-fcu",
+      "name": "Grow Financial Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "growfinancial.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 839 6328",
+        "url": "https://www.growfinancial.org/contact/contact-information/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.growfinancial.org/contact/contact-information/",
+        "label": "Contact Us Member Contact Center 800.839.6328"
+      }
+    },
+    {
+      "id": "achieva-cu",
+      "name": "Achieva Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "achievacu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 593 2274",
+        "url": "https://www.achievacu.com/Home/Contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.achievacu.com/Home/Contact",
+        "label": "Connect with us - call 800.593.2274"
+      }
+    },
+    {
+      "id": "addition-financial-cu",
+      "name": "Addition Financial Credit Union",
+      "aliases": [
+        "Addition Financial"
+      ],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "additionfi.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 771 9411",
+        "url": "https://www.additionfi.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.additionfi.com/contact",
+        "label": "By Phone and Fax Local: 407-896-9411 Toll-Free: 800-771-9411"
+      }
+    },
+    {
+      "id": "midflorida-cu",
+      "name": "MIDFLORIDA Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "midflorida.com"
+      ],
+      "safe_route": {
+        "phone": "+1 866 913 3733",
+        "url": "https://www.midflorida.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.midflorida.com/contact-us",
+        "label": "Help Desk representatives are available Monday - Saturday from 7 am - 8 pm. (863) 688-3733 or toll free (866) 913-3733"
+      }
+    },
+    {
+      "id": "eglin-fcu",
+      "name": "Eglin Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "eglinfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 367 6159",
+        "url": "https://www.eglinfcu.org/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.eglinfcu.org/contact/",
+        "label": "Have a question? Connect your way Call Call us at 850.862.0111 or 800.367.6159"
+      }
+    },
+    {
+      "id": "nusenda-cu",
+      "name": "Nusenda Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "nusenda.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 347 2838",
+        "url": "https://www.nusenda.org/about/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.nusenda.org/about/contact-us",
+        "label": "To reach us, please call 505-889-7755 ( 800-347-2838"
+      }
+    },
+    {
+      "id": "altra-fcu",
+      "name": "Altra Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "altra.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 755 0055",
+        "url": "https://www.altra.org/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.altra.org/contact",
+        "label": "Hours & Locations page to find information for specific Altra branches. Toll-free 800-755-0055"
+      }
+    },
+    {
+      "id": "honor-cu",
+      "name": "Honor Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "honorcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 442 2800",
+        "url": "https://www.honorcu.com/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.honorcu.com/contact-us",
+        "label": "Receive a suspicious call or text? Don’t click any links. Call us at 800.442.2800"
+      }
+    },
+    {
+      "id": "westerra-cu",
+      "name": "Westerra Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "westerracu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 858 7212",
+        "url": "https://www.westerracu.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.westerracu.com/contact",
+        "label": "Contact Center: 303-321-4209 or 1-800-858-7212"
+      }
+    },
+    {
+      "id": "pelican-state-cu",
+      "name": "Pelican State Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "pelicancu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 351 4877",
+        "url": "https://pelicancu.com/contact"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://pelicancu.com/contact",
+        "label": "Speak directly with our member service team at 1-800-351-4877"
+      }
+    },
+    {
+      "id": "campus-usa-cu",
+      "name": "Campus USA Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "campuscu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 367 6440",
+        "url": "https://campuscu.com/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://campuscu.com/contact/",
+        "label": "Toll Free Number (800) 367-6440"
+      }
+    },
+    {
+      "id": "abound-cu",
+      "name": "Abound Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "aboundcu.com"
+      ],
+      "safe_route": {
+        "phone": "+1 800 285 5669",
+        "url": "https://www.aboundcu.com/community-support/get-in-touch/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.aboundcu.com/community-support/get-in-touch/contact-us",
+        "label": "We're here for you Give us a call 800.285.5669"
+      }
+    },
+    {
+      "id": "greater-texas-cu",
+      "name": "Greater Texas Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "gtfcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 749 9732",
+        "url": "https://www.gtfcu.org/greater-texas-cu/contact/get-in-touch"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.gtfcu.org/greater-texas-cu/contact/get-in-touch",
+        "label": "Contact Center (800) 749-9732"
+      }
+    },
+    {
+      "id": "university-fcu",
+      "name": "University Federal Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "ufcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 252 8311",
+        "url": "https://ufcu.org/about/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://ufcu.org/about/contact-us",
+        "label": "Call Member Services Monday-Friday, 8 AM-5:30 PM Saturday, 10 AM-2 PM Toll-Free: (800) 252-8311"
+      }
+    },
+    {
+      "id": "mazuma-cu",
+      "name": "Mazuma Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "mazuma.org"
+      ],
+      "safe_route": {
+        "phone": "+1 888 361 4194",
+        "url": "https://www.mazuma.org/contact-us"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.mazuma.org/contact-us",
+        "label": "Saturday 8am - 1pm Local: 913-574-5000 Toll-Free: 1-888-361-4194"
+      }
+    },
+    {
+      "id": "bayport-cu",
+      "name": "BayPort Credit Union",
+      "aliases": [],
+      "kind": "credit-union",
+      "numbers": [],
+      "short_codes": [],
+      "domains": [
+        "bayportcu.org"
+      ],
+      "safe_route": {
+        "phone": "+1 800 928 8801",
+        "url": "https://www.bayportcu.org/contact/"
+      },
+      "keys": [],
+      "beacon_url": null,
+      "source": {
+        "page": "https://www.bayportcu.org/contact/",
+        "label": "Call Our Contact Center can be reached at (757) 928-8850 or (800) 928-8801"
+      }
     }
   ]
 }
