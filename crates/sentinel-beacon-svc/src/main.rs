@@ -88,6 +88,12 @@ struct Args {
     /// from the state file (a secrets mount or the institution's key management).
     #[arg(long, requires = "state")]
     state_key_file: Option<String>,
+    /// Keep the state key wrapped by this AES key inside the HSM (`pkcs11` feature, token as
+    /// for --pkcs11-key): the key file then holds it encrypted, and is of no use without the
+    /// HSM. A plain key file is wrapped in place. With --pkcs11-provision, the AES key is
+    /// created inside the token first.
+    #[arg(long, requires = "state_key_file")]
+    state_key_pkcs11: Option<String>,
     /// Key rotation: the key the state file is sealed under now. If the file names this key
     /// it is opened with it and saved under --state-key-file at once. Destroy the previous
     /// key file once the service has started.
@@ -182,8 +188,11 @@ async fn main() {
     println!("public key (list it in the registry): {}", serde_json::to_string(key.public()).unwrap());
     let agents = agent_signers(&a, key.key_id());
     if a.pkcs11_provision {
-        if a.pkcs11_key.is_none() && a.agent_pkcs11_key.is_empty() {
-            eprintln!("--pkcs11-provision needs --pkcs11-key or --agent-pkcs11-key");
+        if let Some(label) = &a.state_key_pkcs11 {
+            provision_wrapping_key(label);
+        }
+        if a.pkcs11_key.is_none() && a.agent_pkcs11_key.is_empty() && a.state_key_pkcs11.is_none() {
+            eprintln!("--pkcs11-provision needs --pkcs11-key, --agent-pkcs11-key or --state-key-pkcs11");
             std::process::exit(1);
         }
         return;
@@ -297,10 +306,14 @@ async fn main() {
         });
     }
     let state_key = a.state_key_file.as_ref().map(|f| {
-        StateKey::from_file(std::path::Path::new(f)).unwrap_or_else(|e| {
+        let k = StateKey::from_file_with(std::path::Path::new(f), a.state_key_pkcs11.as_deref()).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(1);
-        })
+        });
+        if let Some(label) = &a.state_key_pkcs11 {
+            eprintln!("state key {} is kept wrapped by HSM key '{label}'", k.id());
+        }
+        k
     });
     if let Some(p) = &a.state {
         let path = std::path::PathBuf::from(p);
@@ -409,6 +422,27 @@ fn hsm_signer(label: &str, provision: bool) -> std::sync::Arc<dyn KeySigner> {
     let s = Pkcs11Signer::open(&cfg, label).unwrap_or_else(|e| fail(e));
     eprintln!("signing with HSM key '{label}' on token '{}' (sensitive, never extractable)", cfg.token_label);
     std::sync::Arc::new(s)
+}
+
+/// Create the AES key that wraps the state key inside the HSM. Exits if it cannot.
+#[cfg(feature = "pkcs11")]
+fn provision_wrapping_key(label: &str) {
+    use sentinel_beacon_svc::hsm::{Pkcs11Config, Pkcs11Wrapper};
+    let cfg = Pkcs11Config::from_env().unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1);
+    });
+    Pkcs11Wrapper::provision(&cfg, label).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1);
+    });
+    eprintln!("created wrapping key '{label}' inside token '{}'", cfg.token_label);
+}
+
+#[cfg(not(feature = "pkcs11"))]
+fn provision_wrapping_key(_label: &str) {
+    eprintln!("--state-key-pkcs11 needs a build with the pkcs11 feature (cargo build --features pkcs11)");
+    std::process::exit(1);
 }
 
 #[cfg(not(feature = "pkcs11"))]

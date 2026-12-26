@@ -65,6 +65,12 @@ pub struct TenantConfig {
     /// Key rotation: the tenant's previous state key; a file sealed under it is saved under
     /// `state_key_file` at start. Remove it from the file once the service has started.
     pub previous_state_key_file: Option<String>,
+    /// Keep this tenant's state key wrapped by the AES key with this label inside the HSM
+    /// (`pkcs11` feature; token from the environment, as for `pkcs11_key`). Create the AES key
+    /// first (`--pkcs11-provision --state-key-pkcs11 <label>` on the single-institution
+    /// command). A plain key file is wrapped in place.
+    #[serde(default)]
+    pub state_key_pkcs11: Option<String>,
 }
 
 pub struct Tenant {
@@ -223,9 +229,13 @@ pub fn load(file: &Path, clock: fn() -> u64) -> Result<Vec<Tenant>, String> {
         if let Some(f) = &c.alerts_file {
             st = st.with_alerts_file(at(f)).map_err(fail)?;
         }
+        if c.state_key_pkcs11.is_some() && c.state_key_file.is_none() {
+            return Err(fail("state_key_pkcs11 without state_key_file".into()));
+        }
         match (&c.state_file, &c.state_key_file) {
             (Some(f), Some(kf)) => {
-                let k = crate::sealed_state::StateKey::from_file(&at(kf)).map_err(fail)?;
+                let k = crate::sealed_state::StateKey::from_file_with(&at(kf), c.state_key_pkcs11.as_deref())
+                    .map_err(fail)?;
                 if !state_keys.insert(k.id()) {
                     return Err(fail("state key is the same as another tenant's".into()));
                 }

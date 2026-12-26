@@ -13,7 +13,8 @@ use common::{accepted_on_phone, agent_pass, registry, registry_with_agent, servi
 use cryptoki::mechanism::Mechanism;
 use cryptoki::object::{Attribute, AttributeType, KeyType, ObjectClass};
 use cryptoki::session::Session;
-use sentinel_beacon_svc::hsm::{self, Pkcs11Config, Pkcs11Signer};
+use sentinel_beacon_svc::hsm::{self, Pkcs11Config, Pkcs11Signer, Pkcs11Wrapper};
+use sentinel_beacon_svc::sealed_state::{self, StateKey, WRAPPED_FORMAT};
 use sentinel_trust::sig::KeySigner;
 use std::sync::Arc;
 
@@ -245,4 +246,209 @@ fn the_service_provisions_and_signs_with_the_hsm_key() {
     let bad = run(&["--listen", "127.0.0.1:0"]).output().unwrap();
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("C_Login"), "{}", String::from_utf8_lossy(&bad.stderr));
+}
+
+fn tmp(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("sentinel-hsm-{tag}-{}", label("d")));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn the_state_key_is_kept_wrapped_by_an_hsm_key_and_opens_only_through_it() {
+    let _turn = turn();
+    let Some(m) = module() else { return };
+    let c = cfg(&m);
+    let l = label("wrap");
+    Pkcs11Wrapper::provision(&c, &l).unwrap();
+    assert!(Pkcs11Wrapper::provision(&c, &l).unwrap_err().contains("already exists"), "never silently replaced");
+    let d = tmp("wrap");
+
+    // a plain key file from before is wrapped in place: same key, its hex gone from the file
+    let plain_hex = "11".repeat(32);
+    let f = d.join("state.key");
+    std::fs::write(&f, &plain_hex).unwrap();
+    let plain = StateKey::from_bytes([0x11; 32]);
+    let k = StateKey::from_file_in(&f, &c, Some(&l)).unwrap();
+    assert_eq!(k.id(), plain.id());
+    let text = std::fs::read_to_string(&f).unwrap();
+    assert!(text.contains(WRAPPED_FORMAT) && !text.contains(&plain_hex), "{text}");
+    // read back: through the HSM, with or without naming the label
+    assert_eq!(StateKey::from_file_in(&f, &c, None).unwrap().id(), plain.id());
+    assert_eq!(StateKey::from_file_in(&f, &c, Some(&l)).unwrap().id(), plain.id());
+    // a state file sealed under it opens with the unwrapped key
+    let sealed = sealed_state::seal(&k, "harbor-financial", b"{\"members\":[]}");
+    let again = StateKey::from_file_in(&f, &c, None).unwrap();
+    assert_eq!(&sealed_state::open(&again, "harbor-financial", &sealed).unwrap()[..], b"{\"members\":[]}");
+
+    // a missing file is created wrapped with a fresh key, the same on every read
+    let g = d.join("new.key");
+    let n = StateKey::from_file_in(&g, &c, Some(&l)).unwrap();
+    assert_ne!(n.id(), plain.id());
+    assert_eq!(StateKey::from_file_in(&g, &c, None).unwrap().id(), n.id());
+
+    // naming another wrapping key is refused, and so is any change to the file
+    let other = label("wrap-other");
+    Pkcs11Wrapper::provision(&c, &other).unwrap();
+    assert!(StateKey::from_file_in(&f, &c, Some(&other)).err().unwrap().contains("wrapped by HSM key"));
+    let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let ct = v["ciphertext"].as_str().unwrap().to_string();
+    let flipped = format!("{}{}", if ct.starts_with('0') { "1" } else { "0" }, &ct[1..]);
+    v["ciphertext"] = flipped.into();
+    std::fs::write(&f, v.to_string()).unwrap();
+    assert!(StateKey::from_file_in(&f, &c, None).err().unwrap().contains("does not open"));
+    // the same ciphertext presented as wrapped by the other key does not open either
+    let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    v["wrapping_key"] = other.clone().into();
+    std::fs::write(&f, v.to_string()).unwrap();
+    assert!(StateKey::from_file_in(&f, &c, None).is_err());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn wrapping_keys_that_could_leave_the_token_or_are_not_aes_256_are_refused() {
+    let _turn = turn();
+    let Some(m) = module() else { return };
+    let c = cfg(&m);
+    let s = raw_session(&m);
+    let make = |tag: &str, extractable: bool, len: cryptoki::types::Ulong| {
+        let l = label(tag);
+        s.generate_key(
+            &Mechanism::AesKeyGen,
+            &[
+                Attribute::Token(true),
+                Attribute::Private(true),
+                Attribute::Sensitive(true),
+                Attribute::Extractable(extractable),
+                Attribute::Encrypt(true),
+                Attribute::Decrypt(true),
+                Attribute::ValueLen(len),
+                Attribute::Label(l.as_bytes().to_vec()),
+            ],
+        )
+        .unwrap();
+        l
+    };
+    let e = Pkcs11Wrapper::open(&c, &make("wrap-extractable", true, 32.into())).err().unwrap();
+    assert!(e.contains("is extractable") && e.contains("refusing"), "{e}");
+    let e = Pkcs11Wrapper::open(&c, &make("wrap-aes128", false, 16.into())).err().unwrap();
+    assert!(e.contains("not a 256-bit AES key"), "{e}");
+    assert!(Pkcs11Wrapper::open(&c, "no-such-wrap").err().unwrap().contains("no wrapping key"));
+    // the wrapping key itself cannot be read out
+    let l = label("wrap-noread");
+    Pkcs11Wrapper::provision(&c, &l).unwrap();
+    let key = s
+        .find_objects(&[Attribute::Class(ObjectClass::SECRET_KEY), Attribute::Label(l.as_bytes().to_vec())])
+        .unwrap()[0];
+    let r = s.get_attributes(key, &[AttributeType::Value]);
+    let leaked = matches!(&r, Ok(v) if v.iter().any(|a| matches!(a, Attribute::Value(b) if !b.is_empty())));
+    assert!(!leaked, "the token gave out the wrapping key: {r:?}");
+}
+
+#[test]
+fn the_service_keeps_its_state_key_wrapped_and_restarts_on_it() {
+    let _turn = turn();
+    let Some(m) = module() else { return };
+    let l = label("svc-wrap");
+    let d = tmp("svc");
+    std::fs::write(d.join("api.key"), "dev-key").unwrap();
+    std::fs::write(d.join("pin"), "1234\n").unwrap();
+    let run = |extra: &[&str]| {
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_sentinel-beacon-svc"));
+        c.args(["--institution", "harbor-financial", "--key-file"])
+            .arg(d.join("inst.key"))
+            .arg("--api-key-file")
+            .arg(d.join("api.key"))
+            .arg("--state")
+            .arg(d.join("state.json"))
+            .arg("--state-key-file")
+            .arg(d.join("state.key"))
+            .args(["--state-key-pkcs11", &l])
+            .args(extra)
+            .env("SENTINEL_PKCS11_MODULE", &m)
+            .env("SENTINEL_PKCS11_TOKEN", "sentinel-test")
+            .env("SENTINEL_PKCS11_PIN_FILE", d.join("pin"))
+            .env_remove("SENTINEL_PKCS11_PIN");
+        c
+    };
+    // a free port, so the test can talk to the service
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let listen = format!("127.0.0.1:{port}");
+    let enroll = |who: &str| -> String {
+        use std::io::{Read, Write};
+        let body = format!("{{\"customer_ref\":\"{who}\"}}");
+        let mut t = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(
+            t,
+            "POST /v1/enroll HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer dev-key\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut r = String::new();
+        t.read_to_string(&mut r).unwrap();
+        r
+    };
+    // starts, runs `then` once it listens, and stops
+    let serve = |then: &dyn Fn()| {
+        let mut child = run(&["--listen", &listen])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut r = std::io::BufReader::new(child.stdout.take().unwrap());
+        let mut seen = String::new();
+        loop {
+            let mut line = String::new();
+            let n = std::io::BufRead::read_line(&mut r, &mut line).unwrap();
+            seen.push_str(&line);
+            if n == 0 || line.starts_with("listening on") {
+                break;
+            }
+        }
+        if seen.contains("listening on") {
+            then();
+        }
+        let _ = child.kill();
+        let out = child.wait_with_output().unwrap();
+        (seen, String::from_utf8_lossy(&out.stderr).to_string())
+    };
+
+    let out = run(&["--pkcs11-provision"]).output().unwrap();
+    let se = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && se.contains("created wrapping key"), "{se}");
+
+    let (so, se) = serve(&|| {
+        let r = enroll("member-one");
+        assert!(r.starts_with("HTTP/1.1 200") && r.contains("enrollment_uri"), "{r}");
+    });
+    assert!(so.contains("listening on"), "{so}{se}");
+    assert!(se.contains("kept wrapped by HSM key"), "{se}");
+    let key_file = std::fs::read_to_string(d.join("state.key")).unwrap();
+    let state = std::fs::read_to_string(d.join("state.json")).unwrap();
+    let file_key: serde_json::Value = serde_json::from_str(&key_file).unwrap();
+    assert_eq!(file_key["format"], WRAPPED_FORMAT);
+    assert_eq!(
+        sealed_state::key_id_of(&state).as_deref(),
+        file_key["key_id"].as_str(),
+        "state sealed under the wrapped key"
+    );
+    assert!(!state.contains("member-one"));
+    // the member's secret is in the sealed state, which opens only through the HSM
+    let k = StateKey::from_file_in(&d.join("state.key"), &cfg(&m), None).unwrap();
+    let plain = sealed_state::open(&k, "harbor-financial", &state).unwrap();
+    assert!(serde_json::from_slice::<serde_json::Value>(&plain).is_ok());
+
+    // a restart opens the sealed state through the HSM and keeps serving
+    let (so, se) = serve(&|| {});
+    assert!(so.contains("listening on"), "{so}{se}");
+    assert_eq!(std::fs::read_to_string(d.join("state.json")).unwrap(), state, "nothing was lost or rewritten at start");
+
+    // without the HSM (wrong PIN) it stops before listening, and both files are untouched
+    std::fs::write(d.join("pin"), "9999").unwrap();
+    let bad = run(&["--listen", &listen]).output().unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("C_Login"), "{}", String::from_utf8_lossy(&bad.stderr));
+    assert_eq!(std::fs::read_to_string(d.join("state.key")).unwrap(), key_file);
+    assert_eq!(std::fs::read_to_string(d.join("state.json")).unwrap(), state);
+    let _ = std::fs::remove_dir_all(&d);
 }
