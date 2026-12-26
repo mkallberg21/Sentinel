@@ -6,6 +6,21 @@ options:
 packages:
   SentinelKit:
     path: ..
+schemes:
+  # Declared because a shared scheme stops xcodebuild creating one per target; the same
+  # as the scheme it created before (CI builds -scheme Sentinel)
+  Sentinel:
+    build:
+      targets:
+        Sentinel: all
+  # Milestone 1 sign-off item 6 on iOS: CI records the Simulator while this runs
+  SentinelUITests:
+    build:
+      targets:
+        Sentinel: all
+        SentinelUITests: [test]
+    test:
+      targets: [SentinelUITests]
 targets:
   Sentinel:
     type: application
@@ -172,3 +187,14 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
+  SentinelUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Sentinel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.projectrobz.sentinel.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sentinel
