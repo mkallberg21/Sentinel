@@ -155,6 +155,9 @@ pub enum ClaimState {
     Live,
     Expired,
     NoClaim,
+    /// The help desk verified the employee after an appeal (W9); level none until the
+    /// device's next claim, at most 5 minutes.
+    ClearedByHelpDesk,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -189,6 +192,8 @@ pub struct Staff {
     pub(crate) stats: crate::staff_report::StaffStats,
     pub(crate) ssf: Option<crate::ssf::Transmitter>,
     ssf_queue: crate::ssf::Queue,
+    appeals: VecDeque<Appeal>,
+    next_appeal: u64,
 }
 
 fn within_hour(v: &mut Vec<u64>, t: u64) -> usize {
@@ -524,6 +529,36 @@ pub async fn approve(State(s): State<AppState>, body: axum::body::Bytes) -> Resu
     c.reason = reason;
     c.answered_at = Some(t);
     let user = c.user.clone();
+    // W9: a verified check resolves the employee's open appeals and clears the risk until the
+    // device's next claim
+    if reason.is_none() && g.staff.appeals.iter().any(|a| a.user == user && a.state == AppealState::Open) {
+        for a in g.staff.appeals.iter_mut().filter(|a| a.user == user && a.state == AppealState::Open) {
+            a.state = AppealState::Resolved;
+            a.resolved_at = Some(t);
+        }
+        g.staff.stats.bump(t, "appeals_resolved");
+        let previous = g.staff.risk.get(&user).and_then(|v| v.level);
+        if previous.is_some_and(|l| l != RiskLevel::None) {
+            if let Some(tx) = g.staff.ssf.clone() {
+                let jti = random_hex16();
+                let set = tx.risk_level_change(&user, previous, RiskLevel::None, RiskCategory::None, &jti, t);
+                g.staff.ssf_queue.push(jti, set, t);
+            }
+        }
+        let device_key = g.staff.risk.get(&user).and_then(|v| v.device_key.clone());
+        g.staff.risk.insert(
+            user.clone(),
+            RiskView {
+                user: user.clone(),
+                claim: ClaimState::ClearedByHelpDesk,
+                level: Some(RiskLevel::None),
+                category: Some(RiskCategory::None),
+                device_key,
+                expires_at: Some(t + sentinel_trust::devicekey::MAX_LIFETIME_SECS),
+            },
+        );
+        security_event(&g, "staff_risk_cleared_by_help_desk", WHO, Scope::Helpdesk, StatusCode::OK);
+    }
     // an answer can only verify or end in one of these reasons; no-enrolled-device is counted
     // at the start and no-answer is the difference between started and answered checks
     let counter = match reason {
@@ -693,6 +728,98 @@ pub async fn get_risk(
     drop(g);
     log(&s, &who, Scope::Risk, Some(&user), StatusCode::OK);
     Ok(Json(v))
+}
+
+/// Appeals kept, and how many one employee may send in a day.
+pub const APPEALS_KEPT: usize = 1_000;
+pub const APPEAL_KEEP_SECS: u64 = 30 * 86_400;
+pub const APPEALS_PER_USER_PER_DAY: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppealState {
+    Open,
+    Resolved,
+}
+
+/// An employee's appeal of a risk alert, as the help desk sees it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Appeal {
+    pub id: u64,
+    pub user: String,
+    pub about_issued_at: u64,
+    pub category: RiskCategory,
+    pub reason: sentinel_trust::devicekey::AppealReason,
+    pub received_at: u64,
+    pub state: AppealState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct AppealResp {
+    pub received: bool,
+    pub id: u64,
+    /// What the employee should do next.
+    pub next: String,
+}
+
+/// `POST /v1/staff/appeal` (device-signed): "This was a mistake" on a risk alert. The help desk
+/// then verifies the employee (`POST /v1/staff/challenge`); a verified answer clears the risk.
+pub async fn post_appeal(State(s): State<AppState>, body: axum::body::Bytes) -> Result<Json<AppealResp>, StatusCode> {
+    const WHO: &str = "staff-app";
+    let (st, t) = check(&s, Scope::Helpdesk, "staff_appeal", &body)?;
+    let Statement::Appeal { env, about_issued_at, category, reason } = st else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    let mut g = s.lock();
+    let day = g.staff.appeals.iter().filter(|a| a.user == env.user && a.received_at + 86_400 > t).count();
+    if day >= APPEALS_PER_USER_PER_DAY {
+        security_event(&g, "staff_appeal_limit", WHO, Scope::Helpdesk, StatusCode::TOO_MANY_REQUESTS);
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    g.staff.appeals.retain(|a| a.received_at + APPEAL_KEEP_SECS > t);
+    while g.staff.appeals.len() >= APPEALS_KEPT {
+        g.staff.appeals.pop_front();
+    }
+    g.staff.next_appeal += 1;
+    let id = g.staff.next_appeal;
+    g.staff.appeals.push_back(Appeal {
+        id,
+        user: env.user.clone(),
+        about_issued_at,
+        category,
+        reason,
+        received_at: t,
+        state: AppealState::Open,
+        resolved_at: None,
+    });
+    g.staff.stats.bump(t, "appeals_received");
+    if let Some(a) = g.audit.as_mut() {
+        a.record(t, WHO, Scope::Helpdesk, Some(&env.user), 200);
+    }
+    Ok(Json(AppealResp {
+        received: true,
+        id,
+        next: "Your help desk will verify you. When they start a check, approve it on this device.".into(),
+    }))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct AppealsResp {
+    pub appeals: Vec<Appeal>,
+}
+
+/// `GET /v1/staff/appeals` (scope `helpdesk`): open appeals first, then resolved ones.
+pub async fn get_appeals(State(s): State<AppState>, h: HeaderMap) -> Result<Json<AppealsResp>, StatusCode> {
+    config(&s)?;
+    let who = authorize(&s, &h, Scope::Helpdesk)?;
+    let g = s.lock();
+    let mut appeals: Vec<Appeal> = g.staff.appeals.iter().cloned().collect();
+    drop(g);
+    appeals.sort_by_key(|a| (a.state != AppealState::Open, a.id));
+    log(&s, &who, Scope::Helpdesk, None, StatusCode::OK);
+    Ok(Json(AppealsResp { appeals }))
 }
 
 fn random_hex16() -> String {

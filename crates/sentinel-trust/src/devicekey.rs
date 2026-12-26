@@ -143,6 +143,20 @@ pub const MAX_ATTACHMENT_BYTES: u32 = 64 * 1024;
 /// How far back a reported item may be.
 pub const MAX_REPORT_AGE_SECS: u64 = 7 * 86_400;
 
+/// Why an employee disputes a risk alert (design 9.6): a closed list, no free text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppealReason {
+    /// The call or message was genuine.
+    RealCall,
+    /// The employee started the remote-access session or link themselves (for example with IT).
+    MyOwnAction,
+    Other,
+}
+
+/// How far back an appealed alert may be.
+pub const MAX_APPEAL_AGE_SECS: u64 = 7 * 86_400;
+
 /// Fields every statement carries.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -203,6 +217,16 @@ pub enum Statement {
         level: RiskLevel,
         category: RiskCategory,
     },
+    /// "This was a mistake" on a risk alert (design 9.6): goes to the help desk, which verifies
+    /// the employee; a verified check then clears the risk at the staff service.
+    Appeal {
+        #[serde(flatten)]
+        env: Envelope,
+        /// `issued_at` of the risk claim being disputed.
+        about_issued_at: u64,
+        category: RiskCategory,
+        reason: AppealReason,
+    },
     /// "Report this to security" (design 6.7), sent only when the employee taps it after
     /// seeing [`report_preview`].
     Report {
@@ -228,7 +252,8 @@ impl Statement {
             | Statement::Approval { env, .. }
             | Statement::Payment { env, .. }
             | Statement::Risk { env, .. }
-            | Statement::Report { env, .. } => env,
+            | Statement::Report { env, .. }
+            | Statement::Appeal { env, .. } => env,
         }
     }
 }
@@ -373,6 +398,11 @@ fn well_formed(s: &Statement) -> bool {
             id_ok(case, 64) && entry.split_once('/').is_some_and(|(t, id)| t == e.tenant && id_ok(id, 64))
         }
         Statement::Risk { level, category, .. } => (*level == RiskLevel::None) == (*category == RiskCategory::None),
+        Statement::Appeal { about_issued_at, category, .. } => {
+            *category != RiskCategory::None
+                && *about_issued_at <= e.issued_at
+                && e.issued_at - about_issued_at <= MAX_APPEAL_AGE_SECS
+        }
         Statement::Report { seen_at, claimed, attachment, .. } => {
             seen_at % 60 == 0
                 && *seen_at <= e.issued_at
@@ -706,6 +736,12 @@ mod tests {
                 store: KeyStore::Tee,
                 attestation: vec![],
                 it_code: None,
+            },
+            Statement::Appeal {
+                env: env(&kp, "00u1pat", 5),
+                about_issued_at: NOW - 600,
+                category: RiskCategory::RemoteAccessDuringCall,
+                reason: AppealReason::MyOwnAction,
             },
         ];
         for st in all {

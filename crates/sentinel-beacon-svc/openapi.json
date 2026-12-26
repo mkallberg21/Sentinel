@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sentinel institution API",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "summary": "The API an institution's systems call to enroll members, record outbound contacts, issue Sender Passes and publish the signed contact beacon.",
-    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md). Version 1.9.0 adds the workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md), answered only when the service runs as a staff tenant: IT enrollment codes and device-key registration (`/v1/staff/it-code`, `/v1/staff/register`, `/v1/staff/revoke`), help-desk caller verification (`/v1/staff/challenge`, `/v1/staff/approve`), payment and bank-detail change checks (`/v1/staff/payment`) and employee risk claims (`/v1/staff/risk`), with scopes `helpdesk`, `payments` and `risk`. Version 1.10.0 adds the help desk page (`GET /v1/staff/console`, with its script and style). Version 1.11.0 adds the staff report (`GET /v1/staff/report`, scope `report`): monthly aggregate counts with small counts suppressed. Version 1.12.0 adds \"Report this to security\" for employees (`POST /v1/staff/security-report`) and the security team's queue (`GET /v1/staff/security-reports`, scope `risk`). Version 1.13.0 adds the Shared Signals transmitter for staff risk levels (`/.well-known/ssf-configuration`, `GET /v1/staff/ssf/jwks`, `POST /v1/staff/ssf/poll`, scope `risk`).",
+    "description": "Served by `sentinel-beacon-svc` (run by the institution, or hosted by K6 Labs for it). Every route under /v1 except the beacon needs a bearer API key. Each institution system (enrollment desk, dialer, texting platform, mail platform) gets its own key, limited to the scopes it needs and to a rate per minute; the service stores only the SHA-256 of each key. Request bodies may carry extra fields, which are ignored. Errors carry no body, and authentication is checked before the request body is parsed, so an unauthenticated caller learns nothing about the request format. Every authenticated call is written to a hash-chained audit log holding a keyed hash of the customer reference, never the reference itself.\n\nVersioning: the major version is in the path (/v1). Within a major version, fields and routes are only added; a breaking change gets a new major version. This document's `info.version` follows semantic versioning.\n\nThis contract is checked against the running service by `crates/sentinel-beacon-svc/tests/openapi.rs`. Version 1.2.0 adds connectors (`POST /v1/hooks/{name}`), so an institution's calling and texting platforms record contacts through their own webhook settings, and optional member phone numbers at enrollment. Version 1.3.0 adds breach containment: the kill switch (`POST /v1/pause`, scope `emergency`), 503 from `GET /v1/beacon` while paused, and per-member and per-minute contact limits (docs/BREACH-CONTAINMENT.md). Version 1.4.0 adds the two-way safe code (`POST /v1/safe-code`, scope `safe_code`): six digits an agent reads out on a live call, checked by the member's app (docs/SAFE-CODE.md). Version 1.5.0 adds member alerts: `POST /v1/ask` (from a member's app, proved with the member's enrollment secret, no API key) and the fraud desk's feed `GET /v1/alerts` (scope `alerts`) (docs/MEMBER-ALERTS.md). Version 1.6.0 adds the aggregate export `GET /v1/report` (scope `report`): daily counts of what the service did, in JSON, NDJSON, CEF or Splunk HEC form, with no member data (docs/INSTITUTION-EXPORT.md). Version 1.7.0 adds verified AI-agent contact: an optional `agent` on `POST /v1/contacts` and `POST /v1/pass` (docs/AGENT-CONTACT.md). Version 1.6.0 adds caller verification for the contact center: the member's app registers a device-bound key (`POST /v1/member-key`, proved with the enrollment secret, no API key), the agent's screen starts a challenge (`POST /v1/member-verify`, scope `member_verify`) and reads its six digits to the caller, the member's app answers with a signed approval (`POST /v1/member-verify/answer`), and the agent's screen reads VERIFIED or NOT VERIFIED with a reason code (`GET /v1/member-verify/{id}`) (docs/CALLER-VERIFICATION.md). It also adds the Sentinel Signal check for the fraud engine (`POST /v1/signal/check`, scope `signal`): the level of active scam pressure the member's phone reports for a payment request, or `unknown` (docs/SENTINEL-SIGNAL.md). Version 1.9.0 adds the workforce edition's staff routes (docs/workforce/PHASE0-DESIGN.md), answered only when the service runs as a staff tenant: IT enrollment codes and device-key registration (`/v1/staff/it-code`, `/v1/staff/register`, `/v1/staff/revoke`), help-desk caller verification (`/v1/staff/challenge`, `/v1/staff/approve`), payment and bank-detail change checks (`/v1/staff/payment`) and employee risk claims (`/v1/staff/risk`), with scopes `helpdesk`, `payments` and `risk`. Version 1.10.0 adds the help desk page (`GET /v1/staff/console`, with its script and style). Version 1.11.0 adds the staff report (`GET /v1/staff/report`, scope `report`): monthly aggregate counts with small counts suppressed. Version 1.12.0 adds \"Report this to security\" for employees (`POST /v1/staff/security-report`) and the security team's queue (`GET /v1/staff/security-reports`, scope `risk`). Version 1.13.0 adds the Shared Signals transmitter for staff risk levels (`/.well-known/ssf-configuration`, `GET /v1/staff/ssf/jwks`, `POST /v1/staff/ssf/poll`, scope `risk`). Version 1.14.0 adds employee appeals of risk alerts (`POST /v1/staff/appeal`, the help desk's queue `GET /v1/staff/appeals`) and the claim state `cleared-by-help-desk`.",
     "contact": {
       "name": "K6 Labs"
     }
@@ -1659,6 +1659,85 @@
           }
         }
       }
+    },
+    "/v1/staff/appeal": {
+      "post": {
+        "operationId": "staffAppeal",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "An employee appeals a risk alert",
+        "description": "From the employee's Sentinel app: one alert from the device's own record (the `issued_at` of the risk claim), its category, and a reason from a closed list (`real-call`, `my-own-action`, `other`); no free text. Signed by the registered device key; no API key. The help desk then verifies the employee with a check; a verified answer resolves the appeal and clears the employee's risk (`cleared-by-help-desk`) until the device's next claim, at most 5 minutes. At most 5 a day per employee.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSigned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAppealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "Refused (one reason code in the security log). No body."
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant. No body."
+          },
+          "429": {
+            "description": "Too many appeals from this employee today. No body."
+          }
+        }
+      }
+    },
+    "/v1/staff/appeals": {
+      "get": {
+        "operationId": "staffAppeals",
+        "tags": [
+          "Workforce staff"
+        ],
+        "summary": "The help desk's appeal queue",
+        "description": "Appeals from the last 30 days, open first. Scope: `helpdesk`.",
+        "responses": {
+          "200": {
+            "description": "The queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAppeals"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "description": "This service is not configured as a staff tenant. No body."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2961,7 +3040,8 @@
         "enum": [
           "live",
           "expired",
-          "no-claim"
+          "no-claim",
+          "cleared-by-help-desk"
         ],
         "description": "A missing or expired claim is never \"no risk\": the receiver decides what to do without one."
       },
@@ -3148,6 +3228,86 @@
           },
           "moreAvailable": {
             "type": "boolean"
+          }
+        }
+      },
+      "StaffAppealResponse": {
+        "type": "object",
+        "required": [
+          "received",
+          "id",
+          "next"
+        ],
+        "properties": {
+          "received": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "StaffAppeal": {
+        "type": "object",
+        "required": [
+          "id",
+          "user",
+          "about_issued_at",
+          "category",
+          "reason",
+          "received_at",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          },
+          "about_issued_at": {
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "real-call",
+              "my-own-action",
+              "other"
+            ]
+          },
+          "received_at": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ]
+          },
+          "resolved_at": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffAppeals": {
+        "type": "object",
+        "required": [
+          "appeals"
+        ],
+        "properties": {
+          "appeals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffAppeal"
+            }
           }
         }
       }

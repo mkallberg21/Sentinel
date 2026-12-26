@@ -59,8 +59,8 @@ exist.
 
 | Promise | What it needs |
 |---|---|
-| "You can see every risk alert about you in the app" | The employee app screens (W9) |
-| "Appeal any decision with one tap" | An appeal route on the staff service and the screen (W9), plus the company's appeal process |
+| "You can see every risk alert about you in the app" | The record is kept on the device (`staff_risk::history`); the app screen showing it needs the work device key (W4) and W9's screens |
+| "Appeal any decision with one tap" | The appeal and its route are built (`POST /v1/staff/appeal`, resolved by a verified help-desk check); the screen needs W4 and W9, plus the company's appeal process |
 | Work-profile-only operation on personal phones | W10's work-profile part and its test that work mode refuses personal sources (the managed-configuration reading is built; the separation test is not) |
 
 ## For counsel

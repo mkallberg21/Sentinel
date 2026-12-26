@@ -1167,6 +1167,8 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/staff/risk", post(staff::post_risk).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/staff/risk/{user}", get(staff::get_risk))
         .route("/v1/staff/report", get(staff::report))
+        .route("/v1/staff/appeal", post(staff::post_appeal))
+        .route("/v1/staff/appeals", get(staff::get_appeals))
         .route("/.well-known/ssf-configuration", get(staff::ssf_metadata))
         .route("/v1/staff/ssf/jwks", get(staff::ssf_jwks))
         .route("/v1/staff/ssf/poll", post(staff::ssf_poll))
