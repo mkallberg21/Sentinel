@@ -641,14 +641,16 @@ struct ContentView: View {
                 }
                 Section("Check a message or link") {
                     TextField("Paste it here", text: $text, axis: .vertical).lineLimit(3...6)
+                        .accessibilityIdentifier("check-input")
                     HStack {
                         Button("Check") { let t = text; text = ""; model.check(t) }.disabled(text.isEmpty)
+                            .accessibilityIdentifier("check-button")
                         Spacer()
                         Button { showQRScanner = true } label: {
                             Label("Scan QR", systemImage: "qrcode.viewfinder")
                         }
                     }
-                    if !model.result.isEmpty { Text(model.result).bold() }
+                    if !model.result.isEmpty { Text(model.result).bold().accessibilityIdentifier("check-result") }
                 }
                 .sheet(isPresented: $showQRScanner) {
                     QRScannerSheet { scanned in
@@ -908,8 +910,8 @@ struct ContentView: View {
                     if !model.deleteNote.isEmpty { Text(model.deleteNote).font(.footnote) }
                 }
                 Section {
-                    Button("Run the worked example") { model.runDemo() }
-                    if !model.demo.isEmpty { Text(model.demo) }
+                    Button("Run the worked example") { model.runDemo() }.accessibilityIdentifier("demo-button")
+                    if !model.demo.isEmpty { Text(model.demo).accessibilityIdentifier("demo-result") }
                 }
                 Section("This week") {
                     Text(model.service.weeklySummary).font(.footnote)

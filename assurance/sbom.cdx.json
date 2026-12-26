@@ -8341,7 +8341,7 @@
    "properties": [
     {
      "name": "sentinel:workspace",
-     "value": "desktop/Cargo.toml"
+     "value": "Cargo.toml"
     }
    ],
    "purl": "pkg:cargo/signal-hook-registry@1.4.9",
