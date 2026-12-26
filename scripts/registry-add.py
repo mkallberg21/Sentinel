@@ -259,6 +259,68 @@ ADD = [
     ("sharonview-fcu", "Sharonview Federal Credit Union", [], "credit-union", ["sharonview.org"],
      "https://www.sharonview.org/about/get-in-touch/contact-us",
      r"Member Experience Center Available weekdays from 9:00 am - 5:00 pm EST \d{3}\.\d{3}\.\d{4} 8\d\d\.\d{3}\.\d{4}"),
+    # fifth batch, 26 December 2026. Left out for a person: Virginia CU and Sandia Lab FCU (the
+    # only label before the number is opening hours written with dashes), Genisys CU (its
+    # toll-free number is for lost cards after hours), Credit Human (number only in the site
+    # header), Michigan First and Texas Trust (refuse scripts), BCU, GECU and Fairwinds (no
+    # contact link on the home page). No short aliases: "AFCU", "Grow", "Honor" and "Altra"
+    # name other things.
+    ("arkansas-fcu", "Arkansas Federal Credit Union", [], "credit-union", ["afcu.org"],
+     "https://www.afcu.org/contact-us/",
+     r"Phone Central Arkansas: \d{3}\.\d{3}\.\d{4} Toll-Free: 8\d\d\.\d{3}\.\d{4}"),
+    ("grow-financial-fcu", "Grow Financial Federal Credit Union", [], "credit-union", ["growfinancial.org"],
+     "https://www.growfinancial.org/contact/contact-information/",
+     r"Contact Us Member Contact Center 8\d\d\.\d{3}\.\d{4}"),
+    ("achieva-cu", "Achieva Credit Union", [], "credit-union", ["achievacu.com"],
+     "https://www.achievacu.com/Home/Contact",
+     r"Connect with us - call 8\d\d\.\d{3}\.\d{4}"),
+    ("addition-financial-cu", "Addition Financial Credit Union", ["Addition Financial"], "credit-union", ["additionfi.com"],
+     "https://www.additionfi.com/contact",
+     r"By Phone and Fax Local: \d{3}-\d{3}-\d{4} Toll-Free: 8\d\d-\d{3}-\d{4}"),
+    ("midflorida-cu", "MIDFLORIDA Credit Union", [], "credit-union", ["midflorida.com"],
+     "https://www.midflorida.com/contact-us",
+     r"Help Desk representatives are available Monday - Saturday from 7 am - 8 pm\. \(\d{3}\) \d{3}-\d{4} or toll free \(8\d\d\) \d{3}-\d{4}"),
+    ("eglin-fcu", "Eglin Federal Credit Union", [], "credit-union", ["eglinfcu.org"],
+     "https://www.eglinfcu.org/contact/",
+     r"Have a question\? Connect your way Call Call us at \d{3}\.\d{3}\.\d{4} or 8\d\d\.\d{3}\.\d{4}"),
+    ("nusenda-cu", "Nusenda Credit Union", [], "credit-union", ["nusenda.org"],
+     "https://www.nusenda.org/about/contact-us",
+     r"To reach us, please call \d{3}-\d{3}-\d{4} \( 8\d\d-\d{3}-\d{4}"),
+    ("altra-fcu", "Altra Federal Credit Union", [], "credit-union", ["altra.org"],
+     "https://www.altra.org/contact",
+     r"Hours & Locations page to find information for specific Altra branches\. Toll-free 8\d\d-\d{3}-\d{4}"),
+    ("honor-cu", "Honor Credit Union", [], "credit-union", ["honorcu.com"],
+     "https://www.honorcu.com/contact-us",
+     r"Receive a suspicious call or text\? Don.t click any links\. Call us at 8\d\d\.\d{3}\.\d{4}"),
+    ("westerra-cu", "Westerra Credit Union", [], "credit-union", ["westerracu.com"],
+     "https://www.westerracu.com/contact",
+     r"Contact Center: \d{3}-\d{3}-\d{4} or 1-8\d\d-\d{3}-\d{4}"),
+    # sixth batch, 26 December 2026. Left out for a person: Members Choice CU and Commonwealth CU
+    # (several credit unions share each name), A+ FCU (only opening hours with dashes before the
+    # number), Vantage West (number after the locations text, no label), Heritage FCU, Texans CU
+    # and Firstlight FCU (numbers for cards or loans only), Educators CU and Royal CU (refuse
+    # scripts). No short aliases: "Pelican", "Campus", "Abound", "Mazuma" and "UFCU".
+    ("pelican-state-cu", "Pelican State Credit Union", [], "credit-union", ["pelicancu.com"],
+     "https://pelicancu.com/contact",
+     r"Speak directly with our member service team at 1-8\d\d-\d{3}-\d{4}"),
+    ("campus-usa-cu", "Campus USA Credit Union", [], "credit-union", ["campuscu.com"],
+     "https://campuscu.com/contact/",
+     r"Toll Free Number \(8\d\d\) \d{3}-\d{4}"),
+    ("abound-cu", "Abound Credit Union", [], "credit-union", ["aboundcu.com"],
+     "https://www.aboundcu.com/community-support/get-in-touch/contact-us",
+     r"We.re here for you Give us a call 8\d\d\.\d{3}\.\d{4}"),
+    ("greater-texas-cu", "Greater Texas Credit Union", [], "credit-union", ["gtfcu.org"],
+     "https://www.gtfcu.org/greater-texas-cu/contact/get-in-touch",
+     r"Contact Center \(8\d\d\) \d{3}-\d{4}"),
+    ("university-fcu", "University Federal Credit Union", [], "credit-union", ["ufcu.org"],
+     "https://ufcu.org/about/contact-us",
+     r"Call Member Services Monday-Friday, 8 AM-5:30 PM Saturday, 10 AM-2 PM Toll-Free: \(8\d\d\) \d{3}-\d{4}"),
+    ("mazuma-cu", "Mazuma Credit Union", [], "credit-union", ["mazuma.org"],
+     "https://www.mazuma.org/contact-us",
+     r"Saturday 8am - 1pm Local: \d{3}-\d{3}-\d{4} Toll-Free: 1-8\d\d-\d{3}-\d{4}"),
+    ("bayport-cu", "BayPort Credit Union", [], "credit-union", ["bayportcu.org"],
+     "https://www.bayportcu.org/contact/",
+     r"Call Our Contact Center can be reached at \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
 ]
 
 
