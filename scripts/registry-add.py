@@ -321,6 +321,39 @@ ADD = [
     ("bayport-cu", "BayPort Credit Union", [], "credit-union", ["bayportcu.org"],
      "https://www.bayportcu.org/contact/",
      r"Call Our Contact Center can be reached at \(\d{3}\) \d{3}-\d{4} or \(8\d\d\) \d{3}-\d{4}"),
+    # seventh batch, 26 December 2026 (Mountain America, BCU, Michigan First, Eastman and iQ read in
+    # a headless browser). Left out for a person: Partners FCU (its only label is the virtual
+    # assistant, as for Patelco), SELCO (number under card text), GECU (automated line), Royal CU,
+    # Elevations CU and Police and Fire FCU (number in the header or after the address, no
+    # label), Fairwinds, Texas Trust and Hughes FCU (no number in the page). BCU is entered under
+    # its legal name only: "BCU" also names other organisations.
+    ("stcu", "STCU", ["Spokane Teachers Credit Union"], "credit-union", ["stcu.org"],
+     "https://stcu.org/contact",
+     r"OR: \(\d{3}\) \d{3}\.\d{4} Toll-free: \(8\d\d\) \d{3}\.\d{4}"),
+    ("numerica-cu", "Numerica Credit Union", [], "credit-union", ["numericacu.com"],
+     "https://www.numericacu.com/contact",
+     r"Call us Member Service Center: 8\d\d\.\d{3}\.\d{4}"),
+    ("sound-cu", "Sound Credit Union", [], "credit-union", ["soundcu.com"],
+     "https://www.soundcu.com/contact/",
+     r"Call Sound Contact Center \d{3}\.\d{3}\.\d{4} 8\d\d\.\d{3}\.\d{4}"),
+    ("kitsap-cu", "Kitsap Credit Union", [], "credit-union", ["kitsapcu.org"],
+     "https://kitsapcu.org/contact-us",
+     r"To speak with a Member Specialist please call 8\d\d-\d{3}-\d{4}"),
+    ("mountain-america-cu", "Mountain America Credit Union", [], "credit-union", ["macu.com"],
+     "render:https://www.macu.com/help/contact",
+     r"Service center Call the service center at 1-8\d\d-\d{3}-\d{4}"),
+    ("baxter-cu", "Baxter Credit Union", [], "credit-union", ["bcu.org"],
+     "render:https://www.bcu.org/contact-us",
+     r"Our Help Center is here to assist you with any questions you may have\. phone 8\d\d-\d{3}-\d{4}"),
+    ("michigan-first-cu", "Michigan First Credit Union", [], "credit-union", ["michiganfirst.com"],
+     "render:https://www.michiganfirst.com/contact-us",
+     r"365 Live Contact Center 8\d\d\.\d{3}\.\d{4}"),
+    ("eastman-cu", "Eastman Credit Union", [], "credit-union", ["ecu.org"],
+     "render:https://www.ecu.org/contact-us",
+     r"Phone Member Contact Center Toll Free: 8\d\d-\d{3}-\d{4}"),
+    ("iq-cu", "iQ Credit Union", [], "credit-union", ["iqcu.com"],
+     "render:https://www.iqcu.com/contact-us",
+     r"Support Hours Phone: 1-8\d\d-\d{3}-\d{4}"),
 ]
 
 
