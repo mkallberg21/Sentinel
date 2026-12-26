@@ -51,6 +51,13 @@ sentinel-oblivious = { path = "../crates/sentinel-oblivious" }
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT"] }
 
+# Text recognition built into macOS (screenshot check): Apple's Vision framework
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSString", "NSError", "NSObject", "NSEnumerator"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGColorSpace", "CGDataProvider"] }
+objc2-vision = { version = "0.3", default-features = false, features = ["std", "objc2-core-graphics", "objc2-core-foundation", "VNRequest", "VNRecognizeTextRequest", "VNRequestHandler", "VNObservation", "VNTypes", "VNDefines"] }
+
 # Screen capture for QR from screen (Windows and macOS; Linux would need PipeWire)
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 xcap = "0.10.0"
