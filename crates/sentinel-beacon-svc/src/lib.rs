@@ -53,6 +53,7 @@ pub mod hsm;
 pub mod member_verify;
 pub mod sealed_state;
 pub mod signal;
+pub mod ssf;
 pub mod staff;
 pub mod staff_report;
 pub mod stats;
@@ -357,6 +358,13 @@ impl AppState {
             g.staff.stats.period = c.report_period;
             g.staff.config = Some(c);
         }
+        self
+    }
+
+    /// Workforce edition (W12): send verified risk-level changes to a Shared Signals receiver
+    /// by polling ([`ssf`]).
+    pub fn with_ssf(self, t: ssf::Transmitter) -> Self {
+        self.lock().staff.ssf = Some(t);
         self
     }
 
@@ -1159,6 +1167,9 @@ pub fn router(s: AppState) -> Router {
         .route("/v1/staff/risk", post(staff::post_risk).layer(axum::extract::DefaultBodyLimit::max(4096)))
         .route("/v1/staff/risk/{user}", get(staff::get_risk))
         .route("/v1/staff/report", get(staff::report))
+        .route("/.well-known/ssf-configuration", get(staff::ssf_metadata))
+        .route("/v1/staff/ssf/jwks", get(staff::ssf_jwks))
+        .route("/v1/staff/ssf/poll", post(staff::ssf_poll))
         .route(
             "/v1/staff/security-report",
             post(staff::post_security_report).layer(axum::extract::DefaultBodyLimit::max(96 * 1024)),

@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [features]
 # Signing key in an HSM over PKCS#11 (src/hsm.rs; tests/hsm.rs runs against SoftHSM).
-pkcs11 = ["dep:cryptoki", "dep:p256"]
+pkcs11 = ["dep:cryptoki"]
 
 [dependencies]
 sentinel-branding.workspace = true
@@ -30,7 +30,7 @@ sha2 = "0.10"
 base64 = "0.22"
 aes-gcm = "0.10"
 cryptoki = { version = "0.12", optional = true }
-p256 = { workspace = true, optional = true }
+p256.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 

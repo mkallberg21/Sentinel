@@ -103,6 +103,18 @@ struct Args {
     /// Accept employee device keys that are not in secure hardware (test devices only).
     #[arg(long, requires = "staff_tenant")]
     staff_allow_software_keys: bool,
+    /// Shared Signals transmitter (W12): this service's public URL, used as `iss`.
+    #[arg(long, requires_all = ["staff_tenant", "staff_ssf_audience", "staff_ssf_subject_issuer", "staff_ssf_key_file"])]
+    staff_ssf_issuer: Option<String>,
+    /// The receiver's id, used as `aud`.
+    #[arg(long, requires = "staff_ssf_issuer")]
+    staff_ssf_audience: Option<String>,
+    /// The identity provider that issued employees' subject ids.
+    #[arg(long, requires = "staff_ssf_issuer")]
+    staff_ssf_subject_issuer: Option<String>,
+    /// P-256 transmitter key (created if missing); its public half is at /v1/staff/ssf/jwks.
+    #[arg(long, requires = "staff_ssf_issuer")]
+    staff_ssf_key_file: Option<String>,
     /// How many staff the company has (decides whether weekly reports are allowed).
     #[arg(long, requires = "staff_tenant", default_value_t = 0)]
     staff_count: u32,
@@ -239,6 +251,25 @@ async fn main() {
             std::process::exit(2);
         });
         s = s.with_staff(c);
+        if let (Some(issuer), Some(audience), Some(subject_issuer), Some(kf)) =
+            (&a.staff_ssf_issuer, &a.staff_ssf_audience, &a.staff_ssf_subject_issuer, &a.staff_ssf_key_file)
+        {
+            let key = match std::fs::read_to_string(kf) {
+                Ok(h) => sentinel_trust::sig::KeyPair::from_secret_hex(h.trim()).expect("staff SSF key: 32-byte hex"),
+                Err(_) => {
+                    let k = sentinel_trust::sig::KeyPair::generate();
+                    std::fs::write(kf, k.secret_hex_dev_only()).expect("write staff SSF key");
+                    k
+                }
+            };
+            println!("shared signals transmitter key {}", key.public.id);
+            s = s.with_ssf(sentinel_beacon_svc::ssf::Transmitter {
+                issuer: issuer.clone(),
+                audience: audience.clone(),
+                subject_issuer: subject_issuer.clone(),
+                key: std::sync::Arc::new(key),
+            });
+        }
     }
     if let Some(f) = &a.lookup_key_file {
         s = s.with_lookup_key_file(std::path::Path::new(f)).unwrap_or_else(|e| {
